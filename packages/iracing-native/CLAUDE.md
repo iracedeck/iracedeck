@@ -74,7 +74,7 @@ Moves the OS mouse pointer to a point inside the iRacing window's client area (i
 
 Both fractions are read as **doubles** (never `Uint32Value()`, which would let a negative value wrap) and are clamped natively into `[0,1]`, with `NaN` and missing/non-numeric arguments falling back to `0.5` / `0.125`.
 
-**Why the target is a parameter and not a native constant.** The placement policy belongs to the caller, exactly like the caller-supplied `sendChatMessage` delays and `sendScanKeySequence`'s `holdMs`. It keeps iRacing UI knowledge out of the addon — and it paid off in #1029, which made the target **user-configurable** (an anchor per axis plus a percentage offset) with no native rebuild: the fractions are now resolved by `@iracedeck/app-constants`' pure `sim-pointer-target.ts` from four `mouseToSim*` global settings. `deck-core`'s `DEFAULT_POINTER_X_FRACTION` / `DEFAULT_POINTER_Y_FRACTION` remain the no-argument fallback, and the shipped defaults still resolve to exactly those (horizontally centered, one eighth down from the top, on iRacing's own top-of-screen UI band).
+**Why the target is a parameter and not a native constant.** The placement policy belongs to the caller, exactly like the caller-supplied `sendChatMessage` delays. It keeps iRacing UI knowledge out of the addon — and it paid off in #1029, which made the target **user-configurable** (an anchor per axis plus a percentage offset) with no native rebuild: the fractions are now resolved by `@iracedeck/app-constants`' pure `sim-pointer-target.ts` from four `mouseToSim*` global settings. `deck-core`'s `DEFAULT_POINTER_X_FRACTION` / `DEFAULT_POINTER_Y_FRACTION` remain the no-argument fallback, and the shipped defaults still resolve to exactly those (horizontally centered, one eighth down from the top, on iRacing's own top-of-screen UI band).
 
 This is **not** a keyboard function: steps 3–5 of the Cross-Package Sync below (keyboard-service types, `initializeKeyboard` wiring, `keyboard-service.test.ts`) do not apply — the `getElevationStatus` precedent. It reaches action code through deck-core's injected window service instead.
 
@@ -84,12 +84,9 @@ This is **not** a keyboard function: steps 3–5 of the Cross-Package Sync below
 
 ## Keyboard Input Functions
 
-The addon provides four keyboard functions using Windows `SendInput()` with `KEYEVENTF_SCANCODE` for layout-independent physical key sending.
+The addon provides three keyboard functions using Windows `SendInput()` with `KEYEVENTF_SCANCODE` for layout-independent physical key sending.
 
 All functions accept an array of PS/2 scan codes (modifiers first, then main key). Extended keys (arrows, delete, etc.) use bit `0x100` to signal `KEYEVENTF_EXTENDEDKEY`.
-
-### `sendScanKeys(scanCodes: number[])`
-**Tap** — presses each scan code in order, holds for 100ms, then releases all in reverse order. Use for one-shot key presses (e.g., toggling a black box screen).
 
 ### `sendScanKeyDown(scanCodes: number[])`
 **Press only** — presses each scan code in order without releasing. No sleep. Caller must call `sendScanKeyUp()` to release. Use for key hold / long-press scenarios (e.g., look direction).
@@ -97,14 +94,14 @@ All functions accept an array of PS/2 scan codes (modifiers first, then main key
 ### `sendScanKeyUp(scanCodes: number[])`
 **Release only** — releases each scan code in reverse order without pressing. No sleep. Should be called after `sendScanKeyDown()` to release held keys.
 
-### `sendScanKeySequence(chords: number[][], holdMs?: number)`
+### `sendScanKeySequence(chords: number[][])`
 **Atomic sequence** — sends several distinct chords in order, in one call (issue #818). Each chord is its own scan-code array.
 
-With `holdMs = 0` (the default) every down/up event of every chord is emitted in a **single `SendInput` batch** with no `Sleep`, so the target application normally consumes the whole sequence within one frame and no intermediate state is rendered. This is what lets iRaceDeck switch black boxes (press Lap Timing, then Fuel) without the priming box flickering — a black-box hotkey is a toggle, and telemetry never reports which box is shown, so a lone press cannot guarantee the target ends up visible. The batch guarantees delivery *order*, not that the target drains its whole input queue before rendering: iRacing was measured to swallow the intermediate box on nearly every press, with a rare single-frame flash when the events straddle a frame boundary.
+Every down/up event of every chord is emitted in a **single `SendInput` batch** with no `Sleep`, so the target application normally consumes the whole sequence within one frame and no intermediate state is rendered. This is what lets iRaceDeck switch black boxes (press Lap Timing, then Fuel) without the priming box flickering — a black-box hotkey is a toggle, and telemetry never reports which box is shown, so a lone press cannot guarantee the target ends up visible. The batch guarantees delivery *order*, not that the target drains its whole input queue before rendering: iRacing was measured to swallow the intermediate box on nearly every press, with a rare single-frame flash when the events straddle a frame boundary.
 
-With `holdMs > 0` it falls back to per-chord press → `Sleep(holdMs)` → release, the same shape as `sendScanKeys`, for a target that samples keyboard state per frame and would miss a zero-duration press. That `Sleep` runs on the JS main thread, so `holdMs` is read as a double and clamped to `[0, kMaxSequenceHoldMs]` (**50 ms**): the only purpose of a hold is to survive one or two frames (~16 ms each at 60 Hz), and the clamp caps a two-chord sequence at ~100 ms — the same stall `sendScanKeys` already imposes on every tap. A negative JS value can't wrap into a multi-second stall either. iRacing was verified to honour `holdMs = 0`, so the held path is unused in practice.
+There is no tap and no hold here (#1911). Every function returns at once, because they run on the JS main thread, where a `Sleep()` stalls every key, dial and callout. A tap is `sendScanKeyDown`, a timer and `sendScanKeyUp`, held by deck-core's keyboard service, which also owns the order of the sends and a sequence's optional hold.
 
-All four build their events with a static C++ `makeScanKeyInput(scanCode, isDown)` that derives `wVk` from the scan code with `MapVirtualKeyW()` for compatibility. The first three send one event per `SendInput()` call via `sendScanKey(scanCode, isDown)`; `sendScanKeySequence` at `holdMs = 0` batches every event into one `SendInput()` call instead.
+All three build their events with a static C++ `makeScanKeyInput(scanCode, isDown)` that derives `wVk` from the scan code with `MapVirtualKeyW()` for compatibility. The first two send one event per `SendInput()` call via `sendScanKey(scanCode, isDown)`; `sendScanKeySequence` batches every event into one `SendInput()` call instead.
 
 ## Clipboard Functions
 

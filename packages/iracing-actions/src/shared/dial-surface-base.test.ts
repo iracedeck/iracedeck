@@ -1,13 +1,21 @@
-import type { IDeckActionContext } from "@iracedeck/deck-core";
+import type { DialReleaseKind, IDeckActionContext } from "@iracedeck/deck-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DialInputEvent } from "./dial-context.js";
 import { passThroughDialFunnel } from "./dial-funnel.test-support.js";
-import { type DialGestures, type DialSurfaceHost, gestureSlots, ReleaseDialSurfaceBase } from "./dial-surface-base.js";
+import {
+  type DialGestures,
+  type DialPressState,
+  type DialSurfaceHost,
+  gestureSlots,
+  NO_DIAL_PRESS,
+  ReleaseDialSurfaceBase,
+} from "./dial-surface-base.js";
 
 const { threshold } = vi.hoisted(() => ({ threshold: { value: 500 } }));
 
-vi.mock("@iracedeck/deck-core", () => ({
+vi.mock("@iracedeck/deck-core", async () => ({
+  classifyDialRelease: (await import("@iracedeck/deck-core/testing")).classifyDialRelease,
   getDualPressThresholdMs: () => threshold.value,
 }));
 
@@ -18,7 +26,7 @@ interface TestSettings {
   longTouchAction: string;
 }
 
-interface TestContext {
+interface TestContext extends DialPressState {
   action: IDeckActionContext;
   settings: TestSettings;
   serial: number;
@@ -38,6 +46,7 @@ class TestSurface extends ReleaseDialSurfaceBase<TestContext, TestSettings> {
   readonly create = vi.fn<(action: IDeckActionContext, settings: TestSettings) => TestContext>((action, settings) => ({
     action,
     settings,
+    ...NO_DIAL_PRESS,
     serial: ++this.created,
   }));
 
@@ -78,6 +87,14 @@ class TestSurface extends ReleaseDialSurfaceBase<TestContext, TestSettings> {
 
   forget(actionId: string): void {
     this.forgetContext(actionId);
+  }
+
+  press(ctx: TestContext): void {
+    this.beginPress(ctx);
+  }
+
+  release(ctx: TestContext): DialReleaseKind | null {
+    return this.endPress(ctx);
   }
 
   view(): ReadonlyMap<string, TestContext> {
@@ -231,6 +248,73 @@ describe("DialSurfaceBase (#1589)", () => {
 
       expect(surface["contextsState"]).toBe(surface.view());
       expect(surface["contextsState"].has("a")).toBe(true);
+    });
+  });
+
+  describe("beginPress and endPress (#1912)", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function heldFor(ms: number): TestContext {
+      const ctx = surface.lifecycle(actionOf("a"), ACTS);
+      surface.press(ctx);
+      vi.advanceTimersByTime(ms);
+
+      return ctx;
+    }
+
+    it("classifies by the threshold: short before it, long from it on", () => {
+      expect(surface.release(heldFor(499))).toBe("short");
+      expect(surface.release(heldFor(500))).toBe("long");
+    });
+
+    it.each([
+      [500, 1000, "long"],
+      [1000, 500, "short"],
+    ] as const)("read at %i ms and changed to %i mid-hold, 600 ms is %s", (atPress, later, kind) => {
+      threshold.value = atPress;
+      const ctx = heldFor(0);
+      threshold.value = later;
+      vi.advanceTimersByTime(600);
+
+      expect(ctx.pressThresholdMs).toBe(atPress);
+      expect(surface.release(ctx)).toBe(kind);
+    });
+
+    it("reads the threshold afresh at the next press", () => {
+      surface.release(heldFor(600));
+      threshold.value = 1000;
+
+      expect(surface.release(heldFor(600))).toBe("short");
+    });
+
+    it("is a push+turn after a turn while held, and the next press starts clean", () => {
+      const ctx = heldFor(600);
+      ctx.rotatedWhilePressed = true;
+
+      expect(surface.release(ctx)).toBe("push-turn");
+      expect(surface.release(heldFor(600))).toBe("long");
+    });
+
+    it("is null with no press to measure: none yet, or one already released", () => {
+      expect(surface.release(surface.lifecycle(actionOf("b"), ACTS))).toBeNull();
+
+      const ctx = heldFor(600);
+      surface.release(ctx);
+
+      expect(surface.release(ctx)).toBeNull();
+    });
+
+    it("is never long with the extended gestures off", () => {
+      vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", false);
+
+      expect(surface.release(heldFor(5000))).toBe("short");
     });
   });
 

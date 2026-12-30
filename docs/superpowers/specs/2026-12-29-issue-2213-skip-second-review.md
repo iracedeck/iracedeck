@@ -14,6 +14,29 @@ Where this section and the text below differ, this one holds.
 4. **`fix-evidence.mjs <pr>` runs the CLI,** without the word `cli`. `fix-evidence.mjs judge <pr> simple|not-simple "<reason>"` is as below.
 5. **A green `Merge gate` check names the PRs it passed and their bases,** and `merge-pr.mjs` takes it only for the PR it merges. A result against the fix that was recorded after the check makes `merge-pr.mjs` wait for a newer one.
 
+## Amended 2026-12-30, after the first real try (#2220)
+
+This section holds over everything else here.
+
+1. **The evidence is two comments on the pull request, not commit statuses.** GitHub access in a cloud thread refuses to write a commit status, so a fix made in one could never use this rule. Each comment's first line names the kind (`CodeRabbit CLI` or `Fix judge`), the full commit and the result.
+2. **What counts:** the newest comment of its kind for the head, from someone who may push to the repository, and unedited. A stranger's comment is passed over. An edited one does not count, and hides an older one.
+3. **The conditions for skipping a review do not change,** and neither does who could forge the evidence: anyone who can write to the repository, as before.
+
+Rejected: running the script only on Niklas's PC, since cloud threads do nearly all the work.
+
+## Amended 2026-12-30: CodeRabbit's replies (#2237)
+
+This section adds to everything else here.
+
+1. **A small fix doesn't merge while CodeRabbit has the last word in a review thread,** resolved or not. A reply that says "Review thread resolved" doesn't count.
+2. **Two things clear it:** an answer from us, or the fix judge reading the reply. The judge's record names each reply it read.
+3. **The judge doesn't call a fix simple** when a reply shows that part of a finding is still open and nobody has declined it. That part is fixed first.
+4. **A reply that comes after the judge blocks the merge** until it's answered or read, right up to the merge.
+
+Normal reviews don't change.
+
+Why the judge too: CodeRabbit usually ends a declined finding with "I'm not marking the finding as addressed", and answering that got the same line back on PR 2221, so answers alone could go round in circles.
+
 ## Why
 
 All PRs share one CodeRabbit allowance, which falls to one review an hour at 70 reviews in seven days. In the week to 2026-12-29 we used 153 on 80 PRs. Niklas's target is about 10 a day.

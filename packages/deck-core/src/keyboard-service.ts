@@ -14,9 +14,10 @@
  *
  * This is also where the iRacing window is focused before a keystroke (#977):
  * every deck-core keystroke passes this layer, so `focusIRacingBeforeInput()`
- * runs here, immediately before each native send — once per emitted keystroke,
- * after every path that would send nothing has returned (a missing sender, a
- * combination with no scan code, an empty or unmappable sequence). Placing it
+ * runs here, immediately before a keystroke's first key goes down — once per
+ * emitted keystroke, after every path that would send nothing has returned (a
+ * missing sender, a combination with no scan code, an empty or unmappable
+ * sequence). Placing it
  * here rather than in the binding dispatcher covers the direct `getKeyboard()`
  * callers too, without them knowing it: Race Admin's Ctrl+V paste into the chat
  * prompt and Car Control's Escape press reach the sim through the same methods
@@ -29,6 +30,14 @@
  * (#1508): iRacing's text input can lock after a Ctrl+Alt chord until some
  * Alt+key arrives, and while it is locked every chat macro fails silently.
  *
+ * Nothing here blocks the main thread (#1911): a tap is the presser, a
+ * {@link TAP_HOLD_MS} timer and the releaser. What keeps the sends apart instead
+ * is one queue for the whole keyboard. Every tap, press, release and sequence is
+ * a unit of it, with its focus step and its Alt+F24 inside, and a unit starts
+ * only when the one before has settled. One queue rather than one per key,
+ * because modifiers are part of the one keyboard state: a key pressed while
+ * another tap's Shift is down would be Shift+key.
+ *
  * Usage:
  * 1. Call initializeKeyboard() once at plugin startup
  * 2. Use getKeyboard() in your actions to send key combinations
@@ -39,7 +48,13 @@
  * import { IRacingNative } from "@iracedeck/iracing-native";
  *
  * const native = new IRacingNative();
- * initializeKeyboard(logger, (scanCodes) => native.sendScanKeys(scanCodes));
+ * const keyboard = initializeKeyboard(
+ *   logger,
+ *   (scanCodes) => native.sendScanKeyDown(scanCodes),
+ *   (scanCodes) => native.sendScanKeyUp(scanCodes),
+ *   (chords) => native.sendScanKeySequence(chords),
+ * );
+ * process.on("exit", () => keyboard.releaseAll());
  *
  * // In action files
  * import { getKeyboard } from "@iracedeck/deck-core";
@@ -50,17 +65,25 @@
  */
 import type { ILogger } from "@iracedeck/logger";
 import { silentLogger } from "@iracedeck/logger";
+import { AsyncResource } from "node:async_hooks";
 
 import type { KeyCombination } from "./keyboard-types.js";
 import { getModifierScanCode, getScanCode } from "./scan-code-map.js";
 import { focusIRacingBeforeInput } from "./window-focus-service.js";
 
 /**
- * Function type for sending scan codes via native SendInput (tap: press + release).
- * Takes an array of PS/2 scan codes (modifiers first, then main key).
- * The implementation presses each in order, then releases in reverse.
+ * How long a tap holds its key: long enough for the target's input loop to
+ * register it. A busy event loop can stretch it, which is harmless, since
+ * injected input never auto-repeats.
  */
-export type ScanKeySender = (scanCodes: number[]) => void;
+const TAP_HOLD_MS = 100;
+
+/**
+ * The longest hold per chord in a held sequence. The only use of one is
+ * surviving a target that samples the keyboard once per frame (~16 ms at
+ * 60 Hz), and a bad value must not hold a key for seconds.
+ */
+const MAX_SEQUENCE_HOLD_MS = 50;
 
 /**
  * Function type for pressing scan codes without releasing (key hold).
@@ -81,10 +104,10 @@ export type ScanKeyReleaser = (scanCodes: number[]) => void;
  * native call (issue #818). Each chord is an array of PS/2 scan codes
  * (modifiers first, then main key); chords fire in order.
  *
- * `holdMs === 0` emits the whole sequence in one atomic SendInput batch with no
- * sleep, so the target consumes every event in the same frame.
+ * The whole sequence is one atomic SendInput batch with no sleep, so the target
+ * consumes every event in the same frame.
  */
-export type ScanKeySequenceSender = (chords: number[][], holdMs: number) => void;
+export type ScanKeySequenceSender = (chords: number[][]) => void;
 
 /**
  * Interface for the keyboard service.
@@ -92,22 +115,35 @@ export type ScanKeySequenceSender = (chords: number[][], holdMs: number) => void
  * Every method sends by scan code only. Each returns false, having sent
  * nothing and focused nothing, when its sender was not injected or a
  * combination has no event.code the scan-code map can build (#1495).
+ *
+ * Every send waits its turn in the keyboard's one queue (#1911), and its promise
+ * settles when it has finished, not when it was asked for: a tap's after its key
+ * is up again. True means the press went out; what fails after it (the release,
+ * the Alt+F24 follow-up) is logged and does not turn the result false.
  */
 export interface IKeyboardService {
   /**
    * Send a key combination (key with optional modifiers). Tap behavior: press then release.
    * @param combination - The key combination to send
+   * @param isStillWanted - Asked when its turn in the queue comes; false sends nothing
    * @returns true if sent, false if nothing could be sent or an error occurred
    */
-  sendKeyCombination(combination: KeyCombination): Promise<boolean>;
+  sendKeyCombination(combination: KeyCombination, isStillWanted?: () => boolean): Promise<boolean>;
 
   /**
    * Press a key combination and hold it down (no release).
    * Caller must call {@link releaseKeyCombination} to release the keys.
    * @param combination - The key combination to press
+   * @param isStillWanted - Asked when its turn in the queue comes; false sends nothing
+   * @param isReleaseOwed - Asked right after it: true taps the combination instead, so a hold let go while it
+   *   waited is up again before the next unit, and the caller owes no release
    * @returns true if pressed, false if nothing could be pressed or an error occurred
    */
-  pressKeyCombination(combination: KeyCombination): Promise<boolean>;
+  pressKeyCombination(
+    combination: KeyCombination,
+    isStillWanted?: () => boolean,
+    isReleaseOwed?: () => boolean,
+  ): Promise<boolean>;
 
   /**
    * Release a previously held key combination.
@@ -118,7 +154,7 @@ export interface IKeyboardService {
   releaseKeyCombination(combination: KeyCombination): Promise<boolean>;
 
   /**
-   * Send a sequence of distinct key combinations in one native call.
+   * Send a sequence of distinct key combinations as one unit, in one native call by default.
    *
    * The sequence is atomic or skipped: a sequence sent chord by chord defeats
    * the purpose — the caller uses this precisely to avoid an intermediate state
@@ -129,14 +165,20 @@ export interface IKeyboardService {
    *
    * @param combinations - The chords to send, in order
    * @param holdMs - Per-chord hold in ms; 0 (default) = one atomic batch, no sleep.
-   *   A non-zero value takes the native held path, which sleeps on the CALLING
-   *   thread once per chord — it is clamped natively to 50 ms (a few frames), so a
-   *   two-chord sequence blocks at most ~100 ms, matching an ordinary tap. Only
-   *   raise it for a target that samples keyboard state per frame and drops a
-   *   zero-duration press; iRacing does not.
+   *   A non-zero value presses and releases chord by chord on a timer, clamped to
+   *   50 ms (a few frames). Only raise it for a target that samples keyboard state
+   *   per frame and drops a zero-duration press; iRacing does not.
    * @returns true if the sequence was dispatched, false if it was skipped
    */
   sendKeySequence(combinations: KeyCombination[], holdMs?: number): Promise<boolean>;
+
+  /**
+   * Release every key this service pressed and has not released, at once: for
+   * `process.on("exit")`, where nothing asynchronous runs any more. Bypasses the
+   * queue, never focuses and sends no Alt+F24. Keys still down when the process
+   * is ended from outside stay down until the user presses them.
+   */
+  releaseAll(): void;
 }
 
 /**
@@ -164,39 +206,53 @@ function formatScanCodes(scanCodes: number[]): string {
   return `[${scanCodes.map((sc) => `0x${sc.toString(16)}`).join(", ")}]`;
 }
 
+/** Waits on a `setTimeout`, never `node:timers/promises`, so tests drive it on a fake clock (#1818). */
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** A sequence's hold as sent: whole milliseconds in `[0, MAX_SEQUENCE_HOLD_MS]`, 0 for anything that is no number. */
+function clampSequenceHold(holdMs: number): number {
+  return holdMs > 0 ? Math.min(Math.trunc(holdMs), MAX_SEQUENCE_HOLD_MS) : 0;
+}
+
 /**
  * Keyboard service implementation. Sends by scan code only.
  */
 class KeyboardService implements IKeyboardService {
   private logger: ILogger;
-  private scanKeySender: ScanKeySender | null;
   private scanKeyPresser: ScanKeyPresser | null;
   private scanKeyReleaser: ScanKeyReleaser | null;
   private scanKeySequenceSender: ScanKeySequenceSender | null;
+  /** The tail of the keyboard's queue (#1911): settles, never rejects, when its last unit has. Null when idle. */
+  private queueTail: Promise<void> | null = null;
+  /**
+   * How many times each scan code was pressed and not yet released, in the order
+   * of first press: a modifier a hold and a tap share is down twice. What
+   * {@link releaseAll} releases.
+   */
+  private downCounts = new Map<number, number>();
 
   constructor(
     logger: ILogger,
-    scanKeySender: ScanKeySender | null,
     scanKeyPresser: ScanKeyPresser | null,
     scanKeyReleaser: ScanKeyReleaser | null,
     scanKeySequenceSender: ScanKeySequenceSender | null,
   ) {
     this.logger = logger;
-    this.scanKeySender = scanKeySender;
     this.scanKeyPresser = scanKeyPresser;
     this.scanKeyReleaser = scanKeyReleaser;
     this.scanKeySequenceSender = scanKeySequenceSender;
   }
 
   /**
-   * Tap a key combination: press then release, by scan code. Sends nothing
-   * and returns false without a scan-code sender or a buildable combination.
+   * Tap a key combination by scan code: press, hold for {@link TAP_HOLD_MS} on a
+   * timer, release. Sends nothing and returns false without a presser and a
+   * releaser, or without a buildable combination.
    */
-  async sendKeyCombination(combination: KeyCombination): Promise<boolean> {
-    const sender = this.scanKeySender;
-
-    if (!sender) {
-      this.logger.debug("No scan key sender configured, skipping key combination");
+  async sendKeyCombination(combination: KeyCombination, isStillWanted?: () => boolean): Promise<boolean> {
+    if (!this.scanKeyPresser || !this.scanKeyReleaser) {
+      this.logger.debug("No scan key presser or releaser configured, skipping key combination");
 
       return false;
     }
@@ -207,21 +263,37 @@ class KeyboardService implements IKeyboardService {
       return false;
     }
 
+    return this.inOrder(async () => {
+      if (isStillWanted?.() === false) {
+        this.logger.debug("The key was no longer wanted when its turn came");
+
+        return false;
+      }
+
+      return this.tapNow(combination, scanCodes);
+    });
+  }
+
+  /** A tap's down, hold, up and any Alt+F24, inside the unit that calls it. */
+  private async tapNow(combination: KeyCombination, scanCodes: number[]): Promise<boolean> {
     try {
       this.logger.debug(
         `Sending scan codes: ${formatScanCodes(scanCodes)} (code="${combination.code}", key="${combination.key}")`,
       );
 
       focusIRacingBeforeInput();
-      sender(scanCodes);
-      await this.releaseCtrlAltLock(combination);
-
-      return true;
+      this.press(scanCodes);
     } catch (error) {
       this.logger.error(`Failed to send scan codes: ${JSON.stringify(combination)}: ${error}`);
 
       return false;
     }
+
+    await delay(TAP_HOLD_MS);
+
+    if (this.tryRelease(scanCodes) && isCtrlAltChord(combination)) await this.releaseCtrlAltLock();
+
+    return true;
   }
 
   /**
@@ -229,10 +301,12 @@ class KeyboardService implements IKeyboardService {
    * Sends nothing and returns false without a scan-code presser or a
    * buildable combination.
    */
-  async pressKeyCombination(combination: KeyCombination): Promise<boolean> {
-    const presser = this.scanKeyPresser;
-
-    if (!presser) {
+  async pressKeyCombination(
+    combination: KeyCombination,
+    isStillWanted?: () => boolean,
+    isReleaseOwed?: () => boolean,
+  ): Promise<boolean> {
+    if (!this.scanKeyPresser) {
       this.logger.debug("No scan key presser configured, skipping key press");
 
       return false;
@@ -244,20 +318,30 @@ class KeyboardService implements IKeyboardService {
       return false;
     }
 
-    try {
-      this.logger.debug(
-        `Pressing scan codes: ${formatScanCodes(scanCodes)} (code="${combination.code}", key="${combination.key}")`,
-      );
+    return this.inOrder(async () => {
+      if (isStillWanted?.() === false) {
+        this.logger.debug("The key was no longer wanted when its turn came");
 
-      focusIRacingBeforeInput();
-      presser(scanCodes);
+        return false;
+      }
 
-      return true;
-    } catch (error) {
-      this.logger.error(`Failed to press scan codes: ${JSON.stringify(combination)}: ${error}`);
+      if (isReleaseOwed?.()) return this.tapNow(combination, scanCodes);
 
-      return false;
-    }
+      try {
+        this.logger.debug(
+          `Pressing scan codes: ${formatScanCodes(scanCodes)} (code="${combination.code}", key="${combination.key}")`,
+        );
+
+        focusIRacingBeforeInput();
+        this.press(scanCodes);
+
+        return true;
+      } catch (error) {
+        this.logger.error(`Failed to press scan codes: ${JSON.stringify(combination)}: ${error}`);
+
+        return false;
+      }
+    });
   }
 
   /**
@@ -267,9 +351,7 @@ class KeyboardService implements IKeyboardService {
    * so the Alt+F24 follow-up (#1508) goes out here, not on the press.
    */
   async releaseKeyCombination(combination: KeyCombination): Promise<boolean> {
-    const releaser = this.scanKeyReleaser;
-
-    if (!releaser) {
+    if (!this.scanKeyReleaser) {
       this.logger.debug("No scan key releaser configured, skipping key release");
 
       return false;
@@ -281,25 +363,25 @@ class KeyboardService implements IKeyboardService {
       return false;
     }
 
-    try {
+    return this.inOrder(async () => {
       this.logger.debug(
         `Releasing scan codes: ${formatScanCodes(scanCodes)} (code="${combination.code}", key="${combination.key}")`,
       );
 
       // No focus on a release (#977): a keyup must never pull the window forward.
-      releaser(scanCodes);
-      await this.releaseCtrlAltLock(combination);
+      if (!this.tryRelease(scanCodes)) return false;
+
+      if (isCtrlAltChord(combination)) await this.releaseCtrlAltLock();
 
       return true;
-    } catch (error) {
-      this.logger.error(`Failed to release scan codes: ${JSON.stringify(combination)}: ${error}`);
-
-      return false;
-    }
+    });
   }
 
   async sendKeySequence(combinations: KeyCombination[], holdMs = 0): Promise<boolean> {
-    if (!this.scanKeySequenceSender) {
+    const hold = clampSequenceHold(holdMs);
+    const canSend = hold === 0 ? this.scanKeySequenceSender : this.scanKeyPresser && this.scanKeyReleaser;
+
+    if (!canSend) {
       this.logger.debug("No scan key sequence sender configured, skipping sequence");
 
       return false;
@@ -324,50 +406,151 @@ class KeyboardService implements IKeyboardService {
       chords.push(scanCodes);
     }
 
-    try {
-      const rendered = chords.map(formatScanCodes).join(" -> ");
-      this.logger.debug(`Sending scan code sequence: ${rendered} (holdMs=${holdMs})`);
-
-      // After the loop above, so a sequence that is skipped never focuses.
-      focusIRacingBeforeInput();
-      this.scanKeySequenceSender(chords, holdMs);
-
+    return this.inOrder(async () => {
+      let isSent = true;
+      let hasPressed = false;
       // One follow-up for the whole sequence: an Alt+key after its last
       // Ctrl+Alt chord releases a lock any of them caused (#1508).
-      const ctrlAltChord = combinations.find(isCtrlAltChord);
+      let hasLock = hold === 0 && combinations.some(isCtrlAltChord);
 
-      if (ctrlAltChord) {
-        void this.releaseCtrlAltLock(ctrlAltChord);
+      try {
+        const rendered = chords.map(formatScanCodes).join(" -> ");
+        this.logger.debug(`Sending scan code sequence: ${rendered} (holdMs=${hold})`);
+
+        // After the loop above, so a sequence that is skipped never focuses.
+        focusIRacingBeforeInput();
+
+        if (hold === 0) {
+          this.scanKeySequenceSender?.(chords);
+        } else {
+          await this.sendHeldChords(chords, hold, (index) => {
+            hasPressed = true;
+            hasLock ||= isCtrlAltChord(combinations[index]);
+          });
+        }
+      } catch (error) {
+        this.logger.error(`Failed to send scan code sequence: ${error}`);
+        // A held sequence whose later chord failed has gone out in part: not skipped.
+        isSent = hasPressed;
       }
 
-      return true;
-    } catch (error) {
-      this.logger.error(`Failed to send scan code sequence: ${error}`);
+      if (isSent && hasLock) await this.releaseCtrlAltLock();
 
-      return false;
+      return isSent;
+    });
+  }
+
+  /** Resolves once every unit asked for so far has finished, at once when none is under way. */
+  async whenQueueEnds(): Promise<void> {
+    await this.queueTail;
+  }
+
+  releaseAll(): void {
+    if (this.downCounts.size === 0 || !this.scanKeyReleaser) return;
+
+    // In order of first press: the releaser releases in reverse.
+    const scanCodes = [...this.downCounts.keys()];
+
+    this.downCounts.clear();
+
+    try {
+      this.logger.debug(`Releasing every key still down: ${formatScanCodes(scanCodes)}`);
+      this.scanKeyReleaser(scanCodes);
+    } catch (error) {
+      this.logger.error(`Failed to release the keys still down: ${error}`);
     }
   }
 
   /**
-   * Follow a Ctrl+Alt chord with the Alt+F24 tap that releases iRacing's text
-   * input lock (#1508); a no-op for any other combination, and when no
-   * scan-code sender is configured. Sent as an ordinary scan-code tap (the
-   * 100 ms shape verified in iRacing), which runs before this returns its
-   * promise, so it follows the chord in order even when the caller does not
-   * await it. Never focuses (the chord already did) and never throws: a
-   * failure here must not change the result of the chord it follows.
+   * Run one unit of the keyboard's queue once every earlier one has settled,
+   * whether it succeeded or threw (#1911): the pattern of the dispatcher's
+   * SimHub role queue (`inRoleOrder`, #1693). With nothing queued it starts at
+   * once, synchronously. The unit is bound to the async context of the press
+   * that asked for it, so its focus step reads that key's own window focus
+   * setting (#1654) even when it starts after the press's handler returned.
    */
-  private async releaseCtrlAltLock(combination: KeyCombination): Promise<void> {
-    if (!isCtrlAltChord(combination) || !this.scanKeySender) {
-      return;
+  private inOrder<T>(unit: () => Promise<T>): Promise<T> {
+    const run = AsyncResource.bind(unit);
+    const result = this.queueTail ? this.queueTail.then(() => run()) : run();
+    const tail = result.then(
+      () => undefined,
+      () => undefined,
+    );
+
+    this.queueTail = tail;
+    void tail.then(() => {
+      if (this.queueTail === tail) this.queueTail = null;
+    });
+
+    return result;
+  }
+
+  /** Press and hold each chord in turn, releasing it before the next. Throws when a press fails. */
+  private async sendHeldChords(chords: number[][], holdMs: number, onPressed: (index: number) => void): Promise<void> {
+    for (const [index, chord] of chords.entries()) {
+      this.press(chord);
+      onPressed(index);
+      await delay(holdMs);
+      this.tryRelease(chord);
     }
+  }
+
+  /** Press scan codes and count them as down. Throws, counting nothing, when the presser does. */
+  private press(scanCodes: number[]): void {
+    this.scanKeyPresser?.(scanCodes);
+
+    for (const scanCode of scanCodes) {
+      this.downCounts.set(scanCode, (this.downCounts.get(scanCode) ?? 0) + 1);
+    }
+  }
+
+  /**
+   * Release scan codes. A release that throws is logged and leaves them counted
+   * as down, so {@link releaseAll} tries again.
+   */
+  private tryRelease(scanCodes: number[]): boolean {
+    try {
+      this.scanKeyReleaser?.(scanCodes);
+    } catch (error) {
+      this.logger.error(`Failed to release scan codes: ${formatScanCodes(scanCodes)}: ${error}`);
+
+      return false;
+    }
+
+    for (const scanCode of scanCodes) {
+      const count = this.downCounts.get(scanCode) ?? 0;
+
+      if (count > 1) this.downCounts.set(scanCode, count - 1);
+      else this.downCounts.delete(scanCode);
+    }
+
+    return true;
+  }
+
+  /**
+   * The Alt+F24 tap that releases iRacing's text input lock after a Ctrl+Alt
+   * chord (#1508); nothing without both a presser and a releaser. Runs inside
+   * the unit of the chord it follows, so no other send lands between them, in
+   * the shape verified in iRacing: an ordinary tap. Never focuses (the chord
+   * already did) and never throws: a failure here must not change the result of
+   * the chord it follows.
+   */
+  private async releaseCtrlAltLock(): Promise<void> {
+    if (!this.scanKeyPresser || !this.scanKeyReleaser) return;
+
+    const scanCodes = [...CTRL_ALT_LOCK_RELEASE_SCAN_CODES];
 
     try {
       this.logger.debug("Sending Alt+F24 after a Ctrl+Alt chord");
-      this.scanKeySender([...CTRL_ALT_LOCK_RELEASE_SCAN_CODES]);
+      this.press(scanCodes);
     } catch (error) {
       this.logger.warn(`Failed to send Alt+F24 after a Ctrl+Alt chord: ${error}`);
+
+      return;
     }
+
+    await delay(TAP_HOLD_MS);
+    this.tryRelease(scanCodes);
   }
 
   /**
@@ -426,21 +609,18 @@ let keyboardService: KeyboardService | null = null;
  * Should be called once at plugin startup.
  *
  * @param logger - Optional logger instance for keyboard service logging
- * @param scanKeySender - Optional function for tap-sending PS/2 scan codes (press + release).
- *   Without it, `sendKeyCombination` sends nothing and returns false, and no Alt+F24
- *   follow-up (#1508) is sent after any Ctrl+Alt chord.
- * @param scanKeyPresser - Optional function for pressing PS/2 scan codes without releasing (for key hold).
+ * @param scanKeyPresser - Optional function for pressing PS/2 scan codes without releasing.
  *   Without it, `pressKeyCombination` sends nothing and returns false.
- * @param scanKeyReleaser - Optional function for releasing PS/2 scan codes without pressing (for key release).
- *   Without it, `releaseKeyCombination` sends nothing and returns false.
+ * @param scanKeyReleaser - Optional function for releasing PS/2 scan codes without pressing.
+ *   Without it, `releaseKeyCombination` sends nothing and returns false. A tap needs both, so without
+ *   either `sendKeyCombination` sends nothing and returns false, and no Alt+F24 follow-up (#1508) is sent.
  * @param scanKeySequenceSender - Optional function for sending a sequence of distinct scan code chords in one
- *   atomic native call (issue #818). When omitted, `sendKeySequence` always returns false (skipped).
+ *   atomic native call (issue #818). When omitted, `sendKeySequence` without a hold returns false (skipped).
  * @returns The initialized keyboard service
  * @throws Error if called more than once
  */
 export function initializeKeyboard(
   logger: ILogger = silentLogger,
-  scanKeySender?: ScanKeySender,
   scanKeyPresser?: ScanKeyPresser,
   scanKeyReleaser?: ScanKeyReleaser,
   scanKeySequenceSender?: ScanKeySequenceSender,
@@ -451,7 +631,6 @@ export function initializeKeyboard(
 
   keyboardService = new KeyboardService(
     logger,
-    scanKeySender ?? null,
     scanKeyPresser ?? null,
     scanKeyReleaser ?? null,
     scanKeySequenceSender ?? null,
@@ -472,6 +651,30 @@ export function getKeyboard(): IKeyboardService {
   }
 
   return keyboardService;
+}
+
+/** See {@link queuedKeysWaitCount}. */
+let queuedKeysWaits = 0;
+
+/**
+ * How many times something has asked {@link waitForQueuedKeys}. A source that
+ * asks for its taps one by one (the dial's Track Order steps) has taps the
+ * queue does not know of: once this changes it drops them, or they would be
+ * typed into the chat box.
+ */
+export function queuedKeysWaitCount(): number {
+  return queuedKeysWaits;
+}
+
+/**
+ * Resolves once every key asked for so far has been sent and released (#1911).
+ * For what opens iRacing's chat or types into it past this service (the chat
+ * broadcasts, the native chat send): a tap still waiting would otherwise go out
+ * into the open chat box as text. Resolves at once without a keyboard service.
+ */
+export async function waitForQueuedKeys(): Promise<void> {
+  queuedKeysWaits++;
+  await keyboardService?.whenQueueEnds();
 }
 
 /**

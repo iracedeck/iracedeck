@@ -41,7 +41,6 @@
 import {
   createHoldPreview,
   type DeckTriggerDescription,
-  getDualPressThresholdMs,
   type HoldPreview,
   IconUpdateThrottle,
   type IDeckActionContext,
@@ -85,8 +84,12 @@ import {
 import { type DialBoxArgs, type DialNeighbours, renderDialBox, resolveDialBoxColors } from "../../shared/dial-box.js";
 import { renderDialNameIcon } from "../../shared/dial-name-icon.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
-import { classifyDialReleaseForHost } from "../../shared/dial-release.js";
-import { type DialGestures, ReleaseDialSurfaceBase } from "../../shared/dial-surface-base.js";
+import {
+  type DialGestures,
+  type DialPressState,
+  NO_DIAL_PRESS,
+  ReleaseDialSurfaceBase,
+} from "../../shared/dial-surface-base.js";
 import { getReplayBusyLook, registerReplayBusySurface } from "../../shared/replay-busy-indicator.js";
 import { replayBusyDialMark } from "../../shared/replay-busy-mark.js";
 import { carNumberMode, racePositionMode } from "./replay-control-camera-car-modes.js";
@@ -221,7 +224,7 @@ export interface ReplayControlDialHost {
    */
   recordSource(telemetry: TelemetryData | null): RecordStepSource;
   /** Taps one of the action's key bindings (#801's Track Order mode); resolves to whether it went out. */
-  tapBinding(settingKey: string): Promise<boolean>;
+  tapBinding(settingKey: string, isStillWanted?: () => boolean): Promise<boolean>;
   /** Whether any of the given global binding keys is unset (#612). Stateless, so a dial may ask it. */
   isBindingMissing(keys: string | readonly string[]): boolean;
 }
@@ -516,7 +519,7 @@ const GESTURES: Record<ActiveGesture, DialGesture> = {
 };
 
 /** Per-context runtime state. In memory only. */
-interface ReplayControlDialContext {
+interface ReplayControlDialContext extends DialPressState {
   action: IDeckActionContext;
   dial: ReplayControlDialSettings;
   /**
@@ -525,17 +528,6 @@ interface ReplayControlDialContext {
    * dial's context id (#801), so a mode never handles the token.
    */
   readonly io: ReplayDialStepIo;
-  /** Timestamp (ms) the current dial-button press started; 0 when no press is in progress. */
-  pressStart: number;
-  /** Whether the dial was turned while held during the current press: the release then fires nothing. */
-  rotatedWhilePressed: boolean;
-  /**
-   * The long-press threshold (ms) read once at the current press's dialDown
-   * (#1840): the hold timer and the release's classification both use it, so a
-   * threshold changed mid-hold cannot preview one kind of press and fire the
-   * other. Meaningful only while `pressStart` is set.
-   */
-  pressThresholdMs: number;
   /**
    * The long-press outcome the screen is previewing (#1120), or null. Read by
    * every render and part of the displayed signature, so a tick mid-hold
@@ -1057,7 +1049,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
 
         return pending !== null && pending.target === target ? pending.count : null;
       },
-      tapBinding: (settingKey) => host.tapBinding(settingKey),
+      tapBinding: (settingKey, isStillWanted) => host.tapBinding(settingKey, isStillWanted),
       isBindingMissing: (keys) => host.isBindingMissing(keys),
       jumpToMyCar: () => host.jumpToMyCar(),
       canJumpToMyCar: () => host.canJumpToMyCar(),
@@ -1109,10 +1101,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     this.revertHoldPreview(ctx);
 
     // Record the press; fire nothing — press versus long press is classified at release.
-    ctx.pressStart = Date.now();
-    ctx.rotatedWhilePressed = false;
-    // Read once, before the helper arms its timer from it (#1840).
-    ctx.pressThresholdMs = getDualPressThresholdMs();
+    this.beginPress(ctx);
     // The one timer armed here only draws (#1120).
     ctx.holdPreview.down();
   }
@@ -1135,21 +1124,9 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     // nothing more.
     this.revertHoldPreview(ctx);
 
-    // Consume the press start so a stray dialUp cannot reclassify; 0 = no press.
-    const pressStartMs = ctx.pressStart;
-    ctx.pressStart = 0;
+    const kind = this.endPress(ctx);
 
-    if (pressStartMs === 0) return;
-
-    const kind = classifyDialReleaseForHost({
-      pressStartMs,
-      nowMs: Date.now(),
-      rotatedWhilePressed: ctx.rotatedWhilePressed,
-      // The threshold the hold timer ran on, never one changed since the press.
-      thresholdMs: ctx.pressThresholdMs,
-    });
-
-    if (kind === "push-turn") return;
+    if (kind === null || kind === "push-turn") return;
 
     const gesture = resolveDialGesture(
       kind === "long" ? ctx.dial.longPressAction : ctx.dial.pressAction,
@@ -1486,10 +1463,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
       dial,
       // The context, not only its id: a dial that left and came back is a new one.
       io: this.dialIo(action.id, () => this.contextsState.get(action.id) === created),
-      pressStart: 0,
-      rotatedWhilePressed: false,
-      // Set at every dialDown; no release is classified before one.
-      pressThresholdMs: 0,
+      ...NO_DIAL_PRESS,
       preview: null,
       holdPassed: false,
       holdPreviewDrawn: false,
@@ -1507,7 +1481,7 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<
     // The real helper only where the extended gestures exist (#1120).
     created.holdPreview = __FEATURE_DIAL_EXTENDED_GESTURES__
       ? createHoldPreview({
-          // The press's own read (`down`), which the release classifies by too.
+          // The press's own read (`beginPress`), which the release classifies by too.
           thresholdMs: () => created.pressThresholdMs,
           onThreshold: () => this.showHoldPreview(created),
           onCancel: () => this.revertHoldPreview(created),

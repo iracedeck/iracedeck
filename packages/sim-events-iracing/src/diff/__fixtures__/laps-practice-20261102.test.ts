@@ -56,6 +56,7 @@ function replay(): { laps: Array<Extract<PendingEvent, { event: "lap.completed" 
         (e) => events.push(e),
         judge,
         null,
+        false,
       );
     }
   });

@@ -26,6 +26,7 @@ import {
   focusIRacingBeforeInput,
   initializeSimConnection,
   isSimConnectionInitialized,
+  waitForQueuedKeys,
 } from "@iracedeck/deck-core";
 import { type Commands, createSDK, type SDKBundle, SDKController } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
@@ -59,7 +60,13 @@ export function initializeSDK(logger: ILogger = silentLogger): SDKBundle {
   // The chat command types text; every other command broadcasts. Focus before
   // the paste, under the user's focus mode (#977). This package owns the focus
   // service and the SDK package cannot import it, hence the injection.
-  sdkBundle = createSDK(logger, { beforeKeystrokes: focusIRacingBeforeInput });
+  // A key still waiting its turn goes first, or it would land in the chat box (#1911).
+  const beforeKeystrokes = async (): Promise<void> => {
+    await waitForQueuedKeys();
+    focusIRacingBeforeInput();
+  };
+
+  sdkBundle = createSDK(logger, { beforeKeystrokes });
   // The deck's disconnected key look counts iRacing as gone after the same
   // confirm the app monitor uses for an exit (#1599), well clear of the
   // controller's 2 s reconnect poll.

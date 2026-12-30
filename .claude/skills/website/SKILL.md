@@ -92,7 +92,8 @@ src/content/docs/
     │   └── stream-deck/             # 1 action
     ├── reference/
     │   ├── action-types.md
-    │   └── keyboard-shortcuts.md
+    │   ├── keyboard-shortcuts.md
+    │   └── simhub-mapping.md        # Role table for public/downloads/simhub/*.shomapping; a role never changes button (#2193)
     └── development/
         ├── index.md
         ├── tech-stack.md

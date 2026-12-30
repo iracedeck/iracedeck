@@ -81,9 +81,11 @@ type SplitsDeltaCycleMode = (typeof MODES)[number];
 const HOLD_MODES: ReadonlySet<SplitsDeltaCycleMode> = new Set<SplitsDeltaCycleMode>(["active-reset-run"]);
 
 /**
- * Minimum key-down duration for a hold-mode press, mirroring the `Sleep(100)`
- * the native tap path already imposes ("hold keys long enough for the target
- * application's input loop to register them", `SendScanKeys` in `addon.cc`).
+ * Minimum key-down duration for a hold-mode press, mirroring the hold the tap
+ * path gives every key so that the target's input loop registers it
+ * (`TAP_HOLD_MS` in deck-core's keyboard service). Counted from when the press
+ * went out, not from the key-down event: it may first wait behind other keys in
+ * the keyboard's queue (#1911), and its release would otherwise follow at once.
  *
  * The hold pattern replaces that guaranteed 100 ms with however long the user
  * actually held the button, so without this floor a very quick tap — or a
@@ -205,8 +207,8 @@ export class SplitsDeltaCycle extends ConnectionStateAwareAction<SplitsDeltaCycl
   /** Keeps the dial strip's #612 missing-binding warning live while iRacing is offline (#807). */
   private readonly unsubscribeGlobalSettings = onGlobalSettingsChange(() => this.dialSurface.refreshAll());
 
-  /** keyDown timestamp per hold-mode context, so keyUp can enforce `MIN_HOLD_MS`. */
-  private readonly pressStartedAt = new Map<string, number>();
+  /** When each hold-mode context's press went out, once it has, so keyUp can enforce `MIN_HOLD_MS`. */
+  private readonly pressStartedAt = new Map<string, Promise<number>>();
 
   override async onWillAppear(ev: IDeckWillAppearEvent<SplitsDeltaCycleSettings>): Promise<void> {
     await super.onWillAppear(ev);
@@ -261,8 +263,16 @@ export class SplitsDeltaCycle extends ConnectionStateAwareAction<SplitsDeltaCycl
     const settingKey = this.resolveSettingKey(settings);
 
     if (HOLD_MODES.has(settings.mode)) {
-      this.pressStartedAt.set(ev.action.id, Date.now());
-      await this.holdBinding(ev.action.id, settingKey);
+      const press = this.holdBinding(ev.action.id, settingKey);
+
+      this.pressStartedAt.set(
+        ev.action.id,
+        press.then(
+          () => Date.now(),
+          () => Date.now(),
+        ),
+      );
+      await press;
 
       return;
     }
@@ -279,11 +289,12 @@ export class SplitsDeltaCycle extends ConnectionStateAwareAction<SplitsDeltaCycl
     this.pressStartedAt.delete(ev.action.id);
 
     if (pressStartedAt !== undefined) {
-      const remainingMs = MIN_HOLD_MS - (Date.now() - pressStartedAt);
+      const startedAt = await pressStartedAt;
+      const remainingMs = MIN_HOLD_MS - (Date.now() - startedAt);
 
       if (remainingMs > 0) await delay(remainingMs);
 
-      // A press that started while we waited out the floor owns the binding
+      // A press that started while we waited for the press or the floor owns the binding
       // now, and its own keyUp will release it. Releasing here would end a
       // hold the user is still holding — the very failure the floor exists to
       // prevent, just moved one press along.

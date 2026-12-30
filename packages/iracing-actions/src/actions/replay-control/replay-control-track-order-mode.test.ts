@@ -1,13 +1,17 @@
+import { waitForQueuedKeys } from "@iracedeck/deck-core";
 import { REPLAY_LIVE_EDGE_MAX_FRAMES, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ReplaySettledOutcome, requestCameraSwitch } from "@iracedeck/replay-engine";
 import {
   claimReplayCursor,
   FASTEST_LAP_WALK_OWNER,
+  holdLapPressSlot,
   isCameraSwitchWaiting,
   resetEngine,
 } from "@iracedeck/replay-engine/testing";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { _resetTrackOrderSteps } from "../../shared/track-order-steps.js";
 import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
 import { neighbourNumbers, trackOrderMode, trackOrderNeighbours } from "./replay-control-track-order-mode.js";
 import { fakeStepIo } from "./replay-dial-step-io.test-support.js";
@@ -40,6 +44,7 @@ describe("trackOrderMode", () => {
     vi.useFakeTimers();
     // A replay on screen: outside one the waiter sends every switch at once.
     resetEngine({ inReplay: () => true });
+    _resetTrackOrderSteps();
     vi.mocked(requestCameraSwitch).mockClear();
   });
 
@@ -49,21 +54,329 @@ describe("trackOrderMode", () => {
   });
 
   describe("on a quiet replay", () => {
-    // Never one tap per detent (#801, kept by #1840): each tap holds the key
-    // ~100 ms on the plugin's main thread, so a turn's taps would block the
-    // plugin and queue a fast spin's later events behind them.
-    it.each<[number, string]>([
-      [1, NEXT],
-      [5, NEXT],
-      [-1, PREVIOUS],
-      [-12, PREVIOUS],
-    ])("taps one binding per event whatever the ticks: %i → %s", async (ticks, key) => {
+    it.each<[number, string, number]>([
+      [1, NEXT, 1],
+      [3, NEXT, 3],
+      [-1, PREVIOUS, 1],
+      [-2, PREVIOUS, 2],
+      [12, NEXT, 5],
+      [-12, PREVIOUS, 5],
+    ])("a turn of %i taps %s %i times: one car per detent, five at most (#1911)", async (ticks, key, taps) => {
       const io = fakeStepIo();
 
       await trackOrderMode.rotate(ticks, dial, io);
 
-      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(key);
+      expect(io.tapBinding.mock.calls).toEqual(Array(taps).fill([key, expect.any(Function)]));
       expect(io.waitForJumpsToSettle).not.toHaveBeenCalled();
+    });
+
+    describe("a turn while a step is being made (#1911)", () => {
+      /** An `io` whose taps wait to be let go, one by one. */
+      function steppedIo() {
+        const io = fakeStepIo();
+        const held: ((sent: boolean) => void)[] = [];
+
+        io.tapBinding.mockImplementation(() => new Promise<boolean>((resolve) => held.push(resolve)));
+
+        const land = async (sent = true): Promise<void> => {
+          held.shift()?.(sent);
+          await vi.advanceTimersByTimeAsync(0);
+        };
+
+        return { io, land, taps: () => io.tapBinding.mock.calls.map(([key]) => (key === NEXT ? "next" : "previous")) };
+      }
+
+      it("has one tap out at a time, and asks the waiter for each", async () => {
+        const { io, land, taps } = steppedIo();
+        const turn = trackOrderMode.rotate(3, dial, io);
+
+        expect(taps()).toEqual(["next"]);
+        await land();
+        expect(taps()).toEqual(["next", "next"]);
+        await land();
+        await land();
+        await turn;
+
+        expect(taps()).toEqual(["next", "next", "next"]);
+        expect(requestCameraSwitch).toHaveBeenCalledTimes(3);
+      });
+
+      it("adds to the steps left, up to five", async () => {
+        const { io, land, taps } = steppedIo();
+
+        void trackOrderMode.rotate(2, dial, io);
+        void trackOrderMode.rotate(1, dial, io);
+
+        for (let i = 0; i < 4; i++) await land();
+
+        expect(taps()).toHaveLength(3);
+
+        void trackOrderMode.rotate(4, dial, io);
+        void trackOrderMode.rotate(9, dial, io);
+
+        for (let i = 0; i < 9; i++) await land();
+
+        // The one out, and the five that may wait.
+        expect(taps()).toHaveLength(3 + 1 + 5);
+      });
+
+      it("the other way cancels steps not yet made, and goes back once they are used up", async () => {
+        const { io, land, taps } = steppedIo();
+
+        void trackOrderMode.rotate(4, dial, io);
+        void trackOrderMode.rotate(-3, dial, io);
+        await land();
+        expect(taps()).toEqual(["next"]);
+
+        void trackOrderMode.rotate(2, dial, io);
+        void trackOrderMode.rotate(-3, dial, io);
+
+        for (let i = 0; i < 4; i++) await land();
+
+        expect(taps()).toEqual(["next", "next", "previous", "previous"]);
+      });
+
+      it("forgets the steps left when a tap does not go out, and starts afresh after it", async () => {
+        const { io, land, taps } = steppedIo();
+        const turn = trackOrderMode.rotate(4, dial, io);
+
+        await land(false);
+        await turn;
+        expect(taps()).toHaveLength(1);
+
+        void trackOrderMode.rotate(1, dial, io);
+        await land();
+        await land();
+        expect(taps()).toHaveLength(2);
+      });
+
+      it("forgets the steps left when a tap throws", async () => {
+        const io = fakeStepIo();
+
+        io.tapBinding.mockRejectedValueOnce(new Error("tap failed"));
+        await trackOrderMode.rotate(4, dial, io);
+
+        expect(io.tapBinding).toHaveBeenCalledOnce();
+      });
+
+      it("forgets the steps left when the dial leaves the screen", async () => {
+        const { io, land, taps } = steppedIo();
+        const turn = trackOrderMode.rotate(4, dial, io);
+
+        io.isStillOnScreen.mockReturnValue(false);
+        await land();
+        await turn;
+
+        expect(taps()).toHaveLength(1);
+      });
+
+      it("forgets the steps left when a camera key goes out between them, and counts only later turns", async () => {
+        const { io, land, taps } = steppedIo();
+        const sendKey = vi.fn();
+
+        void trackOrderMode.rotate(4, dial, io);
+        void requestCameraSwitch(sendKey, {
+          by: "key",
+          label: "Key",
+          name: "my car",
+          asked: "Jump to My Car",
+          surface: "the key",
+          stillValid: () => true,
+        });
+        expect(sendKey).toHaveBeenCalledOnce();
+
+        void trackOrderMode.rotate(-1, dial, io);
+
+        for (let i = 0; i < 4; i++) await land();
+
+        expect(taps()).toEqual(["next", "previous"]);
+      });
+
+      it("sends no key still queued when a camera key goes out, and keeps a later turn's steps", async () => {
+        const { io, land, taps } = steppedIo();
+
+        void trackOrderMode.rotate(4, dial, io);
+        const isStillWanted = io.tapBinding.mock.calls[0][1];
+
+        expect(isStillWanted?.()).toBe(true);
+
+        void requestCameraSwitch(vi.fn(), {
+          by: "key",
+          label: "Key",
+          name: "my car",
+          asked: "Focus My Car",
+          surface: "the key",
+          stillValid: () => true,
+        });
+        void trackOrderMode.rotate(-2, dial, io);
+
+        expect(isStillWanted?.()).toBe(false);
+        await land(false);
+        await land();
+        await land();
+
+        expect(taps()).toEqual(["next", "previous", "previous"]);
+      });
+
+      it("sends no key still queued when something is about to open the chat", async () => {
+        const { io, land, taps } = steppedIo();
+
+        void trackOrderMode.rotate(4, dial, io);
+        await waitForQueuedKeys();
+
+        expect(io.tapBinding.mock.calls[0][1]?.()).toBe(false);
+        await land(false);
+
+        expect(taps()).toEqual(["next"]);
+      });
+
+      it("sends no key still queued when the dial has left the screen", async () => {
+        const { io, land, taps } = steppedIo();
+
+        void trackOrderMode.rotate(4, dial, io);
+        io.isStillOnScreen.mockReturnValue(false);
+
+        expect(io.tapBinding.mock.calls[0][1]?.()).toBe(false);
+        await land(false);
+
+        expect(taps()).toEqual(["next"]);
+      });
+
+      it("a turn back cancels steps not yet made with its own binding unset, and taps nothing (#1911)", async () => {
+        const { io, land, taps } = steppedIo();
+
+        io.isBindingMissing.mockImplementation((keys) => keys === PREVIOUS);
+        void trackOrderMode.rotate(5, dial, io);
+        void trackOrderMode.rotate(-2, dial, io);
+        await land();
+        expect(taps()).toEqual(["next", "next"]);
+
+        void trackOrderMode.rotate(-9, dial, io);
+
+        for (let i = 0; i < 5; i++) await land();
+
+        expect(taps()).toEqual(["next", "next"]);
+
+        void trackOrderMode.rotate(1, dial, io);
+        expect(taps()).toEqual(["next", "next", "next"]);
+      });
+
+      it("forgets the steps left when a lap press starts, whose walk they would interrupt", async () => {
+        const { io, land, taps } = steppedIo();
+
+        void trackOrderMode.rotate(4, dial, io);
+        await holdLapPressSlot(
+          "a key",
+          { owner: FASTEST_LAP_WALK_OWNER, noun: "walk", label: "Jump to fastest lap" },
+          async () => {},
+        );
+
+        for (let i = 0; i < 4; i++) await land();
+
+        expect(taps()).toEqual(["next"]);
+      });
+
+      it("forgets the steps left when something is about to open the chat", async () => {
+        const { io, land, taps } = steppedIo();
+
+        void trackOrderMode.rotate(4, dial, io);
+        await waitForQueuedKeys();
+
+        for (let i = 0; i < 4; i++) await land();
+
+        expect(taps()).toEqual(["next"]);
+      });
+
+      it("taps each step in the context of the turn it is for, whose focus setting it follows", async () => {
+        const context = new AsyncLocalStorage<string>();
+        const seen: (string | undefined)[] = [];
+        const first = steppedIo();
+        const second = fakeStepIo();
+        second.tapBinding.mockImplementation(async () => {
+          seen.push(context.getStore());
+
+          return true;
+        });
+
+        void context.run("first", () => trackOrderMode.rotate(1, dial, first.io));
+        void context.run("second", () => trackOrderMode.rotate(1, dial, second));
+        await first.land();
+
+        expect(seen).toEqual(["second"]);
+      });
+
+      it("goes on for the dial that turned last when the first leaves the screen", async () => {
+        const first = steppedIo();
+        const second = steppedIo();
+
+        void trackOrderMode.rotate(1, dial, first.io);
+        void trackOrderMode.rotate(2, dial, second.io);
+        first.io.isStillOnScreen.mockReturnValue(false);
+        await first.land();
+
+        for (let i = 0; i < 2; i++) await second.land();
+
+        expect([first.taps(), second.taps()]).toEqual([["next"], ["next", "next"]]);
+      });
+
+      it("holds the steps left behind a jump that starts between them", async () => {
+        const { io, land, taps } = steppedIo();
+        let settle!: (outcome: ReplaySettledOutcome) => void;
+
+        io.waitForJumpsToSettle.mockReturnValue(new Promise<ReplaySettledOutcome>((resolve) => (settle = resolve)));
+        void trackOrderMode.rotate(2, dial, io);
+        io.isJumpUnderWay.mockReturnValue(true);
+        await land();
+
+        expect(taps()).toHaveLength(1);
+        expect(isCameraSwitchWaiting()).toBe(true);
+
+        io.isJumpUnderWay.mockReturnValue(false);
+        settle("settled");
+        await vi.advanceTimersByTimeAsync(0);
+        expect(taps()).toHaveLength(2);
+      });
+
+      /** A turn of three waiting behind a jump that `settle` ends. */
+      function parkedTurn() {
+        const stepped = steppedIo();
+        const { io } = stepped;
+        let landJump!: (outcome: ReplaySettledOutcome) => void;
+
+        io.waitForJumpsToSettle.mockReturnValue(new Promise<ReplaySettledOutcome>((resolve) => (landJump = resolve)));
+        io.isJumpUnderWay.mockReturnValue(true);
+        void trackOrderMode.rotate(3, dial, io);
+        expect(isCameraSwitchWaiting()).toBe(true);
+
+        const settle = async (): Promise<void> => {
+          io.isJumpUnderWay.mockReturnValue(false);
+          landJump("settled");
+          await vi.advanceTimersByTimeAsync(0);
+        };
+
+        return { ...stepped, settle };
+      }
+
+      it("sends no step that waited behind a jump while the chat was opened", async () => {
+        const { settle, taps } = parkedTurn();
+
+        await waitForQueuedKeys();
+        await settle();
+
+        expect(taps()).toEqual([]);
+      });
+
+      it("a turn after the chat was opened starts afresh, not on the steps that waited", async () => {
+        const { io, land, settle, taps } = parkedTurn();
+
+        await waitForQueuedKeys();
+        void trackOrderMode.rotate(-1, dial, io);
+        await settle();
+
+        for (let i = 0; i < 3; i++) await land();
+
+        expect(taps()).toEqual(["previous"]);
+      });
     });
 
     it("interrupts a camera walk before it taps, and sends no replay command (#1428 / #1435)", async () => {
@@ -94,6 +407,7 @@ describe("trackOrderMode", () => {
       await trackOrderMode.rotate(-1, dial, io);
 
       expect(io.tapBinding).not.toHaveBeenCalled();
+      expect(requestCameraSwitch).not.toHaveBeenCalled();
       expect(io.logger.warn).toHaveBeenCalledWith("Dial track order: binding not configured, nothing sent");
     });
   });
@@ -104,20 +418,21 @@ describe("trackOrderMode", () => {
       const jumps = { underWay: false };
 
       io.isJumpUnderWay.mockImplementation(() => jumps.underWay);
-      await trackOrderMode.rotate(-2, dial, io);
+      await trackOrderMode.rotate(-1, dial, io);
 
       const calls = vi.mocked(requestCameraSwitch).mock.calls;
 
       expect(
         calls.map(([, options]) => [options.by, options.label, options.name, options.asked, options.surface]),
-      ).toEqual([["dial-track-order", "Dial track order", "previous car", "ticks=-2", "the dial"]]);
+      ).toEqual([["dial-track-order", "Dial track order", "previous car", "ticks=-1", "the dial"]]);
 
       // What it hands over: its send, the dial's own jump reads, its on-screen check, and its logger.
       const [[sendTap, turn]] = calls;
 
-      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(PREVIOUS);
+      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(PREVIOUS, expect.any(Function));
+      // A step's send taps only while it is owed: called again, it does nothing.
       await sendTap();
-      expect(io.tapBinding).toHaveBeenLastCalledWith(PREVIOUS);
+      expect(io.tapBinding).toHaveBeenCalledOnce();
 
       expect(turn.logger).toBe(io.logger);
       jumps.underWay = true;
@@ -145,8 +460,113 @@ describe("trackOrderMode", () => {
       land("settled");
       await turn;
 
-      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(NEXT);
+      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(NEXT, expect.any(Function));
       expect(isCameraSwitchWaiting()).toBe(false);
+    });
+
+    describe("turns while a jump holds the switch (#1911)", () => {
+      /** An `io` behind a jump that `land` ends. */
+      function jumpingIo() {
+        const io = fakeStepIo();
+        let settle!: (outcome: ReplaySettledOutcome) => void;
+        const landing = new Promise<ReplaySettledOutcome>((resolve) => (settle = resolve));
+
+        io.isJumpUnderWay.mockReturnValue(true);
+        io.waitForJumpsToSettle.mockReturnValue(landing);
+
+        const land = async (outcome: ReplaySettledOutcome = "settled"): Promise<void> => {
+          io.isJumpUnderWay.mockReturnValue(false);
+          settle(outcome);
+          await vi.advanceTimersByTimeAsync(0);
+        };
+
+        return { io, land, taps: () => io.tapBinding.mock.calls.map(([key]) => (key === NEXT ? "next" : "previous")) };
+      }
+
+      /** A camera key's switch, asked for behind the same jump. */
+      const cameraKey = (io: ReturnType<typeof fakeStepIo>, send: () => void) =>
+        requestCameraSwitch(send, {
+          by: "key",
+          label: "Key",
+          name: "my car",
+          asked: "Jump to My Car",
+          surface: "the key",
+          stillValid: () => true,
+          jumps: { isUnderWay: () => io.isJumpUnderWay(), waitToSettle: () => io.waitForJumpsToSettle() },
+        });
+
+      it("add up, net, and are made after it lands", async () => {
+        const { io, land, taps } = jumpingIo();
+
+        void trackOrderMode.rotate(2, dial, io);
+        void trackOrderMode.rotate(2, dial, io);
+        void trackOrderMode.rotate(-1, dial, io);
+        await land();
+
+        expect(taps()).toEqual(["next", "next", "next"]);
+      });
+
+      it("that cancel out move nothing, and the next turn still counts", async () => {
+        const { io, land, taps } = jumpingIo();
+
+        void trackOrderMode.rotate(2, dial, io);
+        void trackOrderMode.rotate(-2, dial, io);
+        void trackOrderMode.rotate(-1, dial, io);
+        void trackOrderMode.rotate(1, dial, io);
+        await land();
+        expect(taps()).toEqual([]);
+
+        await trackOrderMode.rotate(-1, dial, io);
+        expect(taps()).toEqual(["previous"]);
+      });
+
+      it("are forgotten when a camera key replaces them", async () => {
+        const { io, land, taps } = jumpingIo();
+        const sendKey = vi.fn();
+
+        void trackOrderMode.rotate(3, dial, io);
+        void cameraKey(io, sendKey);
+        await land();
+
+        expect(sendKey).toHaveBeenCalledOnce();
+        expect(taps()).toEqual([]);
+
+        await trackOrderMode.rotate(1, dial, io);
+        expect(taps()).toEqual(["next"]);
+      });
+
+      it("after a camera key's replace it without the steps from before it", async () => {
+        const { io, land, taps } = jumpingIo();
+        const sendKey = vi.fn();
+
+        void trackOrderMode.rotate(3, dial, io);
+        void cameraKey(io, sendKey);
+        void trackOrderMode.rotate(-1, dial, io);
+        await land();
+
+        expect(sendKey).not.toHaveBeenCalled();
+        expect(taps()).toEqual(["previous"]);
+      });
+
+      it("are forgotten when the jump does not land, or the dial is gone when it does", async () => {
+        const gaveUp = jumpingIo();
+
+        void trackOrderMode.rotate(3, dial, gaveUp.io);
+        await gaveUp.land("gave-up");
+        expect(gaveUp.taps()).toEqual([]);
+
+        const gone = jumpingIo();
+
+        gone.io.isStillOnScreen.mockReturnValue(false);
+        void trackOrderMode.rotate(3, dial, gone.io);
+        await gone.land();
+        expect(gone.taps()).toEqual([]);
+
+        const next = fakeStepIo();
+
+        await trackOrderMode.rotate(1, dial, next);
+        expect(next.tapBinding).toHaveBeenCalledExactlyOnceWith(NEXT, expect.any(Function));
+      });
     });
   });
 
@@ -163,7 +583,7 @@ describe("trackOrderMode", () => {
       io.position.mockReturnValue(null);
       await trackOrderMode.rotate(1, dial, io);
 
-      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(NEXT);
+      expect(io.tapBinding).toHaveBeenCalledExactlyOnceWith(NEXT, expect.any(Function));
       expect(io.waitForJumpsToSettle).not.toHaveBeenCalled();
     });
   });

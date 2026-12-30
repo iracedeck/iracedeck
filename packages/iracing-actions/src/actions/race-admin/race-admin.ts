@@ -29,6 +29,7 @@ import {
   resolveIconColors,
   resolveProfileNameForDevice,
   resolveTitleSettings,
+  waitForQueuedKeys,
 } from "@iracedeck/deck-core";
 import { getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
 import { sendCarNumber } from "@iracedeck/deck-iracing/car-picks";
@@ -539,6 +540,9 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
 
         return;
       }
+
+      // A key still waiting its turn would be typed into the chat box (#1911).
+      await waitForQueuedKeys();
 
       if (!getClipboard().setClipboardText(prefix)) {
         this.logger.warn(`type-in-chat: clipboard write failed, aborting (mode: ${mode})`);
