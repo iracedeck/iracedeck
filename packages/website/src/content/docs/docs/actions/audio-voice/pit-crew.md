@@ -744,7 +744,7 @@ Speeding is only half of what can go wrong with a pit limiter, and what the engi
 
 Three reminders, one for each state worth flagging:
 
-- **Limiter off on pit road** — a couple of seconds into pit road and the limiter still is not on: *"The pit limiter is off. Please, turn it on."* This is deliberately the **second** thing you hear about it. The [pit service recap](#pit-service-readback) already nudges you as you arrive; this follows only if that went unheeded, and engaging the limiter in the meantime keeps it quiet. Like the reminder above it waits for the radio to clear if something else is playing, and re-checks when it speaks.
+- **Limiter off on pit road** — a couple of seconds into pit road and the limiter still is not on: *"The pit limiter is off. Please, turn it on."* This is deliberately the **second** thing you hear about it. The [pit service recap](#pit-service-readback) already nudges you as you arrive; this follows only if that went unheeded, and engaging the limiter in the meantime keeps it quiet. Like the reminder above it waits for the radio to clear if something else is playing, and re-checks when it speaks. You hear it on the way out too: if you leave your pit box with the limiter off, it follows a couple of seconds after you get going, unless you have switched the limiter on or left pit road by then.
 - **Limiter dropped** — it was on and has come off again while you are still between the cones: *"Your limiter dropped. Turn it back on."* This is worded differently from the one above on purpose: "dropped" tells you it *was* engaged, which changes what you go looking for.
 - **Limiter still on after pit exit** — a moment after you rejoin the circuit the limiter is still engaged, quietly capping your speed: *"Limiter's still engaged. Switch it off."* The check happens about a second and a half after you leave pit road, and it re-reads the car at that point rather than at the moment you crossed the line — so switching the limiter off on your way out is silent, as it should be. If the engineer is mid-sentence when it comes due — and leaving the pits usually means he is, since he calls you out of the pit lane — the reminder waits its turn and follows, rather than being lost. It re-checks once more when it actually speaks, so a limiter switched off while it waited stays silent too.
 
@@ -1072,7 +1072,7 @@ Under **Pit Speeding**, two callouts are toggleable:
 
 Under **Pit Limiter**, five callouts are toggleable. The first four are enabled by default and only ever fire on a car that has a pit limiter (see [Pit limiter reminders](#pit-limiter-reminders) above):
 
-- **Limiter off on pit road** — the limiter was still off a couple of seconds after you entered the pits.
+- **Limiter off on pit road** — the limiter was still off a couple of seconds after you entered the pits, or after you got going from your pit box.
 - **Limiter dropped** — the limiter came off again while you are still on pit road.
 - **Limiter still on after pit exit** — the limiter was still engaged shortly after you left pit road.
 - **Speeding (limiter car)** — the spoken line that follows the tick when you are over the limit.
