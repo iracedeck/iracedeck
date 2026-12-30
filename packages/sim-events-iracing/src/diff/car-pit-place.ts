@@ -266,7 +266,7 @@ export function stepCarPitPlaces(
       const left = leftZone[carIdx];
 
       // Back in the zone it just left: it wavered over the edge, and goes on.
-      if (reading !== null && arrived && left?.long === true) {
+      if (reading !== null && episode === null && arrived && left?.long === true) {
         const leftFrom = left.pct === null ? null : { ...left, pct: left.pct };
 
         isLong ||=

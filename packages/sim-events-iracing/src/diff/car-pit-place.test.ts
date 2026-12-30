@@ -463,6 +463,12 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
 
     it.each<[string, () => void]>([
       ["straight into the zone", () => {}],
+      [
+        "and parked there",
+        () => {
+          for (let i = 0; i < 25; i++) drive(AproachingPits, 1900, false, true, null);
+        },
+      ],
       ["after wavering back into the zone", () => drive(AproachingPits, 165, false, true, null)],
     ])("is a short one for a car moved %s after a long one", (_, first) => {
       longClip(null);
