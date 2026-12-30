@@ -31,7 +31,8 @@
  *   dial or another, replaces it with the same drain, so the turns made during a
  *   jump add up. A camera key's press replaces it too, and is replaced by it:
  *   the steps still owed are then forgotten, as they are whenever the switch is
- *   dropped or a tap fails, so no later turn makes them. It waits for as
+ *   dropped or a tap fails, and when a camera key, a gesture or a lap press comes
+ *   between two steps. It waits for as
  *   long as the jump takes; it is dropped only at the ceiling #1276 puts on
  *   any jump's wait, when the dial that turned it has left the screen, or when
  *   the sim has gone away (no telemetry): a replay left meanwhile does not drop
@@ -73,7 +74,7 @@
  */
 import { CAR_CYCLE_BINDING_KEY_LIST, CAR_CYCLE_BINDING_KEYS } from "@iracedeck/deck-iracing/car-cycle-bindings";
 import { carInWorld, findNearestCarOnTrack, type TelemetryData } from "@iracedeck/iracing-sdk";
-import { isCameraSwitchWaitingFor, NO_CAR_IDX, requestCameraSwitch } from "@iracedeck/replay-engine";
+import { cameraSwitchCount, isCameraSwitchWaitingFor, NO_CAR_IDX, requestCameraSwitch } from "@iracedeck/replay-engine";
 
 import type { DialNeighbours } from "../../shared/dial-box.js";
 import { carArraysTrusted, readingIsBlind } from "./replay-car-arrays.js";
@@ -112,9 +113,14 @@ async function tapCar(io: ReplayDialStepIo, direction: CarDirection): Promise<bo
   return sent;
 }
 
-/** One run through the pending steps. `isStepping` from a step's tap until the next step is asked for. */
+/**
+ * One run through the pending steps. `isStepping` from a step's tap until the
+ * next step is asked for; `askedAt` is the camera switch count its last step's
+ * request left.
+ */
 interface Drain {
   isStepping: boolean;
+  askedAt: number;
   done: Promise<void>;
 }
 
@@ -130,6 +136,17 @@ export function _resetTrackOrderSteps(): void {
   activeDrain = null;
 }
 
+/**
+ * Forgets the steps left once a camera key, a gesture or a lap press has come
+ * after them: the newer press wins, and its camera is not moved on.
+ */
+function forgetIfOvertaken(drain: Drain): void {
+  if (cameraSwitchCount() === drain.askedAt) return;
+
+  drain.askedAt = cameraSwitchCount();
+  pendingSteps = 0;
+}
+
 function addSteps(ticks: number): void {
   const total = pendingSteps + ticks;
 
@@ -139,6 +156,7 @@ function addSteps(ticks: number): void {
 /** Takes a turn's steps: adds them for the drain already stepping, or starts one. Resolves when that drain ends. */
 function turnBy(io: ReplayDialStepIo, ticks: number): Promise<void> {
   if (activeDrain?.isStepping) {
+    forgetIfOvertaken(activeDrain);
     addSteps(ticks);
 
     return activeDrain.done;
@@ -151,7 +169,7 @@ function turnBy(io: ReplayDialStepIo, ticks: number): Promise<void> {
 
   // A drain still waiting behind a jump hands over to this one, whose request
   // takes its place in the waiter.
-  const drain: Drain = { isStepping: false, done: Promise.resolve() };
+  const drain: Drain = { isStepping: false, askedAt: cameraSwitchCount(), done: Promise.resolve() };
 
   activeDrain = drain;
   drain.done = drainSteps(io, drain, `ticks=${ticks}`);
@@ -168,6 +186,8 @@ async function drainSteps(io: ReplayDialStepIo, drain: Drain, turn: string): Pro
 
     // A later turn took over while this one waited.
     if (activeDrain !== drain) return;
+
+    forgetIfOvertaken(drain);
 
     if (!didStep || (pendingSteps !== 0 && !io.isStillOnScreen())) pendingSteps = 0;
 
@@ -203,7 +223,7 @@ async function requestStep(io: ReplayDialStepIo, drain: Drain, asked: string): P
     didStep = await tapCar(io, direction);
   };
 
-  await requestCameraSwitch(step, {
+  const asking = requestCameraSwitch(step, {
     by: CURSOR_OWNER,
     origin: CURSOR_OWNER,
     label: "Dial track order",
@@ -214,6 +234,9 @@ async function requestStep(io: ReplayDialStepIo, drain: Drain, asked: string): P
     jumps: { isUnderWay: () => io.isJumpUnderWay(), waitToSettle: () => io.waitForJumpsToSettle() },
     logger: io.logger,
   });
+
+  drain.askedAt = cameraSwitchCount();
+  await asking;
 
   return didStep;
 }

@@ -3,6 +3,7 @@ import { type ReplaySettledOutcome, requestCameraSwitch } from "@iracedeck/repla
 import {
   claimReplayCursor,
   FASTEST_LAP_WALK_OWNER,
+  holdLapPressSlot,
   isCameraSwitchWaiting,
   resetEngine,
 } from "@iracedeck/replay-engine/testing";
@@ -169,6 +170,43 @@ describe("trackOrderMode", () => {
         await turn;
 
         expect(taps()).toHaveLength(1);
+      });
+
+      it("forgets the steps left when a camera key goes out between them, and counts only later turns", async () => {
+        const { io, land, taps } = steppedIo();
+        const sendKey = vi.fn();
+
+        void trackOrderMode.rotate(4, dial, io);
+        void requestCameraSwitch(sendKey, {
+          by: "key",
+          label: "Key",
+          name: "my car",
+          asked: "Jump to My Car",
+          surface: "the key",
+          stillValid: () => true,
+        });
+        expect(sendKey).toHaveBeenCalledOnce();
+
+        void trackOrderMode.rotate(-1, dial, io);
+
+        for (let i = 0; i < 4; i++) await land();
+
+        expect(taps()).toEqual(["next", "previous"]);
+      });
+
+      it("forgets the steps left when a lap press starts, whose walk they would interrupt", async () => {
+        const { io, land, taps } = steppedIo();
+
+        void trackOrderMode.rotate(4, dial, io);
+        await holdLapPressSlot(
+          "a key",
+          { owner: FASTEST_LAP_WALK_OWNER, noun: "walk", label: "Jump to fastest lap" },
+          async () => {},
+        );
+
+        for (let i = 0; i < 4; i++) await land();
+
+        expect(taps()).toEqual(["next"]);
       });
 
       it("holds the steps left behind a jump that starts between them", async () => {
