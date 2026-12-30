@@ -67,7 +67,7 @@ If you already have roles of your own, check these after the import:
 - **iRaceDeck keys** set to a role that our mapping doesn't have stop working. Pick the new role.
 - **Controls in iRacing** that you have bound to a virtual button may now answer to another role. Bind them again.
 
-To go back, import your backup.
+To go back, import your backup. It restores only the output mapping, so change back anything you have changed since in iRacing, in iRaceDeck or under Source Controllers too.
 :::
 
 ### SimHub connection settings
