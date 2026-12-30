@@ -32,6 +32,7 @@ import {
   diffLaps as runDiffLaps,
   tookChequeredAt,
 } from "./laps.js";
+import { stepPlayerCrossing } from "./player-crossing.js";
 import type { PendingEvent } from "./types.js";
 
 /** The judge every test runs with unless it hands its own: no lap is ever the fastest of the race (#1571). */
@@ -39,7 +40,10 @@ const NEVER_A_RECORD: FastestLapJudge = () => false;
 
 type DiffLapsArgs = Parameters<typeof runDiffLaps>;
 
-/** `diffLaps` with the fastest-lap judge defaulted, so the tests that predate it read as they did. */
+/**
+ * `diffLaps` with the fastest-lap judge defaulted, so the tests that predate it read as they did, and the
+ * crossing step run ahead of it as the translator does (#2122), without a line reading: the count is the crossing.
+ */
 function diffLaps(
   state: DiffLapsArgs[0],
   telemetry: DiffLapsArgs[1],
@@ -51,7 +55,20 @@ function diffLaps(
   judge: FastestLapJudge = NEVER_A_RECORD,
   checkeredTakenLap: number | null = null,
 ): void {
-  runDiffLaps(state, telemetry, sessionType, isMultiClass, playerResults, now, emit, judge, checkeredTakenLap);
+  const crossedUnderCheckered = stepPlayerCrossing(state.playerCrossing, telemetry, null);
+
+  runDiffLaps(
+    state,
+    telemetry,
+    sessionType,
+    isMultiClass,
+    playerResults,
+    now,
+    emit,
+    judge,
+    checkeredTakenLap,
+    crossedUnderCheckered,
+  );
 }
 
 function tick(overrides: Partial<TelemetryData> = {}): TelemetryData {
@@ -1756,6 +1773,7 @@ describe("diffLaps — refused laps (issue #1582)", () => {
         ctx.emit,
         NEVER_A_RECORD,
         null,
+        false,
         logger as unknown as ILogger,
       );
     late(82_100);
