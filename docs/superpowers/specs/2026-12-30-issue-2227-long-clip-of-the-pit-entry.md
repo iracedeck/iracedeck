@@ -51,6 +51,7 @@ What was already said is not taken back: one false call for the player, and one 
 
 - **The stretch ends 200 m after the learned start of the zone,** not 100 m. At Oran Park South the line is up to 147 m after it. The run-up stays 150 m.
 - **The laps start over when the learned start moves by more than 100 m,** not 5 m. The speeds are kept by position on the lap, so a start that moves makes none of them wrong. It only matters that the stretch still covers the zone, and with 150 m before and 200 m after, it does.
+- **While no start is published, the last one stands.** Entries spread over 60 m can leave the learner without two that agree, and the laps would then not be judged at all.
 
 What counts as slowing for the pits, and when he doesn't judge, stay as they are.
 
