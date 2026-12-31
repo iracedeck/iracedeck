@@ -1978,6 +1978,7 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "limiter-dropped-exit",
       "limiter-dropped-exit-early",
       "limiter-entry-cuts-pit-call",
+      "limiter-entry-pit-call-waiting",
       "limiter-missing",
       "live-view-exit-drops-queued",
       "live-view-exit-keeps-race-result",

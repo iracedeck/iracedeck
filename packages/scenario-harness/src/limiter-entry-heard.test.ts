@@ -51,6 +51,16 @@ describe("the limiter reminder beside another car's pit call (issue #2157)", () 
     expect(heardAndCleared()).toEqual(first);
   });
 
+  it("the call waiting, pressed with the car on pit road: no pit exit readback joins in", () => {
+    boot("race");
+    apply([{ patch: { OnPitRoad: true }, tick: true, holdMs: 10_000 }]);
+    heardAndCleared();
+    press("limiter-entry-pit-call-waiting");
+    apply([{ patch: {}, holdMs: 10_000 }]);
+
+    expect(heardAndCleared()).toEqual(["flags/blue", REMINDER, "opponent-pit/ahead", READBACK]);
+  });
+
   it("the limiter-dropped button is heard, also after the limiter was left on", () => {
     boot("race");
     press("limiter-on-track");

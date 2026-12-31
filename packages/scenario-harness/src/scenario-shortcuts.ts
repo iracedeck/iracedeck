@@ -3005,8 +3005,18 @@ const LIMITER_ENTRY_PIT_CALL_WAITING_SHORTCUT: BusEventShortcut = {
   ],
   event: "pitService.readbackRequested",
   data: { reason: "entry" },
-  // With a tick, so the reminder's gate sees this limiter and not the last button's.
-  telemetrySequence: [{ patch: { ...LIMITER_OFF_ON_PIT_ROAD, OnPitRoad: false }, tick: true }],
+  // Seeded by a tick, so the reminder's gate sees this limiter and not the last
+  // button's, and in a replay-mode bracket: live, a car taken off pit road is a
+  // pit exit, whose readback would play into the run.
+  telemetrySequence: [
+    {
+      patch: { ...LIMITER_OFF_ON_PIT_ROAD, OnPitRoad: false, IsReplayPlaying: true },
+      holdMs: AUTO_FUEL_SEED_MS,
+      tick: true,
+    },
+    ...CLOSE_REPLAY_TEARDOWN,
+  ],
+  teardownSequence: CLOSE_REPLAY_TEARDOWN,
 };
 
 const LIMITER_DROPPED_EXIT_SHORTCUT = limiterDroppedExitShortcut(
