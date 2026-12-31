@@ -20,10 +20,10 @@
  * since closer than that they can see it. A line left with nothing but "Car
  * ahead" is not spoken.
  *
- * **Who it is about.** A driver whose first name the voice records is spoken of
- * as a person, "Chris is catching us" (`briefing.hasName`), unless the driver
- * has switched names off. "Car" goes with nobody, never with a name, and the
- * name comes first, where its recording sounds right (Niklas, 2026-12-29).
+ * **Who it is about.** The driver's choice (#2248): the first name where the
+ * voice records it, "Chris is catching us", or the car number, "Car eighty-five
+ * is catching us" (`briefing.who`). With neither it is the car ahead or behind.
+ * Who comes first, where a name's recording sounds right (Niklas, 2026-12-29).
  *
  * **It is background talk.** Queueable, cuts nothing, and lighter than the other
  * background lines ({@link BRIEFING_WEIGHT}), since a line can take ten seconds
@@ -43,6 +43,7 @@ import type { RacingClassNeighbor, RacingClassNeighbors } from "@iracedeck/race-
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
+import { carNumberRef } from "./car-number-clip.js";
 import { driverNameRef } from "./driver-name-ref.js";
 import {
   drawsOf,
@@ -53,7 +54,7 @@ import {
   SAFETY_RATING_DRAWS,
   safetyRatingRef,
 } from "./driver-rating-readout.js";
-import { type LiveGapsResolver, type SpeakableGap, speakableGap } from "./gaps.js";
+import { type CarNumberResolver, type LiveGapsResolver, type SpeakableGap, speakableGap } from "./gaps.js";
 import { cleanRacingAllows, type CleanRacingDeps } from "./overtake-gate.js";
 import { isRaceSession } from "./race-start.js";
 import { driverFactSaidAt, keepSaid, lastSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
@@ -93,6 +94,9 @@ export function resolveBriefingLaps(raw: unknown): number {
  */
 export type RacingClassNeighborsResolver = () => RacingClassNeighbors | null | undefined;
 
+/** How the engineer refers to another driver (issue #2248). */
+export type CallDriversBy = "name" | "number";
+
 /** The live reads of the family. */
 export type BriefingDeps = CleanRacingDeps & {
   getRacingClassNeighbors: RacingClassNeighborsResolver;
@@ -100,8 +104,9 @@ export type BriefingDeps = CleanRacingDeps & {
   getSessionClass: () => SessionClass | null;
   /** How many laps pass between two briefings on the same car. */
   getBriefingLaps: () => number;
-  /** Whether a driver is spoken of by name where the voice records it. */
-  getBriefingUsesNames: () => boolean;
+  /** Whether another driver is called by first name or by car number. */
+  getCallDriversBy: () => CallDriversBy;
+  getCarNumber: CarNumberResolver;
   /** The gap (s) under which a car that just became the neighbor needs no number. */
   getGapAlertThresholdSeconds: () => number;
 };
@@ -273,12 +278,26 @@ export function registerBriefingVocabulary(
     return offer !== null && isRatingToTell(offer, fact) ? offer.driver : null;
   };
 
-  /** The clips of the driver's first name; null when the voice records none, or when names are switched off. */
-  const nameRef = (ctx: ScenarioContext): string | null => {
-    const slug = deps.getBriefingUsesNames() ? firstNameSlug(offerOf(ctx)?.driverFirstName ?? null) : null;
+  /** The clips of the driver's first name; null when the voice records none. */
+  const nameRef = (offer: ClassNeighborOffered): string | null => {
+    const slug = firstNameSlug(offer.driverFirstName);
     const recorded = slug && resolveOtherDriverNameSlug(slug, engine.recordedBases("names"));
 
     return recorded ? driverNameRef(engine, "names", recorded) : null;
+  };
+  /** The clips of the car's number; null when it can't be read or the voice does not record it. */
+  const numberRef = (offer: ClassNeighborOffered): string | null => {
+    const carNumber = deps.getCarNumber(offer.carIdx);
+
+    return carNumber !== null && engine.recordedBases("car-number").has(carNumber) ? carNumberRef(carNumber) : null;
+  };
+  /** One function behind both `briefing.who` and `briefing.hasWho`, so the branch and the clip can't disagree. */
+  const whoRef = (ctx: ScenarioContext): string | null => {
+    const offer = offerOf(ctx);
+
+    if (offer === null) return null;
+
+    return deps.getCallDriversBy() === "number" ? numberRef(offer) : nameRef(offer);
   };
   /** Whether the line tells a gap that moves this way. */
   const isGapMoving = (ctx: ScenarioContext, trend: RacingClassNeighbor["trend"]): boolean => {
@@ -288,15 +307,15 @@ export function registerBriefingVocabulary(
   };
 
   engine.defineVar(
-    "briefing.name",
-    nameRef,
-    "The first name of the car's driver, drawn from the names group (names/adam): the clips of the name itself, else of a name it sounds the same as, else of a close one. Many drivers have a name the voice does not record, and there is nothing to say for them, so ask briefing.hasName first.",
+    "briefing.who",
+    whoRef,
+    'Who the line is about, as the user chose under Call other drivers by. Their first name, drawn from the names group (names/adam): the clips of the name itself, else of a name it sounds the same as, else of a close one. Or their car number, drawn from the car-number group (car-number/42), which already says "car". Many drivers have a name the voice does not record, and there is nothing to say for them, so ask briefing.hasWho first.',
   );
 
   engine.defineCond(
-    "briefing.hasName",
-    (ctx) => nameRef(ctx) !== null,
-    'The voice records the first name of the car\'s driver and the driver has not switched names off, so briefing.name resolves. Branch on it to say who the line is about: the name ("Chris is catching us.") or, in the other branch, the car ("Car behind is catching us.").',
+    "briefing.hasWho",
+    (ctx) => whoRef(ctx) !== null,
+    'The voice records the first name or the car number, whichever the user chose, so briefing.who resolves. Branch on it to say who the line is about: the name or the number ("Chris is catching us.", "Car forty-two is catching us.") or, in the other branch, the car ("Car behind is catching us.").',
   );
 
   engine.defineCond(

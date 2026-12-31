@@ -5704,6 +5704,25 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     },
   }),
   raceOnlyAtRacingSpeed({
+    id: "briefing-ahead-numbered",
+    category: "Briefing",
+    label: "Chris, car 19, ahead",
+    description:
+      'Apply the race session preset first: it gives the car its number. With Call Other Drivers By on Car number: "Car nineteen is ahead, and we\'re catching. The gap is two point four seconds. B license, safety rating three point two. iRating one point five K." On First name, as the harness boots, it starts "Chris is ahead". Silent for thirty seconds after another briefing on the car ahead.',
+    event: "classNeighbor.offered",
+    data: {
+      side: "ahead",
+      carIdx: 3,
+      reason: "lap",
+      lapsCompleted: 5,
+      driver: { licenseClass: "b", safetyRatingHundredths: 320, irating: 1500 },
+      driverFirstName: "Chris",
+      approachId: null,
+      gapSeconds: 2.4,
+      trend: "closing",
+    },
+  }),
+  raceOnlyAtRacingSpeed({
     id: "briefing-new-close",
     category: "Briefing",
     label: "New car ahead, close",

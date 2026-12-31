@@ -610,12 +610,17 @@ describe("briefing settings (issue #1117)", () => {
     expect(read(21)).toBe(3);
   });
 
-  it("uses driver names by default, and reads the checkbox as a boolean or a string", () => {
-    const readNames = (value: unknown): unknown =>
-      GlobalSettingsSchema.parse({ raceEngineerBriefingUseNames: value }).raceEngineerBriefingUseNames;
+  it("calls drivers by name by default, and falls back to it on an unknown value (#2248)", () => {
+    const readBy = (value: unknown): unknown =>
+      GlobalSettingsSchema.parse({ raceEngineerCallDriversBy: value }).raceEngineerCallDriversBy;
 
-    expect([undefined, true, "true", 7].map(readNames)).toEqual([true, true, true, true]);
-    expect([false, "false"].map(readNames)).toEqual([false, false]);
+    expect(["name", "number", undefined, "junk", false].map(readBy)).toEqual([
+      "name",
+      "number",
+      "name",
+      "name",
+      "name",
+    ]);
   });
 });
 

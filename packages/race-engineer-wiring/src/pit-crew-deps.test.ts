@@ -161,12 +161,12 @@ describe("buildPitCrewDeps", () => {
     expect([built.getBriefingLaps(), built.getGapAlertThresholdSeconds()]).toEqual([20, 1]);
   });
 
-  it("lets the briefing use names unless that is switched off, read live (#1117)", () => {
+  it("calls drivers by name unless the number is chosen, read live (#2248)", () => {
     const built = buildPitCrewDeps(fakeDeps(), noCaches);
 
-    expect(built.getBriefingUsesNames()).toBe(true);
-    stored.current = { raceEngineerBriefingUseNames: false };
-    expect(built.getBriefingUsesNames()).toBe(false);
+    expect(built.getCallDriversBy()).toBe("name");
+    stored.current = { raceEngineerCallDriversBy: "number" };
+    expect(built.getCallDriversBy()).toBe("number");
   });
 
   it("reads the master gates as opt-in: only an explicit true is on", () => {

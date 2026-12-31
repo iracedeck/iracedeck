@@ -173,6 +173,16 @@ function renderSettings() {
       type: "select",
       options: parseJsonList(state.settings._driverNames),
     },
+    // How the briefing refers to another driver (#2248), read live at speak time.
+    {
+      key: "raceEngineerCallDriversBy",
+      label: "Call Other Drivers By",
+      type: "select",
+      options: [
+        { value: "name", label: "First name" },
+        { value: "number", label: "Car number" },
+      ],
+    },
     // The radio frame's two opt-outs (#1064), read live by the engine at
     // frame expansion — flip one and the next callout plays without its
     // ticks / its ambience bed. Seeded on by bootstrap-settings.ts, so the
