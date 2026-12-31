@@ -17,7 +17,7 @@ It has the same shape `@iracedeck/sim-events-iracing` has on the bus side: a sec
 ### The neutral commands (#714)
 
 - `intent-routes.ts` — `IRACING_ROUTES`, how iRacing carries out every intent of `@iracedeck/sim-contract`. Plain data that loads no SDK, on its own `./intent-routes` entry, because the generator of `action-comms.json` reads it too. A binding's name is a stored setting: never rename one.
-- `iracing-commander.ts` — `createIracingCommander(logger)`, `deck-core`'s routed commander over that table. An `api` or `chat` route needs its sender, which the compiler asks for. `plugin-runtime`'s `initSim` installs it.
+- `iracing-commander.ts` — `createIracingCommander(logger, reads)`, `deck-core`'s routed commander over that table. An `api` or `chat` route needs its sender, which the compiler asks for. `plugin-runtime`'s `initSim` installs it.
 - `camera-state-group.ts` — `createCameraStateGroup`, the neutral state's `camera` group (#2143): the car on camera, its position and the cars a step either way leads to. It reads the `replay` group's own moment, so the two never disagree, and tells of a change only when a value differs.
 - `replay-senders.ts` — each `replay.*` intent paired with the replay engine's press, and what came of it in the contract's words (`outcomeOf`). The engine decides; nothing is decided here.
 - `car-cycle-bindings.ts` — on its own `./car-cycle-bindings` entry, the one home of iRacing's Next Car / Previous Car binding keys (#801, #1277), which the table above names too; it imports nothing, for the same generator. One sim control, one setting: `key-bindings.json` lists the pair under both Replay Control and Camera Controls, and every plugin seeds `CAR_CYCLE_BINDING_DEFAULTS` at startup (`seedBindingDefaultsIfAbsent`).

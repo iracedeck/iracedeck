@@ -25,7 +25,8 @@ export type SimRouteTable = Readonly<Record<SimIntent, IntentRoute>>;
  * What came of a command:
  *
  * - `sent`: it went out.
- * - `waiting`: it goes out once something under way has finished.
+ * - `waiting`: it goes out once something under way has finished. A dial's turn that joins the ones
+ *   before it answers this too, also when it can go out at once.
  * - `not-sent`: nothing went out and nothing will: nothing bound, no sim, a refused send, no longer
  *   wanted, or nothing to do beside what is under way.
  */

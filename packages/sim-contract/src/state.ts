@@ -265,7 +265,7 @@ export interface ReplayState {
   readonly time: number | null;
   /** The session it is in, as the sim names it, or `null` when that isn't known. */
   readonly sessionName: string | null;
-  /** The lap the car on camera is on, or `null` when that isn't known. */
+  /** The lap the car on camera is on, or `null` when that isn't known. A cool-down lap counts on past `lapsTotal`. */
   readonly lap: number | null;
   /** The laps in the session the replay is in, or `null` with no count of them. */
   readonly lapsTotal: number | null;

@@ -158,7 +158,7 @@ flowchart TB
   classDef core fill:#2468ad,color:#fff,stroke:#194a7c;
 ```
 
-1. After each tick the translator signals a change. The `replay` group also signals its own, because a paused replay may send no tick. iRacing's state source (`createIracingStateSource`) then hands out a new state and does no work yet.
+1. After each tick the translator signals a change. The `replay` and `camera` groups also signal the replay's own changes, because a paused replay may send no tick. iRacing's state source (`createIracingStateSource`) then hands out a new state and does no work yet.
 2. A group is worked out the first time something reads it, then kept and frozen until the next change. A group that no visible key reads costs nothing.
 3. While the view runs, `SimViews` notes which values it reads. If none of them has changed after a tick, nothing runs for that key.
 4. If one has, the view runs again, at most ten times a second, and the last change always gets its turn. A key that shows whole km/h is redrawn only when that number changes, not on every change of the speed.
@@ -216,7 +216,7 @@ A **second sim** brings its own packages and leaves the sim-neutral ones as they
 | Piece | Implements | iRacing's own |
 | --- | --- | --- |
 | A translator | Publishes the event catalog of `event-bus` | `sim-events-iracing` |
-| A state source | A provider for every `SimState` group, given to `createSimStateSource` | `state-groups.ts` and `state-source.ts` in `sim-events-iracing`, and `replay-state-group.ts` in `replay-engine` |
+| A state source | A provider for every `SimState` group, given to `createSimStateSource` | `state-groups.ts` and `state-source.ts` in `sim-events-iracing`, `replay-state-group.ts` in `replay-engine`, and `camera-state-group.ts` in `deck-iracing` |
 | A commander | A `SimRouteTable`, and a sender for each command of its own | `intent-routes.ts` and `iracing-commander.ts` in `deck-iracing` |
 | A connection | `SimConnection` | `SimIRacingConnection` in `deck-iracing` |
 
