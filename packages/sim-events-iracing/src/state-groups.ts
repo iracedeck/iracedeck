@@ -88,7 +88,7 @@ export function readFuelState(telemetry: TelemetryData | null, laps: readonly Fu
   };
 }
 
-/** iRacing gives a spring change in millimetres whatever units it shows (#953). */
+/** iRacing gives a spring setting in millimetres whatever units it shows (#953). */
 function millimetresAsMetres(value: unknown): number | null {
   const millimetres = numberOrNull(value);
 
@@ -106,8 +106,8 @@ function readTireTemperatures(lastStop: LastStopTireTemps | null): PitState["las
 export function readPitState(telemetry: TelemetryData | null, lastStop: LastStopTireTemps | null): PitState {
   return {
     lastStopTireTemperatures: readTireTemperatures(lastStop),
-    leftRearSpringChange: millimetresAsMetres(telemetry?.dpWeightJackerLeft),
-    rightRearSpringChange: millimetresAsMetres(telemetry?.dpWeightJackerRight),
+    leftRearSpring: millimetresAsMetres(telemetry?.dpWeightJackerLeft),
+    rightRearSpring: millimetresAsMetres(telemetry?.dpWeightJackerRight),
   };
 }
 

@@ -150,12 +150,12 @@ const ACTIONS: Readonly<Record<string, Expected>> = {
       },
       "lr-spring": {
         binding: "setupChassisLrSpring",
-        view: ["view-lr-spring-offset", { pit: { leftRearSpringChange: 0.00254 } }, "3 mm"],
+        view: ["view-lr-spring-offset", { pit: { leftRearSpring: 0.00254 } }, "3 mm"],
         hint: "LR Spring",
       },
       "rr-spring": {
         binding: "setupChassisRrSpring",
-        view: ["view-rr-spring-offset", { pit: { rightRearSpringChange: -0.005 } }, "-5 mm"],
+        view: ["view-rr-spring-offset", { pit: { rightRearSpring: -0.005 } }, "-5 mm"],
         hint: "RR Spring",
       },
       "lf-shock": { binding: "setupChassisLfShock", hint: "LF Shock" },

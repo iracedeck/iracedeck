@@ -74,8 +74,8 @@ The tables have a column for each. A value that is not available, such as tracti
 
 | Variable | Description | Shows | In an expression |
 |----------|-------------|-------|------------------|
-| `{{ird.pit.leftRearSpringChange}}` | What the next stop changes on the left rear spring | mm or inches | meters |
-| `{{ird.pit.rightRearSpringChange}}` | What the next stop changes on the right rear spring | mm or inches | meters |
+| `{{ird.pit.leftRearSpring}}` | Left rear spring setting for the next stop | mm or inches | meters |
+| `{{ird.pit.rightRearSpring}}` | Right rear spring setting for the next stop | mm or inches | meters |
 
 ### Your car
 
