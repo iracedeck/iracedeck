@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   createPitEntryPace,
   lastZoneEntryPace,
+  PIT_ENTRY_CONFIRM_M,
   PIT_ENTRY_PASSES,
+  pitEntryConfirmDistanceM,
+  pitEntryConfirmWaitS,
   type PitEntryPace,
   type PitEntryPaceReading,
   stepPitEntryPace,
@@ -42,6 +45,7 @@ class Driver {
       timeS: this.timeS,
       trackLengthM: TRACK_M,
       zoneStartPct: this.zoneStartPct,
+      pitRoadStartPct: null,
       onTrack: metres < 0 || metres >= ZONE_M,
       inZone: metres >= 0 && metres < ZONE_M,
       entered: false,
@@ -55,7 +59,7 @@ class Driver {
   }
 
   /** Past the pit entry from 250 m before it; where in the zone the car was first said to be slowing for the pits. */
-  pass({ speed, says = () => ({}), to = 500 }: Pass): number | null {
+  pass({ speed, says = () => ({}), to = 600 }: Pass): number | null {
     let called: number | null = null;
 
     for (let metres = -250; metres < to;) {
@@ -280,20 +284,75 @@ describe("stepPitEntryPace: the usual speed (#2066)", () => {
     expect(driver.memory.passes).toHaveLength(0);
   });
 
-  it("keeps the passes while the start of the zone moves by 5 m at most, and starts over beyond that", () => {
+  it("keeps the passes while the start of the zone moves by 100 m at most, and starts over beyond that", () => {
     const driver = new Driver();
 
     driver.passes(2);
-    driver.tick(1000, 50, { zoneStartPct: 0.9 + 4 / TRACK_M });
+    // As at Oran Park South, by the line through the corner (#2227).
+    driver.tick(1000, 50, { zoneStartPct: 0.9 - 65 / TRACK_M });
+    driver.tick(1001, 50, { zoneStartPct: 0.9 + 99 / TRACK_M });
     expect(driver.memory.passes).toHaveLength(2);
+    expect(driver.memory.usual).not.toBeNull();
 
-    driver.tick(1001, 50, { zoneStartPct: 0.9 + 6 / TRACK_M });
+    driver.tick(1002, 50, { zoneStartPct: 0.9 + 101 / TRACK_M });
     expect(driver.memory.passes).toHaveLength(0);
     expect(driver.memory.usual).toBeNull();
   });
 
+  it("reaches past the pit-road line, wherever the start of the zone moved meanwhile (#2227)", () => {
+    const driver = new Driver();
+
+    // The line 240 m past the first start, and 180 m past the one published by the time it is learned.
+    driver.passes(2);
+    driver.tick(1000, 50, { zoneStartPct: 0.9 + 60 / TRACK_M, pitRoadStartPct: 0.9 + 240 / TRACK_M });
+    expect(driver.memory.passes).toHaveLength(2);
+    expect(driver.memory.stretch?.lengthM).toBe(150 + 260);
+  });
+
+  it("reaches to the pit-road line on a long approach, and keeps the passes when that is learned (#2227)", () => {
+    const line = { pitRoadStartPct: 0.9 + 443 / TRACK_M };
+    const zone = (metres: number) => ({
+      ...line,
+      onTrack: metres < 0 || metres >= 443,
+      inZone: metres >= 0 && metres < 443,
+    });
+    const driver = new Driver();
+
+    driver.passes(2);
+    // Judged as far as the passes go.
+    expect(driver.pass({ ...braking(10), says: () => line, to: 60 })).not.toBeNull();
+    driver.passes(2, { ...USUAL, says: () => line, to: 900 });
+    expect(driver.memory.passes).toHaveLength(4);
+
+    // The line a few metres on, as another car teaches it.
+    driver.tick(1000, 50, { pitRoadStartPct: 0.9 + 448 / TRACK_M });
+    expect(driver.memory.passes).toHaveLength(4);
+
+    let slowingAt: number | null = null;
+
+    for (let metres = -250; metres < 440; driver.timeS += 1 / 60) {
+      const mps = braking(380).speed(metres);
+
+      if (driver.tick(metres, mps, zone(metres)).slowing) slowingAt ??= metres;
+
+      metres += mps / 60;
+    }
+
+    expect(slowingAt).toBeGreaterThan(380);
+    expect(slowingAt).toBeLessThan(400);
+  });
+
+  it("goes on with the last start of the zone while none is published, and learns nothing before the first (#2227)", () => {
+    const driver = new Driver();
+
+    driver.passes(2, { ...USUAL, says: () => ({ zoneStartPct: null }) });
+    expect(driver.memory.passes).toHaveLength(0);
+
+    driver.passes(2);
+    expect(driver.pass({ ...braking(10), says: () => ({ zoneStartPct: null }) })).toBeLessThan(25);
+  });
+
   it.each<[string, Partial<PitEntryPaceReading>]>([
-    ["learned start of the zone", { zoneStartPct: null }],
     ["track length", { trackLengthM: null }],
     ["speed", { speedMps: null }],
     ["position", { pct: null }],
@@ -305,6 +364,20 @@ describe("stepPitEntryPace: the usual speed (#2066)", () => {
 
     expect(driver.pass({ ...braking(10), says: () => missing })).toBeNull();
     expect(driver.memory.passes).toHaveLength(2);
+  });
+});
+
+describe("pitEntryConfirmDistanceM (#2227)", () => {
+  it("is 100 m, and none where the racing line runs through the zone", () => {
+    expect(pitEntryConfirmDistanceM(false)).toBe(PIT_ENTRY_CONFIRM_M);
+    expect(pitEntryConfirmDistanceM(true)).toBeNull();
+  });
+});
+
+describe("pitEntryConfirmWaitS (#2227)", () => {
+  it("is longer where only the pit-road line confirms an entry", () => {
+    expect(pitEntryConfirmWaitS(pitEntryConfirmDistanceM(false))).toBe(10);
+    expect(pitEntryConfirmWaitS(pitEntryConfirmDistanceM(true))).toBe(25);
   });
 });
 

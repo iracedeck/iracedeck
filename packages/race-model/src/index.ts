@@ -134,7 +134,6 @@ export {
   OPPONENT_PIT_AGGREGATE_THRESHOLD,
   OPPONENT_PIT_AGGREGATE_WINDOW_S,
   OPPONENT_PIT_CAR_COOLDOWN_S,
-  OPPONENT_PIT_JUST_PASSED_S,
   type OpponentPitCall,
   type OpponentPitInput,
   type OpponentPitPlaces,

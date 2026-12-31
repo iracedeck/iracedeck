@@ -8,10 +8,10 @@
  *   helps only before the driver reaches for the limiter, a second or two
  *   short of the pit-road line. Where cars were seen clipping the zone on the
  *   racing line (Oran Park, `pit-zone-clips.ts`) it waits until the episode is
- *   confirmed: at the pit-road line, or `PIT_APPROACH_CONFIRM_M` into the zone
- *   where the approach is longer than that; or, sooner, until the driver slows
- *   for the pits where they usually speed up (#2066). In a race every track
- *   waits like that until the first racing lap is done. Which of these counts
+ *   confirmed at the pit-road line, or, sooner, until the driver slows for the
+ *   pits where they usually speed up (#2066): the distance driven in the zone
+ *   confirms nothing there (#2227). In a race every track waits for the
+ *   confirmation until the first racing lap is done. Which of these counts
  *   on a tick is track-data's to say (`PitEntrySigns`). A clip closes the episode and
  *   publishes nothing. A car that arrives with its pit-road flag already up is
  *   an entry there and then: it ran wide on its way in, or was never read in
@@ -83,6 +83,7 @@ export const PIT_APPROACH_EVENTS = ["pitLane.approaching"] as const satisfies re
  *
  * @param slice - The `pitApproach` slice, this diff's own
  * @param trackLengthM - The track length in metres (`resolveTrackLengthMeters`); `null` when unknown, and only the pit-road line confirms then
+ * @param confirmDistanceM - The distance in the zone that confirms an entry (`pitEntryConfirmDistanceM`); `null` when none does
  * @param signs - Which signs of an entry count on this tick (`stepPitEntryPace`): with none of them the call waits for the confirmation
  * @returns Whether an unconfirmed approach is open after this tick
  */
@@ -91,6 +92,7 @@ export function diffPitApproach(
   telemetry: TelemetryData,
   trackType: TrackType,
   trackLengthM: number | null,
+  confirmDistanceM: number | null,
   signs: PitEntrySigns,
   now: number,
   emit: EmitFn<(typeof PIT_APPROACH_EVENTS)[number]>,
@@ -147,6 +149,7 @@ export function diffPitApproach(
       pct: readPitApproachPct(telemetry.LapDistPct),
       ...readPitApproachClock(telemetry),
       trackLengthM,
+      confirmDistanceM,
     };
 
     // Out of the world or in its box, the player's car was placed (a tow, a

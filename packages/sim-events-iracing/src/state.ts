@@ -1080,11 +1080,18 @@ export type CarPitPlaceState = {
    * clipped the zone; back in the zone, it was on its way in.
    */
   strayed: (PitApproachPosition | null)[];
+  /**
+   * Per car, by carIdx: where it was last read in the zone since the distance
+   * alone confirmed its entry (issue #2227); `null` when it did not, and once
+   * the car reached pit road or its stall, or was out of the world for longer
+   * than a blink. Back on the circuit next, it clipped the zone after all.
+   */
+  byDistance: (PitApproachPosition | null)[];
   /** Per car, by carIdx: the clocks of the tick it came back onto the circuit from the pits; `null` when not seen to. */
   rejoined: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
   /**
    * Per car, by carIdx: the tick it came back onto the track from an approach
-   * never confirmed (its clocks, the car's lap and the wall clock, epoch ms),
+   * never confirmed, or by the distance alone (its clocks, the car's lap and lap fraction, and the wall clock, epoch ms),
    * until it is named as a clip, drives into the pits after all or leaves the
    * world (issues #1728, #2067); `null` otherwise.
    */
@@ -1092,6 +1099,9 @@ export type CarPitPlaceState = {
     readonly sessionTime: number;
     readonly sessionTick: number;
     readonly lap: number | null;
+    readonly pct: number | null;
+    /** Whether the distance had confirmed its entry. */
+    readonly long: boolean;
     readonly at: number;
   } | null)[];
   /**
@@ -1099,13 +1109,28 @@ export type CarPitPlaceState = {
    * beside, came before the player had completed the first racing lap (#2066).
    */
   onFirstLap: boolean[];
+  /**
+   * Per car, by carIdx: whether it has driven as far in the zone as confirms an
+   * entry elsewhere, on the approach it is on or was last read beside (#2227).
+   */
+  drivenLong: boolean[];
   /** Whether the step has seeded {@link places}; its first tick seeds and reads no edge. */
   seeded: boolean;
 };
 
 /** Nothing seen (issue #1926): the initial state, and the replay wipe's. */
 export function createCarPitPlaceState(): CarPitPlaceState {
-  return { places: [], episodes: [], strayed: [], rejoined: [], leftZone: [], onFirstLap: [], seeded: false };
+  return {
+    places: [],
+    episodes: [],
+    strayed: [],
+    byDistance: [],
+    rejoined: [],
+    leftZone: [],
+    onFirstLap: [],
+    drivenLong: [],
+    seeded: false,
+  };
 }
 
 /**
@@ -1333,7 +1358,7 @@ export type PitCycleState = {
    * The cars that crossed the player on an approach whose pit entry is not
    * confirmed yet (#1728), by carIdx: the tick (ms) of the latest such
    * crossing. No change is judged while one is here, for
-   * `OVERTAKE_PIT_ENTRY_WAIT_MS` at the most. Emptied with the crossings of
+   * `pitEntryWaitMs` at the most. Emptied with the crossings of
    * {@link settled}.
    */
   readonly awaiting: Map<number, number>;

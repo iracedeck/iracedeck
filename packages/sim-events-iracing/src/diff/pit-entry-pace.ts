@@ -108,12 +108,12 @@ function readTrackAndCar(memory: PitEntryPaceMemory, sessionInfo: Record<string,
   return memory.readFrom.key;
 }
 
-/** Where the zone starts by what was learned at this track length; `null` until enough cars agree. */
-function readZoneStart(learner: PitLaneLandmarkLearner): number | null {
-  const landmark = resolvePublishedLandmark(
-    learner.section?.landmarks.approachStart,
-    learner.track?.trackLengthM ?? null,
-  );
+/** Where a landmark of the pit entry is by what was learned at this track length; `null` until enough cars agree. */
+export function readPitEntryLandmark(
+  learner: PitLaneLandmarkLearner,
+  name: "approachStart" | "pitRoadStart",
+): number | null {
+  const landmark = resolvePublishedLandmark(learner.section?.landmarks[name], learner.track?.trackLengthM ?? null);
 
   return landmark?.source === "current" ? landmark.pct : null;
 }
@@ -162,7 +162,8 @@ export function readPitEntrySigns(
     speedMps: finite(telemetry.Speed),
     timeS: finite(telemetry.SessionTime),
     trackLengthM,
-    zoneStartPct: readZoneStart(learner),
+    zoneStartPct: readPitEntryLandmark(learner, "approachStart"),
+    pitRoadStartPct: readPitEntryLandmark(learner, "pitRoadStart"),
     onTrack: surface === TrkLoc.OnTrack,
     inZone: surface === TrkLoc.AproachingPits && !onPitRoad,
     entered: onPitRoad || surface === TrkLoc.InPitStall || approach.alertFired,

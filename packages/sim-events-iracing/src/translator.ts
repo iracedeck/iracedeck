@@ -81,8 +81,11 @@ import {
   createPitZoneMemory,
   type FuelHistoryIdentity,
   type FuelLapsLoader,
+  isPitZoneClippedNow,
   lastZoneEntryPace,
   NO_PIT_ENTRY_SIGNS,
+  pitEntryConfirmDistanceM,
+  pitEntryConfirmWaitS,
   type PitLaneLandmarkLearner,
   type PitLaneLandmarkName,
   type PitLaneLandmarksLoader,
@@ -172,6 +175,7 @@ import {
   createPitEntryPaceMemory,
   isFirstRacingLapDone,
   type PitEntryPaceMemory,
+  readPitEntryLandmark,
   readPitEntrySigns,
 } from "./diff/pit-entry-pace.js";
 import {
@@ -297,7 +301,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 92 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 93 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -4574,10 +4578,17 @@ function handleLiveSteps(
       approach: self.state.pitApproach,
       learner: self.pitLaneLearner,
       trackLengthM: trackLengthMeters,
-      zoneClipped: self.pitZone.clipped,
+      zoneClipped: isPitZoneClippedNow(self.pitZone),
       firstRacingLapDone,
       now,
     }),
+  );
+
+  // The distance in the zone that confirms an entry (#2227), one answer for the
+  // player's approach here and every car's in `handleOrderSteps`. On a throw none
+  // does, and the pit-road line confirms.
+  const pitConfirmDistanceM = steps.fallbackValue("pitEntryConfirmDistanceM", null, () =>
+    pitEntryConfirmDistanceM(isPitZoneClippedNow(self.pitZone)),
   );
 
   steps.live("diffPitApproach", pending, () => {
@@ -4586,6 +4597,7 @@ function handleLiveSteps(
       telemetry,
       trackType,
       trackLengthMeters,
+      pitConfirmDistanceM,
       pitEntrySigns,
       now,
       emit,
@@ -4790,6 +4802,7 @@ function handleLiveSteps(
         liveReadings,
         stallVisit: stallVisit.ok ? stallVisit.value : null,
         approachUnconfirmed,
+        pitConfirmDistanceM,
         firstRacingLapDone,
       },
     ));
@@ -5208,6 +5221,8 @@ type OrderStepValues = {
   stallVisit: StallVisit | null;
   /** Whether the player's approach is still unconfirmed (`diffPitApproach`, #1728), read by the pit-stop position diff. */
   approachUnconfirmed: boolean;
+  /** The distance in the approach zone that confirms a pit entry; `null` when none does (#2227). */
+  pitConfirmDistanceM: number | null;
   /** Whether the player has completed the first racing lap (`isFirstRacingLapDone`, #2066), read by the pit-place tracker. */
   firstRacingLapDone: boolean;
   /**
@@ -5249,6 +5264,7 @@ function handleOrderSteps(
     trackSectors,
     stallVisit,
     approachUnconfirmed,
+    pitConfirmDistanceM,
     firstRacingLapDone,
     liveReadings,
   } = values;
@@ -5319,7 +5335,15 @@ function handleOrderSteps(
   // reader. Its seed tick and a throw hand on `null`, never a stale view; a
   // throw leaves the baseline for the next tick, which then sees the edge.
   const carPitPlaces = steps.fallbackValue("stepCarPitPlaces", null, () =>
-    stepCarPitPlaces(self.state.carPitPlace, telemetry, trackLengthMeters, firstRacingLapDone, now, steps.runUnit),
+    stepCarPitPlaces(
+      self.state.carPitPlace,
+      telemetry,
+      trackLengthMeters,
+      pitConfirmDistanceM,
+      firstRacingLapDone,
+      now,
+      steps.runUnit,
+    ),
   );
   // The cars it saw clip the approach zone (#1728), which `diffPitApproach` is
   // told from the next tick on, and the store for the next visit (#2067).
@@ -5332,6 +5356,7 @@ function handleOrderSteps(
         paceCars,
         subSessionId: readSubSessionId(sessionInfo),
         sessionNum: telemetry.SessionNum ?? null,
+        pitRoadStartPct: readPitEntryLandmark(self.pitLaneLearner, "pitRoadStart"),
         playerPace: lastZoneEntryPace(self.pitEntryPace.pace),
       },
       emit,
@@ -5359,6 +5384,7 @@ function handleOrderSteps(
       isMultiClass === true,
       canonicalPositions,
       telemetry.SessionTime,
+      pitEntryConfirmWaitS(pitConfirmDistanceM),
       emit,
       steps.runUnit,
       liveReadings,
@@ -5536,6 +5562,7 @@ function handleOrderSteps(
         startGrid,
         heldForPitStop,
         approachUnconfirmed,
+        pitEntryWaitMs: pitEntryConfirmWaitS(pitConfirmDistanceM) * 1000,
         carPitPlaces,
         heldBeforeLeavingWorld: (carIdx) => heldBeforeLeavingWorld(self.state, carIdx),
         readPitLaneLandmarks: () => resolvePitLaneLandmarks(self.pitLaneLearner),

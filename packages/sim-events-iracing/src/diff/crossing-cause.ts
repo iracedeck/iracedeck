@@ -35,7 +35,7 @@
  * crossing carries `awaitingPitEntrySince`, and {@link settleAwaitedPitEntries}
  * says when the entry is confirmed: the overtake diff then makes the crossing
  * `pit`, and judges no change it belongs to before that
- * (`OVERTAKE_PIT_ENTRY_WAIT_MS`, `overtakes.ts`). A car that only clipped the
+ * (`pitEntryWaitMs`, `overtakes.ts`). A car that only clipped the
  * zone keeps its cause.
  *
  * With no view (the tracker's seed tick, or a throw) no crossing is `pit`, so

@@ -16,6 +16,7 @@
  *     the approach zone breaks nothing and a confirmed entry forgets the car
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { PIT_ENTRY_CONFIRM_M } from "@iracedeck/track-data";
 import { describe, expect, it } from "vitest";
 
 import { type CarPitPlaceState, createCarPitPlaceState, createTrackGapsState, type TrackGapsState } from "../state.js";
@@ -93,7 +94,7 @@ function run(store: TrackGapsState, cars: CarFn[], t0: number, t1: number, opts:
   const paceCars = resolvePaceCars(sessionInfo);
   const trackLengthMeters = opts.trackLengthMeters === undefined ? TRACK_M : opts.trackLengthMeters;
   const stepPlaces = (tracker: CarPitPlaceState, telemetry: TelemetryData) =>
-    stepCarPitPlaces(tracker, telemetry, trackLengthMeters, true, 0);
+    stepCarPitPlaces(tracker, telemetry, trackLengthMeters, PIT_ENTRY_CONFIRM_M, true, 0);
   let tracker = trackers.get(store);
 
   if (!tracker) {

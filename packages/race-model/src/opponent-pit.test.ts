@@ -9,7 +9,6 @@ import { createOpponentPitState, type OpponentPitState, resetOpponentPitForRepla
 import {
   OPPONENT_PIT_AGGREGATE_WINDOW_S,
   OPPONENT_PIT_CAR_COOLDOWN_S,
-  OPPONENT_PIT_JUST_PASSED_S,
   type OpponentPitCall,
   type OpponentPitInput,
   stepOpponentPit,
@@ -40,6 +39,7 @@ describe("stepOpponentPit", () => {
       playerCarIdx: PLAYER,
       excluded: new Set(),
       isOpen: true,
+      justPassedS: 10,
       positions,
       standingOf: (idx) => ({ position: positions[idx] ?? 0, placesAhead: positions[PLAYER]! - (positions[idx] ?? 0) }),
       ...change,
@@ -139,8 +139,16 @@ describe("stepOpponentPit", () => {
     const passed = [1, 2, 4, 3, 5, 6];
 
     step(100);
-    expect(step(100 + OPPONENT_PIT_JUST_PASSED_S - 0.1, [2], { positions: passed })).toEqual([]);
-    expect(relations(step(100 + OPPONENT_PIT_JUST_PASSED_S, [2], { positions: passed }))).toEqual(["behind"]);
+    expect(step(109.9, [2], { positions: passed })).toEqual([]);
+    expect(relations(step(110, [2], { positions: passed }))).toEqual(["behind"]);
+  });
+
+  it("waits as long as it is told to after a pass", () => {
+    const passed = [1, 2, 4, 3, 5, 6];
+
+    step(100);
+    expect(step(115, [2], { positions: passed, justPassedS: 25 })).toEqual([]);
+    expect(relations(step(125, [2], { positions: passed, justPassedS: 25 }))).toEqual(["behind"]);
   });
 
   it("keeps an entry its unit failed on through a clock that goes back: it is no window", () => {

@@ -3,12 +3,12 @@
  * pit approach zone as pitting, what closes the episode, and what holds it.
  */
 import { TrkLoc } from "@iracedeck/iracing-sdk";
+import { PIT_ENTRY_CONFIRM_M } from "@iracedeck/track-data";
 import { describe, expect, it } from "vitest";
 
 import type { PitApproachEpisode } from "../state.js";
 import {
   openPitApproachEpisode,
-  PIT_APPROACH_CONFIRM_M,
   PIT_APPROACH_MAX_ABSENCE_S,
   type PitApproachReading,
   type PitApproachStep,
@@ -31,6 +31,7 @@ function reading(metres: number, seconds: number, overrides: Partial<PitApproach
     sessionTime: START_S + seconds,
     sessionTick: Math.round((START_S + seconds) * 60),
     trackLengthM: TRACK_M,
+    confirmDistanceM: PIT_ENTRY_CONFIRM_M,
     ...overrides,
   };
 }
@@ -77,8 +78,18 @@ describe("stepPitApproachEpisode (#1728)", () => {
   });
 
   it("is confirmed by the distance driven in the zone, and not a metre before", () => {
-    expect(drive(reading(0, 0), reading(50, 1), reading(PIT_APPROACH_CONFIRM_M - 1, 2))).toBe("open");
-    expect(drive(reading(0, 0), reading(50, 1), reading(PIT_APPROACH_CONFIRM_M + 1, 2))).toBe("confirmed");
+    expect(drive(reading(0, 0), reading(50, 1), reading(PIT_ENTRY_CONFIRM_M - 1, 2))).toBe("open");
+    expect(drive(reading(0, 0), reading(50, 1), reading(PIT_ENTRY_CONFIRM_M + 1, 2))).toBe("confirmed");
+  });
+
+  it("is confirmed by no distance where none counts, only at the line or the stall (#2227)", () => {
+    const none = { confirmDistanceM: null };
+    const inZone = [reading(0, 0, none), reading(100, 2, none), reading(200, 4, none)];
+
+    expect(drive(...inZone, reading(400, 8, none))).toBe("open");
+    expect(drive(...inZone, reading(210, 4.2, { ...none, onPitRoad: true }))).toBe("confirmed");
+    expect(drive(...inZone, reading(300, 8, { ...none, surface: TrkLoc.InPitStall }))).toBe("confirmed");
+    expect(drive(...inZone, reading(210, 4.2, { ...none, surface: TrkLoc.OnTrack }))).toBe("closed");
   });
 
   it("measures the distance across start/finish", () => {

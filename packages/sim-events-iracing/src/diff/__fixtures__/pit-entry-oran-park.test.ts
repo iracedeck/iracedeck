@@ -27,6 +27,32 @@ function read(name: string): Row[] {
   return JSON.parse(readFileSync(new URL(`./${name}.json`, import.meta.url), "utf8")) as Row[];
 }
 
+/**
+ * The rows, with 2 s more of the same speed where a lap was cut 500 m past the
+ * zone: a lap counts once the car has been on the track for 5 s after the
+ * stretch, which since #2227 ends 100 m later than when they were cut.
+ */
+function drivenOn(rows: readonly Row[]): Row[] {
+  return rows.flatMap((row, at) => {
+    const [time, lap, pct, mps, surface, pitRoad, ...rest] = row;
+    const next = rows[at + 1];
+
+    if (surface !== TrkLoc.OnTrack || pitRoad === 1 || (next !== undefined && next[0] - time < 6)) return [row];
+
+    const more = [0.5, 1, 1.5, 2].map((s): Row => [
+      time + s,
+      lap,
+      (pct + (mps * s) / TRACK_LENGTH_M) % 1,
+      mps,
+      surface,
+      pitRoad,
+      ...rest,
+    ]);
+
+    return [row, ...more];
+  });
+}
+
 /** The zone's start as two cars taught it earlier. */
 function learned(): PitLaneLandmarkLearner {
   const learner = createPitLaneLandmarkLearner();
@@ -110,7 +136,7 @@ describe("the pit entries recorded at Oran Park (issue #2066)", () => {
     { name: "pit-entry-oran-park-practice-20261227", isRace: false, laps: [2, 3, 4, 5, 6, 7] },
     { name: "pit-entry-oran-park-race-20261225", isRace: true, laps: [4, 7, 10, 13] },
   ])("$name: every stop is seen seconds before the line, and no other lap", ({ name, isRace, laps }) => {
-    const { stops, others } = replay(read(name), isRace);
+    const { stops, others } = replay(drivenOn(read(name)), isRace);
 
     expect([...stops.keys()]).toEqual(laps);
 

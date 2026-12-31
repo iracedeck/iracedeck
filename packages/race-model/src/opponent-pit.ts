@@ -11,7 +11,7 @@
  * **Not a car the player just passed (#1728).** A pitting car slows, so a rival
  * right behind it passes it before the line, and would be told that the car
  * behind is pitting. The driver saw it, and the gain has its own call. So a car
- * now behind that was ahead less than {@link OPPONENT_PIT_JUST_PASSED_S} ago is
+ * now behind that was ahead less than {@link OpponentPitInput.justPassedS} ago is
  * left out.
  *
  * **A pit train is one call.** Entries are counted over the last
@@ -42,9 +42,6 @@ export const OPPONENT_PIT_AGGREGATE_THRESHOLD = 3;
 
 /** For how long (s) after its entry the same car is not called again. */
 export const OPPONENT_PIT_CAR_COOLDOWN_S = 30;
-
-/** For how long (s) after the player passes a car its entry is not called: the driver saw it slow (#1728). */
-export const OPPONENT_PIT_JUST_PASSED_S = 10;
 
 /** Where a car is relative to the pits. */
 export type CarPitPlace = "circuit" | "pitLane" | "stall";
@@ -79,6 +76,8 @@ export type OpponentPitInput = {
   readonly excluded: ReadonlySet<number>;
   /** Whether an entry can be called now: a race, past the green and before the finish. */
   readonly isOpen: boolean;
+  /** For how long (s) after the player passes a car its entry is not called: as long as a car slowing for the pits takes to be confirmed. */
+  readonly justPassedS: number;
   /** The race order, overall: each car's position, 0 = none. */
   readonly positions: readonly number[];
   /** Where a car with an entry stands; null = not in the world. Asked only then, inside that car's unit. */
@@ -218,7 +217,7 @@ function noteAhead(
 /** What to call for one car's entry; null = nothing. */
 function judgeEntry(
   slice: OpponentPitState,
-  { positions, standingOf }: OpponentPitInput,
+  { positions, standingOf, justPassedS }: OpponentPitInput,
   playerPosition: number,
   now: number,
   carIdx: number,
@@ -228,7 +227,7 @@ function judgeEntry(
   // Asked only while the player is ranked, since the leader is called without that.
   const isBehind = playerPosition > 0 && (positions[carIdx] ?? 0) > playerPosition;
 
-  if (isBehind && now - (slice.lastAheadAt[carIdx] ?? -Infinity) < OPPONENT_PIT_JUST_PASSED_S) return null;
+  if (isBehind && now - (slice.lastAheadAt[carIdx] ?? -Infinity) < justPassedS) return null;
 
   const standing = standingOf(carIdx);
 
