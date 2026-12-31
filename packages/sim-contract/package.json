@@ -1,6 +1,6 @@
 {
   "name": "@iracedeck/sim-contract",
-  "version": "3.13.0-dev.0",
+  "version": "3.14.0-dev.0",
   "description": "What the deck and a sim agree on: the neutral state a sim fills, the commands a driver can give, and how a sim says it carries each one out.",
   "type": "module",
   "main": "dist/index.js",
