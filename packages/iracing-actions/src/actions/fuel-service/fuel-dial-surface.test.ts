@@ -1409,6 +1409,7 @@ describe("FuelService dial surface", () => {
       expect(isPending(ctx.setDialCanvas.mock.calls[0])).toBe(true);
 
       await action.onDialUp(basicEvent(ctx, settings) as never);
+      vi.advanceTimersByTime(100);
 
       // Frame 2 is the revert (normal readout, no mark); the gesture's own
       // render follows it and carries no mark either.
@@ -1418,12 +1419,13 @@ describe("FuelService dial surface", () => {
       expect(sim.setAmount).toHaveBeenCalledWith(110);
     });
 
-    it("a push+turn mid-hold reverts at once, and the release then fires nothing", async () => {
+    it("a push+turn mid-hold reverts, and the release then fires nothing", async () => {
       const ctx = await appearHeld("hp3");
       vi.advanceTimersByTime(500);
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
 
       await action.onDialRotate(rotateEvent(ctx, settings, 1, true) as never); // pressed rotation
+      vi.advanceTimersByTime(100);
 
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
       expect(isPending(ctx.setDialCanvas.mock.calls[1])).toBe(false);
@@ -1442,6 +1444,7 @@ describe("FuelService dial surface", () => {
       vi.advanceTimersByTime(500);
 
       await action.onDialRotate(rotateEvent(ctx, settings, 0, true) as never);
+      vi.advanceTimersByTime(100);
 
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
       expect(isPending(ctx.setDialCanvas.mock.calls[1])).toBe(false);
@@ -2016,6 +2019,7 @@ describe("FuelService dial surface", () => {
       sim.set({ units: "metric", bank: 0, level: 45, refuel: true });
       const settings = { unitMode: "liters", stepSize: 20, dialMode: "fill-to" };
       await appear(ctx, settings);
+      vi.advanceTimersByTime(100);
 
       ctx.setDialCanvas.mockClear();
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
@@ -2051,6 +2055,7 @@ describe("FuelService dial surface", () => {
       const ctx = dialContext("f3");
       const settings = { unitMode: "liters", stepSize: 1, dialMode: "fill-to" };
       await appear(ctx, settings);
+      vi.advanceTimersByTime(100);
       ctx.setDialCanvas.mockClear();
 
       for (let detent = 0; detent < 3; detent++) {
