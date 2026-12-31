@@ -116,8 +116,8 @@ describe("a car closer than one step of the trace (issue #2133)", () => {
       appendProgressSample(traces[0]!, chaser, time);
       appendProgressSample(traces[1]!, leader, time);
 
-      // The leader's trace has to reach back to where the chaser is.
-      if (i < perSecond) continue;
+      // The leader's speed is known after three seconds.
+      if (i < 4 * perSecond) continue;
 
       const gaps = {
         race: readPairGap(traces, 1, leader, 0, chaser, time, trackM).gapSeconds,
@@ -135,7 +135,7 @@ describe("a car closer than one step of the trace (issue #2133)", () => {
 
         seen[kind].push(gaps[kind]);
 
-        if (i >= 2 * perSecond && !holds) held[kind] = false;
+        if (i >= 5 * perSecond && !holds) held[kind] = false;
       }
     }
 
@@ -194,5 +194,15 @@ describe("a car closer than one step of the trace (issue #2133)", () => {
     }
 
     expect(blank).toBeGreaterThan(0);
+  });
+
+  it("does not read past the last sample of a leader whose speed is not known yet", () => {
+    const traces: ProgressTrace[] = [[], []];
+
+    appendProgressSample(traces[1]!, 5, 100);
+    appendProgressSample(traces[1]!, 5.001, 100.2);
+
+    // Both stand, two seconds into the leader's trace.
+    expect(readPairGap(traces, 1, 5.001, 0, 5.0005, 102, 7004).gapSeconds).toBeNull();
   });
 });

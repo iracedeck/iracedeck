@@ -1363,8 +1363,8 @@ describe("diffGaps — cars side by side (issue #2133)", () => {
         4000,
       );
 
-      // The first seconds have no trace that reaches back to the car behind.
-      if (t > 3 && (state.gapLiveAhead ?? state.gapLiveBehind)?.gapSeconds == null) blank++;
+      // The first three seconds are too short to know how fast a car goes.
+      if (t > 4 && (state.gapLiveAhead ?? state.gapLiveBehind)?.gapSeconds == null) blank++;
     }
 
     return { events, blank };

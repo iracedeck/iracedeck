@@ -107,7 +107,7 @@ export type GapReadingInput = {
  *
  * Normally the crossing time (issue #933): how long ago the leader crossed
  * the lookup point, read from the leader's trace and, past its last sample,
- * from where the leader is now (#2133), unless it crawls or the track length is unknown. When the leader is
+ * from where the leader is now (#2133), unless it crawls or its speed is not known. When the leader is
  * dramatically slower than the chaser AND crawling in absolute terms
  * (stopped, wrecked, limping — the ETA regime, issues #933 and #1285), the
  * crossing time overstates the distance and stops tracking it (both `now`
@@ -139,22 +139,23 @@ export function readGapAt(input: GapReadingInput): PairGapReading {
       : null;
   const chaserRate = recentProgressRate(chaserTrace, chaserProgress, sessionTime, GAP_RATE_WINDOW_S);
   const leaderRate = recentProgressRate(leaderTrace, leaderProgress, sessionTime, GAP_RATE_WINDOW_S);
-  const leaderCrawls =
-    leaderRate !== null && trackLength !== null && leaderRate * trackLength < GAP_ETA_LEADER_CRAWL_MPS;
+  const leaderSpeed = leaderRate !== null && trackLength !== null ? leaderRate * trackLength : null;
 
   if (
-    leaderCrawls &&
     chaserRate !== null &&
     chaserRate > GAP_ETA_CHASER_MIN_RATE &&
-    leaderRate < chaserRate * GAP_ETA_LEADER_SLOW_FACTOR
+    leaderRate !== null &&
+    leaderRate < chaserRate * GAP_ETA_LEADER_SLOW_FACTOR &&
+    leaderSpeed !== null &&
+    leaderSpeed < GAP_ETA_LEADER_CRAWL_MPS
   ) {
     return { gapSeconds: Math.max(0, separationLaps) / chaserRate, etaReading: true };
   }
 
   // Past its last sample the leader is taken to have driven evenly to where it
-  // is now. One that stood there did not: its stop would count as gap. Without
-  // a track length nothing tells the two apart.
-  const leaderDrives = trackLength !== null && !leaderCrawls;
+  // is now. One that stood there did not: its stop would count as gap. A leader
+  // whose speed is not known may be standing too.
+  const leaderDrives = leaderSpeed !== null && leaderSpeed >= GAP_ETA_LEADER_CRAWL_MPS;
   const leaderNow = leaderDrives ? { progress: leaderProgress, time: sessionTime } : undefined;
   const crossed = leaderTrace ? crossingTimeAt(leaderTrace, lookupProgress, leaderNow) : null;
 
