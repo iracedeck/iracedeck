@@ -2305,7 +2305,8 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // and its five contracts, built over one set of reads and sharing one
   // selection per lap. Its memory (the spoken pictures, the last calls)
   // is module state, cleared on a session change, since a new session's laps
-  // count from one again and its cars are other cars.
+  // count from one again and its cars are other cars, and when a race has been
+  // started again.
   const sectorComparison = buildSectorComparison({
     getSectorComparison: d.getSectorComparison,
     getSessionClass: d.getSessionClass,
@@ -2319,7 +2320,8 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   });
 
   sectorComparison.registerVocabulary(engine);
-  bus.subscribe("session.changed", () => resetSectorComparison());
+  bus.subscribe("session.changed", resetSectorComparison);
+  bus.subscribe("position.startSettled", resetSectorComparison);
 
   for (const c of sectorComparison.contracts) {
     engine.defineContract(

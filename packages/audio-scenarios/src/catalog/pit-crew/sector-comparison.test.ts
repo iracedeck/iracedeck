@@ -1565,6 +1565,7 @@ describe("the cadence", () => {
       spokenPictures: {},
       lastCallLap: null,
       lastLeaderAt: null,
+      unasked: [],
       pendingSelections: 0,
     });
 
@@ -1770,6 +1771,72 @@ describe("the pace lines through the engine (#2251)", () => {
     vi.advanceTimersByTime(LEADER_CONTEXT_MS);
     lapDone(9, { ...leader, leader: { ...LEADER_MOST, lapsCompleted: 5 } });
     expect(line()).toEqual(SHORT);
+  });
+
+  it("a line the voice can't say lets the others go first, and is tried again after them", () => {
+    const eleven = Array.from({ length: 11 }, () => 20);
+    const at = (k: number, by: number) => eleven.map((t, i) => (i === k ? t + by : t));
+    const c = (lap: number) => ({
+      sectorCount: 11,
+      classPosition: 8,
+      player: player(lap, eleven),
+      // Sector eleven has no clip.
+      ahead: car(12, at(10, 0.5), { gap: 20, lastLap: lap }),
+      behind: car(7, at(10, -0.5), { gap: 20, lastLap: lap }),
+      leader: car(20, at(0, -0.5), { gap: null, lastLap: lap }),
+    });
+
+    lapDone(5, c(5));
+    lapDone(6, c(6));
+    expect(line()).toEqual([]);
+    expect(readSectorComparisonDebugState().unasked).toEqual(["pace-ahead", "pace-behind"]);
+
+    lapDone(7, c(7));
+    expect(sectorLine()).toEqual(["sector-comparison/leader-slower"]);
+    expect(readSectorComparisonDebugState().unasked).toEqual([]);
+  });
+
+  it("a leader line cut before its end is due again; heard whole, it waits its 15 minutes", () => {
+    const leader = { classPosition: 8, leader: LEADER_MOST };
+
+    getScenarioEngine().defineContract({
+      id: "test.holder",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      base: "voice/{voice}",
+      weight: WEIGHT.SAFETY,
+      interrupt: true,
+      family: "test-holder",
+    });
+    comparison = input(leader);
+    latestLap = lapPayload(5);
+    bus.publishEvent("lap.completed", latestLap);
+    vi.advanceTimersByTime(SECTOR_COMPARISON_TRIGGER_DELAY_MS + 10);
+    // Past the opening beep, into the first words.
+    audio._triggerChannelEnd(AudioChannel.SFX);
+    expect(readSectorComparisonDebugState().lastLeaderAt).not.toBeNull();
+
+    getScenarioEngine().fire("test.holder");
+    flush();
+    expect(readSectorComparisonDebugState()).toMatchObject({
+      spokenPictures: {},
+      lastCallLap: null,
+      lastLeaderAt: null,
+    });
+
+    audio._played.length = 0;
+    lapDone(6, leader);
+    expect(sectorLine()).toEqual(["sector-comparison/leader-slower"]);
+    lapDone(8, leader);
+    expect(sectorLine()).toHaveLength(1);
+  });
+
+  it("begins anew when the race is started again", () => {
+    lapDone(6, { ahead: FAR_AHEAD });
+    expect(readSectorComparisonDebugState().lastCallLap).toBe(6);
+
+    bus.publishEvent("position.startSettled", {});
+    expect(readSectorComparisonDebugState()).toMatchObject({ spokenPictures: {}, lastCallLap: null });
   });
 
   it.each([

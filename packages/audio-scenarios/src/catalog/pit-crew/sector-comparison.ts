@@ -46,9 +46,10 @@
  * behind whichever of them waits.
  *
  * Module state: the spoken pictures, the lap of the last call, the time of the
- * last leader line and the per-envelope selections;
+ * last leader line, what the last claim replaced, the lines the voice could
+ * not say and the per-envelope selections;
  * {@link readSectorComparisonDebugState} reads them and a `session.changed`
- * clears them (`registerPitCrew`).
+ * or a race started again clears them (`registerPitCrew`).
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, SECTOR_COMPARISON_CALLOUTS } from "@iracedeck/callout-settings";
@@ -559,6 +560,8 @@ export type SectorSelectionContext = {
   now: number;
   /** Whether nothing the driver has just heard speaks against the line. */
   holds: (picture: SectorPicture) => boolean;
+  /** Lines that go last, because the voice could not say them ({@link unasked}). */
+  last?: ReadonlySet<SectorLine>;
   /** The laps between two calls; given only by a test that removes the spacing. */
   minLaps?: number;
 };
@@ -572,7 +575,7 @@ export type SectorSelectionContext = {
 export function selectSectorCall(
   input: SectorComparisonInput,
   lap: number,
-  { isSelectable, memory, now, holds, minLaps = SECTOR_CALL_MIN_LAPS }: SectorSelectionContext,
+  { isSelectable, memory, now, holds, last, minLaps = SECTOR_CALL_MIN_LAPS }: SectorSelectionContext,
 ): SectorPicture | null {
   if (insideSpacing(lap, memory.lastCallLap, minLaps)) return null;
 
@@ -584,7 +587,11 @@ export function selectSectorCall(
     leaderLine(input, isSelectable),
   ];
 
-  return pictures.find((p) => p !== null && isSelectable(p.line) && pictureDue(p, now, memory) && holds(p)) ?? null;
+  const due = pictures.filter(
+    (p) => p !== null && isSelectable(p.line) && pictureDue(p, now, memory) && holds(p),
+  ) as SectorPicture[];
+
+  return due.find((p) => !last?.has(p.line)) ?? due[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -604,6 +611,20 @@ let lastCallLap: number | null = null;
 let lastLeaderAt: number | null = null;
 
 /**
+ * What the last claim replaced, by the event of its line: put back when that
+ * line was cut before the driver heard it whole.
+ */
+let lastClaim: { event: SimEventOf<SimEventName>; before: SectorCallMemory } | null = null;
+
+/**
+ * The lines selected since the last call that their gate was never asked
+ * about: a line whose sector or car the voice has no clip for is dropped
+ * before the gate, so it stays due. It lets the others go first, or it would
+ * be selected and dropped lap after lap and nothing else would be heard.
+ */
+let unasked = new Set<SectorLine>();
+
+/**
  * The selection per `lap.completed` envelope (#1138: a stash the gate reads
  * is per fire). A `Map` rather than a `WeakMap` so the snapshot can count
  * it; every entry of an older lap is pruned when a newer lap's envelope is
@@ -615,19 +636,22 @@ let selections = new Map<SimEventOf<SimEventName>, EnvelopeSelection>();
 /**
  * What the family remembers, for the Telemetry Snapshot (#1387): the picture
  * last spoken per line, the lap of the last call, the time of the last leader
- * line and how many envelopes' selections are held. A pure read; the pictures are copied into a plain
+ * line, the lines the voice could not say and how many envelopes' selections
+ * are held. A pure read; the pictures are copied into a plain
  * object so the section stays JSON as it is.
  */
 export function readSectorComparisonDebugState(): {
   spokenPictures: Partial<Record<SectorLine, SpokenSectorPicture>>;
   lastCallLap: number | null;
   lastLeaderAt: number | null;
+  unasked: SectorLine[];
   pendingSelections: number;
 } {
   return {
     spokenPictures: Object.fromEntries(spokenPictures),
     lastCallLap,
     lastLeaderAt,
+    unasked: [...unasked],
     pendingSelections: selections.size,
   };
 }
@@ -635,13 +659,16 @@ export function readSectorComparisonDebugState(): {
 /**
  * Forget everything: the spoken pictures, the last calls and every
  * stashed selection. `registerPitCrew` calls it on `session.changed`, since
- * a new session's laps count from one again and its cars are other cars;
- * tests call it between cases.
+ * a new session's laps count from one again and its cars are other cars, and
+ * on `position.startSettled`, since a race started again begins anew; tests
+ * call it between cases.
  */
 export function resetSectorComparison(): void {
   spokenPictures = new Map();
   lastCallLap = null;
   lastLeaderAt = null;
+  lastClaim = null;
+  unasked = new Set();
   selections = new Map();
 }
 
@@ -831,8 +858,11 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
             memory: { spoken: spokenPictures, lastCallLap, lastLeaderAt },
             now,
             holds: (p) => paceLineHolds(p, now, deps.getRacingClassNeighbors),
+            last: unasked,
           })
         : null;
+
+    if (picture !== null) unasked.add(picture.line);
 
     selections.set(ev, { lap, picture });
 
@@ -950,6 +980,8 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
 
         if (!stashed?.picture || !isLineOf(id, stashed.picture)) return false;
 
+        unasked.delete(stashed.picture.line);
+
         if (!lapStillCurrent(stashed.lap, deps.getLapCompletedSnapshot())) return false;
 
         if (deps.getUnderFullCourseCaution()) return false;
@@ -969,12 +1001,26 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
 
         // The claim, last (#1137): only a fire that goes on to play records
         // its picture, so a refused one leaves its line due.
+        lastClaim = {
+          event: ctx.event,
+          before: { spoken: new Map(spokenPictures), lastCallLap, lastLeaderAt },
+        };
+        unasked = new Set();
         spokenPictures.set(stashed.picture.line, { picture: stashed.picture, lap: stashed.lap });
         lastCallLap = stashed.lap;
 
         if (stashed.picture.target === "leader") lastLeaderAt = ctx.now;
 
         return true;
+      },
+      // Cut before it was heard whole: the line is due again, the 15 minutes
+      // of the leader included.
+      release: (event) => {
+        if (lastClaim === null || lastClaim.event !== event) return;
+
+        ({ lastCallLap, lastLeaderAt } = lastClaim.before);
+        spokenPictures = new Map(lastClaim.before.spoken);
+        lastClaim = null;
       },
     },
     channel: AudioChannel.Voice,
