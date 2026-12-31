@@ -12,6 +12,10 @@ Where this section and the text below differ, this one holds.
 2. **`combo` has the shape #1810's amendment gives it.**
 3. **Its call stays with the lap-time calls.** Nothing in it needs #2109.
 
+## Amended 2026-12-31: a Work Item of #2257
+
+#1811 is the last part of [Personal bests](2026-12-31-issue-2257-personal-bests.md). It needs #2261 for the files and #1810 for the tracker and the reading at session start. In decision 4, the store's function is `recordLap(record)` with plain values (the combination, the conditions and the time), and `plugin-runtime` takes them from `lapBest.set`. Nothing else changes.
+
 ## Sim boundary
 
 **Sim-neutral:** the lap records and what beats what in `personal-bests`, the file in `personal-best-store`. **iRacing-only, in `sim-events-iracing`:** whether a lap counts, the wetness readings and whether the player drove it.

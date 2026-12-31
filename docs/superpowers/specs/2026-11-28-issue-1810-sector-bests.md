@@ -15,6 +15,15 @@ Where this section and the text below differ, this one holds.
 5. **Why a file of its own,** restated, since the track file now holds the player's fuel laps too: a best belongs to a driver as well as a car and a track, and a driver who wants one gone can delete one file.
 6. **Its order:** #2111 and #2075, then this, then #1811.
 
+## Amended 2026-12-31: a Work Item of #2257
+
+#1810 is the first part of [Personal bests](2026-12-31-issue-2257-personal-bests.md) that is heard. Where this section and the text above or below differ, this one holds.
+
+1. **The timer is #2260's and the store is #2261's.** Both merge first. Decisions 1 and 2, the package and the files of decision 5, and the record types, rounding, `beats` and `classifyConditions` of decision 3 are built there, with the interfaces in the epic's spec.
+2. **There is no `"player"` scope.** The timer runs for every car in every live session, and the race calls refuse a tick that is not a race's.
+3. **This issue keeps** the tracker of decision 3, `diff/sector-bests.ts`, the event, the reading at session start and the writing from the bus, the calls, the settings, the clips and the website.
+4. **Its order** is after #2260 and #2261. It no longer waits for #2075.
+
 ## Sim boundary
 
 **Sim-neutral:** the timer in `track-data`, the records and what beats what in `personal-bests`, the file in `personal-best-store`. **iRacing-only, in `sim-events-iracing`:** the wetness readings, the incident count, whether the player is in the car, and the ids of the driver, car and track. The file names its sim.
