@@ -82,6 +82,9 @@ export async function toggleTimedHold(
   if (gone.has(contextId)) {
     forgetTimedHold(contextId);
     await endHold(contextId);
+  } else if (outcome === "not-sent" && timed.get(contextId) === hold) {
+    // Nothing is held, so the next press has nothing to end.
+    timed.delete(contextId);
   } else if (timed.get(contextId) === hold) {
     hold.timer = setTimeout(() => {
       timed.delete(contextId);

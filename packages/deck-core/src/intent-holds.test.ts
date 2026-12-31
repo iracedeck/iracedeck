@@ -314,11 +314,24 @@ describe("a hold of a set length", () => {
     expect(calls).toEqual(["send", `release ${KEY}`]);
   });
 
+  it("is none when its press did not go out, so the next one is sent", async () => {
+    await toggle(event(), async () => "not-sent");
+    await toggle(event());
+    expect(calls).toEqual(["send"]);
+  });
+
   it("ends when the sim goes away", async () => {
-    await toggler().onKeyDown!(event());
+    const outlasting = 2 * ABSENT_AFTER_MS;
+
+    await toggleTimedHold(KEY, outlasting, send);
     connected(false);
-    vi.advanceTimersByTime(HOLD_MS + ABSENT_AFTER_MS);
-    expect(release.mock.calls.every(([contextId]) => contextId === KEY)).toBe(true);
-    expect(release).toHaveBeenCalled();
+    vi.advanceTimersByTime(ABSENT_AFTER_MS - 1);
+    expect(release).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    expect(release.mock.calls).toEqual([[KEY]]);
+
+    vi.advanceTimersByTime(outlasting);
+    expect(release).toHaveBeenCalledOnce();
   });
 });
