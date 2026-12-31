@@ -5,8 +5,28 @@
 import { ILogger, silentLogger } from "@iracedeck/logger";
 
 import type { INativeSDK } from "./interfaces.js";
-import { parseSessionInfoYaml } from "./session-yaml.js";
+import { isLegacySessionString, parseSessionInfoYaml } from "./session-yaml.js";
 import { SessionInfo, TelemetryData, VarHeader, VarType, VarTypeBytes } from "./types.js";
+
+/** How well iRacing's latest session string parsed (#1916) */
+export interface SessionInfoHealth {
+  /** Dotted paths of the keys whose value iRacing left unquoted and the parser had to repair */
+  readonly repairedKeys: readonly string[];
+  /** Why the string did not parse even so, without its text; null when it parsed */
+  readonly failed: string | null;
+  /**
+   * Whether a string that failed or needed a repair was written in iRacing's
+   * legacy mode, the default; false for one that needed neither, unexamined
+   */
+  readonly legacyMode: boolean;
+}
+
+/** The health of a session string that needed nothing, and of having read none yet */
+export const HEALTHY_SESSION_INFO: SessionInfoHealth = Object.freeze({
+  repairedKeys: Object.freeze([]),
+  failed: null,
+  legacyMode: false,
+});
 
 /**
  * iRacing SDK Client
@@ -20,6 +40,13 @@ export class IRacingSDK {
   private sessionInfo: SessionInfo | null = null;
   /** Repeated session-info keys already logged on this connection (#1461) */
   private reportedRepeatedKeys = new Set<string>();
+  /** Repaired session-info keys, and parse failures, already logged on this connection (#1916) */
+  private reportedRepairedKeys = new Set<string>();
+  private reportedFailures = new Set<string>();
+  /** Keys outside the parser's own list whose value it has had to quote on this connection (#1916) */
+  private unlistedTextKeys = new Set<string>();
+  private sessionInfoHealth = HEALTHY_SESSION_INFO;
+  private unparsedSessionInfo: string | null = null;
   private connected = false;
 
   constructor(native: INativeSDK, logger: ILogger = silentLogger) {
@@ -80,6 +107,11 @@ export class IRacingSDK {
     this.sessionInfo = null;
     this.lastSessionInfoUpdate = -1;
     this.reportedRepeatedKeys.clear();
+    this.reportedRepairedKeys.clear();
+    this.reportedFailures.clear();
+    this.unlistedTextKeys.clear();
+    this.sessionInfoHealth = HEALTHY_SESSION_INFO;
+    this.unparsedSessionInfo = null;
   }
 
   /**
@@ -216,24 +248,62 @@ export class IRacingSDK {
     this.lastSessionInfoUpdate = header.sessionInfoUpdate;
 
     // iRacing's YAML can repeat a map key (the Euro NASCAR car's setup repeats
-    // `Tires:`, #1461); parseSessionInfoYaml merges the repeats
+    // `Tires:`, #1461) and leave free text unquoted (#1916);
+    // parseSessionInfoYaml merges the repeats and quotes the text
     try {
-      const { info, repeatedKeys } = parseSessionInfoYaml(yamlString);
-      const unreported = repeatedKeys.filter((key) => !this.reportedRepeatedKeys.has(key));
+      const { info, repeatedKeys, repairedKeys } = parseSessionInfoYaml(yamlString, this.unlistedTextKeys);
 
       this.sessionInfo = info;
+      this.sessionInfoHealth =
+        repairedKeys.length > 0
+          ? { repairedKeys, failed: null, legacyMode: isLegacySessionString(yamlString) }
+          : HEALTHY_SESSION_INFO;
+      this.unparsedSessionInfo = null;
 
-      if (unreported.length > 0) {
-        unreported.forEach((key) => this.reportedRepeatedKeys.add(key));
+      const newlyRepeated = takeUnreported(repeatedKeys, this.reportedRepeatedKeys);
+
+      if (newlyRepeated.length > 0) {
         this.logger.warn("Session info repeats a key; the repeats were merged");
-        this.logger.debug(`Repeated session info keys: ${unreported.join(", ")}`);
+        this.logger.debug(`Repeated session info keys: ${newlyRepeated.join(", ")}`);
+      }
+
+      const newlyRepaired = takeUnreported(repairedKeys, this.reportedRepairedKeys);
+
+      if (newlyRepaired.length > 0) {
+        this.logger.warn("Session info had values iRacing left unquoted; they were repaired");
+        this.logger.debug(`Repaired session info keys: ${newlyRepaired.join(", ")}`);
       }
     } catch (error) {
+      const failed = describeParseFailure(error);
+
       this.sessionInfo = null;
-      this.logger.error(`[IRacingSDK] Failed to parse session info YAML: ${error}`);
+      this.sessionInfoHealth = { repairedKeys: [], failed, legacyMode: isLegacySessionString(yamlString) };
+      this.unparsedSessionInfo = yamlString;
+
+      // iRacing publishes an update every couple of seconds in a race, and each
+      // fails the same way
+      if (takeUnreported([failed], this.reportedFailures).length > 0) {
+        this.logger.error(`[IRacingSDK] Failed to parse session info YAML: ${error}`);
+      }
     }
 
     return this.sessionInfo;
+  }
+
+  /**
+   * How the latest session string parsed. The same object until
+   * {@link getSessionInfo} parses another update that needed a repair or failed.
+   */
+  getSessionInfoHealth(): SessionInfoHealth {
+    return this.sessionInfoHealth;
+  }
+
+  /**
+   * The latest session string as text when it did not parse, the evidence a
+   * Telemetry Snapshot keeps; null when it parsed.
+   */
+  getUnparsedSessionInfo(): string | null {
+    return this.unparsedSessionInfo;
   }
 
   /**
@@ -271,4 +341,23 @@ export class IRacingSDK {
   broadcast(msg: number, var1: number, var2: number = 0, var3: number = 0): void {
     this.native.broadcastMsg(msg, var1, var2, var3);
   }
+}
+
+/** The entries `reported` does not hold yet, which it holds from now on */
+function takeUnreported(entries: readonly string[], reported: Set<string>): string[] {
+  const unreported = entries.filter((entry) => !reported.has(entry));
+
+  unreported.forEach((entry) => reported.add(entry));
+
+  return unreported;
+}
+
+/**
+ * The parser's message without its position and the excerpt under it: both
+ * differ from one update to the next, and the excerpt quotes the session's text.
+ */
+function describeParseFailure(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+
+  return message.split("\n")[0].replace(/ at line \d+, column \d+:?$/, "");
 }

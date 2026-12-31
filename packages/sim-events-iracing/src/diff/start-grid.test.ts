@@ -258,6 +258,7 @@ describe("the startGrid slice through the translator", () => {
       // The translator registers its pause listener at init (#1759).
       onPauseChange: () => () => undefined,
       getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
+      getSessionInfoHealth: () => ({ repairedKeys: [], failed: null, legacyMode: false }),
     } as unknown as MockController;
 
     controller.__tick = (telemetry) => {

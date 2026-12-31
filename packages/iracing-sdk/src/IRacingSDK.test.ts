@@ -2,7 +2,7 @@ import { silentLogger } from "@iracedeck/logger";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { INativeSDK } from "./interfaces.js";
-import { IRacingSDK } from "./IRacingSDK.js";
+import { HEALTHY_SESSION_INFO, IRacingSDK } from "./IRacingSDK.js";
 import { VarType } from "./types.js";
 
 // Mock native SDK
@@ -366,11 +366,73 @@ describe("IRacingSDK", () => {
       expect(logger.warn).toHaveBeenCalledTimes(2);
     });
 
+    const UNPARSEABLE_YAML = "WeekendInfo:\n  TrackName: Spa\n]";
+    const LEGACY_YAML = "DriverInfo:\n Drivers:\n - CarIdx: 0\n   AbbrevName:  , C\n";
+
+    /** Makes iRacing publish `yaml` as its next session-info update, and reads it. */
+    function publish(yaml: string, update: number): unknown {
+      vi.mocked(mockNative.getHeader).mockReturnValue({ ...mockNative.getHeader()!, sessionInfoUpdate: update });
+      vi.mocked(mockNative.getSessionInfoStr).mockReturnValue(yaml);
+
+      return sdk.getSessionInfo();
+    }
+
+    it("repairs a legacy session string, warns once per key per connection, and reports each update's health (#1916)", () => {
+      const logger = { ...silentLogger, warn: vi.fn(), debug: vi.fn(), error: vi.fn() };
+      sdk = new IRacingSDK(mockNative, logger);
+      vi.mocked(mockNative.getVarHeaderEntry).mockReturnValue(null);
+      sdk.connect();
+      expect(sdk.getSessionInfoHealth()).toBe(HEALTHY_SESSION_INFO);
+
+      expect(publish(LEGACY_YAML, 1)).toEqual({ DriverInfo: { Drivers: [{ CarIdx: 0, AbbrevName: ", C" }] } });
+      expect(sdk.getSessionInfoHealth()).toEqual({
+        repairedKeys: ["DriverInfo.Drivers[].AbbrevName"],
+        failed: null,
+        legacyMode: true,
+      });
+      expect(sdk.getUnparsedSessionInfo()).toBeNull();
+      publish(LEGACY_YAML, 2);
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      expect(logger.debug).toHaveBeenCalledWith("Repaired session info keys: DriverInfo.Drivers[].AbbrevName");
+
+      publish("WeekendInfo:\n  TrackName: Spa", 3);
+      expect(sdk.getSessionInfoHealth()).toBe(HEALTHY_SESSION_INFO);
+
+      sdk.disconnect();
+      sdk.connect();
+      publish(LEGACY_YAML, 4);
+      expect(logger.warn).toHaveBeenCalledTimes(2);
+      expect(logger.error).not.toHaveBeenCalled();
+    });
+
+    it("logs a failure once however its position moves, and keeps the string that failed (#1916)", () => {
+      const logger = { ...silentLogger, error: vi.fn() };
+      sdk = new IRacingSDK(mockNative, logger);
+      vi.mocked(mockNative.getVarHeaderEntry).mockReturnValue(null);
+      sdk.connect();
+
+      publish(UNPARSEABLE_YAML, 1);
+      expect(publish(`Extra: 1\n${UNPARSEABLE_YAML}`, 2)).toBeNull();
+
+      expect(logger.error).toHaveBeenCalledTimes(1);
+      expect(sdk.getSessionInfoHealth()).toEqual({
+        repairedKeys: [],
+        failed: expect.stringMatching(/^[^\n]+$/),
+        legacyMode: true,
+      });
+      expect(sdk.getSessionInfoHealth().failed).not.toMatch(/line \d/);
+      expect(sdk.getUnparsedSessionInfo()).toBe(`Extra: 1\n${UNPARSEABLE_YAML}`);
+
+      sdk.disconnect();
+      expect(sdk.getSessionInfoHealth()).toBe(HEALTHY_SESSION_INFO);
+      expect(sdk.getUnparsedSessionInfo()).toBeNull();
+    });
+
     it("parses a failed update once and logs it once, until the next update", () => {
       const logger = { ...silentLogger, error: vi.fn() };
       sdk = new IRacingSDK(mockNative, logger);
       vi.mocked(mockNative.getVarHeaderEntry).mockReturnValue(null);
-      vi.mocked(mockNative.getSessionInfoStr).mockReturnValue("WeekendInfo: [unclosed");
+      vi.mocked(mockNative.getSessionInfoStr).mockReturnValue(UNPARSEABLE_YAML);
       sdk.connect();
 
       expect(sdk.getSessionInfo()).toBe(null);
@@ -395,7 +457,7 @@ describe("IRacingSDK", () => {
 
       const header = mockNative.getHeader();
       vi.mocked(mockNative.getHeader).mockReturnValue({ ...header!, sessionInfoUpdate: 1 });
-      vi.mocked(mockNative.getSessionInfoStr).mockReturnValue("WeekendInfo: [unclosed");
+      vi.mocked(mockNative.getSessionInfoStr).mockReturnValue(UNPARSEABLE_YAML);
 
       expect(sdk.getSessionInfo()).toBe(null);
     });
