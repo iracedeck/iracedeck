@@ -76,7 +76,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 
 - `622-opponent-pit-entries.md` — **Opponent pit entries** (#622): the first per-car array diff, burst aggregation, family-less queueing, and values stashed in `where:` for speak-time reads; extended by #936, refined by #1728.
 - `936-opponent-penalty-flags-leader-s-final.md` — **Opponent penalty flags + leader's final lap** (#936): a store/policy split, a per-episode announce, an absorb-only crossing marker; window and wording superseded by #1274.
-- `1274-opponent-flags-only-for-the-cars.md` — **Opponent flags for the cars you race** (#1274, #1273): supersedes #936's window and wording — a driver-set range read live, a speak-time var reading the fire's payload.
+- `1274-opponent-flags-only-for-the-cars.md` — **Opponent flags for the cars you race** (#1274, #1273): supersedes #936's window and wording — a driver-set range read live, a speak-time var reading the fire's payload; refined by #2231 (names).
 - `933-gap-relevance-callouts-projection-driven-emission.md` — **Gap relevance callouts** (#933): emit by projected relevance (laps to contact), not by derivative, with episode latches, a shared cooldown; trend corrected by #1285, extended by #1572 and #1172.
 - `1285-lap-scale-trend-for-the-gap.md` — **Lap-scale gap trend** (#1285): corrects #933 — decide a lap-scale announcement on a lap-scale rate; a stopped-car regime a braking car cannot enter.
 - `1172-gap-calls-name-the-car.md` — **A line gains a car number** (#1172): refines #933 with #1127's pattern; the numbered branch is required; refined by #2230.
