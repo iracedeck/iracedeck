@@ -7,7 +7,8 @@
  * neighbors and the live gaps from it, which therefore can't disagree.
  *
  * Every shortcut's start sets it, so one without a reading clears it: the
- * briefing buttons need the neighbors unknown again.
+ * briefing buttons need the neighbors unknown again. The raw event injector
+ * starts no shortcut and clears it with its publish.
  */
 import type { RacingClassNeighbors } from "@iracedeck/race-model";
 import type { LiveGaps } from "@iracedeck/sim-events-iracing";

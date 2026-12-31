@@ -560,7 +560,7 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
   // validated before any is published, so a bad second entry never leaves a
   // first one half-fired.
   app.post("/api/bus/publish", async (req, reply) => {
-    const body = req.body as { event?: unknown; data?: unknown; events?: unknown };
+    const body = req.body as { event?: unknown; data?: unknown; events?: unknown; clearCarAhead?: unknown };
     const entries = Array.isArray(body.events) ? body.events : [body];
 
     if (entries.length === 0) return reply.code(400).send({ error: "events must not be empty" });
@@ -578,6 +578,8 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
         return reply.code(400).send({ error: "data must be an object" });
       }
     }
+
+    if (body.clearCarAhead === true) setCarAheadReading(null);
 
     const telemetry = ctx.controller.getState().telemetry;
     const timestamp = Date.now();

@@ -1199,7 +1199,8 @@ function wire() {
       return;
     }
     try {
-      await post("/api/bus/publish", { event, data });
+      // A raw event starts no shortcut, so the last one's car ahead is cleared here (#2239).
+      await post("/api/bus/publish", { event, data, clearCarAhead: true });
     } catch (e) {
       alert(e.message);
     }
