@@ -51,10 +51,14 @@ const MANIFEST = join(ACTIONS_DIR, "../../../iracing-plugin-stream-deck/com.irac
 /** The dial surface every action that extends `DualSurfaceAction` has, and the class that owns it. */
 const SHARED_SURFACE = "shared/command-dial-surface.ts";
 const SHARED_ACTION = "shared/dual-surface-action.ts";
+/** The field of `SHARED_ACTION` that holds the surface. */
+const SHARED_SURFACE_FIELD = "dialSurface";
 /** What extends those two and is itself extended by actions. */
 const SHARED_SUBCLASSES = ["shared/setup-dial-surface.ts", "shared/setup-action.ts", "shared/command-action.ts"];
 const EXTENDS_SHARED_ACTION =
   /\bclass[ \t]+\w+[ \t]+extends[ \t]+(?:DualSurfaceAction|SetupAction|CommandAction)[ \t]*</;
+/** An action's own surface over the shared one: held to declaring nothing the shared one owns, like its action. */
+const EXTENDS_SHARED_SURFACE = /\bclass[ \t]+\w+[ \t]+extends[ \t]+(?:CommandDialSurface|SetupDialSurface)[ \t]*</;
 
 const RELEASE_BASE = "ReleaseDialSurfaceBase";
 const PLAIN_BASE = "DialSurfaceBase";
@@ -644,11 +648,28 @@ const DIAL_EVENT_MEMBERS = [
   "onTouchTap",
 ] as const;
 
-/** Whether every declaration of a lifecycle member hands on to the base first, so that the base's own order holds. */
-function handsOnFirst(text: string, name: string): boolean {
+/**
+ * Whether a lifecycle member hands on to the base first, so that the base's own
+ * order holds. One {@link PRE_SUPER_WORK} names has to run something before it,
+ * and what it runs may not reach the surface or draw.
+ */
+function handsOnFirst(text: string, name: string, runsPreSuper: boolean): boolean {
   const bodies = classMembers(text, name);
 
-  return bodies.length === 1 && bodies[0].statements?.[0] === `await super.${name}(ev);`;
+  if (bodies.length !== 1) return false;
+
+  const [{ statements, bodyOpen }] = bodies;
+  const at = statements?.indexOf(`await super.${name}(ev);`) ?? -1;
+
+  if (!runsPreSuper) return at === 0;
+
+  if (at < 1) return false;
+
+  const { code, masked } = scanSource(text);
+  const start = bodyOpen + 1;
+  const end = masked.indexOf("super", start);
+
+  return preSuperProblems(masked.slice(start, end), code.slice(start, end), [SHARED_SURFACE_FIELD]).length === 0;
 }
 
 /**
@@ -657,12 +678,12 @@ function handsOnFirst(text: string, name: string): boolean {
  * their place. What it adds goes through their hooks, or after `super` in a
  * lifecycle member.
  */
-function sharedBaseProblems(text: string): string[] {
+function sharedBaseProblems(text: string, preSuperMembers: readonly string[] = []): string[] {
   const { masked } = scanSource(text);
   const isOrdered = (name: string): boolean => (ORDERED_LIFECYCLE as readonly string[]).includes(name);
   const overridden = [...DIAL_EVENT_MEMBERS, ...LIFECYCLE_MEMBERS, ...INPUT_MEMBERS]
     .filter((name) => declaresMember(masked, name))
-    .filter((name) => !(isOrdered(name) && handsOnFirst(text, name)))
+    .filter((name) => !(isOrdered(name) && handsOnFirst(text, name, preSuperMembers.includes(name))))
     .map((name) => `declares ${name}, which the shared base owns`);
 
   // An action times the presses of its keys, a surface none of its own.
@@ -1008,7 +1029,7 @@ function dialOwningSources(folder: string): { file: string; text: string }[] {
     .filter(({ text }) => dialSurfaceFields(text).length > 0);
 }
 
-const ownSurfaces = dialSurfaces();
+const ownSurfaces = dialSurfaces().filter(({ text }) => !EXTENDS_SHARED_SURFACE.test(text));
 const onSharedBase = sharedActionFolders();
 const surfaces = [...ownSurfaces, surfaceSource(join(ACTIONS_DIR, ".."), SHARED_SURFACE)];
 const sharedSource = (file: string): string => readFileSync(join(ACTIONS_DIR, "..", file), "utf8");
@@ -1016,6 +1037,7 @@ const encoders = encoderUuids();
 const encoderFolderMatches = encoders.map((uuid) => [uuid, foldersDeclaringUuid(uuid)] as const);
 const encoderFolders = new Set(encoderFolderMatches.flatMap(([, folders]) => folders));
 const surfaceFolders = new Set([...ownSurfaces.map((s) => s.file.split("/")[0]), ...onSharedBase]);
+const sharedActionSources = onSharedBase.flatMap(folderSources);
 const owningActions = [...encoderFolders]
   .filter((folder) => !onSharedBase.includes(folder))
   .sort()
@@ -1102,7 +1124,7 @@ describe("the owning action calls super before its dial surface (#1813)", () => 
   });
 
   it("names only owning actions that exist in its pre-super allow-list", () => {
-    const files = owningActions.flatMap(([, sources]) => sources.map((s) => s.file));
+    const files = [...owningActions.flatMap(([, sources]) => sources), ...sharedActionSources].map((s) => s.file);
 
     for (const file of Object.keys(PRE_SUPER_WORK)) {
       expect(files, `PRE_SUPER_WORK entry ${file} names no dial-owning action`).toContain(file);
@@ -1133,9 +1155,9 @@ describe("the actions on the shared surface (#714)", () => {
 
   it.each([
     ...SHARED_SUBCLASSES.map((file) => [file, sharedSource(file)] as const),
-    ...onSharedBase.flatMap(folderSources).map(({ file, text }) => [file, text] as const),
-  ])("%s steps around neither the surface nor its action", (_file, text) => {
-    expect(sharedBaseProblems(text)).toEqual([]);
+    ...sharedActionSources.map(({ file, text }) => [file, text] as const),
+  ])("%s steps around neither the surface nor its action", (file, text) => {
+    expect(sharedBaseProblems(text, PRE_SUPER_WORK[file]?.members)).toEqual([]);
   });
 });
 
@@ -1607,6 +1629,22 @@ describe("dial surface base coverage: positive control", () => {
         action("  override async onWillAppear(ev: E): Promise<void> {\n    super.onWillAppear(ev);\n  }"),
       ),
     ).toHaveLength(1);
+    // An allow-listed action runs something first, and that draws nothing.
+    const preSuper = (...work: string[]) =>
+      sharedBaseProblems(
+        action(
+          `  override async onWillAppear(ev: E): Promise<void> {\n    ${[...work, "await super.onWillAppear(ev);"].join("\n    ")}\n  }`,
+        ),
+        ["onWillAppear"],
+      );
+
+    expect(preSuper("this.modes.appear(ev.action.id);")).toEqual([]);
+    expect(preSuper("await this.dialSurface.willAppear(ev.action);")).toHaveLength(1);
+    expect(preSuper("await this.setDialImage(ev, image);")).toHaveLength(1);
+    expect(preSuper(), "an entry that is no longer needed").toHaveLength(1);
+    expect(EXTENDS_SHARED_SURFACE.test("export class PlantDialSurface extends CommandDialSurface<Dial, Hold> {")).toBe(
+      true,
+    );
     expect(sharedBaseProblems(action(ROTATE_OK))).toEqual([
       "declares rotate, which the shared base owns",
     ]);

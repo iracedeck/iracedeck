@@ -96,14 +96,14 @@ export class AudioControls extends ConnectionStateAwareAction<AudioControlsSetti
     await super.onWillAppear(ev);
     await this.migrateSettings(ev);
 
-    if (ev.action.isDial()) await this.dialSurface.takeSettings(ev.action, this.recordSettings(ev).dial);
+    if (ev.action.isDial()) await this.dialSurface.willAppear(ev.action, this.recordSettings(ev).dial);
   }
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<AudioControlsSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
 
     // Nothing is migrated here: see `migrateSettings`.
-    if (ev.action.isDial()) await this.dialSurface.takeSettings(ev.action, this.recordSettings(ev).dial);
+    if (ev.action.isDial()) await this.dialSurface.didReceiveSettings(ev.action, this.recordSettings(ev).dial);
     else this.repeat.clear(ev.action.id);
   }
 

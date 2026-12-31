@@ -127,10 +127,17 @@ export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioDia
     return this.contextsState.get(contextId)?.isOnAir === true;
   }
 
-  /** The dial has appeared or has new settings: what a lifecycle event delivers always counts. */
-  async takeSettings(action: IDeckActionContext, dial: AudioDialSettings): Promise<void> {
+  async willAppear(action: IDeckActionContext, dial: AudioDialSettings): Promise<void> {
     this.ensureContext(action, dial);
+    await this.describeTriggers(action, dial);
+  }
 
+  async didReceiveSettings(action: IDeckActionContext, dial: AudioDialSettings): Promise<void> {
+    this.ensureContext(action, dial);
+    await this.describeTriggers(action, dial);
+  }
+
+  private async describeTriggers(action: IDeckActionContext, dial: AudioDialSettings): Promise<void> {
     if (__FEATURE_DIAL_EXTENDED_GESTURES__ && action.isDial()) {
       await action.setTriggerDescription(buildAudioTriggerDescription(dial));
     }
@@ -143,7 +150,9 @@ export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioDia
   async rotate(action: IDeckActionContext, dial: AudioDialSettings, ticks: number): Promise<void> {
     const ctx = this.inputContext(action, dial, "rotate");
 
-    if (!ctx || ticks === 0) return;
+    if (!ctx) return;
+
+    if (ticks === 0) return;
 
     if (isInternalAudioCategory(dial.category)) {
       // Ticks for each step taken by itself (#1455).
@@ -172,7 +181,9 @@ export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioDia
   async down(action: IDeckActionContext, dial: AudioDialSettings): Promise<void> {
     const ctx = this.inputContext(action, dial, "down");
 
-    if (!ctx || dial.pressAction === "none") return;
+    if (!ctx) return;
+
+    if (dial.pressAction === "none") return;
 
     if (isPressUnavailable(dial)) {
       this.host.logger.warn(`${PRESS_LABELS[dial.pressAction]} is not available for this dial (${dial.category})`);
