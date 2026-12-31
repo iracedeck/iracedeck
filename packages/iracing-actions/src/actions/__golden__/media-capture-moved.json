@@ -1,0 +1,152 @@
+{
+  "keys 0": {
+    "shown in the race": {
+      "{\"mode\":\"start-stop-video\"}": "VIDEO | START/STOP #5b35eb407018",
+      "{\"mode\":\"video-timer\"}": "VIDEO | TIMER #39bec9c020e8",
+      "{\"mode\":\"toggle-video-capture\"}": "VIDEO | TOGGLE #f84278a2e27e",
+      "{\"mode\":\"take-screenshot\"}": "CAPTURE | SCREENSHOT #b4aacd8a9f6c",
+      "{\"mode\":\"take-giant-screenshot\"}": "SCREENSHOT | GIANT #96688e02ca1d",
+      "{\"mode\":\"reload-all-textures\"}": "TEXTURES | RELOAD ALL #a7f9fce34ac3",
+      "{\"mode\":\"reload-car-textures\"}": "TEXTURES | RELOAD CAR #b12442d05ce7",
+      "{\"mode\":\"start-stop-video\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 #2831659223d3"
+    },
+    "{\"mode\":\"start-stop-video\"} in the race": {
+      "tapped": {
+        "sent": [
+          "videoCapture.toggle"
+        ],
+        "soon": "VIDEO | START/STOP #5b35eb407018",
+        "atRest": "VIDEO | START/STOP #5b35eb407018"
+      },
+      "held": {
+        "sent": [
+          "videoCapture.toggle"
+        ],
+        "soon": "VIDEO | START/STOP #5b35eb407018",
+        "atRest": "VIDEO | START/STOP #5b35eb407018"
+      }
+    },
+    "{\"mode\":\"video-timer\"} in the race": {
+      "tapped": {
+        "sent": [
+          "videoCapture.showTimer"
+        ],
+        "soon": "VIDEO | TIMER #39bec9c020e8",
+        "atRest": "VIDEO | TIMER #39bec9c020e8"
+      },
+      "held": {
+        "sent": [
+          "videoCapture.showTimer"
+        ],
+        "soon": "VIDEO | TIMER #39bec9c020e8",
+        "atRest": "VIDEO | TIMER #39bec9c020e8"
+      }
+    },
+    "{\"mode\":\"toggle-video-capture\"} in the race": {
+      "tapped": {
+        "sent": [
+          "videoCapture.toggle"
+        ],
+        "soon": "VIDEO | TOGGLE #f84278a2e27e",
+        "atRest": "VIDEO | TOGGLE #f84278a2e27e"
+      },
+      "held": {
+        "sent": [
+          "videoCapture.toggle"
+        ],
+        "soon": "VIDEO | TOGGLE #f84278a2e27e",
+        "atRest": "VIDEO | TOGGLE #f84278a2e27e"
+      }
+    },
+    "{\"mode\":\"take-screenshot\"} in the race": {
+      "tapped": {
+        "sent": [
+          "videoCapture.screenshot"
+        ],
+        "soon": "CAPTURE | SCREENSHOT #b4aacd8a9f6c",
+        "atRest": "CAPTURE | SCREENSHOT #b4aacd8a9f6c"
+      },
+      "held": {
+        "sent": [
+          "videoCapture.screenshot"
+        ],
+        "soon": "CAPTURE | SCREENSHOT #b4aacd8a9f6c",
+        "atRest": "CAPTURE | SCREENSHOT #b4aacd8a9f6c"
+      }
+    },
+    "{\"mode\":\"take-giant-screenshot\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap mediaCaptureGiantScreenshot"
+        ],
+        "soon": "SCREENSHOT | GIANT #96688e02ca1d",
+        "atRest": "SCREENSHOT | GIANT #96688e02ca1d"
+      },
+      "held": {
+        "sent": [
+          "tap mediaCaptureGiantScreenshot"
+        ],
+        "soon": "SCREENSHOT | GIANT #96688e02ca1d",
+        "atRest": "SCREENSHOT | GIANT #96688e02ca1d"
+      }
+    },
+    "{\"mode\":\"reload-all-textures\"} in the race": {
+      "tapped": {
+        "sent": [
+          "texture.reloadAll"
+        ],
+        "soon": "TEXTURES | RELOAD ALL #a7f9fce34ac3",
+        "atRest": "TEXTURES | RELOAD ALL #a7f9fce34ac3"
+      },
+      "held": {
+        "sent": [
+          "texture.reloadAll"
+        ],
+        "soon": "TEXTURES | RELOAD ALL #a7f9fce34ac3",
+        "atRest": "TEXTURES | RELOAD ALL #a7f9fce34ac3"
+      }
+    },
+    "{\"mode\":\"reload-car-textures\"} in the race": {
+      "tapped": {
+        "sent": [
+          "texture.reloadCar 0"
+        ],
+        "soon": "TEXTURES | RELOAD CAR #b12442d05ce7",
+        "atRest": "TEXTURES | RELOAD CAR #b12442d05ce7"
+      },
+      "held": {
+        "sent": [
+          "texture.reloadCar 0"
+        ],
+        "soon": "TEXTURES | RELOAD CAR #b12442d05ce7",
+        "atRest": "TEXTURES | RELOAD CAR #b12442d05ce7"
+      }
+    },
+    "{\"mode\":\"start-stop-video\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
+      "tapped": {
+        "sent": [
+          "videoCapture.toggle"
+        ],
+        "soon": "LAP 2 #2831659223d3",
+        "atRest": "LAP 2 #2831659223d3"
+      },
+      "held": {
+        "sent": [
+          "videoCapture.toggle"
+        ],
+        "soon": "LAP 2 #2831659223d3",
+        "atRest": "LAP 2 #2831659223d3"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"start-stop-video\"}": "VIDEO | START/STOP #bdf046ea92c0",
+      "{\"mode\":\"video-timer\"}": "VIDEO | TIMER #9063bb2cbe99",
+      "{\"mode\":\"toggle-video-capture\"}": "VIDEO | TOGGLE #2043a2a3bdaf",
+      "{\"mode\":\"take-screenshot\"}": "CAPTURE | SCREENSHOT #9bf906c23a01",
+      "{\"mode\":\"take-giant-screenshot\"}": "SCREENSHOT | GIANT #cf39f4d42fe8",
+      "{\"mode\":\"reload-all-textures\"}": "TEXTURES | RELOAD ALL #c590b208cd74",
+      "{\"mode\":\"reload-car-textures\"}": "TEXTURES | RELOAD CAR #c2b7515c00e4",
+      "{\"mode\":\"start-stop-video\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP  #44829bc188ac"
+    }
+  }
+}

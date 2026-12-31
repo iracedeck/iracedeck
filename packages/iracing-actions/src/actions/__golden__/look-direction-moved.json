@@ -1,0 +1,108 @@
+{
+  "keys 0": {
+    "shown in the race": {
+      "{\"direction\":\"look-left\"}": "LOOK | LEFT #4e9d4b359215",
+      "{\"direction\":\"look-right\"}": "LOOK | RIGHT #780f1369d87b",
+      "{\"direction\":\"look-up\"}": "LOOK | UP #09771005accf",
+      "{\"direction\":\"look-down\"}": "LOOK | DOWN #38989c5352aa",
+      "{\"direction\":\"look-left\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 #5c991e67f9de"
+    },
+    "{\"direction\":\"look-left\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold lookDirectionLeft",
+          "release lookDirectionLeft"
+        ],
+        "soon": "LOOK | LEFT #4e9d4b359215",
+        "atRest": "LOOK | LEFT #4e9d4b359215"
+      },
+      "held": {
+        "sent": [
+          "hold lookDirectionLeft",
+          "release lookDirectionLeft"
+        ],
+        "soon": "LOOK | LEFT #4e9d4b359215",
+        "atRest": "LOOK | LEFT #4e9d4b359215"
+      }
+    },
+    "{\"direction\":\"look-right\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold lookDirectionRight",
+          "release lookDirectionRight"
+        ],
+        "soon": "LOOK | RIGHT #780f1369d87b",
+        "atRest": "LOOK | RIGHT #780f1369d87b"
+      },
+      "held": {
+        "sent": [
+          "hold lookDirectionRight",
+          "release lookDirectionRight"
+        ],
+        "soon": "LOOK | RIGHT #780f1369d87b",
+        "atRest": "LOOK | RIGHT #780f1369d87b"
+      }
+    },
+    "{\"direction\":\"look-up\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold lookDirectionUp",
+          "release lookDirectionUp"
+        ],
+        "soon": "LOOK | UP #09771005accf",
+        "atRest": "LOOK | UP #09771005accf"
+      },
+      "held": {
+        "sent": [
+          "hold lookDirectionUp",
+          "release lookDirectionUp"
+        ],
+        "soon": "LOOK | UP #09771005accf",
+        "atRest": "LOOK | UP #09771005accf"
+      }
+    },
+    "{\"direction\":\"look-down\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold lookDirectionDown",
+          "release lookDirectionDown"
+        ],
+        "soon": "LOOK | DOWN #38989c5352aa",
+        "atRest": "LOOK | DOWN #38989c5352aa"
+      },
+      "held": {
+        "sent": [
+          "hold lookDirectionDown",
+          "release lookDirectionDown"
+        ],
+        "soon": "LOOK | DOWN #38989c5352aa",
+        "atRest": "LOOK | DOWN #38989c5352aa"
+      }
+    },
+    "{\"direction\":\"look-left\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
+      "tapped": {
+        "sent": [
+          "hold lookDirectionLeft",
+          "release lookDirectionLeft"
+        ],
+        "soon": "LAP 2 #5c991e67f9de",
+        "atRest": "LAP 2 #5c991e67f9de"
+      },
+      "held": {
+        "sent": [
+          "hold lookDirectionLeft",
+          "release lookDirectionLeft"
+        ],
+        "soon": "LAP 2 #5c991e67f9de",
+        "atRest": "LAP 2 #5c991e67f9de"
+      }
+    },
+    "shown without the sim": {
+      "{\"direction\":\"look-left\"}": "LOOK | LEFT #83041d368bb4",
+      "{\"direction\":\"look-right\"}": "LOOK | RIGHT #490ad742bff7",
+      "{\"direction\":\"look-up\"}": "LOOK | UP #e088c571e7db",
+      "{\"direction\":\"look-down\"}": "LOOK | DOWN #4c7f1d4defd7",
+      "{\"direction\":\"look-left\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP  #56143041a7b0"
+    }
+  }
+}
