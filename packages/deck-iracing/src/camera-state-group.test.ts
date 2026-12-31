@@ -142,6 +142,44 @@ describe("the camera group", () => {
     expect(group.capture()()).toEqual(before);
   });
 
+  it("knows no car on a tick read mid-seek with nothing seen before", () => {
+    see({ isOnScreen: true, isSavedReplay: true }, { CamCarIdx: 3 });
+
+    expect(createGroup().capture()()).toEqual({
+      carNumber: null,
+      position: null,
+      canShowMyCar: true,
+      beside: { onTrack: null, byNumber: null, byPosition: null },
+    });
+  });
+
+  it("forgets the car once nobody listens, since the replay may be left and another opened unseen", () => {
+    const group = createGroup();
+    const stop = group.signal.onChange(() => {});
+
+    see({ isOnScreen: true, isSavedReplay: true, position: at() });
+    expect(group.capture()().carNumber).toBe("7");
+    stop();
+    see({ isOnScreen: true, isSavedReplay: true });
+
+    expect(group.capture()().carNumber).toBeNull();
+  });
+
+  it("keeps the later of two states through a move, whichever is read first", () => {
+    const group = createGroup();
+
+    see({ isOnScreen: true, isSavedReplay: true, position: at() });
+    const first = group.capture();
+    see({ isOnScreen: true, isSavedReplay: true, position: at() }, { CamCarIdx: 3 });
+    const second = group.capture();
+
+    first();
+    second();
+    see({ isOnScreen: true, isSavedReplay: true });
+
+    expect(group.capture()().carNumber).toBe("12");
+  });
+
   it("keeps the place of the same car while the replay is on its way, but not its neighbours on the track", () => {
     const group = createGroup();
 

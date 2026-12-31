@@ -12,7 +12,7 @@ import {
 } from "@iracedeck/iracing-sdk";
 import { walkCars } from "@iracedeck/race-model";
 import { areCarArraysOnScreen, isMidSeek, isMoving, NO_CAR_IDX, type ReplayStateGroup } from "@iracedeck/replay-engine";
-import type { CameraState, StateGroupProvider } from "@iracedeck/sim-contract";
+import { type CameraState, type StateGroupProvider, UNKNOWN_CAMERA } from "@iracedeck/sim-contract";
 
 import { resolveMyCar } from "./car-picks/car-picks.js";
 import { raceOrderOnScreen, type RaceOrderReading, racePositionStep } from "./car-picks/race-order-step.js";
@@ -128,13 +128,15 @@ function readCamera(reading: RaceOrderReading, last: CameraReading | null): Came
   const { moment } = reading;
   const { telemetry, sessionInfo } = moment;
 
+  const roster = rosterOf(sessionInfo);
+  const canShowMyCar = roster?.hasMyCar ?? false;
+
   // A tick read mid-seek is not the replay's.
-  if (last !== null && isMidSeek(moment)) return last;
+  if (isMidSeek(moment)) return last ?? { carIdx: undefined, state: { ...UNKNOWN_CAMERA, canShowMyCar } };
 
   const carIdx = cameraCar(telemetry);
-  const roster = rosterOf(sessionInfo);
   const carNumber = (carIdx === undefined ? undefined : roster?.numbers.get(carIdx)) ?? null;
-  const isOnItsWay = isMidSeek(moment) || isMoving(moment);
+  const isOnItsWay = isMoving(moment);
   const known = isOnItsWay && last?.carIdx === carIdx ? last?.state : undefined;
   const order = isOnItsWay ? null : raceOrderOnScreen(reading);
   const rank = carIdx === undefined ? undefined : order?.[carIdx];
@@ -144,7 +146,7 @@ function readCamera(reading: RaceOrderReading, last: CameraReading | null): Came
     state: {
       carNumber,
       position: known ? known.position : typeof rank === "number" && rank > 0 ? rank : null,
-      canShowMyCar: roster?.hasMyCar ?? false,
+      canShowMyCar,
       beside: {
         onTrack:
           !isOnItsWay && roster !== null && carIdx !== undefined && carNumber !== null && areCarArraysOnScreen(moment)
@@ -164,18 +166,20 @@ export function createCameraStateGroup({
   racePositions,
 }: CameraStateReads): StateGroupProvider<"camera"> {
   let last: CameraReading | null = null;
-  /** How often it was kept or forgotten: a state read late must not put back what has gone since. */
-  let changes = 0;
-  const keep = (reading: CameraReading | null): void => {
-    last = reading;
-    changes += 1;
+  /** How many states were taken, and up to which of them `last` speaks: one read late must not put back what has gone since. */
+  let captures = 0;
+  let spokenFor = 0;
+
+  const forget = (): void => {
+    last = null;
+    spokenFor = captures;
   };
 
   /** Whoever reads it puts it back, so what is kept through a move is from just before it. */
   const forgetOnceArrived = (): void => {
     const moment = signal.moment();
 
-    if (!isMidSeek(moment) && !isMoving(moment)) keep(null);
+    if (!isMidSeek(moment) && !isMoving(moment)) forget();
   };
 
   return {
@@ -191,6 +195,8 @@ export function createCameraStateGroup({
           // Live, the replay has nothing to tell and the camera may move all the same. In a replay it may
           // have told of a tick before the plugin ranked it, and a paused one sends no other.
           onTick(tell),
+          // Nobody looks from now on, so the replay may be left and another opened unseen.
+          forget,
         ];
 
         return () => {
@@ -202,12 +208,15 @@ export function createCameraStateGroup({
       const reading: RaceOrderReading = { moment: signal.moment(), racePositions: racePositions() };
       // What it stands on is of its own moment too, whatever is read before it is.
       const before = last;
-      const changesBefore = changes;
+      const order = ++captures;
 
       return () => {
         const read = readCamera(reading, before);
 
-        if (changes === changesBefore) keep(read);
+        if (order > spokenFor) {
+          last = read;
+          spokenFor = order;
+        }
 
         return structuredClone(read.state);
       };
