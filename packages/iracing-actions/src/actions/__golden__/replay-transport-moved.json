@@ -13,108 +13,144 @@
     },
     "{\"transport\":\"play\"} in a replay": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "replay.play"
+        ],
         "soon": "PLAY #bb958909c6b7",
         "atRest": "PLAY #bb958909c6b7"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "replay.play"
+        ],
         "soon": "PLAY #bb958909c6b7",
         "atRest": "PLAY #bb958909c6b7"
       }
     },
     "{\"transport\":\"pause\"} in a replay": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "replay.pause"
+        ],
         "soon": "PAUSE #fa368f22c566",
         "atRest": "PAUSE #fa368f22c566"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "replay.pause"
+        ],
         "soon": "PAUSE #fa368f22c566",
         "atRest": "PAUSE #fa368f22c566"
       }
     },
     "{\"transport\":\"stop\"} in a replay": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "replay.pause"
+        ],
         "soon": "STOP #0e8f79744e34",
         "atRest": "STOP #0e8f79744e34"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "replay.pause"
+        ],
         "soon": "STOP #0e8f79744e34",
         "atRest": "STOP #0e8f79744e34"
       }
     },
     "{\"transport\":\"fast-forward\"} in a replay": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "replay.fastForward"
+        ],
         "soon": "FAST | FORWARD #c417ecb30e54",
         "atRest": "FAST | FORWARD #c417ecb30e54"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "replay.fastForward"
+        ],
         "soon": "FAST | FORWARD #c417ecb30e54",
         "atRest": "FAST | FORWARD #c417ecb30e54"
       }
     },
     "{\"transport\":\"rewind\"} in a replay": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "replay.rewind"
+        ],
         "soon": "REWIND #5ddd1e7f80ba",
         "atRest": "REWIND #5ddd1e7f80ba"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "replay.rewind"
+        ],
         "soon": "REWIND #5ddd1e7f80ba",
         "atRest": "REWIND #5ddd1e7f80ba"
       }
     },
     "{\"transport\":\"slow-motion\"} in a replay": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "replay.slowMotion"
+        ],
         "soon": "½ | SLOW | MOTION #26fc895d4aea",
         "atRest": "½ | SLOW | MOTION #26fc895d4aea"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "replay.slowMotion"
+        ],
         "soon": "½ | SLOW | MOTION #26fc895d4aea",
         "atRest": "½ | SLOW | MOTION #26fc895d4aea"
       }
     },
     "{\"transport\":\"frame-forward\"} in a replay": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "replay.nextFrame"
+        ],
         "soon": "FRAME FWD #1eed5840d617",
         "atRest": "FRAME FWD #1eed5840d617"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "replay.nextFrame"
+        ],
         "soon": "FRAME FWD #1eed5840d617",
         "atRest": "FRAME FWD #1eed5840d617"
       }
     },
     "{\"transport\":\"frame-backward\"} in a replay": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "replay.prevFrame"
+        ],
         "soon": "FRAME BACK #b54378ae8542",
         "atRest": "FRAME BACK #b54378ae8542"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "replay.prevFrame"
+        ],
         "soon": "FRAME BACK #b54378ae8542",
         "atRest": "FRAME BACK #b54378ae8542"
       }
     },
     "{\"transport\":\"play\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in a replay": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "replay.play"
+        ],
         "soon": "LAP 2 #350dcdc9f5c2",
         "atRest": "LAP 2 #350dcdc9f5c2"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "replay.play"
+        ],
         "soon": "LAP 2 #350dcdc9f5c2",
         "atRest": "LAP 2 #350dcdc9f5c2"
       }
