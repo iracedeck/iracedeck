@@ -34,10 +34,10 @@ import type { SessionStartSnapshot } from "@iracedeck/event-bus";
 import { hasPitLimiter } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
-import { HOLDS_FOR_A_COMING_CALL } from "../../bus-holds.js";
 import type { ScenarioContract } from "../../dsl.js";
 import { poolRef } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
+import { stillTrueGate, URGENT_LIMITER_LINE } from "./pit-limiter.js";
 
 /**
  * @internal Exported for testing
@@ -83,8 +83,8 @@ export const NO_LIMITER_SPEEDING: ScenarioContract = {
   bus: AudioBus.Voice,
   base: "pit-crew",
   family: "limiter",
-  // Never held back for a coming pit-exit call: it is true only now (issue #1999).
-  passes: HOLDS_FOR_A_COMING_CALL,
+  // Not queueable: it is said again five seconds later while you speed.
+  ...URGENT_LIMITER_LINE,
 };
 
 export const NO_LIMITER_ENTRY: ScenarioContract = {
@@ -117,8 +117,13 @@ export const NO_LIMITER_ENTRY: ScenarioContract = {
   // pit entry the number is about to matter, where the brief may have been forty
   // minutes ago.
   family: "limiter",
-  // Never held back for a coming pit-exit call: it is true only now (issue #1999).
-  passes: HOLDS_FOR_A_COMING_CALL,
+  ...URGENT_LIMITER_LINE,
+  queueable: true,
+  // A car's equipment doesn't change while the line waits, so this only keeps
+  // a line that was heard in full from coming back after a cut (issue #2157).
+  speakGate: stillTrueGate("The car has no pit limiter.", (ctx) =>
+    lacksPitLimiter(ctx.telemetry as TelemetryData | null),
+  ),
 };
 
 export const NO_LIMITER_CONTRACTS: readonly ScenarioContract[] = [NO_LIMITER_SPEEDING, NO_LIMITER_ENTRY];

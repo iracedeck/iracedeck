@@ -144,7 +144,7 @@ function skippedIds(script: CalloutScript): string[] {
  * dropped from the registration and from every script together — which an
  * up-to-date floor catches as well.
  */
-const CATALOG_FLOOR = 213;
+const CATALOG_FLOOR = 214;
 
 /**
  * How many distinct clip sources each voice's script addresses — `pool:<group>/<base>`
@@ -610,7 +610,7 @@ describe.each(FIRST_PARTY_SCRIPTS)("voice $voice", ({ voice, script }) => {
       }
     });
 
-    it("the nine gated callouts are scripted as the clip alone — the gate moved out of the script (issue #1138)", () => {
+    it("the eleven gated callouts are scripted as the clip alone — the gate moved out of the script (issue #1138)", () => {
       // The pacing re-check is the contract's `speakGate` now, so the entry
       // says only what is SAID. Both halves are asserted together on purpose:
       // a gate with the `if` still in the script would pass a check of either
@@ -623,7 +623,9 @@ describe.each(FIRST_PARTY_SCRIPTS)("voice $voice", ({ voice, script }) => {
         "pit-crew.pit-status-too-far-back-repeat",
         "pit-crew.pit-status-bad-angle-repeat",
         "pit-crew.limiter-on-track",
+        "pit-crew.limiter-entry",
         "pit-crew.limiter-missing",
+        "pit-crew.limiter-dropped",
         "pit-crew.flag-furled",
         "pit-crew.flag-furled-cleared",
       ];
