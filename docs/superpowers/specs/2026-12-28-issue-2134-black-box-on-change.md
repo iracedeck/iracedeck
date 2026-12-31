@@ -6,6 +6,16 @@
 
 Extends the Show black box option of Fuel Service (#818) and Setup Chassis (#953). Their mechanism stays: iRacing does not report which box is open and a box hotkey toggles, so a different box is pressed first and then the wanted one.
 
+## Amended 2026-12-31: two issues, after #714
+
+Where this section and the text below differ, this one holds.
+
+1. **#2134 builds the shared part** and brings it to Fuel Service and Setup Chassis, which have the old checkbox: decisions 1 and 3 to 8 for those two, the Black Box Selector's presses through the queue, the migration, and the sim test of closing, which comes first.
+2. **#2262 brings the dropdown to the other ten actions** in decision 2: Setup Aero, Brakes, Engine, Fuel, Hybrid and Traction, Tire Service, Force Feedback, Cockpit Misc and Pit Quick Actions. It adds nothing to the shared part. If an action needs something the shared part lacks, that is an amendment here first.
+3. **Both are built after #714's last Work Item, #2146.** By then the value changes go out through the neutral contract. The box doesn't: black boxes stay iRacing's own there, so the box is asked for through #2134's shared part and the change is sent after it, as decision 3 says.
+
+The tests below are split the same way. Of the tests by hand, brake bias on a key and a dial belongs to #2262, and #2134 does the same with fuel.
+
 ## Decisions
 
 ### 1. One dropdown, and the driver picks the box
