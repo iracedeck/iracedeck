@@ -1,30 +1,4 @@
-import {
-  assembleIcon,
-  CommonSettings,
-  DualPressTracker,
-  type FirstAppearanceFields,
-  getDualPressDirections,
-  getDualPressThresholdMs,
-  getGlobalBorderSettings,
-  getGlobalGraphicSettings,
-  getGlobalTitleSettings,
-  IconUpdateThrottle,
-  type IDeckDialDownEvent,
-  type IDeckDialRotateEvent,
-  type IDeckDialUpEvent,
-  type IDeckDidReceiveSettingsEvent,
-  type IDeckKeyDownEvent,
-  type IDeckKeyUpEvent,
-  type IDeckTouchTapEvent,
-  type IDeckWillAppearEvent,
-  type IDeckWillDisappearEvent,
-  type PressShape,
-  resolveBorderSettings,
-  resolveGraphicSettings,
-  resolveIconColors,
-  resolveTitleSettings,
-} from "@iracedeck/deck-core";
-import { SimIRacingAction } from "@iracedeck/deck-iracing";
+import { CommonSettings } from "@iracedeck/deck-core";
 import hysBoostIconSvg from "@iracedeck/icons/setup-hybrid/hys-boost.svg";
 import hysNoBoostIconSvg from "@iracedeck/icons/setup-hybrid/hys-no-boost.svg";
 import hysRegenIconSvg from "@iracedeck/icons/setup-hybrid/hys-regen.svg";
@@ -34,52 +8,14 @@ import mgukFixedDeployDecreaseIconSvg from "@iracedeck/icons/setup-hybrid/mguk-f
 import mgukFixedDeployIncreaseIconSvg from "@iracedeck/icons/setup-hybrid/mguk-fixed-deploy-increase.svg";
 import mgukRegenGainDecreaseIconSvg from "@iracedeck/icons/setup-hybrid/mguk-regen-gain-decrease.svg";
 import mgukRegenGainIncreaseIconSvg from "@iracedeck/icons/setup-hybrid/mguk-regen-gain-increase.svg";
-import type { TelemetryData } from "@iracedeck/iracing-sdk";
-import { getGlobalColors, onGlobalSettingsChange } from "@iracedeck/settings";
+import type { ILogger } from "@iracedeck/logger";
 import z from "zod";
 
-import {
-  ADJUST_REPEAT_INTERVAL_MS,
-  ADJUST_REPEAT_SAFETY_MS,
-  adjustStyleSettingsFields,
-  freshKeyStyleFields,
-  hasPairedValueSource,
-  pairedKeyShowsValue,
-  renderPairedIconOrNull,
-  shownValueOf,
-} from "../../shared/adjust-styles.js";
-import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
-import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
-import { RepeatController } from "../../shared/repeat-controller.js";
-import { readingOf } from "../../shared/setup-view-telemetry.js";
-import {
-  generateSetupViewSvg,
-  getAdjustmentModeForView,
-  isViewSetting,
-  setupKeyPressShape,
-} from "../../shared/setup-view.js";
-import { DialSettings, seedDialFromLegacySetting, SetupHybridDialSurface } from "./setup-hybrid-dial-surface.js";
-
-type SetupHybridAdjustSetting =
-  "mguk-regen-gain" | "mguk-deploy-mode" | "mguk-fixed-deploy" | "hys-boost" | "hys-regen" | "hys-no-boost";
-
-/**
- * The combined `setting` type is the union of `SetupHybridAdjustSetting` and the three
- * View IDs in `setup-view.ts`. Code paths narrow back to `SetupHybridAdjustSetting`
- * after `isViewSetting` gates the View branch; nothing needs the full union as a name.
- */
-
-type DirectionType = "increase" | "decrease";
-
-/** Controls that have +/- direction */
-const DIRECTIONAL_CONTROLS: Set<SetupHybridAdjustSetting> = new Set([
-  "mguk-regen-gain",
-  "mguk-deploy-mode",
-  "mguk-fixed-deploy",
-]);
-
-/** Controls that use long-press hold behavior */
-const HOLD_CONTROLS: Set<SetupHybridAdjustSetting> = new Set(["hys-boost", "hys-regen"]);
+import { parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+import { SetupAction, type SetupActionDefinition } from "../../shared/setup-action.js";
+import { setupKeySettingsFields } from "../../shared/setup-key-view.js";
+import { DialSettings, SETUP_HYBRID_DIAL } from "./setup-hybrid-dial.js";
+import { SETUP_HYBRID_ADJUSTMENTS, SETUP_HYBRID_COMMANDS, SETUP_HYBRID_MODES } from "./setup-hybrid-modes.js";
 
 /**
  * Flat icon lookup record mapping setting + direction keys to standalone SVG templates.
@@ -112,522 +48,46 @@ const SETUP_HYBRID_TITLES: Record<string, string> = {
 };
 
 /**
- * @internal Exported for testing
- *
- * Mapping from setting + direction to global settings keys.
- * Directional controls use composite keys (e.g., "mguk-regen-gain-increase").
- */
-export const SETUP_HYBRID_GLOBAL_KEYS: Record<string, string> = {
-  "mguk-regen-gain-increase": "setupHybridMgukRegenGainIncrease",
-  "mguk-regen-gain-decrease": "setupHybridMgukRegenGainDecrease",
-  "mguk-deploy-mode-increase": "setupHybridMgukDeployModeIncrease",
-  "mguk-deploy-mode-decrease": "setupHybridMgukDeployModeDecrease",
-  "mguk-fixed-deploy-increase": "setupHybridMgukFixedDeployIncrease",
-  "mguk-fixed-deploy-decrease": "setupHybridMgukFixedDeployDecrease",
-  "hys-boost": "setupHybridHysBoost",
-  "hys-regen": "setupHybridHysRegen",
-  "hys-no-boost": "setupHybridHysNoBoost",
-};
-
-/**
  * @internal Exported for the usage catalog (#1814)
  *
  * The schema a context's stored settings parse through; `usage-catalog.ts`
  * hands it to usage data, which reports its leaves by the type rule.
  */
 export const SetupHybridSettings = CommonSettings.extend({
-  setting: z
-    .enum([
-      // View sub-modes.
-      "view-mguk-deploy-mode",
-      "view-mguk-regen-gain",
-      "view-mguk-deploy-fixed",
-      // Adjustment sub-modes.
-      "mguk-regen-gain",
-      "mguk-deploy-mode",
-      "mguk-fixed-deploy",
-      "hys-boost",
-      "hys-regen",
-      "hys-no-boost",
-    ])
-    .default("mguk-regen-gain"),
-  direction: z.enum(["increase", "decrease"]).default("increase"),
-  ...adjustStyleSettingsFields,
-  /**
-   * Dual-press opt-in for View sub-modes (issue #540). When `true` (default),
-   * a View key fires the global tap direction on a short press and the
-   * opposite on a long press (held ≥ `dualPressThresholdMs`). When `false`,
-   * the View stays purely read-only. Ignored for adjustment / toggle / hold
-   * sub-modes. The tap direction itself is the plugin-wide
-   * `dualPressDirections` global setting.
-   */
-  dualPressEnabled: z
-    .union([z.boolean(), z.string()])
-    .transform((v) => v === true || v === "true")
-    .default(true),
+  setting: z.enum(SETUP_HYBRID_MODES).default("mguk-regen-gain"),
+  ...setupKeySettingsFields,
   // Dial-surface settings (#796), under the `dial` root so keypad and dial keys
   // can't collide. catch: dial garbage degrades to dial defaults instead of
   // failing the whole parse (which would reset a keypad instance).
   dial: DialSettings.catch(() => DialSettings.parse({})),
 });
 
-type SetupHybridSettings = z.infer<typeof SetupHybridSettings>;
+export type SetupHybridSettings = z.infer<typeof SetupHybridSettings>;
 
-/**
- * @internal Exported for testing
- *
- * Parses raw settings, keeping every valid field when one is invalid (#1863).
- */
-export function parseSetupHybridSettings(
-  raw: unknown,
-  onDropped?: (paths: readonly string[]) => void,
-): SetupHybridSettings {
-  return parseKeepingValidFields(SetupHybridSettings, raw, onDropped);
-}
+/** @internal Exported for testing */
+export const SETUP_HYBRID: SetupActionDefinition<SetupHybridSettings> = {
+  parse: (raw, onDropped) => parseKeepingValidFields(SetupHybridSettings, raw, onDropped),
+  key: {
+    adjustments: SETUP_HYBRID_ADJUSTMENTS,
+    commands: SETUP_HYBRID_COMMANDS,
+    icons: SETUP_HYBRID_ICONS,
+    titles: SETUP_HYBRID_TITLES,
+    colorSource: mgukRegenGainIncreaseIconSvg,
+  },
+  dial: SETUP_HYBRID_DIAL,
+  // Pressed for as long as the key is.
+  holds: ["hys-boost", "hys-regen"],
+};
 
-/**
- * Resolves the flat icon lookup key from adjustment setting and direction.
- * View sub-modes use a separate render path.
- */
-function resolveIconKey(setting: SetupHybridAdjustSetting, direction: DirectionType): string {
-  if (DIRECTIONAL_CONTROLS.has(setting)) {
-    return `${setting}-${direction}`;
-  }
-
-  return setting;
-}
-
-/**
- * @internal Exported for testing
- *
- * Generates an SVG data URI icon for the setup hybrid action's adjustment sub-modes.
- * View sub-modes use the shared `generateSetupViewSvg` render path.
- */
-export function generateSetupHybridSvg(settings: SetupHybridSettings, bindingMissing = false): string {
-  if (isViewSetting(settings.setting)) {
-    return generateSetupViewSvg({
-      viewId: settings.setting,
-      value: null,
-      colorSourceSvg: mgukRegenGainIncreaseIconSvg,
-      colorOverrides: settings.colorOverrides,
-      titleOverrides: settings.titleOverrides,
-      borderOverrides: settings.borderOverrides,
-      bindingMissing,
-    });
-  }
-
-  const setting = settings.setting as SetupHybridAdjustSetting;
-  const iconKey = resolveIconKey(setting, settings.direction);
-
-  const iconSvg = SETUP_HYBRID_ICONS[iconKey] || SETUP_HYBRID_ICONS["hys-boost"];
-  const defaultTitle = SETUP_HYBRID_TITLES[iconKey] || "SETUP\nHYBRID";
-
-  const colors = resolveIconColors(iconSvg, getGlobalColors(), settings.colorOverrides);
-  const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, defaultTitle);
-
-  const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
-
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
-
-  return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic, bindingMissing });
-}
+export const SETUP_HYBRID_UUID = "com.iracedeck.sd.core.setup-hybrid" as const;
 
 /**
  * Setup Hybrid Action
- * Provides hybrid/ERS system adjustments (MGU-K regen gain, deploy modes,
- * HYS boost/regen) via keyboard shortcuts.
- * Supports three behavior types: directional tap, long-press hold, and toggle.
+ * Provides hybrid/ERS system adjustments (MGU-K regen gain, deploy modes, HYS
+ * boost/regen). HYS Boost and HYS Regen last while the key is held.
  */
-export const SETUP_HYBRID_UUID = "com.iracedeck.sd.core.setup-hybrid" as const;
-
-export class SetupHybrid extends SimIRacingAction<SetupHybridSettings> {
-  /** Current settings per action context, used by the telemetry-tick callback for View sub-modes. */
-  private readonly activeContexts = new Map<string, SetupHybridSettings>();
-
-  /** Last rendered View value per context — memoizes the icon so we only re-emit on actual change. */
-  private readonly lastRenderedValue = new Map<string, string>();
-
-  /** Per-context key-down timestamps for dual-press dispatch on View sub-modes (#540). */
-  private readonly dualPress = new DualPressTracker();
-
-  /** Hold-to-repeat for paired-style directional keys (always on, spec 2026-07-07). */
-  private readonly repeat = new RepeatController(this.logger);
-
-  /** Coalesces telemetry-driven re-renders to ≤ 10/s per key (issue #493 pattern). */
-  private readonly iconThrottle = new IconUpdateThrottle();
-
-  /**
-   * The dial half of the action; all IDeck dial events route here (#796).
-   */
-  private readonly dialSurface = new SetupHybridDialSurface({
-    logger: this.logger,
-    setDialImage: (action, image) => this.setDialImage(action, image),
-    setDialNameCard: (action, image) => this.setDialNameCard(action, image),
-    getTelemetry: () => this.sdkController.getCurrentTelemetry(),
-    tapBinding: (settingKey) => this.tapBinding(settingKey),
-    isBindingMissing: (keys) => this.isBindingMissing(keys),
-  });
-
-  /** Keeps the dial strips' #612 missing-binding warning live while iRacing is offline (#796). */
-  private readonly unsubscribeGlobalSettings = onGlobalSettingsChange(() => this.dialSurface.refreshAll());
-
-  /**
-   * A fresh key's Split style, in the `addedWithVersion` stamp's own write
-   * (#1928): written apart, it is lost when the appearance ends while the
-   * stamp's send is awaited, and the key stays Legacy for good
-   * (see `freshKeyStyleSeed`). A dial gets none.
-   */
-  protected override firstAppearanceUpdate(
-    ev: IDeckWillAppearEvent<SetupHybridSettings>,
-  ): FirstAppearanceFields | undefined {
-    return ev.action.isDial() ? undefined : freshKeyStyleFields(ev.payload.settings);
-  }
-
-  override async onWillAppear(ev: IDeckWillAppearEvent<SetupHybridSettings>): Promise<void> {
-    await super.onWillAppear(ev);
-
-    if (ev.action.isDial()) {
-      // #796 dial migration: a pre-dial-surface encoder placement drove the flat
-      // keypad `setting` — carry a valid rotation value over to `dial.setting`.
-      const seed = legacyDialSettingSeed(seedDialFromLegacySetting(ev.payload.settings));
-
-      if (seed) await this.seedSettings(ev, seed);
-
-      await this.dialSurface.willAppear(ev.action, this.recordSettings(ev).dial);
-      this.sdkController.subscribe(ev.action.id, (telemetry) => {
-        this.dialSurface.onTelemetry(ev.action.id, telemetry);
-      });
-
-      return;
-    }
-
-    // A fresh key's Split style went in the stamp's write (firstAppearanceUpdate).
-
-    const settings = this.recordSettings(ev);
-
-    this.activeContexts.set(ev.action.id, settings);
-    await this.updateDisplay(ev, settings);
-
-    this.sdkController.subscribe(ev.action.id, (telemetry) => {
-      const stored = this.activeContexts.get(ev.action.id);
-
-      if (stored && (isViewSetting(stored.setting) || pairedKeyShowsValue(stored))) {
-        void this.updateDisplayFromTelemetry(ev.action.id, telemetry, stored);
-      }
-    });
-  }
-
-  override async onWillDisappear(ev: IDeckWillDisappearEvent<SetupHybridSettings>): Promise<void> {
-    this.sdkController.unsubscribe(ev.action.id);
-    this.dialSurface.willDisappear(ev.action.id);
-    this.activeContexts.delete(ev.action.id);
-    this.lastRenderedValue.delete(ev.action.id);
-    this.dualPress.clear(ev.action.id);
-    this.repeat.clear(ev.action.id);
-    this.iconThrottle.clear(ev.action.id);
-    await this.releaseBinding(ev.action.id);
-    await super.onWillDisappear(ev);
-  }
-
-  override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<SetupHybridSettings>): Promise<void> {
-    await super.onDidReceiveSettings(ev);
-    // The record, after `super` re-ran any parked write and re-offered the held seeds (#1794).
-    const settings = this.recordSettings(ev);
-
-    if (ev.action.isDial()) {
-      await this.dialSurface.didReceiveSettings(ev.action, settings.dial);
-
-      return;
-    }
-
-    this.activeContexts.set(ev.action.id, settings);
-    this.lastRenderedValue.delete(ev.action.id);
-    this.repeat.clear(ev.action.id);
-    await this.updateDisplay(ev, settings);
-  }
-
-  override async onKeyDown(ev: IDeckKeyDownEvent<SetupHybridSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
-
-    if (isViewSetting(settings.setting)) {
-      if (settings.dualPressEnabled) {
-        this.dualPress.recordKeyDown(ev.action.id);
-      } else {
-        this.logger.debug("View sub-mode is read-only (dual-press off), ignoring key press");
-      }
-
-      return;
-    }
-
-    this.logger.info("Key down received");
-    const adjustSetting = settings.setting as SetupHybridAdjustSetting;
-
-    if (HOLD_CONTROLS.has(adjustSetting)) {
-      const settingKey = this.resolveGlobalKey(adjustSetting, "increase");
-
-      if (settingKey) {
-        await this.holdBinding(ev.action.id, settingKey);
-      }
-    } else {
-      // Hold-to-repeat for paired-style keys: arm SYNCHRONOUSLY before the first
-      // execute so a racing keyUp always finds timers to clear (fuel-service pattern).
-      // HOLD_CONTROLS (hys-boost/hys-regen) go through the branch above and never
-      // reach here — hasPairedValueSource is false for them anyway (no VIEW_DEFS
-      // entry), so this is belt-and-suspenders, not the only guard.
-      if (settings.keyStyle !== "legacy" && hasPairedValueSource(adjustSetting)) {
-        const { direction } = settings;
-        this.repeat.onKeyDown(ev.action.id, {
-          holdMs: getDualPressThresholdMs(),
-          intervalMs: ADJUST_REPEAT_INTERVAL_MS,
-          safetyMs: ADJUST_REPEAT_SAFETY_MS,
-          execute: async () => {
-            await this.executeTap(adjustSetting, direction);
-
-            return true;
-          },
-        });
-      }
-
-      // The first press goes through the repeat controller, so the first repeat
-      // waits for it however slow it is (#1693).
-      await this.repeat.runFirstPress(ev.action.id, () => this.executeTap(adjustSetting, settings.direction));
-    }
-  }
-
-  override async onKeyUp(ev: IDeckKeyUpEvent<SetupHybridSettings>): Promise<void> {
-    this.repeat.onKeyUp(ev.action.id);
-    const settings = this.parseSettings(ev.payload.settings);
-
-    if (isViewSetting(settings.setting)) {
-      if (!settings.dualPressEnabled) {
-        this.dualPress.clear(ev.action.id);
-
-        return;
-      }
-
-      const adjustMode = getAdjustmentModeForView(settings.setting);
-
-      if (!adjustMode) {
-        this.dualPress.clear(ev.action.id);
-
-        return;
-      }
-
-      const tapDir: DirectionType = getDualPressDirections() === "tap-increases" ? "increase" : "decrease";
-      const longDir: DirectionType = tapDir === "increase" ? "decrease" : "increase";
-      const direction = this.dualPress.computeOutcome(ev.action.id, tapDir, longDir);
-
-      if (direction === undefined) return;
-
-      this.logger.info("Dual-press dispatch");
-      this.logger.debug(`Dual-press: ${adjustMode} ${direction}`);
-      const settingKey = SETUP_HYBRID_GLOBAL_KEYS[`${adjustMode}-${direction}`];
-
-      if (!settingKey) {
-        this.logger.warn(`No global key mapping for dual-press ${adjustMode} ${direction}`);
-
-        return;
-      }
-
-      await this.tapBinding(settingKey);
-
-      return;
-    }
-
-    this.logger.info("Key up received");
-    await this.releaseBinding(ev.action.id);
-  }
-
-  override async onDialRotate(ev: IDeckDialRotateEvent<SetupHybridSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.dialSurface.rotate(ev.action, settings.dial, ev.payload.ticks, ev.payload.pressed === true);
-  }
-
-  /**
-   * The press shape of a dial press (#269), from the dial surface, which
-   * classifies the release.
-   */
-  dialPressShape(ev: IDeckDialDownEvent<SetupHybridSettings>): PressShape {
-    return this.dialSurface.pressShape(ev.action, this.parseSettings(ev.payload.settings).dial);
-  }
-
-  /** The press shape of a touch on the strip (#269), from the dial surface. */
-  touchPressShape(ev: IDeckTouchTapEvent<SetupHybridSettings>): PressShape {
-    return this.dialSurface.touchShape(
-      ev.action,
-      this.parseSettings(ev.payload.settings).dial,
-      ev.payload.hold === true,
-    );
-  }
-
-  /**
-   * The press shape of a key press (#269), from the same branches `onKeyDown`
-   * takes: a `HOLD_CONTROLS` key (Boost, Regen) presses its binding on down
-   * and releases it on up, so it is `hold` at the dual-press threshold (Car
-   * Control's rule for a finger-held control) — or `none` when the key has no
-   * global-key mapping, since `onKeyDown` then does nothing (unreachable for
-   * Boost and Regen today, which are always mapped); a View key's comes from its
-   * dual-press state (`setupKeyPressShape`), and every other key is a tap.
-   */
-  keyPressShape(ev: IDeckKeyDownEvent<SetupHybridSettings>): PressShape {
-    const settings = this.parseSettings(ev.payload.settings);
-    const adjustSetting = settings.setting as SetupHybridAdjustSetting;
-
-    if (!isViewSetting(settings.setting) && HOLD_CONTROLS.has(adjustSetting)) {
-      return this.resolveGlobalKey(adjustSetting, "increase")
-        ? { kind: "hold", thresholdMs: getDualPressThresholdMs() }
-        : { kind: "none" };
-    }
-
-    return setupKeyPressShape(settings);
-  }
-
-  override async onDialDown(ev: IDeckDialDownEvent<SetupHybridSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
-    this.dialSurface.down(ev.action, settings.dial);
-  }
-
-  override async onDialUp(ev: IDeckDialUpEvent<SetupHybridSettings>): Promise<void> {
-    await this.dialSurface.up(ev.action.id);
-  }
-
-  override async onTouchTap(ev: IDeckTouchTapEvent<SetupHybridSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.dialSurface.touchTap(ev.action, settings.dial, ev.payload.hold === true);
-  }
-
-  /**
-   * The context's settings after the lifecycle writes (#1794): the newest
-   * settings the plugin holds, the delivered ones with the stamp and the seeds
-   * written onto them, never the event's own payload, which lacks those
-   * writes; the payload only for a context with no record.
-   */
-  private recordSettings(
-    ev: IDeckWillAppearEvent<SetupHybridSettings> | IDeckDidReceiveSettingsEvent<SetupHybridSettings>,
-  ): SetupHybridSettings {
-    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
-  }
-
-  private parseSettings(settings: unknown): SetupHybridSettings {
-    return parseSetupHybridSettings(settings, debugDroppedFields(this.logger));
-  }
-
-  private resolveGlobalKey(setting: SetupHybridAdjustSetting, direction: DirectionType): string | null {
-    if (DIRECTIONAL_CONTROLS.has(setting)) {
-      const key = `${setting}-${direction}`;
-
-      return SETUP_HYBRID_GLOBAL_KEYS[key] ?? null;
-    }
-
-    return SETUP_HYBRID_GLOBAL_KEYS[setting] ?? null;
-  }
-
-  private async executeTap(setting: SetupHybridAdjustSetting, direction: DirectionType): Promise<void> {
-    const settingKey = this.resolveGlobalKey(setting, direction);
-
-    if (!settingKey) {
-      this.logger.warn(`No global key mapping for ${setting} ${direction}`);
-
-      return;
-    }
-
-    await this.tapBinding(settingKey);
-  }
-
-  /**
-   * Per-button missing-binding check for the icon warning overlay (#612).
-   * Computed from THIS button's settings (not the shared `activeBindingKeys`).
-   * - View sub-modes require both the adjustment's increase + decrease bindings,
-   *   but only while dual-press is enabled (read-only Views need no binding).
-   * - Directional adjust modes require the single setting+direction binding.
-   * - Hold/constant modes require the single setting binding (direction ignored
-   *   by `resolveGlobalKey` for non-directional controls).
-   */
-  private computeBindingMissing(settings: SetupHybridSettings): boolean {
-    if (isViewSetting(settings.setting)) {
-      if (!settings.dualPressEnabled) return false;
-
-      const adjustMode = getAdjustmentModeForView(settings.setting);
-
-      if (!adjustMode) return false;
-
-      return this.isBindingMissing([
-        SETUP_HYBRID_GLOBAL_KEYS[`${adjustMode}-increase`],
-        SETUP_HYBRID_GLOBAL_KEYS[`${adjustMode}-decrease`],
-      ]);
-    }
-
-    return this.isBindingMissing(
-      this.resolveGlobalKey(settings.setting as SetupHybridAdjustSetting, settings.direction),
-    );
-  }
-
-  private async updateDisplay(
-    ev: IDeckWillAppearEvent<SetupHybridSettings> | IDeckDidReceiveSettingsEvent<SetupHybridSettings>,
-    settings: SetupHybridSettings,
-  ): Promise<void> {
-    const svgDataUri = this.renderIcon(settings);
-
-    const memo = shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry()));
-
-    if (memo !== null) {
-      this.lastRenderedValue.set(ev.action.id, memo);
-    }
-
-    await ev.action.setTitle("");
-    await this.setKeyImage(ev, svgDataUri);
-    this.setRegenerateCallback(ev.action.id, () => this.renderIcon(settings));
-  }
-
-  private renderIcon(settings: SetupHybridSettings): string {
-    const bindingMissing = this.computeBindingMissing(settings);
-
-    const paired = renderPairedIconOrNull({
-      setting: settings.setting,
-      direction: settings.direction,
-      keyStyle: settings.keyStyle,
-      pairPosition: settings.pairPosition,
-      value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
-      colorSourceSvg: mgukRegenGainIncreaseIconSvg,
-      colorOverrides: settings.colorOverrides,
-      titleOverrides: settings.titleOverrides,
-      borderOverrides: settings.borderOverrides,
-      bindingMissing,
-    });
-
-    if (paired) return paired;
-
-    if (isViewSetting(settings.setting)) {
-      return generateSetupViewSvg({
-        viewId: settings.setting,
-        value: shownValueOf(settings, readingOf(settings.setting, this.sdkController.getCurrentTelemetry())),
-        colorSourceSvg: mgukRegenGainIncreaseIconSvg,
-        colorOverrides: settings.colorOverrides,
-        titleOverrides: settings.titleOverrides,
-        borderOverrides: settings.borderOverrides,
-        bindingMissing,
-      });
-    }
-
-    return generateSetupHybridSvg(settings, bindingMissing);
-  }
-
-  private async updateDisplayFromTelemetry(
-    contextId: string,
-    telemetry: TelemetryData | null,
-    settings: SetupHybridSettings,
-  ): Promise<void> {
-    const memo = shownValueOf(settings, readingOf(settings.setting, telemetry));
-
-    if (memo === null) return;
-
-    if (this.lastRenderedValue.get(contextId) === memo) return;
-
-    this.lastRenderedValue.set(contextId, memo);
-    this.iconThrottle.schedule(contextId, async () => {
-      const stored = this.activeContexts.get(contextId);
-
-      if (stored) await this.updateKeyImage(contextId, this.renderIcon(stored));
-    });
+export class SetupHybrid extends SetupAction<SetupHybridSettings> {
+  constructor(logger?: ILogger) {
+    super(SETUP_HYBRID, logger);
   }
 }

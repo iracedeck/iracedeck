@@ -57,13 +57,13 @@ import { MODE_ABBR as COCKPIT_MISC_LABELS } from "../actions/cockpit-misc/cockpi
 import { MODE_ABBR as FORCE_FEEDBACK_LABELS } from "../actions/force-feedback/force-feedback-dial-surface.js";
 import { REPLAY_DIAL_MODE_LABELS } from "../actions/replay-control/replay-control-dial-surface.js";
 import { DIAL_LABEL as REPLAY_MARKERS_LABEL } from "../actions/replay-markers/replay-markers-dial-surface.js";
-import { MODE_ABBR as SETUP_AERO_LABELS } from "../actions/setup-aero/setup-aero-dial-surface.js";
-import { MODE_ABBR as SETUP_BRAKES_LABELS } from "../actions/setup-brakes/setup-brakes-dial-surface.js";
-import { MODE_ABBR as SETUP_CHASSIS_LABELS } from "../actions/setup-chassis/setup-chassis-dial-surface.js";
-import { MODE_ABBR as SETUP_ENGINE_LABELS } from "../actions/setup-engine/setup-engine-dial-surface.js";
-import { MODE_ABBR as SETUP_FUEL_LABELS } from "../actions/setup-fuel/setup-fuel-dial-surface.js";
-import { MODE_ABBR as SETUP_HYBRID_LABELS } from "../actions/setup-hybrid/setup-hybrid-dial-surface.js";
-import { MODE_ABBR as SETUP_TRACTION_LABELS } from "../actions/setup-traction/setup-traction-dial-surface.js";
+import { SETUP_AERO_DIAL } from "../actions/setup-aero/setup-aero-dial.js";
+import { SETUP_BRAKES_DIAL } from "../actions/setup-brakes/setup-brakes-dial.js";
+import { SETUP_CHASSIS_DIAL } from "../actions/setup-chassis/setup-chassis-dial.js";
+import { SETUP_ENGINE_DIAL } from "../actions/setup-engine/setup-engine-dial.js";
+import { SETUP_FUEL_DIAL } from "../actions/setup-fuel/setup-fuel-dial.js";
+import { SETUP_HYBRID_DIAL } from "../actions/setup-hybrid/setup-hybrid-dial.js";
+import { SETUP_TRACTION_DIAL } from "../actions/setup-traction/setup-traction-dial.js";
 import { IDENTITY_ABBR as SPLITS_LABEL } from "../actions/splits-delta-cycle/splits-delta-cycle-dial-surface.js";
 import { MODE_ABBR as VIEW_ADJUSTMENT_LABELS } from "../actions/view-adjustment/view-adjustment-dial-surface.js";
 import { type DialBoxArgs, type DialBoxColors, renderDialBox } from "./dial-box.js";
@@ -71,6 +71,7 @@ import { labelClearsSideMarks } from "./dial-label-fit.js";
 import { sideMarkGeometry } from "./dial-side-markers.js";
 import { stripLabelFontSize } from "./dial-strip-box.js";
 import { boldTextWidth } from "./dial-text-width.js";
+import type { SetupDialDefinition } from "./setup-dial-surface.js";
 
 // ---------------------------------------------------------------------------
 // Measuring an SVG
@@ -420,6 +421,9 @@ function framesFor(canvas: DialCanvasProfile, kind: "strip" | "knob"): { name: s
   return [...dialBoxFrames(canvas, kind), ...(kind === "strip" ? cameraStripFrames() : cameraKnobFrames())];
 }
 
+/** The labels of a setup action's dial, which the surface they share draws. */
+const setupLabels = ({ modes }: SetupDialDefinition): string[] => Object.values(modes).map(({ abbr }) => abbr);
+
 /**
  * Every label a `renderDialBox` surface draws, read from the surface itself,
  * keyed by its action folder: the shapes above stand in for a label with the
@@ -432,18 +436,25 @@ const SURFACE_LABELS: Readonly<Record<string, readonly string[]>> = {
   "force-feedback": Object.values(FORCE_FEEDBACK_LABELS),
   "replay-control": REPLAY_DIAL_MODE_LABELS,
   "replay-markers": [REPLAY_MARKERS_LABEL],
-  "setup-aero": Object.values(SETUP_AERO_LABELS),
-  "setup-brakes": Object.values(SETUP_BRAKES_LABELS),
-  "setup-chassis": Object.values(SETUP_CHASSIS_LABELS),
-  "setup-engine": Object.values(SETUP_ENGINE_LABELS),
-  "setup-fuel": Object.values(SETUP_FUEL_LABELS),
-  "setup-hybrid": Object.values(SETUP_HYBRID_LABELS),
-  "setup-traction": Object.values(SETUP_TRACTION_LABELS),
+  "setup-aero": setupLabels(SETUP_AERO_DIAL),
+  "setup-brakes": setupLabels(SETUP_BRAKES_DIAL),
+  "setup-chassis": setupLabels(SETUP_CHASSIS_DIAL),
+  "setup-engine": setupLabels(SETUP_ENGINE_DIAL),
+  "setup-fuel": setupLabels(SETUP_FUEL_DIAL),
+  "setup-hybrid": setupLabels(SETUP_HYBRID_DIAL),
+  "setup-traction": setupLabels(SETUP_TRACTION_DIAL),
   "splits-delta-cycle": [SPLITS_LABEL],
   "view-adjustment": Object.values(VIEW_ADJUSTMENT_LABELS),
 };
 
 const ACTIONS_DIR = join(import.meta.dirname, "../actions");
+
+/** Whether a folder's file draws a dial box: in a surface of its own, or in the setup actions' (`setup-dial-surface.ts`). */
+function drawsDialBox(file: string, text: string): boolean {
+  if (file.endsWith("-dial-surface.ts")) return /\brenderDialBox\s*\(/.test(text);
+
+  return !file.includes(".test") && /\bextends SetupAction</.test(text);
+}
 
 /** The action folders whose dial surface draws through `renderDialBox`, found in the source. */
 function renderDialBoxSurfaceFolders(): string[] {
@@ -452,8 +463,8 @@ function renderDialBoxSurfaceFolders(): string[] {
     .map((dir) => dir.name)
     .filter((folder) =>
       readdirSync(join(ACTIONS_DIR, folder))
-        .filter((file) => file.endsWith("-dial-surface.ts"))
-        .some((file) => /\brenderDialBox\s*\(/.test(readFileSync(join(ACTIONS_DIR, folder, file), "utf8"))),
+        .filter((file) => file.endsWith(".ts"))
+        .some((file) => drawsDialBox(file, readFileSync(join(ACTIONS_DIR, folder, file), "utf8"))),
     )
     .sort();
 }

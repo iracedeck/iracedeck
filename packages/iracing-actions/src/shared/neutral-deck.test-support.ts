@@ -15,6 +15,7 @@
  */
 import {
   _resetBindingDispatcher,
+  _resetIntentHolds,
   _resetPluginConfig,
   _resetSimCommander,
   _resetSimState,
@@ -37,10 +38,16 @@ export interface NeutralDeckOptions {
 }
 
 const BOUND_KEY = JSON.stringify({ type: "keyboard", key: "f3", code: "F3", modifiers: [] });
+const SIMHUB_ROLE = JSON.stringify({ type: "simhub", role: "Test role" });
 
 export class NeutralDeck {
   /** The bindings tapped, by the name iRacing's table gives them. Each tap goes out. */
   readonly tap: Mock<(binding: string) => Promise<boolean>> = vi.fn(async () => true);
+  /** The bindings pressed as one sequence, as for a black box. */
+  readonly tapSequence: Mock<(bindings: string[], holdMs?: number) => Promise<boolean>> = vi.fn(async () => true);
+  /** The bindings held down, by the key or dial that holds them, and those let go. */
+  readonly hold: Mock<(contextId: string, binding: string) => Promise<boolean>> = vi.fn(async () => true);
+  readonly release: Mock<(contextId: string) => Promise<void>> = vi.fn(async () => {});
   private readonly source = createFakeStateSource();
 
   static async start(options: NeutralDeckOptions = {}): Promise<NeutralDeck> {
@@ -49,7 +56,13 @@ export class NeutralDeck {
     if (options.version) initPluginConfig({ version: options.version, platform: "stream-deck" });
 
     initializeBindingDispatcher();
-    vi.spyOn(getBindingDispatcher(), "tap").mockImplementation((binding) => deck.tap(binding));
+
+    const bindings = getBindingDispatcher();
+
+    vi.spyOn(bindings, "tap").mockImplementation((binding) => deck.tap(binding));
+    vi.spyOn(bindings, "tapSequence").mockImplementation((keys, holdMs) => deck.tapSequence(keys, holdMs));
+    vi.spyOn(bindings, "hold").mockImplementation((contextId, binding) => deck.hold(contextId, binding));
+    vi.spyOn(bindings, "release").mockImplementation((contextId) => deck.release(contextId));
     initGlobalSettings(
       { onDidReceiveGlobalSettings: () => {}, getGlobalSettings: () => {}, setGlobalSettings: () => {} },
       silentLogger,
@@ -63,6 +76,7 @@ export class NeutralDeck {
   }
 
   stop(): void {
+    _resetIntentHolds();
     _resetSimCommander();
     _resetSimState();
     _resetGlobalSettings();
@@ -88,6 +102,11 @@ export class NeutralDeck {
   /** Gives each of these bindings a key; one never named has none, and its keys show the warning. */
   bind(...bindings: readonly string[]): void {
     this.set(Object.fromEntries(bindings.map((binding) => [binding, BOUND_KEY])));
+  }
+
+  /** Gives each of these bindings a SimHub role instead of a key. */
+  bindToSimHub(...bindings: readonly string[]): void {
+    this.set(Object.fromEntries(bindings.map((binding) => [binding, SIMHUB_ROLE])));
   }
 
   /** How many keys and dials are waiting for the sim's next update, as one listener per action. */
