@@ -116,7 +116,7 @@ This table is the one place that says how far the move has come. The design and 
 
 | Reader | Moved |
 | --- | --- |
-| Actions | Setup Traction, key and dial. Replay Control's keys; its dial has not moved. Session Info. Telemetry Display, whose text can also use iRacing's own names. What Chat's keys show; its commands have not moved |
+| Actions | The seven setup actions, key and dial. Replay Control's keys; its dial has not moved. Session Info. Telemetry Display, whose text can also use iRacing's own names. What Chat's keys show; its commands have not moved |
 | Race Engineer callouts | The driver's own live place, the same value the Position key shows while racing. They get events from the bus and read the rest from the translator |
 
 ## The neutral contract
@@ -720,11 +720,11 @@ These are the places where the picture on this page doesn't hold yet.
 
 ### Actions read iRacing directly
 
-Counted on 2026-12-29: 25 action files read iRacing's SDK controller. Of these, 23 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 10 files call `getCommands()`.
+Counted on 2026-12-31: 19 action files read iRacing's SDK controller. Of these, 17 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 10 files call `getCommands()`.
 
 ### The Race Engineer reads iRacing's shapes
 
-The catalog no longer calls the translator: it reads the sim only through what it is handed. But the values it gets are still iRacing's. Counted on the same day in `audio-scenarios`:
+The catalog no longer calls the translator: it reads the sim only through what it is handed. But the values it gets are still iRacing's. Counted on 2026-12-29 in `audio-scenarios`:
 
 - 18 files import types from `sim-events-iracing`;
 - 13 files use helpers from `iracing-sdk` on telemetry;

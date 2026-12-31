@@ -109,7 +109,7 @@ The sim's variables and the deck layer's own meet here and nowhere else, so a ti
 
 ### Neutral state and commands (#714)
 
-The deck's end of `@iracedeck/sim-contract`, whose `CLAUDE.md` has how an action moves onto it. Setup Traction, Session Info, Telemetry Display, and Replay Control's and Chat's keys have moved; an action without a view draws and sends as before.
+The deck's end of `@iracedeck/sim-contract`, whose `CLAUDE.md` has how an action moves onto it. The setup actions, Session Info, Telemetry Display, and Replay Control's and Chat's keys have moved; an action without a view draws and sends as before.
 
 - `sim-state.ts` — the installed `SimStateSource`: `initializeSimState` (throws on a second call), `getSimState()` (`null` with no sim) and `onSimStateChange`, which waits for the source when a key appears before it.
 - `sim-state-wrapper.ts` — `withSimState(handler)`, which puts the state on every event as `ird`. `plugin-runtime`'s `registerActions` makes it the innermost wrapper, so a press that waited for the sim's window gets the state of the moment its handler runs. Typed against every `IDeckActionHandler` member like the other wrappers.
