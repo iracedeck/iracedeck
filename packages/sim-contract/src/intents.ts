@@ -289,3 +289,6 @@ export type SteppedIntent =
   | "replay.slowMotionRewind"
   | Extract<SimIntent, `${"replay.frame" | "replay.next" | "replay.previous"}${string}`>
   | Extract<SimIntent, `${"camera" | "timing"}.${"next" | "previous"}${string}`>;
+
+/** One of those that says everything by its name and the count. */
+export type PlainSteppedIntent = Extract<SteppedIntent, PlainIntent>;

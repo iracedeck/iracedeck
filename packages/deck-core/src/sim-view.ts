@@ -73,7 +73,7 @@ export interface LocalHandle<Local> {
  */
 export interface SimView<Settings, Shown, Local, Look> {
   /** The context's stored settings, parsed. Called again only when they change. */
-  readSettings(stored: unknown): Settings;
+  readSettings(stored: unknown, contextId: string): Settings;
   /**
    * What is remembered from the first image on, for a key that has just
    * appeared or has new settings: something that goes on without the key, such
@@ -316,7 +316,7 @@ export class SimViews {
     try {
       const definition = view.surface.view;
 
-      view.settings = definition.readSettings(stored);
+      view.settings = definition.readSettings(stored, view.contextId);
       view.local = definition.startingLocal?.(view.contextId, view.settings);
       view.failed.delete("settings");
 

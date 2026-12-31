@@ -26,6 +26,7 @@ export {
 export {
   type IntentValues,
   type PlainIntent,
+  type PlainSteppedIntent,
   type ReplayIntent,
   SIM_INTENTS,
   type SimIntent,

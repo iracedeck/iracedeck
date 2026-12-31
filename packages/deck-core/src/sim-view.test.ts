@@ -308,6 +308,18 @@ describe("a key drawn from a view", () => {
     expect(key.images.map((image) => (JSON.parse(image) as { title?: string }).title)).toEqual(["Lap 1", "Lap 2"]);
   });
 
+  it("reads the stored settings for the key they are on, so a view can tell two apart", async () => {
+    const readSettings = vi.fn((stored: unknown) => stored as Settings);
+    const action = new ViewAction({ key: { ...keyView, readSettings } });
+
+    source.set(carNow({}));
+    await appear(action, device("a"), { slot: 1 });
+    await appear(action, device("b"), { slot: 2 });
+
+    expect(readSettings).toHaveBeenCalledWith({ slot: 1 }, "a");
+    expect(readSettings).toHaveBeenCalledWith({ slot: 2 }, "b");
+  });
+
   describe("text of the user's own", () => {
     const textView: SimKeyView<Raw, null, unknown, "body"> = {
       readSettings: (stored) => stored as Raw,
