@@ -82,6 +82,10 @@ class ViewAction extends BaseAction<Raw> {
     this.setViewLocal(contextId, local);
   }
 
+  shown(contextId: string): unknown {
+    return this.getViewShown(contextId);
+  }
+
   write(ev: IDeckWillAppearEvent<Raw>, change: Raw): Promise<boolean> {
     return this.updateSettings(ev, (current) => ({ ...current, ...change }));
   }
@@ -483,6 +487,24 @@ describe("a key drawn from a view", () => {
     await appear(action, device("b"), { slot: 2 });
 
     expect(seen).toEqual([true, false]);
+  });
+
+  it("keeps what a key last showed, for a press that does what it says", async () => {
+    const key = device("a");
+    const action = new ViewAction();
+
+    expect(action.shown("a")).toBeUndefined();
+    await appear(action, key);
+    await update({ tractionControl1: 6 });
+    expect(action.shown("a")).toMatchObject({ value: 6 });
+
+    // Too soon after the last image, so the key still says six.
+    await update({ tractionControl1: 7 });
+    expect(shownOf(key.images.at(-1)!)).toEqual({ value: 6 });
+    expect(action.shown("a")).toMatchObject({ value: 6 });
+
+    await action.onWillDisappear(eventOf(key.context, {}) as IDeckWillDisappearEvent<Raw>);
+    expect(action.shown("a")).toBeUndefined();
   });
 
   it("draws a key at once for a change in what the action remembers, limit or no limit", async () => {
