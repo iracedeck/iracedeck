@@ -70,6 +70,13 @@ The tables have a column for each. A value that is not available, such as tracti
 | `{{ird.fuel.level}}` | Fuel in the tank | liters or US gallons | liters |
 | `{{ird.fuel.levelShare}}` | How full the tank is | % | 0 to 1 |
 
+### Next pit stop
+
+| Variable | Description | Shows | In an expression |
+|----------|-------------|-------|------------------|
+| `{{ird.pit.leftRearSpringChange}}` | What the next stop changes on the left rear spring | mm or inches | meters |
+| `{{ird.pit.rightRearSpringChange}}` | What the next stop changes on the right rear spring | mm or inches | meters |
+
 ### Your car
 
 | Variable | Description | Shows | In an expression |
@@ -85,6 +92,32 @@ The tables have a column for each. A value that is not available, such as tracti
 | `{{ird.car.tractionControl2}}` | Traction control 2, as the car shows it | the number | a number |
 | `{{ird.car.tractionControl3}}` | Traction control 3, as the car shows it | the number | a number |
 | `{{ird.car.tractionControl4}}` | Traction control 4, as the car shows it | the number | a number |
+| `{{ird.car.absOn}}` | Whether ABS is on | Yes or No | true or false |
+| `{{ird.car.absLevel}}` | The ABS setting, as the car shows it | the number | a number |
+| `{{ird.car.brakeBias}}` | Front brake bias, as the car shows it | % | % |
+| `{{ird.car.brakeBiasFine}}` | Fine brake bias, as the car shows it | % | % |
+| `{{ird.car.peakBrakeBias}}` | Peak brake bias, as the car shows it | % | % |
+| `{{ird.car.brakeMisc}}` | The car's extra brake control, as the car shows it | the number | a number |
+| `{{ird.car.engineBraking}}` | Engine braking, as the car shows it | the number | a number |
+| `{{ird.car.enginePower}}` | Engine power, as the car shows it | the number | a number |
+| `{{ird.car.throttleShape}}` | Throttle shape, as the car shows it | the number | a number |
+| `{{ird.car.launchRpm}}` | Launch RPM, as the car shows it | the number | a number |
+| `{{ird.car.fuelMixture}}` | Fuel mixture, as the car shows it | the number | a number |
+| `{{ird.car.fuelCutPosition}}` | Fuel cut position, as the car shows it | the number | a number |
+| `{{ird.car.frontWing}}` | Front wing, as the car shows it | the number | a number |
+| `{{ird.car.rearWing}}` | Rear wing, as the car shows it | the number | a number |
+| `{{ird.car.differentialPreload}}` | Differential preload, as the car shows it | the number | a number |
+| `{{ird.car.differentialEntry}}` | Differential entry, as the car shows it | the number | a number |
+| `{{ird.car.differentialMiddle}}` | Differential middle, as the car shows it | the number | a number |
+| `{{ird.car.differentialExit}}` | Differential exit, as the car shows it | the number | a number |
+| `{{ird.car.frontAntiRollBar}}` | Front anti-roll bar, as the car shows it | the number | a number |
+| `{{ird.car.rearAntiRollBar}}` | Rear anti-roll bar, as the car shows it | the number | a number |
+| `{{ird.car.powerSteering}}` | Power steering, as the car shows it | the number | a number |
+| `{{ird.car.leftWeightJacker}}` | How far the left weight jacker is moved, negative the other way | % | 0 to 1 |
+| `{{ird.car.rightWeightJacker}}` | How far the right weight jacker is moved, negative the other way | % | 0 to 1 |
+| `{{ird.car.hybridDeployMode}}` | Hybrid deploy mode, as the car shows it | the number | a number |
+| `{{ird.car.hybridRegenGain}}` | Hybrid regeneration gain, as the car shows it | the number | a number |
+| `{{ird.car.hybridFixedDeploy}}` | Hybrid fixed deploy, as the car shows it | the number | a number |
 
 ### Replay
 

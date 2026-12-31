@@ -38,6 +38,58 @@ export interface CarState {
   readonly tractionControl3: number | null;
   /** Traction control 4 as the car shows it, or `null` when the car has none. */
   readonly tractionControl4: number | null;
+  /** Whether ABS is on, or `null` when the car has none or doesn't say. */
+  readonly absOn: boolean | null;
+  /** The ABS setting, as the car shows it, or `null` when the car has none. */
+  readonly absLevel: number | null;
+  /** How much of the braking the front does, in percent, as the car shows it, or `null` when the car has none. */
+  readonly brakeBias: number | null;
+  /** The fine brake bias setting, in percent, as the car shows it, or `null` when the car has none. */
+  readonly brakeBiasFine: number | null;
+  /** The peak brake bias, in percent, as the car shows it, or `null` when the car has none. */
+  readonly peakBrakeBias: number | null;
+  /** The setting of the car's extra brake control, as the car shows it, or `null` when the car has none. */
+  readonly brakeMisc: number | null;
+  /** The engine braking setting, as the car shows it, or `null` when the car has none. */
+  readonly engineBraking: number | null;
+  /** The engine power setting, as the car shows it, or `null` when the car has none. */
+  readonly enginePower: number | null;
+  /** The throttle shape setting, as the car shows it, or `null` when the car has none. */
+  readonly throttleShape: number | null;
+  /** The launch RPM setting, as the car shows it, or `null` when the car has none. */
+  readonly launchRpm: number | null;
+  /** The fuel mixture setting, as the car shows it, or `null` when the car has none. */
+  readonly fuelMixture: number | null;
+  /** The fuel cut position, as the car shows it, or `null` when the car has none. */
+  readonly fuelCutPosition: number | null;
+  /** The front wing setting, as the car shows it, or `null` when the car has none. */
+  readonly frontWing: number | null;
+  /** The rear wing setting, as the car shows it, or `null` when the car has none. */
+  readonly rearWing: number | null;
+  /** The differential's preload setting, as the car shows it, or `null` when the car has none. */
+  readonly differentialPreload: number | null;
+  /** The differential's setting for the way into a corner, as the car shows it, or `null` when the car has none. */
+  readonly differentialEntry: number | null;
+  /** The differential's setting for the middle of a corner, as the car shows it, or `null` when the car has none. */
+  readonly differentialMiddle: number | null;
+  /** The differential's setting for the way out of a corner, as the car shows it, or `null` when the car has none. */
+  readonly differentialExit: number | null;
+  /** The front anti-roll bar setting, as the car shows it, or `null` when the car has none. */
+  readonly frontAntiRollBar: number | null;
+  /** The rear anti-roll bar setting, as the car shows it, or `null` when the car has none. */
+  readonly rearAntiRollBar: number | null;
+  /** The power steering setting, as the car shows it, or `null` when the car has none. */
+  readonly powerSteering: number | null;
+  /** How far the left weight jacker is moved from its middle, -1 to 1, or `null` when the car has none. */
+  readonly leftWeightJacker: number | null;
+  /** How far the right weight jacker is moved from its middle, -1 to 1, or `null` when the car has none. */
+  readonly rightWeightJacker: number | null;
+  /** The hybrid system's deploy mode, as the car shows it, or `null` when the car has none. */
+  readonly hybridDeployMode: number | null;
+  /** How strongly the hybrid system recovers energy, as the car shows it, or `null` when the car has none. */
+  readonly hybridRegenGain: number | null;
+  /** The hybrid system's fixed deploy setting, as the car shows it, or `null` when the car has none. */
+  readonly hybridFixedDeploy: number | null;
   /** The bearing the car's nose points, 0 to 360. */
   readonly heading: number | null;
 }
@@ -179,6 +231,13 @@ export interface PitState {
     readonly leftRear: TireTreadTemperatures;
     readonly rightRear: TireTreadTemperatures;
   } | null;
+  /**
+   * Metres the left rear spring is to be raised by at the next stop, negative
+   * to lower it, or `null` when that can't be asked for on the car.
+   */
+  readonly leftRearSpringChange: number | null;
+  /** The same for the right rear spring. */
+  readonly rightRearSpringChange: number | null;
 }
 
 /** The replay on screen. */

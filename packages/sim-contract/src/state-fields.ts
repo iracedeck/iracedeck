@@ -67,11 +67,19 @@ export type StateField =
   | {
       /**
        * A measured value in the unit its kind always has: seconds for a clock
-       * and for a lap time, °C, m/s, rpm, litres, 0 to 1, or degrees clockwise
-       * from north.
+       * and for a lap time, °C, m/s, rpm, litres, 0 to 1, degrees clockwise from
+       * north, or metres for a length of a few millimetres.
        */
       readonly kind:
-        "duration" | "lap-time" | "temperature" | "speed" | "engine-speed" | "volume" | "share" | "bearing";
+        | "duration"
+        | "lap-time"
+        | "temperature"
+        | "speed"
+        | "engine-speed"
+        | "volume"
+        | "share"
+        | "bearing"
+        | "small-length";
       readonly description: string;
     }
   | {
@@ -146,6 +154,14 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "display.unitSystem": choice<UnitSystem>("The units you have the sim show", { metric: true, imperial: true }),
   "fuel.level": { kind: "volume", description: "Fuel in the tank" },
   "fuel.levelShare": { kind: "share", description: "How full the tank is" },
+  "pit.leftRearSpringChange": {
+    kind: "small-length",
+    description: "What the next stop changes on the left rear spring",
+  },
+  "pit.rightRearSpringChange": {
+    kind: "small-length",
+    description: "What the next stop changes on the right rear spring",
+  },
   "car.speed": { kind: "speed", description: "How fast your car goes" },
   "car.gear": { kind: "gear", description: "The gear your car is in" },
   "car.engineSpeed": { kind: "engine-speed", description: "How fast the engine turns" },
@@ -157,6 +173,93 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "car.tractionControl2": tractionControl(2),
   "car.tractionControl3": tractionControl(3),
   "car.tractionControl4": tractionControl(4),
+  "car.absOn": { kind: "flag", description: "Whether ABS is on" },
+  "car.absLevel": { kind: "setting", unit: null, decimals: 0, description: "The ABS setting, as the car shows it" },
+  "car.brakeBias": { kind: "setting", unit: "%", decimals: 1, description: "Front brake bias, as the car shows it" },
+  "car.brakeBiasFine": { kind: "setting", unit: "%", decimals: 1, description: "Fine brake bias, as the car shows it" },
+  "car.peakBrakeBias": { kind: "setting", unit: "%", decimals: 1, description: "Peak brake bias, as the car shows it" },
+  "car.brakeMisc": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "The car's extra brake control, as the car shows it",
+  },
+  "car.engineBraking": { kind: "setting", unit: null, decimals: 0, description: "Engine braking, as the car shows it" },
+  "car.enginePower": { kind: "setting", unit: null, decimals: 0, description: "Engine power, as the car shows it" },
+  "car.throttleShape": { kind: "setting", unit: null, decimals: 0, description: "Throttle shape, as the car shows it" },
+  "car.launchRpm": { kind: "setting", unit: null, decimals: 0, description: "Launch RPM, as the car shows it" },
+  "car.fuelMixture": { kind: "setting", unit: null, decimals: 0, description: "Fuel mixture, as the car shows it" },
+  "car.fuelCutPosition": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Fuel cut position, as the car shows it",
+  },
+  "car.frontWing": { kind: "setting", unit: null, decimals: 0, description: "Front wing, as the car shows it" },
+  "car.rearWing": { kind: "setting", unit: null, decimals: 0, description: "Rear wing, as the car shows it" },
+  "car.differentialPreload": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Differential preload, as the car shows it",
+  },
+  "car.differentialEntry": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Differential entry, as the car shows it",
+  },
+  "car.differentialMiddle": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Differential middle, as the car shows it",
+  },
+  "car.differentialExit": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Differential exit, as the car shows it",
+  },
+  "car.frontAntiRollBar": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Front anti-roll bar, as the car shows it",
+  },
+  "car.rearAntiRollBar": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Rear anti-roll bar, as the car shows it",
+  },
+  "car.powerSteering": { kind: "setting", unit: null, decimals: 0, description: "Power steering, as the car shows it" },
+  "car.leftWeightJacker": {
+    kind: "share",
+    description: "How far the left weight jacker is moved, negative the other way",
+  },
+  "car.rightWeightJacker": {
+    kind: "share",
+    description: "How far the right weight jacker is moved, negative the other way",
+  },
+  "car.hybridDeployMode": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Hybrid deploy mode, as the car shows it",
+  },
+  "car.hybridRegenGain": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Hybrid regeneration gain, as the car shows it",
+  },
+  "car.hybridFixedDeploy": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Hybrid fixed deploy, as the car shows it",
+  },
   "replay.speed": { kind: "playback-speed", description: "How fast the replay plays, 1 as it was driven and 0 paused" },
   "replay.hasRace": { kind: "flag", description: "Whether the replay has a race in it" },
 };

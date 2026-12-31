@@ -16,6 +16,32 @@ const NONE = {
   tractionControl2: null,
   tractionControl3: null,
   tractionControl4: null,
+  absOn: null,
+  absLevel: null,
+  brakeBias: null,
+  brakeBiasFine: null,
+  peakBrakeBias: null,
+  brakeMisc: null,
+  engineBraking: null,
+  enginePower: null,
+  throttleShape: null,
+  launchRpm: null,
+  fuelMixture: null,
+  fuelCutPosition: null,
+  frontWing: null,
+  rearWing: null,
+  differentialPreload: null,
+  differentialEntry: null,
+  differentialMiddle: null,
+  differentialExit: null,
+  frontAntiRollBar: null,
+  rearAntiRollBar: null,
+  powerSteering: null,
+  leftWeightJacker: null,
+  rightWeightJacker: null,
+  hybridDeployMode: null,
+  hybridRegenGain: null,
+  hybridFixedDeploy: null,
   heading: null,
 };
 
@@ -46,6 +72,71 @@ describe("readCarState", () => {
     expect(readCarState({} as TelemetryData, false)).toEqual(NONE);
     expect(readCarState({ dcTractionControl: Number.NaN } as TelemetryData, false)).toEqual(NONE);
     expect(readCarState(null, false)).toEqual(NONE);
+  });
+
+  it("hands on what the car is set to, in the car's own numbers", () => {
+    const settings = {
+      dcABS: 1,
+      dcBrakeBias: 2,
+      dcBrakeBiasFine: 3,
+      dcPeakBrakeBias: 4,
+      dcBrakeMisc: 5,
+      dcEngineBraking: 6,
+      dcEnginePower: 7,
+      dcThrottleShape: 8,
+      dcLaunchRPM: 9,
+      dcFuelMixture: 10,
+      dcFuelCutPosition: 11,
+      dcFrontWing: 12,
+      dcRearWing: 13,
+      dcDiffPreload: 14,
+      dcDiffEntry: 15,
+      dcDiffMiddle: 16,
+      dcDiffExit: 17,
+      dcAntiRollFront: 18,
+      dcAntiRollRear: 19,
+      dcPowerSteering: 20,
+      dcWeightJackerLeft: 21,
+      dcWeightJackerRight: 22,
+      dcMGUKDeployMode: 23,
+      dcMGUKRegenGain: 24,
+      dcMGUKDeployFixed: 25,
+    } as TelemetryData;
+
+    expect(readCarState(settings, false)).toEqual({
+      ...NONE,
+      absOn: true,
+      absLevel: 1,
+      brakeBias: 2,
+      brakeBiasFine: 3,
+      peakBrakeBias: 4,
+      brakeMisc: 5,
+      engineBraking: 6,
+      enginePower: 7,
+      throttleShape: 8,
+      launchRpm: 9,
+      fuelMixture: 10,
+      fuelCutPosition: 11,
+      frontWing: 12,
+      rearWing: 13,
+      differentialPreload: 14,
+      differentialEntry: 15,
+      differentialMiddle: 16,
+      differentialExit: 17,
+      frontAntiRollBar: 18,
+      rearAntiRollBar: 19,
+      powerSteering: 20,
+      leftWeightJacker: 21,
+      rightWeightJacker: 22,
+      hybridDeployMode: 23,
+      hybridRegenGain: 24,
+      hybridFixedDeploy: 25,
+    });
+  });
+
+  it("has ABS off at 0 and unknown on a car without it", () => {
+    expect(readCarState({ dcABS: 0 } as TelemetryData, false)).toMatchObject({ absOn: false, absLevel: 0 });
+    expect(readCarState({} as TelemetryData, false).absOn).toBeNull();
   });
 
   it("has a heading, clockwise from north, only while the driver is out in the car", () => {
@@ -115,7 +206,7 @@ describe("readPitState", () => {
     const zones = (inside: number) => ({ inside, middle: inside + 1, outside: inside + 2 });
     const corners = { lf: zones(60), rf: zones(70), lr: zones(80), rr: zones(90) };
 
-    expect(readPitState({ corners }).lastStopTireTemperatures).toEqual({
+    expect(readPitState(null, { corners }).lastStopTireTemperatures).toEqual({
       leftFront: zones(60),
       rightFront: zones(70),
       leftRear: zones(80),
@@ -124,6 +215,19 @@ describe("readPitState", () => {
   });
 
   it("has none before the first stop", () => {
-    expect(readPitState(null).lastStopTireTemperatures).toBeNull();
+    expect(readPitState(null, null).lastStopTireTemperatures).toBeNull();
+  });
+
+  it("has what the next stop changes on each rear spring, in metres, 0 included", () => {
+    const telemetry = { dpWeightJackerLeft: 3.175, dpWeightJackerRight: 0 } as TelemetryData;
+    const { leftRearSpringChange, rightRearSpringChange } = readPitState(telemetry, null);
+
+    expect(leftRearSpringChange).toBeCloseTo(0.003175, 9);
+    expect(rightRearSpringChange).toBe(0);
+  });
+
+  it("has no spring change on a car without that spring", () => {
+    expect(readPitState({ dpWeightJackerRight: 2.5 } as TelemetryData, null).leftRearSpringChange).toBeNull();
+    expect(readPitState(null, null).rightRearSpringChange).toBeNull();
   });
 });

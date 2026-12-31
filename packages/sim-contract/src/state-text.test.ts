@@ -12,6 +12,7 @@ describe("stateValueText", () => {
     ["car.speed", 53.44, "192", "120"],
     ["session.trackTemperature", 31.4, "31", "89"],
     ["fuel.level", 40, "40.0", "10.6"],
+    ["pit.leftRearSpringChange", 0.00254, "3", "0.100"],
   ] as const)("shows %s in the driver's units", (path, value, metric, imperial) => {
     expect(text(path, value)).toBe(metric);
     expect(text(path, value, "imperial")).toBe(imperial);
@@ -27,6 +28,8 @@ describe("stateValueText", () => {
     ["race.positionClass", 3, "3"],
     ["race.ratingChange", 31, "+31"],
     ["car.tractionControl2", 1.5, "1.5"],
+    ["car.brakeBias", 54.25, "54.3"],
+    ["car.leftWeightJacker", -0.25, "-25"],
     ["car.tractionControlOn", true, "Yes"],
     ["session.trackWetness", "mostly-dry", "Mostly dry"],
     ["replay.speed", 0.0625, "0.06"],

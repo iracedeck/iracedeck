@@ -26,10 +26,11 @@ import {
 /**
  * The driver's own car, from one tick. A variable iRacing leaves out is a
  * control the car lacks. iRacing has no switch of its own to read for traction
- * control: the first control at 0 is off.
+ * control or ABS: the first control at 0 is off.
  */
 export function readCarState(telemetry: TelemetryData | null, isInReplay: boolean): CarState {
   const tractionControl1 = numberOrNull(telemetry?.dcTractionControl);
+  const absLevel = numberOrNull(telemetry?.dcABS);
   // Outside the car iRacing leaves 0 or an old value in these, and a replay on
   // screen is no moment of the driver's own. The replay state is the debounced
   // one: iRacing drops its flag for a moment in a seek.
@@ -46,6 +47,32 @@ export function readCarState(telemetry: TelemetryData | null, isInReplay: boolea
     tractionControl2: numberOrNull(telemetry?.dcTractionControl2),
     tractionControl3: numberOrNull(telemetry?.dcTractionControl3),
     tractionControl4: numberOrNull(telemetry?.dcTractionControl4),
+    absOn: absLevel === null ? null : absLevel > 0,
+    absLevel,
+    brakeBias: numberOrNull(telemetry?.dcBrakeBias),
+    brakeBiasFine: numberOrNull(telemetry?.dcBrakeBiasFine),
+    peakBrakeBias: numberOrNull(telemetry?.dcPeakBrakeBias),
+    brakeMisc: numberOrNull(telemetry?.dcBrakeMisc),
+    engineBraking: numberOrNull(telemetry?.dcEngineBraking),
+    enginePower: numberOrNull(telemetry?.dcEnginePower),
+    throttleShape: numberOrNull(telemetry?.dcThrottleShape),
+    launchRpm: numberOrNull(telemetry?.dcLaunchRPM),
+    fuelMixture: numberOrNull(telemetry?.dcFuelMixture),
+    fuelCutPosition: numberOrNull(telemetry?.dcFuelCutPosition),
+    frontWing: numberOrNull(telemetry?.dcFrontWing),
+    rearWing: numberOrNull(telemetry?.dcRearWing),
+    differentialPreload: numberOrNull(telemetry?.dcDiffPreload),
+    differentialEntry: numberOrNull(telemetry?.dcDiffEntry),
+    differentialMiddle: numberOrNull(telemetry?.dcDiffMiddle),
+    differentialExit: numberOrNull(telemetry?.dcDiffExit),
+    frontAntiRollBar: numberOrNull(telemetry?.dcAntiRollFront),
+    rearAntiRollBar: numberOrNull(telemetry?.dcAntiRollRear),
+    powerSteering: numberOrNull(telemetry?.dcPowerSteering),
+    leftWeightJacker: numberOrNull(telemetry?.dcWeightJackerLeft),
+    rightWeightJacker: numberOrNull(telemetry?.dcWeightJackerRight),
+    hybridDeployMode: numberOrNull(telemetry?.dcMGUKDeployMode),
+    hybridRegenGain: numberOrNull(telemetry?.dcMGUKRegenGain),
+    hybridFixedDeploy: numberOrNull(telemetry?.dcMGUKDeployFixed),
     // `YawNorth`, never `Yaw`, which turns the other way and starts from the
     // track: it would swap a crosswind's sides and leave head and tail winds
     // right (#947).
@@ -61,18 +88,26 @@ export function readFuelState(telemetry: TelemetryData | null, laps: readonly Fu
   };
 }
 
-export function readPitState(lastStop: LastStopTireTemps | null): PitState {
-  if (!lastStop) return { lastStopTireTemperatures: null };
+/** iRacing gives a spring change in millimetres whatever units it shows (#953). */
+function millimetresAsMetres(value: unknown): number | null {
+  const millimetres = numberOrNull(value);
+
+  return millimetres === null ? null : millimetres / 1000;
+}
+
+function readTireTemperatures(lastStop: LastStopTireTemps | null): PitState["lastStopTireTemperatures"] {
+  if (!lastStop) return null;
 
   const { lf, rf, lr, rr } = lastStop.corners;
 
+  return { leftFront: { ...lf }, rightFront: { ...rf }, leftRear: { ...lr }, rightRear: { ...rr } };
+}
+
+export function readPitState(telemetry: TelemetryData | null, lastStop: LastStopTireTemps | null): PitState {
   return {
-    lastStopTireTemperatures: {
-      leftFront: { ...lf },
-      rightFront: { ...rf },
-      leftRear: { ...lr },
-      rightRear: { ...rr },
-    },
+    lastStopTireTemperatures: readTireTemperatures(lastStop),
+    leftRearSpringChange: millimetresAsMetres(telemetry?.dpWeightJackerLeft),
+    rightRearSpringChange: millimetresAsMetres(telemetry?.dpWeightJackerRight),
   };
 }
 
@@ -116,9 +151,10 @@ export const TRANSLATOR_STATE_GROUPS: Omit<StateGroupProviders, "replay"> = {
   pit: {
     signal: translatorSignal,
     capture: () => {
+      const telemetry = getLatestTelemetry();
       const lastStop = getLastStopTireTemps();
 
-      return () => readPitState(lastStop);
+      return () => readPitState(telemetry, lastStop);
     },
   },
   car: {
