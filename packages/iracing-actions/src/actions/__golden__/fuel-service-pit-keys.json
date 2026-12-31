@@ -4409,11 +4409,12 @@
       "sent": [
         "pit.fuel 1",
         "pit.clearFuel",
-        "pit.fuel 2"
+        "pit.fuel 2",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +1 L #bd18a4b9214c",
       "atRest": "ADD FUEL | +1 L #bd18a4b9214c",
-      "asked": "2.00 L, FuelFill, compound 0"
+      "asked": "2.00 L, compound 0"
     },
     "{\"mode\":\"reduce-fuel\",\"unit\":\"auto\"} with nothing asked for": {
       "sent": [
@@ -4481,31 +4482,34 @@
       "sent": [
         "pit.fuel 3",
         "pit.clearFuel",
-        "pit.fuel 6"
+        "pit.fuel 6",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 L #0da484be368a",
       "atRest": "ADD FUEL | +2.5 L #0da484be368a",
-      "asked": "6.00 L, FuelFill, compound 0"
+      "asked": "6.00 L, compound 0"
     },
     "{\"mode\":\"add-fuel\",\"unit\":\"g\",\"amount\":\"2,5\"} with nothing asked for": {
       "sent": [
         "pit.fuel 9",
         "pit.clearFuel",
-        "pit.fuel 18"
+        "pit.fuel 18",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 GAL #bbb4739ec34f",
       "atRest": "ADD FUEL | +2.5 GAL #bbb4739ec34f",
-      "asked": "18.00 L, FuelFill, compound 0"
+      "asked": "18.00 L, compound 0"
     },
     "{\"mode\":\"add-fuel\",\"unit\":\"k\",\"amount\":\"2,5\"} with nothing asked for": {
       "sent": [
         "pit.fuel 3",
         "pit.clearFuel",
-        "pit.fuel 6"
+        "pit.fuel 6",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 KG #ddae28247e1e",
       "atRest": "ADD FUEL | +2.5 KG #ddae28247e1e",
-      "asked": "6.00 L, FuelFill, compound 0"
+      "asked": "6.00 L, compound 0"
     },
     "{\"mode\":\"reduce-fuel\",\"unit\":\"l\",\"amount\":\"2,5\"} with nothing asked for": {
       "sent": [
@@ -4595,11 +4599,12 @@
       "sent": [
         "pit.fuel 1",
         "pit.clearFuel",
-        "pit.fuel 2"
+        "pit.fuel 2",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +1 L #bd18a4b9214c",
       "atRest": "ADD FUEL | +1 L #bd18a4b9214c",
-      "asked": "2.00 L, FuelFill, compound 0"
+      "asked": "2.00 L, compound 0"
     },
     "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0} with nothing asked for": {
       "sent": [
@@ -4620,11 +4625,12 @@
         "pit.clearFuel",
         "key f5",
         "key f6",
-        "pit.fuel 6"
+        "pit.fuel 6",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +3 L #17e5b31a9757",
       "atRest": "ADD FUEL | +3 L #17e5b31a9757",
-      "asked": "6.00 L, FuelFill, compound 0"
+      "asked": "6.00 L, compound 0"
     },
     "{\"mode\":\"toggle-fuel-fill\",\"unit\":\"auto\"} with everything asked for": {
       "sent": [
@@ -4846,11 +4852,12 @@
       "sent": [
         "pit.fuel 3",
         "pit.clearFuel",
-        "pit.fuel 4"
+        "pit.fuel 4",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +1 L #bd18a4b9214c",
       "atRest": "ADD FUEL | +1 L #bd18a4b9214c",
-      "asked": "4.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "4.00 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"reduce-fuel\",\"unit\":\"auto\"} with two tires and some fuel, unarmed asked for": {
       "sent": [
@@ -4918,31 +4925,34 @@
       "sent": [
         "pit.fuel 5",
         "pit.clearFuel",
-        "pit.fuel 8"
+        "pit.fuel 8",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 L #0da484be368a",
       "atRest": "ADD FUEL | +2.5 L #0da484be368a",
-      "asked": "8.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "8.00 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"add-fuel\",\"unit\":\"g\",\"amount\":\"2,5\"} with two tires and some fuel, unarmed asked for": {
       "sent": [
         "pit.fuel 11",
         "pit.clearFuel",
-        "pit.fuel 20"
+        "pit.fuel 20",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 GAL #bbb4739ec34f",
       "atRest": "ADD FUEL | +2.5 GAL #bbb4739ec34f",
-      "asked": "20.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "20.00 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"add-fuel\",\"unit\":\"k\",\"amount\":\"2,5\"} with two tires and some fuel, unarmed asked for": {
       "sent": [
         "pit.fuel 5",
         "pit.clearFuel",
-        "pit.fuel 8"
+        "pit.fuel 8",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 KG #ddae28247e1e",
       "atRest": "ADD FUEL | +2.5 KG #ddae28247e1e",
-      "asked": "8.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "8.00 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"reduce-fuel\",\"unit\":\"l\",\"amount\":\"2,5\"} with two tires and some fuel, unarmed asked for": {
       "sent": [
@@ -5032,11 +5042,12 @@
       "sent": [
         "pit.fuel 3",
         "pit.clearFuel",
-        "pit.fuel 4"
+        "pit.fuel 4",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +1 L #bd18a4b9214c",
       "atRest": "ADD FUEL | +1 L #bd18a4b9214c",
-      "asked": "4.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "4.00 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0} with two tires and some fuel, unarmed asked for": {
       "sent": [
@@ -5057,11 +5068,12 @@
         "pit.clearFuel",
         "key f5",
         "key f6",
-        "pit.fuel 8"
+        "pit.fuel 8",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +3 L #17e5b31a9757",
       "atRest": "ADD FUEL | +3 L #17e5b31a9757",
-      "asked": "8.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "8.00 L, LFTireChange, LRTireChange, compound 0"
     }
   },
   "fueling left as it was in a car that takes whole gallons": {
@@ -5152,21 +5164,23 @@
       "sent": [
         "pit.fuel 3",
         "pit.clearFuel",
-        "pit.fuel 6"
+        "pit.fuel 6",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 L #0da484be368a",
       "atRest": "ADD FUEL | +2.5 L #0da484be368a",
-      "asked": "7.57 L, FuelFill, compound 0"
+      "asked": "7.57 L, compound 0"
     },
     "{\"mode\":\"add-fuel\",\"unit\":\"g\",\"amount\":\"2,5\"} with nothing asked for": {
       "sent": [
         "pit.fuel 9",
         "pit.clearFuel",
-        "pit.fuel 17"
+        "pit.fuel 17",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 GAL #bbb4739ec34f",
       "atRest": "ADD FUEL | +2.5 GAL #bbb4739ec34f",
-      "asked": "15.14 L, FuelFill, compound 0"
+      "asked": "15.14 L, compound 0"
     },
     "{\"mode\":\"add-fuel\",\"unit\":\"k\",\"amount\":\"2,5\"} with nothing asked for": {
       "sent": [],
@@ -5252,11 +5266,12 @@
       "sent": [
         "pit.fuel 2",
         "pit.clearFuel",
-        "pit.fuel 6"
+        "pit.fuel 6",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +1 L #bd18a4b9214c",
       "atRest": "ADD FUEL | +1 L #bd18a4b9214c",
-      "asked": "7.57 L, FuelFill, compound 0"
+      "asked": "7.57 L, compound 0"
     },
     "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0} with nothing asked for": {
       "sent": [
@@ -5277,11 +5292,12 @@
         "pit.clearFuel",
         "key f5",
         "key f6",
-        "pit.fuel 7"
+        "pit.fuel 7",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +3 L #17e5b31a9757",
       "atRest": "ADD FUEL | +3 L #17e5b31a9757",
-      "asked": "7.57 L, FuelFill, compound 0"
+      "asked": "7.57 L, compound 0"
     },
     "{\"mode\":\"toggle-fuel-fill\",\"unit\":\"auto\"} with everything asked for": {
       "sent": [
@@ -5493,11 +5509,12 @@
       "sent": [
         "pit.fuel 10",
         "pit.clearFuel",
-        "pit.fuel 14"
+        "pit.fuel 14",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +1 L #bd18a4b9214c",
       "atRest": "ADD FUEL | +1 L #bd18a4b9214c",
-      "asked": "15.14 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "15.14 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"reduce-fuel\",\"unit\":\"auto\"} with two tires and some fuel, unarmed asked for": {
       "sent": [
@@ -5565,21 +5582,23 @@
       "sent": [
         "pit.fuel 10",
         "pit.clearFuel",
-        "pit.fuel 14"
+        "pit.fuel 14",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 L #0da484be368a",
       "atRest": "ADD FUEL | +2.5 L #0da484be368a",
-      "asked": "15.14 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "15.14 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"add-fuel\",\"unit\":\"g\",\"amount\":\"2,5\"} with two tires and some fuel, unarmed asked for": {
       "sent": [
         "pit.fuel 17",
         "pit.clearFuel",
-        "pit.fuel 25"
+        "pit.fuel 25",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 GAL #bbb4739ec34f",
       "atRest": "ADD FUEL | +2.5 GAL #bbb4739ec34f",
-      "asked": "26.50 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "26.50 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"add-fuel\",\"unit\":\"k\",\"amount\":\"2,5\"} with two tires and some fuel, unarmed asked for": {
       "sent": [],
@@ -5665,11 +5684,12 @@
       "sent": [
         "pit.fuel 10",
         "pit.clearFuel",
-        "pit.fuel 14"
+        "pit.fuel 14",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +1 L #bd18a4b9214c",
       "atRest": "ADD FUEL | +1 L #bd18a4b9214c",
-      "asked": "15.14 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "15.14 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0} with two tires and some fuel, unarmed asked for": {
       "sent": [
@@ -5690,11 +5710,12 @@
         "pit.clearFuel",
         "key f5",
         "key f6",
-        "pit.fuel 14"
+        "pit.fuel 14",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +3 L #17e5b31a9757",
       "atRest": "ADD FUEL | +3 L #17e5b31a9757",
-      "asked": "15.14 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "15.14 L, LFTireChange, LRTireChange, compound 0"
     }
   },
   "fueling left as it was in a car on an oval": {
@@ -5711,11 +5732,12 @@
       "sent": [
         "pit.fuel 1",
         "pit.clearFuel",
-        "pit.fuel 2"
+        "pit.fuel 2",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +1 L #bd18a4b9214c",
       "atRest": "ADD FUEL | +1 L #bd18a4b9214c",
-      "asked": "2.00 L, FuelFill, compound 0"
+      "asked": "2.00 L, compound 0"
     },
     "{\"mode\":\"reduce-fuel\",\"unit\":\"auto\"} with nothing asked for": {
       "sent": [
@@ -5783,31 +5805,34 @@
       "sent": [
         "pit.fuel 3",
         "pit.clearFuel",
-        "pit.fuel 6"
+        "pit.fuel 6",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 L #0da484be368a",
       "atRest": "ADD FUEL | +2.5 L #0da484be368a",
-      "asked": "6.00 L, FuelFill, compound 0"
+      "asked": "6.00 L, compound 0"
     },
     "{\"mode\":\"add-fuel\",\"unit\":\"g\",\"amount\":\"2,5\"} with nothing asked for": {
       "sent": [
         "pit.fuel 9",
         "pit.clearFuel",
-        "pit.fuel 18"
+        "pit.fuel 18",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 GAL #bbb4739ec34f",
       "atRest": "ADD FUEL | +2.5 GAL #bbb4739ec34f",
-      "asked": "18.00 L, FuelFill, compound 0"
+      "asked": "18.00 L, compound 0"
     },
     "{\"mode\":\"add-fuel\",\"unit\":\"k\",\"amount\":\"2,5\"} with nothing asked for": {
       "sent": [
         "pit.fuel 3",
         "pit.clearFuel",
-        "pit.fuel 6"
+        "pit.fuel 6",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 KG #ddae28247e1e",
       "atRest": "ADD FUEL | +2.5 KG #ddae28247e1e",
-      "asked": "6.00 L, FuelFill, compound 0"
+      "asked": "6.00 L, compound 0"
     },
     "{\"mode\":\"reduce-fuel\",\"unit\":\"l\",\"amount\":\"2,5\"} with nothing asked for": {
       "sent": [
@@ -5897,11 +5922,12 @@
       "sent": [
         "pit.fuel 1",
         "pit.clearFuel",
-        "pit.fuel 2"
+        "pit.fuel 2",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +1 L #bd18a4b9214c",
       "atRest": "ADD FUEL | +1 L #bd18a4b9214c",
-      "asked": "2.00 L, FuelFill, compound 0"
+      "asked": "2.00 L, compound 0"
     },
     "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0} with nothing asked for": {
       "sent": [
@@ -5922,11 +5948,12 @@
         "pit.clearFuel",
         "key f5",
         "key f6",
-        "pit.fuel 6"
+        "pit.fuel 6",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +3 L #17e5b31a9757",
       "atRest": "ADD FUEL | +3 L #17e5b31a9757",
-      "asked": "6.00 L, FuelFill, compound 0"
+      "asked": "6.00 L, compound 0"
     },
     "{\"mode\":\"toggle-fuel-fill\",\"unit\":\"auto\"} with everything asked for": {
       "sent": [
@@ -6153,11 +6180,12 @@
       "sent": [
         "pit.fuel 1",
         "pit.clearFuel",
-        "pit.fuel 2"
+        "pit.fuel 2",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +1 L #bd18a4b9214c",
       "atRest": "ADD FUEL | +1 L #bd18a4b9214c",
-      "asked": "2.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"reduce-fuel\",\"unit\":\"auto\"} with two tires and some fuel, unarmed asked for": {
       "sent": [
@@ -6225,31 +6253,34 @@
       "sent": [
         "pit.fuel 3",
         "pit.clearFuel",
-        "pit.fuel 6"
+        "pit.fuel 6",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 L #0da484be368a",
       "atRest": "ADD FUEL | +2.5 L #0da484be368a",
-      "asked": "6.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "6.00 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"add-fuel\",\"unit\":\"g\",\"amount\":\"2,5\"} with two tires and some fuel, unarmed asked for": {
       "sent": [
         "pit.fuel 10",
         "pit.clearFuel",
-        "pit.fuel 19"
+        "pit.fuel 19",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 GAL #bbb4739ec34f",
       "atRest": "ADD FUEL | +2.5 GAL #bbb4739ec34f",
-      "asked": "19.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "19.00 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"add-fuel\",\"unit\":\"k\",\"amount\":\"2,5\"} with two tires and some fuel, unarmed asked for": {
       "sent": [
         "pit.fuel 4",
         "pit.clearFuel",
-        "pit.fuel 7"
+        "pit.fuel 7",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +2.5 KG #ddae28247e1e",
       "atRest": "ADD FUEL | +2.5 KG #ddae28247e1e",
-      "asked": "7.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "7.00 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"reduce-fuel\",\"unit\":\"l\",\"amount\":\"2,5\"} with two tires and some fuel, unarmed asked for": {
       "sent": [
@@ -6339,11 +6370,12 @@
       "sent": [
         "pit.fuel 1",
         "pit.clearFuel",
-        "pit.fuel 2"
+        "pit.fuel 2",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +1 L #bd18a4b9214c",
       "atRest": "ADD FUEL | +1 L #bd18a4b9214c",
-      "asked": "2.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0} with two tires and some fuel, unarmed asked for": {
       "sent": [
@@ -6364,11 +6396,12 @@
         "pit.clearFuel",
         "key f5",
         "key f6",
-        "pit.fuel 6"
+        "pit.fuel 6",
+        "pit.clearFuel"
       ],
       "soon": "ADD FUEL | +3 L #17e5b31a9757",
       "atRest": "ADD FUEL | +3 L #17e5b31a9757",
-      "asked": "6.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
+      "asked": "6.00 L, LFTireChange, LRTireChange, compound 0"
     }
   }
 }

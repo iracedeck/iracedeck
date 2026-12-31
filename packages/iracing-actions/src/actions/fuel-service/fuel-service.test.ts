@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vite
 
 import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
+import { CLEAR_SETTLE_MS } from "./fuel-pipeline.js";
 import { parseFuelServiceSettings } from "./fuel-service-settings.js";
 import { FuelService, unitSeed } from "./fuel-service.js";
 import { FuelSim, type FuelValues } from "./fuel-service.test-support.js";
@@ -245,6 +246,17 @@ describe('with "Turn fueling on when a value changes" off', () => {
     await tap(action, { mode: "add-fuel", amount: 5, unit: "l" });
 
     expect(asked()).toEqual([15, "off", 20, "off"]);
+  });
+
+  it("leaves fueling on that the user turned on in the sim after a press took it off", async () => {
+    sim.setAmount.mockImplementation((litres) => sim.change({ bank: litres, refuel: true }));
+    await tap(action, { mode: "add-fuel", amount: 5, unit: "l" });
+    sim.change({ refuel: false });
+    await vi.advanceTimersByTimeAsync(CLEAR_SETTLE_MS);
+    sim.change({ refuel: true });
+    await tap(action, { mode: "add-fuel", amount: 5, unit: "l" });
+
+    expect(asked()).toEqual([15, "off", 20]);
   });
 });
 

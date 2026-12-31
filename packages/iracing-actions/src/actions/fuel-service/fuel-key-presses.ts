@@ -94,15 +94,15 @@ export class FuelKeyPresses {
    * Whether fueling is off and is to stay off, although asking for an amount
    * or a margin turns it on: "Turn fueling on when a value changes" is off.
    * For keys only (#759): a dial always turns fueling on, and what it shows
-   * depends on that. Fueling the last press turned off counts as off, also
-   * while the sim still tells it as on.
+   * depends on that. Fueling the last press turned off counts as off
+   * while the sim may still tell it as on.
    */
   private isKeptOff(): boolean {
     if (this.isRunningKeptOff !== null) return this.isRunningKeptOff;
 
     // The settings store "false" as text, which the schema makes a boolean (#1376); only that turns it off.
     return (
-      getGlobalSettings().enableFuelingOnChange === false && (this.pipeline.lastPitWasClear || !this.isFuelingOn())
+      getGlobalSettings().enableFuelingOnChange === false && (this.pipeline.isClearSettling || !this.isFuelingOn())
     );
   }
 

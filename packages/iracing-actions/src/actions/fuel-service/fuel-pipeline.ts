@@ -19,6 +19,12 @@ export interface FuelRequests {
   cancel(contextId: string): Promise<SendOutcome>;
 }
 
+/**
+ * How long after a clear the sim may still tell fueling as on. Longer than any
+ * update takes to arrive, and shorter than it takes the user to turn it on again.
+ */
+export const CLEAR_SETTLE_MS = 1_000;
+
 export class FuelPipeline {
   /**
    * Whether the last pit command this action sent was a clear (dedup guard,
@@ -26,6 +32,8 @@ export class FuelPipeline {
    * surface's continuous-monitoring comments).
    */
   private lastClear = false;
+  /** When that clear was sent. */
+  private clearedAt = 0;
   /**
    * Last observed fueling state, to detect the OFF→ON edge in
    * {@link observeFuelFill}. When fuel becomes armed (by us OR anything
@@ -55,6 +63,14 @@ export class FuelPipeline {
   /** Whether the last pit command this pipeline sent was a clear. */
   get lastPitWasClear(): boolean {
     return this.lastClear;
+  }
+
+  /**
+   * Whether the last command was a clear the sim may not have caught up with,
+   * so that its "on" is an old answer. After that an "on" is the user's own.
+   */
+  get isClearSettling(): boolean {
+    return this.lastClear && Date.now() - this.clearedAt < CLEAR_SETTLE_MS;
   }
 
   /** Asks for `litres`, above zero, and records that the last pit command was not a clear. */
@@ -126,6 +142,8 @@ export class FuelPipeline {
   private send(isClear: boolean, request: () => Promise<SendOutcome>): Promise<SendOutcome> {
     this.commandListener?.();
     this.lastClear = isClear;
+
+    if (isClear) this.clearedAt = Date.now();
 
     return request();
   }
