@@ -56,10 +56,10 @@
  *
  * **Weights.** The pace-car call sits at `WEIGHT.SAFETY`: pre-start
  * information the driver acts on, not a CRITICAL interrupt like "lights are
- * red". The change call sits one notch below it with NO `family`, exactly as
+ * red". The change call sits below it with NO `family`, exactly as
  * the caution's does. No family, because same-family preemption is wholesale
  * and a change arriving while "Pace car's rolling" plays would cut it
- * mid-word. One notch below, because the bus's queue plays the heavier first
+ * mid-word. Below, because the bus's queue plays the heavier first
  * and drops the lightest when it is full (issue #1185): a change always waits
  * behind a waiting formation call and is the one lost, never it — and losing
  * it costs nothing, since that call reads the lineup live and names the new
@@ -229,10 +229,10 @@ export function buildRollingStartContracts({
     },
     {
       ...rollingStartContract("lineup-changed"),
-      // Outside the family and one notch below the two calls it shares the
+      // Outside the family and below the two calls it shares the
       // formation with — see the module header. Do not "tidy" either back.
       family: undefined,
-      weight: WEIGHT.SAFETY - 1,
+      weight: WEIGHT.SAFETY - 2,
       queueable: true,
       maxQueueWaitMs: ROLLING_START_MAX_QUEUE_WAIT_MS,
       // Wait BEHIND either sibling still waiting, whatever arrives first, so

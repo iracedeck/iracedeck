@@ -107,7 +107,7 @@
  * gate never runs and records nothing, so the re-form change speaks its lane
  * and car — the only line that user then gets about the re-form.
  *
- * The change call left the `flag` family and sits one notch below it, with
+ * The change call left the `flag` family and sits below it, with
  * `queueBehind` on its siblings, for two engine facts. Same-family
  * preemption replaces the in-flight fire wholesale, regardless of weight —
  * that is how a change cut two to green and one to go mid-sentence. And a
@@ -116,13 +116,14 @@
  * the one waiting there, which is how a change evicted a waiting one-to-go
  * call it would have refused itself at replay. The bus's queue replaces
  * nothing for weight, but it plays the heavier first and drops the lightest
- * when it is full: one notch below, a change always waits behind a waiting
+ * when it is full: lighter, a change always waits behind a waiting
  * caution call and is the one dropped, never it. `queueBehind` keeps the
  * change behind any sibling still waiting — one that arrives after it
  * included, and on an idle bus held by a floor or a hold — so the pair plays
  * in order and the change's gate is asked only once the sibling has named
  * its car. A genuine change arriving mid-call is heard after it, the wait
- * every lower caution line has.
+ * every lower caution line has. Two below the family rather than one: the
+ * pit entry's limiter lines sit between, and cut it (issue #2157).
  *
  * `triggerDelay` holds the decision {@link CAUTION_LINEUP_CHANGE_DELAY_MS};
  * a fresh event replaces the held one, so a reshuffle over several ticks is
@@ -206,8 +207,8 @@
  * whose lap distance is already past 35% when the leader's crossing raises
  * the flag is at most a tick behind it) and Green Held, which on a short
  * oval lands close to the 35% point — and same-family preemption would cut
- * whichever was in flight. So: no family, `queueable`, and a weight one notch
- * below theirs, so it waits behind either rather than cutting it: the bus's
+ * whichever was in flight. So: no family, `queueable`, and a weight below
+ * theirs, so it waits behind either rather than cutting it: the bus's
  * queue plays the heavier first whichever arrived first, and when the queue
  * is full the lighter is the one dropped (issue #1185). If it cannot fit
  * before the green, its `speakGate` drops it, which is the right outcome: a
@@ -389,7 +390,7 @@ const POSITION_NUMBER_GROUP = "position-number";
  * bus and finish before the follow fire is even attempted, so the follow call
  * comes as its own sentence rather than queued straight behind it. While the
  * bus is held both wait in its queue and play in weight order — the
- * announcement first, the follow call one notch lighter — so neither costs
+ * announcement first, the follow call lighter — so neither costs
  * the other (issue #1185; until then the two competed for one pending slot
  * and this delay made that contest rarer). Two and a half seconds is about
  * the length of the bundled announcement plus its frame.
@@ -665,17 +666,17 @@ export function buildCautionContracts({
     {
       ...cautionContract("follow", getCautionPhase),
       family: undefined,
-      // One notch BELOW the rest of the family, and deliberately not the
+      // BELOW the rest of the family, and deliberately not the
       // family default — do not "tidy" it back. This call and
       // `pit-crew.flag-caution-waving` ride the same event, so with the bus
       // held (measured: the spotter held it at +0.8 s) both wait in the bus's
       // queue. The queue plays the heavier first and, when it is full, drops
-      // the lighter (issue #1185): one notch lighter, this call always comes
+      // the lighter (issue #1185): lighter, this call always comes
       // after the announcement and is the one lost if anything must be.
       // Between "Caution! Caution! Yellow flag is out." and a navigational
       // detail, the announcement is the one that must never be lost — which
       // is the whole point of having made it queueable.
-      weight: WEIGHT.SAFETY - 1,
+      weight: WEIGHT.SAFETY - 2,
       triggerDelay: CAUTION_FOLLOW_DELAY_MS,
       // The `CautionWaving` bit re-raises on every re-approach of the incident
       // zone, exactly as the yellow one does, so this rides its sibling's
@@ -756,14 +757,14 @@ export function buildCautionContracts({
     },
     {
       ...cautionContract("lineup-changed", getCautionPhase),
-      // Outside the flag family and one notch below it, like the follow and
+      // Outside the flag family and below it, like the follow and
       // position calls — see the module header, finding 2: same-family
       // preemption cut the phase call this change duplicated, and a fire
       // parked on a busy bus meets no gate until it replays, so only weight
       // keeps it behind a waiting caution call (and the one dropped from a
       // full queue, not the caution call). Do not "tidy" either back.
       family: undefined,
-      weight: WEIGHT.SAFETY - 1,
+      weight: WEIGHT.SAFETY - 2,
       // Wait BEHIND any sibling still waiting, whatever arrives first, so the
       // pair plays in order (#1108).
       queueBehind: LINEUP_CHANGE_QUEUE_BEHIND,
@@ -783,13 +784,13 @@ export function buildCautionContracts({
     {
       ...cautionContract("catch-up", getCautionPhase),
       // No family, and the lowest caution call but one — see the module
-      // header's closing paragraph. Two notches below the flag family: every
+      // header's closing paragraph. A notch below the three above: every
       // other caution call plays first when several wait, and a full queue
       // drops this one, which has its reminder as a second chance. Queueable
       // like the rest of the family; the gate is what keeps a waiting one
       // honest. Do not "tidy" either back.
       family: undefined,
-      weight: WEIGHT.SAFETY - 2,
+      weight: WEIGHT.SAFETY - 3,
       // It names the car ahead, so it records it: a lineup change to that
       // same car afterwards is not news (finding 2). Its own gate, which
       // also keeps it from naming one car twice in a short window; the
@@ -821,12 +822,12 @@ export function buildCautionContracts({
     },
     {
       ...cautionContract("position", getCautionPhase),
-      // Outside the flag family and one notch below it — see the module
+      // Outside the flag family and below it — see the module
       // header's closing paragraph: it must wait behind the one-to-go call
       // and Green Held, never cut them, and be the one dropped rather than
       // either when the queue is full. Do not "tidy" either back.
       family: undefined,
-      weight: WEIGHT.SAFETY - 1,
+      weight: WEIGHT.SAFETY - 2,
       // It says the race position, so it is silent on pit road and out of the
       // car like every position readout (#1722, spec 2026-11-18): asked at the
       // checkpoint, and first at speak time for a call that queued behind the
