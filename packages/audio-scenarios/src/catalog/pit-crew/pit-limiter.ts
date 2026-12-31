@@ -220,7 +220,7 @@ function definePitLimiterVocabulary(
   );
 }
 
-/** The group the reminder and the later warning replace each other in while they wait. */
+/** The group the three limiter-is-off lines replace each other in while they wait: one is enough. */
 const LIMITER_OFF_GROUP = "limiter-off";
 
 const limiterEntry = (offAtEntry: () => boolean): ScenarioContract => ({
@@ -335,6 +335,7 @@ const limiterDropped = (stillMissingOnPitRoad: () => boolean): ScenarioContract 
   base: "pit-crew",
   family: "limiter",
   ...URGENT_LIMITER_LINE,
+  supersedeGroup: LIMITER_OFF_GROUP,
   // Raised once per drop, so behind a flag it waits rather than being lost.
   queueable: true,
   speakGate: stillTrueGate(

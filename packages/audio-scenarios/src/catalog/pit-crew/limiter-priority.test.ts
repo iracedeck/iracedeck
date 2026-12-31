@@ -358,6 +358,16 @@ describe.each(Object.keys(SCRIPTS))("the limiter lines in the %s voice (issue #2
     expect(started).toEqual([RED, RED, MISSING]);
   });
 
+  it("the limiter dropped and still missing, both behind a flag: one line", () => {
+    bus.send("limiter.missing", {}, WITH_LIMITER);
+    wait(LIMITER_MISSING_DELAY_MS - 1000);
+    bus.send("flag.red.raised");
+    bus.send("limiter.dropped", {}, WITH_LIMITER);
+    wait(ALL_SAID_MS);
+
+    expect(started).toEqual([RED, MISSING]);
+  });
+
   describe.each(URGENT)("$id", ({ id, hasPitLimiter, say, waits }) => {
     beforeEach(() => {
       snapshot = { ...snapshot, hasPitLimiter };

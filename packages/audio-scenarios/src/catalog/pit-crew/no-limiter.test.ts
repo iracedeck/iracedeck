@@ -27,15 +27,18 @@ import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js"
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { familyReferences } from "./family-references.test-util.js";
 import {
+  buildNoLimiterContracts,
   lacksPitLimiter,
   NO_LIMITER_CLIP_SOURCES,
-  NO_LIMITER_CONTRACTS,
-  NO_LIMITER_ENTRY,
   NO_LIMITER_SCENARIO_IDS,
   NO_LIMITER_SPEEDING,
   registerNoLimiterVocabulary,
 } from "./no-limiter.js";
 import { LIMITER_SPEEDING } from "./pit-limiter.js";
+
+let inPitStall: boolean | null = null;
+const NO_LIMITER_CONTRACTS = buildNoLimiterContracts({ getPlayerInPitStall: () => inPitStall });
+const NO_LIMITER_ENTRY = NO_LIMITER_CONTRACTS[1];
 
 const mockLogger = {
   trace: vi.fn(),
@@ -254,6 +257,9 @@ describe("no-limiter-entry cut and coming back (issue #2157)", () => {
 
     expect(readmit(ctx, false)).toBe(true);
     expect(readmit(ctx, true)).toBe(false);
+    inPitStall = true;
+    expect(readmit(ctx, false)).toBe(false);
+    inPitStall = null;
   });
 });
 

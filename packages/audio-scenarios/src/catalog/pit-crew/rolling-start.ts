@@ -249,6 +249,11 @@ export function buildRollingStartContracts({
           formationRunning.admit(ctx) &&
           getPaceLineup() !== null &&
           named.admitChange((formation) => formation.firstFollowCarIdx),
+        // Its own car is the last one named by then, so not the judgement again.
+        readmit: named.naming({
+          description: formationRunning.description,
+          admit: (ctx) => formationRunning.admit(ctx) && getPaceLineup() !== null,
+        }).readmit,
       },
       description:
         "iRacing's pace lineup moves a new car into the slot ahead of you in a rolling-start formation, and 1.5 s later it is not the car last named; a pass that leaves the slots alone is no change.",

@@ -2673,6 +2673,17 @@ describe("the catch-up calls (#1168)", () => {
       expect(CATCH_UP_REPEAT_GUARD_MS).toBeLessThan(CATCH_UP_REMINDER_MS);
     });
 
+    it("lets a first call that was cut come back inside its own window, only while the gap is open (#2157)", () => {
+      const built = [contract("catch-up")];
+      const again = (): boolean | undefined =>
+        find(built, "catch-up").speakGate?.readmit?.({ event: null, now: 1500 } as never, false);
+
+      expect(admitsAt(built, "catch-up", 7, 1000)).toBe(true);
+      expect(again()).toBe(true);
+      cautionPhase = "none";
+      expect(again()).toBe(false);
+    });
+
     it("says so in the first call's gate, and not in the reminder's", () => {
       expect(contract("catch-up").speakGate?.description).toMatch(/has not named that car in the last 23 seconds/);
       expect(contract("catch-up-reminder").speakGate?.description).not.toMatch(/named that car/);

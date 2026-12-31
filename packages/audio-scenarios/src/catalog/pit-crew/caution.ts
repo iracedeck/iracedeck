@@ -43,15 +43,11 @@
  * the first attempt and on every replay. `restart` is the exception and must
  * be: it speaks as the caution ENDS, so a gate would silence it.
  *
- * One residual the gate cannot reach: a fire that has already passed it and is
- * then cut by the CRITICAL `restart` is stashed with `admitted: true` and is
- * never asked again, so a `follow` line still PLAYING at the green replays
- * whole once the restart call finishes — and since #1286 a lineup change
- * still playing does too, because it no longer shares the restart's family,
- * whose wholesale replacement used to discard it rather than stash it. Only `queueable: false` would stop
- * that, and this family is queueable by standing ruling — nothing in a caution
- * sequence is dropped for a busy bus. The gate restores most of what leaving
- * that ruling in place costs, not all of it.
+ * A call that was cut and comes back is asked again too (`readmit`, issue
+ * #2157), by every gate that names a car and by the position call: the
+ * CRITICAL `restart` cuts a `follow` line still playing at the green, and a
+ * limiter line at the pit entry cuts any of the lighter calls, whose words are
+ * no longer true by the time the bus is free.
  *
  * Three behaviours below are measured rather than assumed, from the
  * 2026-09-17 Homestead capture the spec is built on:
@@ -442,8 +438,8 @@ export function cautionScenarioId(id: CautionCalloutId): string {
  * Every caution call the lineup change waits behind (issue #1286) — all but
  * itself, the restart and the two catch-up calls. The restart is CRITICAL
  * with `interrupt` and ends the caution: a change still WAITING then meets
- * its gate at replay and is refused. (One still PLAYING is cut and stashed
- * admitted — the module header's residual.) The catch-up calls are lighter
+ * its gate at replay and is refused, as one still PLAYING is once it was cut.
+ * The catch-up calls are lighter
  * than the change and name the same car, so the change goes FIRST: waiting
  * behind one would have it refused for a car only the catch-up had named,
  * and the driver would be told to catch a car nobody said he now follows
@@ -657,6 +653,8 @@ export function buildCautionContracts({
 
       return true;
     },
+    // Not the window: it is this very call that claimed it.
+    readmit: gapStillOpen.admit,
   };
 
   // An unreadable stall counts as not in it: missing telemetry silences nothing.
@@ -774,6 +772,8 @@ export function buildCautionContracts({
           "Re-checked at speak time: the caution is still out, you still hold a pace row, and the car ahead is not the one last named in this caution.",
         // The judgement last: it records the car this call names.
         admit: (ctx) => stillLinedUp.admit(ctx) && named.admitChange(unnamedReferenceCarIdx),
+        // Its own car is the last one named by then, so not the judgement again.
+        readmit: naming(stillLinedUp).readmit,
       },
       description:
         "The car you line up behind under caution changes — a car pitted, or the field re-formed — and two seconds later it is still not the car the engineer last named in this caution.",

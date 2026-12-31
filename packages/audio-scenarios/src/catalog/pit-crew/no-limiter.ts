@@ -71,6 +71,11 @@ export function lacksPitLimiter(telemetry: TelemetryData | null): boolean {
   return telemetry != null && !hasPitLimiter(telemetry);
 }
 
+export type NoLimiterDeps = {
+  /** Whether the player's car is in its pit stall; `null` when unknown, which is not in the stall. */
+  getPlayerInPitStall: () => boolean | null;
+};
+
 export const NO_LIMITER_SPEEDING: ScenarioContract = {
   id: "pit-crew.no-limiter-speeding",
   when: {
@@ -87,7 +92,7 @@ export const NO_LIMITER_SPEEDING: ScenarioContract = {
   ...URGENT_LIMITER_LINE,
 };
 
-export const NO_LIMITER_ENTRY: ScenarioContract = {
+const noLimiterEntry = ({ getPlayerInPitStall }: NoLimiterDeps): ScenarioContract => ({
   id: "pit-crew.no-limiter-entry",
   // `pitLane.approaching`, not `pitLane.entered` (issue #1201). `entered` is
   // every `OnPitRoad` false->true edge, and a car placed straight into its pit
@@ -119,16 +124,20 @@ export const NO_LIMITER_ENTRY: ScenarioContract = {
   family: "limiter",
   ...URGENT_LIMITER_LINE,
   queueable: true,
-  // A car's equipment doesn't change while the line waits, so this only keeps
-  // a line that was heard in full from coming back after a cut (issue #2157).
-  speakGate: stillTrueGate("The car has no pit limiter.", (ctx) =>
-    lacksPitLimiter(ctx.telemetry as TelemetryData | null),
+  // Behind a flag the line can wait until the car stands in its box (issue #2157).
+  speakGate: stillTrueGate(
+    "The car has no pit limiter and is not in its pit stall.",
+    (ctx) => lacksPitLimiter(ctx.telemetry as TelemetryData | null) && getPlayerInPitStall() !== true,
   ),
-};
+});
 
-export const NO_LIMITER_CONTRACTS: readonly ScenarioContract[] = [NO_LIMITER_SPEEDING, NO_LIMITER_ENTRY];
+export function buildNoLimiterContracts(deps: NoLimiterDeps): readonly ScenarioContract[] {
+  return [NO_LIMITER_SPEEDING, noLimiterEntry(deps)];
+}
 
-export const NO_LIMITER_SCENARIO_IDS: readonly string[] = NO_LIMITER_CONTRACTS.map((c) => c.id);
+export const NO_LIMITER_SCENARIO_IDS: readonly string[] = buildNoLimiterContracts({
+  getPlayerInPitStall: () => null,
+}).map((c) => c.id);
 
 /** Stable identifier for each user-toggleable no-limiter callout (issue #1051). */
 export type NoLimiterCalloutId = CalloutIdOf<typeof NO_LIMITER_CALLOUTS>;
