@@ -20,9 +20,13 @@ import {
   _resetSimState,
   type BaseAction,
   type IDeckActionContext,
+  type IDeckDialDownEvent,
+  type IDeckDialRotateEvent,
+  type IDeckDialUpEvent,
   type IDeckDidReceiveSettingsEvent,
   type IDeckKeyDownEvent,
   type IDeckKeyUpEvent,
+  type IDeckTouchTapEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
   initializeBindingDispatcher,
@@ -70,7 +74,9 @@ export function tractionControlAt(seconds: number): readonly (number | undefined
 }
 
 /** The key `setup-traction`'s tests bind; slot 4's decrease is left unbound, for the warning. */
-const BINDING = JSON.stringify({ type: "keyboard", key: "f3", code: "F3", modifiers: [] });
+const bindingOf = (key: string): string =>
+  JSON.stringify({ type: "keyboard", key, code: key.toUpperCase(), modifiers: [] });
+const BINDING = bindingOf("f3");
 const BOUND = [
   "setupTractionTcToggle",
   ...[1, 2, 3, 4].map((slot) => `setupTractionTcSlot${slot}Increase`),
@@ -134,6 +140,8 @@ export interface LiveDeckOptions {
   readonly twoClasses?: boolean;
   /** Bindings that have a key, beside `setup-traction`'s. */
   readonly bound?: readonly string[];
+  /** Bindings with a key of their own, by setting, to tell which was tapped. */
+  readonly boundTo?: Readonly<Record<string, string>>;
   /** Called once the SDK, the state and the commander are there, before any key appears. */
   readonly onInstalled?: (bundle: SDKBundle) => void;
   /** Called with every image a key or dial is sent. */
@@ -160,7 +168,12 @@ export class LiveDeck {
 
   async start(): Promise<void> {
     const bound = [...BOUND, ...(this.options.bound ?? [])];
-    const stored = { ...Object.fromEntries(bound.map((key) => [key, BINDING])), showDisconnectedState: true };
+    const boundTo = Object.entries(this.options.boundTo ?? {});
+    const stored = {
+      ...Object.fromEntries(bound.map((key) => [key, BINDING])),
+      ...Object.fromEntries(boundTo.map(([setting, key]) => [setting, bindingOf(key)])),
+      showDisconnectedState: true,
+    };
 
     initPluginConfig({ version: "9.9.9", platform: "stream-deck" });
     initializeBindingDispatcher();
@@ -280,6 +293,37 @@ export class LiveDeck {
       action: this.contexts.get(id)!,
       payload: { settings: slot.settings, controller: "Keypad" },
     } as unknown as IDeckKeyUpEvent<Record<string, unknown>>);
+  }
+
+  /** A dial turned by `ticks` detents, positive clockwise. */
+  async rotate(id: string, ticks: number, pressed = false): Promise<void> {
+    await this.slotOf(id).action.onDialRotate(
+      this.dialEvent<IDeckDialRotateEvent<Record<string, unknown>>>(id, { ticks, pressed }),
+    );
+  }
+
+  async dialDown(id: string): Promise<void> {
+    await this.slotOf(id).action.onDialDown(this.dialEvent<IDeckDialDownEvent<Record<string, unknown>>>(id));
+  }
+
+  async dialUp(id: string): Promise<void> {
+    await this.slotOf(id).action.onDialUp(this.dialEvent<IDeckDialUpEvent<Record<string, unknown>>>(id));
+  }
+
+  /** The dial's screen tapped, or held with `hold`. */
+  async touch(id: string, hold = false): Promise<void> {
+    await this.slotOf(id).action.onTouchTap(
+      this.dialEvent<IDeckTouchTapEvent<Record<string, unknown>>>(id, { hold, tapPos: [0, 0] }),
+    );
+  }
+
+  private dialEvent<E>(id: string, payload: Record<string, unknown> = {}): E {
+    const { settings } = this.slotOf(id);
+
+    return {
+      action: this.contexts.get(id)!,
+      payload: { settings, controller: "Encoder", ...payload },
+    } as unknown as E;
   }
 
   /** The sim goes away or comes back; the clock moves on for the controller to see it. */
