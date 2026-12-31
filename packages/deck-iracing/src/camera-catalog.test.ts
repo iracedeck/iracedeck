@@ -81,6 +81,10 @@ describe("recordCameraGroups (#1653)", () => {
 
     const both = record(first, { ...spa, groups: ["Cam\ufffdra", "Caméra"] }, at(HOUR));
     expect(Object.keys(both.groups).sort()).toEqual(["Caméra", "Cam\ufffdra", "Nose"].sort());
+
+    const later = record(both, { ...spa, groups: ["Nose", "Caméra"] }, at(2 * HOUR));
+    expect(Object.keys(later.groups).sort()).toEqual(["Caméra", "Nose"]);
+    expect(later.groups["Caméra"]?.firstSeen).toBe(T0.toISOString());
   });
 
   it("treats a reordered list as a change, since the order is the sim's", () => {

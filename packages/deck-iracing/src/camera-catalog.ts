@@ -237,11 +237,12 @@ export function recordCameraGroups(
 
   for (const name of names) {
     const lost = damaged.find((remembered) => isNameWithLostLetters(remembered, name));
-    const previous = own(catalog.groups, name) ?? (lost === undefined ? undefined : own(catalog.groups, lost));
+    const seen = own(catalog.groups, name)?.firstSeen ?? "";
+    const lostSeen = lost === undefined ? "" : (own(catalog.groups, lost)?.firstSeen ?? "");
 
     if (lost !== undefined) delete groups[lost];
 
-    groups[name] = { firstSeen: previous?.firstSeen || iso, lastSeen: iso };
+    groups[name] = { firstSeen: earlier(seen, lostSeen) || iso, lastSeen: iso };
   }
 
   return { catalog: { version: CAMERA_CATALOG_VERSION, tracks, groups }, changed: true };
