@@ -53,6 +53,7 @@ import {
 import { SUB_CAMERA_BINDING_KEYS } from "./camera-controls/sub-camera-bindings.js";
 import { WIPERS_AND_VISOR_BINDING_KEYS } from "./car-control/wipers-and-visor-bindings.js";
 import { describeModes } from "./describe-commands.js";
+import { PIT_QUICK_ACTIONS_COMMANDS } from "./pit-quick-actions/pit-quick-actions-commands.js";
 import {
   REPLAY_CONTROL_COMMANDS,
   REPLAY_DIAL_GESTURE_COMMANDS,
@@ -672,10 +673,7 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     "take-giant-screenshot": keybind("mediaCaptureGiantScreenshot"),
   }),
 
-  "pit-quick-actions": entry("mode", {
-    ...allApi(["clear-all-checkboxes", "windshield-tearoff", "request-fast-repair"]),
-    "pit-summary": keybind("pitQuickActionsPitSummary"),
-  }),
+  "pit-quick-actions": entry("mode", describeModes(PIT_QUICK_ACTIONS_COMMANDS, IRACING_ROUTES)),
 
   // Joined from what the action asks for and how iRacing carries it out (#714).
   "replay-control": entry("mode", describeModes(REPLAY_CONTROL_COMMANDS, IRACING_ROUTES)),
