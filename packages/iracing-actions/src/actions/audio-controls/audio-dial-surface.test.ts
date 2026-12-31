@@ -205,6 +205,22 @@ describe("Push to Talk", () => {
     expect(await shownOn(dial)).not.toContain("ON AIR");
   });
 
+  it("goes by the newest press, whatever comes of an earlier one", async () => {
+    let finish!: (sent: boolean) => void;
+
+    deck.hold.mockReturnValueOnce(new Promise((resolve) => (finish = resolve))).mockResolvedValue(false);
+    const dial = await appear(TALK);
+    const first = action.onDialDown(eventOf(dial, TALK));
+
+    await action.onDialUp(eventOf(dial, TALK));
+    const second = action.onDialDown(eventOf(dial, TALK));
+
+    finish(true);
+    await Promise.all([first, second]);
+
+    expect(await shownOn(dial)).not.toContain("ON AIR");
+  });
+
   it("sends nothing on a knob that never reports its release, and warns", async () => {
     vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", false);
     bindEverything();

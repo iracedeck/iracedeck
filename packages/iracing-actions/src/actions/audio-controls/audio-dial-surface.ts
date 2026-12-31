@@ -103,8 +103,8 @@ export function audioDialView({ readSettings, isOnAir }: AudioDialViewOptions): 
 interface AudioDialContext {
   dial: AudioDialSettings;
   action: IDeckActionContext;
-  /** Whether the press under way opens the microphone: from its start until its release. */
-  isTalking: boolean;
+  /** The press under way that opens the microphone, from its start until its release. */
+  talking: symbol | null;
   /** Whether it is open. */
   isOnAir: OnAir;
 }
@@ -208,7 +208,7 @@ export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioDia
 
     if (!ctx) return;
 
-    ctx.isTalking = false;
+    ctx.talking = null;
     this.showOnAir(ctx, false);
   }
 
@@ -218,12 +218,14 @@ export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioDia
   }
 
   private async talk(ctx: AudioDialContext): Promise<void> {
-    ctx.isTalking = true;
+    const press = Symbol("press");
+
+    ctx.talking = press;
 
     const outcome = await this.host.send("voiceChat.pushToTalk", ctx.action.id, "hold");
 
-    // Not once it was released in the meantime.
-    if (outcome === "sent" && ctx.isTalking) this.showOnAir(ctx, true);
+    // Not once it was released in the meantime, nor for a later press.
+    if (outcome === "sent" && ctx.talking === press) this.showOnAir(ctx, true);
   }
 
   private showOnAir(ctx: AudioDialContext, onAir: OnAir): void {
@@ -234,7 +236,7 @@ export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioDia
   }
 
   protected override createContext(action: IDeckActionContext, dial: AudioDialSettings): AudioDialContext {
-    return { dial, action, isTalking: false, isOnAir: false };
+    return { dial, action, talking: null, isOnAir: false };
   }
 
   protected override refreshContext(ctx: AudioDialContext, action: IDeckActionContext, dial: AudioDialSettings): void {
