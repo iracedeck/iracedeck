@@ -145,6 +145,19 @@ describe("adding", () => {
     expect(listener).toHaveBeenCalledOnce();
   });
 
+  it("has marked it, and told the others, also when a listener fails", () => {
+    start();
+    const listener = vi.fn();
+
+    onMarkersChange(() => {
+      throw new Error("listener");
+    });
+    onMarkersChange(listener);
+
+    expect(pressAddMarker(5)).toEqual(SENT);
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
   it("says that a moment marked already wasn't, and tells of nothing", () => {
     const deck = start();
     const listener = vi.fn();

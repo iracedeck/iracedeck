@@ -115,7 +115,13 @@ function change(what: string, act: (context: ReplayContext) => string | null): R
 
   if (failure !== null) return notSent(what, failure);
 
-  for (const listener of listeners) listener();
+  for (const listener of listeners) {
+    try {
+      listener();
+    } catch (err) {
+      log().debug(`Replay marker listener failed: ${String(err)}`);
+    }
+  }
 
   return SENT;
 }
