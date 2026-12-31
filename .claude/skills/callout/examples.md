@@ -95,7 +95,8 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `888-corner-name-callouts.md` — **Corner names** (#888): an open-vocabulary clip set from a bundled dataset (its credit is a grant condition) and a speed-scaled lead-point trigger, once per marker per lap; extended by #1573.
 - `1573-sector-starts-in-practice-and-test.md` — **Sector starts in practice and test** (#1573): extends #888 — a second marker set on the corner names' sweep via one extracted module; amended by #1676; extended by #1572.
 - `1676-corner-and-sector-calls-that-come.md` — **Corner and sector calls due together** (#1676): amends #1573 — both heard, ordered by publication and the queue under one max wait, instead of a clearance.
-- `1572-sector-comparison-at-the-line.md` — **Sector comparison at the line** (#1572): one progress step feeds two diffs, facts in the translator and policy in the catalog, a follower speaking after the lap lines; refined by #1742.
+- `1572-sector-comparison-at-the-line.md` — **Sector comparison at the line** (#1572): one progress step feeds two diffs, facts in the translator and policy in the catalog, a follower speaking after the lap lines; refined by #1742 and #2251.
+- `2251-pace-against-the-cars-around-you.md` — **Pace against the cars around you** (#2251): refines #1572 — a new meaning is a new contract, memory per line, a check asked in the selection and the gate.
 
 ## Pit road, pit service and the pit limiter
 

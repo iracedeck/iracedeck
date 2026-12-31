@@ -116,7 +116,14 @@ function sector(side: "ahead" | "behind"): string[] {
   });
 
   resetSectorComparison();
-  sectors = { sectorCount: 2, player: car(0, [30, 40], null), leader: null, ahead: null, behind: null };
+  sectors = {
+    sectorCount: 2,
+    classPosition: 2,
+    player: car(0, [30, 40], null),
+    leader: null,
+    ahead: null,
+    behind: null,
+  };
   sectors = { ...sectors, [side]: car(CAR, side === "ahead" ? [30, 41] : [30, 39], 1) };
   publish("lap.completed", { lap: 5, lapTime: 70, isBest: false, isFirstValid: false, sessionType: "race" } as never);
 
