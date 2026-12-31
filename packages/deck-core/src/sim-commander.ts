@@ -64,7 +64,7 @@ type SentByCode<Table extends SimRouteTable> = {
   [Intent in SimIntent]: Table[Intent] extends { readonly method: "binding" | "none" } ? never : Intent;
 }[SimIntent];
 
-/** One sender for every `api` and `chat` intent of the table, checked by the compiler. */
+/** One sender for every other intent of the table, checked by the compiler. */
 export type IntentSenders<Table extends SimRouteTable> = {
   readonly [Intent in SentByCode<Table>]: IntentSender<Intent>;
 };

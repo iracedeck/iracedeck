@@ -16,6 +16,8 @@
  * `session.enterOrLeaveCar` is the sim's one control for getting in, getting
  * out, going back to the pits and calling a tow: which of them it does follows
  * from where the car is.
+ *
+ * `interface.escape` is the way out of a menu, and into one from the car.
  */
 export const SIM_INTENTS = [
   "tractionControl.toggle",
@@ -223,6 +225,7 @@ export const SIM_INTENTS = [
   "interface.toggleDrivingLine",
   "interface.toggleMinimal",
   "interface.toggleReplayControls",
+  "interface.escape",
   "media.toggleVideo",
   "media.toggleVideoTimer",
   "media.takeScreenshot",

@@ -223,6 +223,7 @@ export const IRACING_ROUTES = {
   "interface.toggleDrivingLine": binding("toggleUiDrivingLine"),
   "interface.toggleMinimal": binding("toggleUiMinimalDriveUi"),
   "interface.toggleReplayControls": API,
+  "interface.escape": { method: "fixed-key" },
   "media.toggleVideo": API,
   "media.toggleVideoTimer": API,
   "media.takeScreenshot": API,

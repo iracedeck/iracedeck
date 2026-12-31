@@ -9,6 +9,7 @@ import {
   keybind,
   keybindAnyKeys,
   keybindBy,
+  keybindFixed,
   keybindKeys,
   type ModeNeeds,
 } from "@iracedeck/deck-core";
@@ -71,6 +72,8 @@ export function describeCommands(commands: ModeCommands, routes: SimRouteTable):
       return null;
     case "binding":
       return describeBindings(commands, routes);
+    case "fixed-key":
+      return keybindFixed();
     case "api":
     case "chat":
       return { method };

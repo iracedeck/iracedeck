@@ -15,11 +15,11 @@
  * per tick. Spec: docs/superpowers/specs/2026-11-02-issue-1599-disconnected-key-look.md
  */
 import { getGlobalSettings } from "@iracedeck/settings";
-import type { SendOptionsFor, SendOutcome, SimIntent } from "@iracedeck/sim-contract";
+import type { PlainIntent, SendOptionsFor, SendOutcome, SimIntent } from "@iracedeck/sim-contract";
 
 import { BaseAction } from "./base-action.js";
 import { getBindingDispatcher } from "./binding-dispatcher.js";
-import { holdIntent } from "./intent-holds.js";
+import { holdIntent, toggleTimedHold } from "./intent-holds.js";
 import { getSimCommander } from "./sim-commander.js";
 import { getSimConnection, isSimAbsent, onSimPresenceChange } from "./sim-connection.js";
 import type { IDeckWillAppearEvent, IDeckWillDisappearEvent } from "./types.js";
@@ -173,6 +173,16 @@ export abstract class ConnectionStateAwareAction<T = Record<string, unknown>> ex
     const send = (): Promise<SendOutcome> => getSimCommander().send(intent, options);
 
     return options.press === "hold" ? holdIntent(options.origin.contextId, send) : send();
+  }
+
+  /**
+   * Asks for something that lasts `holdMs`, whether or not the key is let go
+   * before. Asked again while it lasts, it ends at once instead.
+   */
+  protected toggleTimedHold(intent: PlainIntent, holdMs: number, contextId: string): Promise<SendOutcome> {
+    return toggleTimedHold(contextId, holdMs, () =>
+      getSimCommander().send(intent, { origin: { contextId }, press: "hold" }),
+    );
   }
 
   // --- Binding dispatch delegates ---

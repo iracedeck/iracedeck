@@ -36,10 +36,46 @@ beforeEach(() => {
   sim.telemetry = null;
 });
 
+vi.mock("@iracedeck/deck-core", () => {
+  const key =
+    (what: string) =>
+    async ({ code }: { code: string }) => {
+      sim.sent.push(`${what} ${code}`);
+
+      return sim.answer;
+    };
+
+  return {
+    getKeyboard: () => ({
+      sendKeyCombination: key("tap"),
+      pressKeyCombination: key("press"),
+      releaseKeyCombination: key("release"),
+    }),
+  };
+});
+
 describe("SIM_APP_SENDERS", () => {
+  it("taps Escape, or holds it until it is let go", async () => {
+    const escape = SIM_APP_SENDERS["interface.escape"];
+    const origin = { contextId: "key" };
+
+    expect(await escape({ origin })).toBe("sent");
+
+    const hold = await escape({ origin, press: "hold" });
+
+    expect(sim.sent).toEqual(["tap Escape", "press Escape"]);
+    await (hold as { release: () => Promise<void> }).release();
+    expect(sim.sent).toEqual(["tap Escape", "press Escape", "release Escape"]);
+  });
+
+  it("holds nothing when Escape could not be pressed", async () => {
+    sim.answer = false;
+    expect(await SIM_APP_SENDERS["interface.escape"]({ origin: { contextId: "key" }, press: "hold" })).toBe("not-sent");
+  });
+
   it("has a sender for every intent of the program itself that no binding carries out", () => {
     const own = SIM_INTENTS.filter(
-      (intent) => /^(interface|media)\./.test(intent) && IRACING_ROUTES[intent].method === "api",
+      (intent) => /^(interface|media)\./.test(intent) && IRACING_ROUTES[intent].method !== "binding",
     );
 
     expect(Object.keys(SIM_APP_SENDERS).sort()).toEqual([...own].sort());
