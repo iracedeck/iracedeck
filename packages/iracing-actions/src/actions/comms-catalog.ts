@@ -66,6 +66,7 @@ import { SETUP_ENGINE_COMMANDS, SETUP_ENGINE_DIAL_COMMANDS } from "./setup-engin
 import { SETUP_FUEL_COMMANDS, SETUP_FUEL_DIAL_COMMANDS } from "./setup-fuel/setup-fuel-modes.js";
 import { SETUP_HYBRID_COMMANDS, SETUP_HYBRID_DIAL_COMMANDS } from "./setup-hybrid/setup-hybrid-modes.js";
 import { SETUP_TRACTION_COMMANDS, SETUP_TRACTION_DIAL_COMMANDS } from "./setup-traction/setup-traction-modes.js";
+import { TIRE_SERVICE_COMMANDS } from "./tire-service/tire-service-commands.js";
 
 const api: CommDescriptor = { method: "api" };
 const chat: CommDescriptor = { method: "chat" };
@@ -149,12 +150,7 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     "toggle-autofuel-mode": keybind("fuelServiceToggleAutofuel"),
   }),
 
-  "tire-service": entry("mode", {
-    "change-all-tires": chat,
-    "clear-tires": api,
-    "change-compound": api,
-    "toggle-tires": chat,
-  }),
+  "tire-service": entry("mode", describeModes(TIRE_SERVICE_COMMANDS, IRACING_ROUTES)),
 
   "black-box-selector": entry("mode", {
     direct: keybindBy("blackBox", BLACK_BOX_GLOBAL_KEYS),
