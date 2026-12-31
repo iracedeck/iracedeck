@@ -94,6 +94,11 @@ describe("recordCameraGroups (#1653)", () => {
     expect(Object.keys(second.groups).sort()).toEqual(["Caméra", "Camèra", "Cam\ufffdra"].sort());
     expect(second.groups["Caméra"]?.firstSeen).toBe(at(HOUR).toISOString());
     expect(second.groups["Camèra"]?.firstSeen).toBe(at(HOUR).toISOString());
+
+    // Still ambiguous when only one of the two is in the car's list
+    const third = record(second, { ...spa, groups: ["Caméra"] }, at(2 * HOUR));
+    expect(Object.keys(third.groups)).toContain("Cam\ufffdra");
+    expect(third.groups["Caméra"]?.firstSeen).toBe(at(HOUR).toISOString());
   });
 
   it("replaces every damaged name that fits a group, keeping the earliest time (#1916)", () => {

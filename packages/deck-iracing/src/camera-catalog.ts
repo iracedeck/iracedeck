@@ -239,11 +239,13 @@ export function recordCameraGroups(
     (remembered) => remembered.includes("\ufffd") && !names.includes(remembered),
   );
 
-  for (const remembered of damaged) {
-    const matches = names.filter((name) => isNameWithLostLetters(remembered, name));
+  const intact = Object.keys(groups).filter((name) => !damaged.includes(name));
 
-    // One that fits two groups says nothing about either, so it stays
-    if (matches.length !== 1) continue;
+  for (const remembered of damaged) {
+    const matches = intact.filter((name) => isNameWithLostLetters(remembered, name));
+
+    // One that fits two known groups says nothing about either, so it stays
+    if (matches.length !== 1 || !names.includes(matches[0])) continue;
 
     const [name] = matches;
 
