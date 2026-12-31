@@ -720,7 +720,7 @@ These are the places where the picture on this page doesn't hold yet.
 
 ### Actions read iRacing directly
 
-Counted on 2026-12-31: 18 action files read iRacing's SDK controller. Of these, 16 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 9 files call `getCommands()`.
+Counted on 2026-12-31: 18 action files read iRacing's SDK controller. Of these, 16 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 10 files call `getCommands()`.
 
 ### The Race Engineer reads iRacing's shapes
 
