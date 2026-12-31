@@ -212,6 +212,11 @@ export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioDia
     this.showOnAir(ctx, false);
   }
 
+  /** The plugin has closed every microphone, also of a dial that is still held. */
+  simGone(): void {
+    for (const contextId of this.contextsState.keys()) this.up(contextId);
+  }
+
   private async talk(ctx: AudioDialContext): Promise<void> {
     ctx.isTalking = true;
 

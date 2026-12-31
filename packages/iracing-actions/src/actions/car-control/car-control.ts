@@ -66,6 +66,11 @@ export class CarControl extends ConnectionStateAwareAction<CarControlSettings> {
     },
   } satisfies SimKeyView<CarControlSettings, unknown, StarterBadgeLit>;
 
+  /** The plugin has let the starter go. */
+  protected override onSimGone(): void {
+    this.flashes.endCranks("sim gone");
+  }
+
   override async onWillDisappear(ev: IDeckWillDisappearEvent<CarControlSettings>): Promise<void> {
     this.flashes.forget(ev.action.id);
     this.dualPress.clear(ev.action.id);

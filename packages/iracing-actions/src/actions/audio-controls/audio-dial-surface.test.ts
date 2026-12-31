@@ -170,6 +170,18 @@ describe("Push to Talk", () => {
     expect(action.dialPressShape(eventOf(dial, TALK))).toEqual({ kind: "none" });
   });
 
+  it("stops saying so when the sim closes under a dial that is still held", async () => {
+    const dial = await appear(TALK);
+
+    await action.onDialDown(eventOf(dial, TALK));
+    expect(await shownOn(dial)).toContain("ON AIR");
+
+    await deck.closeSim();
+
+    expect(deck.release).toHaveBeenCalledWith("dial");
+    expect(await shownOn(dial)).not.toContain("ON AIR");
+  });
+
   it("does not say so when nothing went out", async () => {
     deck.hold.mockResolvedValue(false);
     const dial = await appear(TALK);

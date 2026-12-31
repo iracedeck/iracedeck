@@ -53,7 +53,7 @@ export abstract class ConnectionStateAwareAction<T = Record<string, unknown>> ex
     this.liveContexts.add(ev.action.id);
 
     if (!this.presenceUnsubscribe) {
-      this.presenceUnsubscribe = onSimPresenceChange(() => this.onSimPresenceChanged());
+      this.presenceUnsubscribe = onSimPresenceChange((isAbsent) => this.onSimPresenceChanged(isAbsent));
     }
 
     await super.onWillAppear(ev);
@@ -105,12 +105,20 @@ export abstract class ConnectionStateAwareAction<T = Record<string, unknown>> ex
   }
 
   /**
+   * The sim is gone for good, and every intent held for a key or dial has been
+   * let go (#714, decision 12). An action that draws one of its holds stops here.
+   */
+  protected onSimGone(): void {}
+
+  /**
    * The sim's presence changed: push again only the keys whose image can
    * change with it. With the setting off no key shows the look either way,
    * and a key whose mode needs no sim never shows it, so both are skipped
    * rather than re-sent (and, on Mirabox and Ulanzi, re-rasterised).
    */
-  private onSimPresenceChanged(): void {
+  private onSimPresenceChanged(isAbsent: boolean): void {
+    if (isAbsent) this.onSimGone();
+
     if (getGlobalSettings().showDisconnectedState !== true) return;
 
     this.refreshAllImages((contextId) => this.needsSim(this.getContextSettings(contextId)));

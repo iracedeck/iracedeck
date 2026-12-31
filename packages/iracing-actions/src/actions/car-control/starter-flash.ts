@@ -60,6 +60,11 @@ export class StarterFlashes {
     if (this.flashes.get(contextId)?.kind === "crank") this.end(contextId, reason);
   }
 
+  /** {@link endCrank} on every key. */
+  endCranks(reason: string): void {
+    for (const contextId of [...this.flashes.keys()]) this.endCrank(contextId, reason);
+  }
+
   /** Ends a flash whose key has gone or shows something else now. */
   forget(contextId: string): void {
     clearTimeout(this.flashes.get(contextId)?.timer);

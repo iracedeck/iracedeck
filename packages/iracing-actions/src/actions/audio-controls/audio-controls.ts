@@ -82,6 +82,10 @@ export class AudioControls extends ConnectionStateAwareAction<AudioControlsSetti
     return !isInternalAudioCategory(this.parseSettings(settings).category);
   }
 
+  protected override onSimGone(): void {
+    this.dialSurface.simGone();
+  }
+
   /**
    * The style a new key starts with (#1453), stored in the same write as its
    * version stamp (#1928). A dial gets none.

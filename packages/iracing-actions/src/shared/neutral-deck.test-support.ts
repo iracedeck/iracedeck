@@ -18,13 +18,16 @@ import {
   _resetIntentHolds,
   _resetPluginConfig,
   _resetSimCommander,
+  _resetSimConnection,
   _resetSimState,
   getBindingDispatcher,
   initializeBindingDispatcher,
   initializeSimCommander,
+  initializeSimConnection,
   initializeSimState,
   initPluginConfig,
 } from "@iracedeck/deck-core";
+import { createFakeSimConnection } from "@iracedeck/deck-core/testing";
 import { createIracingCommander } from "@iracedeck/deck-iracing";
 import { silentLogger } from "@iracedeck/logger";
 import { _resetGlobalSettings, initGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
@@ -80,6 +83,7 @@ export class NeutralDeck {
   stop(): void {
     _resetIntentHolds();
     _resetSimCommander();
+    _resetSimConnection();
     _resetSimState();
     _resetGlobalSettings();
     _resetBindingDispatcher();
@@ -94,6 +98,13 @@ export class NeutralDeck {
   /** The same for any of the groups. */
   state(values: NonNullable<Parameters<typeof simState>[0]> | null): void {
     this.source.set(values && simState(values));
+  }
+
+  /** The sim closes for good, which ends every hold. For a test with fake timers. */
+  async closeSim(): Promise<void> {
+    this.state(null);
+    initializeSimConnection(createFakeSimConnection({ connected: false }).connection, { absentDelayMs: 1 });
+    await vi.advanceTimersByTimeAsync(1);
   }
 
   /** Changes plugin-wide settings. */

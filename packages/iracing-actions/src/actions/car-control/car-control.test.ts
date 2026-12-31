@@ -264,6 +264,18 @@ describe("the Starter's flash (#1438)", () => {
     expect(images()).toBe(before);
   });
 
+  it("ends when the sim closes under a key that is still held", async () => {
+    await press();
+    await deck.closeSim();
+    await wait(200);
+    expect(isLit()).toBe(false);
+
+    const before = images();
+
+    await wait(3000);
+    expect(images()).toBe(before);
+  });
+
   it("starts from the first frame again at the next press", async () => {
     await press();
     await wait(3000);
