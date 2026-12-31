@@ -1,12 +1,13 @@
 /**
  * The harness's Race Engineer overrides (#1349 slice 2, #1572): exactly the four
- * snapshot stubs, each answering what its harness store holds, and the road
- * neighbours nobody can say (#1199).
+ * snapshot stubs, each answering what its harness store holds, the road
+ * neighbours nobody can say (#1199), and the car ahead a shortcut sets (#2239).
  */
 import type { QualifyingInvalidationSnapshot } from "@iracedeck/audio-scenarios/pit-crew";
 import { type RaceStartSnapshot, type SessionStartSnapshot, TrackWetness } from "@iracedeck/event-bus";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { setCarAheadReading } from "./car-ahead-reading.js";
 import { setHarnessQualifyingInvalidationSnapshot } from "./qualifying-invalidation-snapshot.js";
 import { harnessRaceEngineerOverrides } from "./race-engineer-overrides.js";
 import { setHarnessRaceStartSnapshot } from "./race-start-snapshot.js";
@@ -49,10 +50,12 @@ describe("harnessRaceEngineerOverrides", () => {
     setHarnessRaceStartSnapshot(null);
     setHarnessQualifyingInvalidationSnapshot(null);
     setHarnessSectorComparison(null);
+    setCarAheadReading(null);
   });
 
-  it("replaces exactly the four snapshot getters and the road neighbours", () => {
+  it("replaces exactly the four snapshot getters, the neighbours and the live gaps", () => {
     expect(Object.keys(harnessRaceEngineerOverrides()).sort()).toEqual([
+      "getLiveGaps",
       "getQualifyingInvalidationSnapshot",
       "getRaceStartSnapshot",
       "getRacingClassNeighbors",
@@ -84,6 +87,18 @@ describe("harnessRaceEngineerOverrides", () => {
     expect(overrides.getQualifyingInvalidationSnapshot?.()).toBeNull();
     setHarnessQualifyingInvalidationSnapshot(QUALIFYING_INVALIDATION);
     expect(overrides.getQualifyingInvalidationSnapshot?.()).toBe(QUALIFYING_INVALIDATION);
+  });
+
+  it("answers the class neighbors and the gaps from one reading, and nobody without one (issue #2239)", () => {
+    const overrides = harnessRaceEngineerOverrides();
+
+    expect(overrides.getRacingClassNeighbors?.()).toBeUndefined();
+    expect(overrides.getLiveGaps?.()).toBeNull();
+
+    setCarAheadReading({ carIdx: 1, gapSeconds: 1.6 });
+
+    expect(overrides.getRacingClassNeighbors?.()?.ahead?.carIdx).toBe(1);
+    expect(overrides.getLiveGaps?.()?.ahead).toMatchObject({ carIdx: 1, gapSeconds: 1.6, lapDelta: 0 });
   });
 
   it("answers the sector comparison the harness store holds", () => {
