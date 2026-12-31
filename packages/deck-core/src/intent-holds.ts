@@ -18,10 +18,11 @@ import { getSimCommander } from "./sim-commander.js";
 import { onSimPresenceChange } from "./sim-connection.js";
 import type { IDeckActionHandler } from "./types.js";
 
-/** Keys and dials that hold something now, as far as is known. */
-const holding = new Set<string>();
-
-/** Those on the screen that have held something: each is released again when let go and as it leaves, in case a release failed. */
+/**
+ * Keys and dials on the screen that have held something. Each is released at
+ * every chance until it leaves, since a release can fail and one with nothing
+ * held does nothing.
+ */
 const haveHeld = new Set<string>();
 
 /** Those let go, or gone from the screen, since they were last pressed. */
@@ -34,7 +35,6 @@ let endSimWatch: (() => void) | null = null;
  * the action got as far as sending it is ended at once.
  */
 export function holdIntent(contextId: string, send: () => Promise<SendOutcome>): Promise<SendOutcome> {
-  holding.add(contextId);
   haveHeld.add(contextId);
   endSimWatch ??= onSimPresenceChange(endAllWithoutSim);
 
@@ -45,20 +45,14 @@ export function holdIntent(contextId: string, send: () => Promise<SendOutcome>):
   return sending;
 }
 
-/** Listened to only while something is held. */
 function endAllWithoutSim(isAbsent: boolean): void {
   if (!isAbsent) return;
 
-  for (const contextId of [...holding]) void endHold(contextId);
+  for (const contextId of [...haveHeld]) void endHold(contextId);
 }
 
-async function endHold(contextId: string): Promise<void> {
-  if (holding.delete(contextId) && holding.size === 0) {
-    endSimWatch?.();
-    endSimWatch = null;
-  }
-
-  await getSimCommander().release(contextId);
+function endHold(contextId: string): Promise<void> {
+  return getSimCommander().release(contextId);
 }
 
 function onPressed(contextId: string): void {
@@ -74,7 +68,14 @@ async function onLetGo(contextId: string): Promise<void> {
 async function onGone(contextId: string): Promise<void> {
   letGo.add(contextId);
 
-  if (haveHeld.delete(contextId)) await endHold(contextId);
+  if (!haveHeld.delete(contextId)) return;
+
+  if (haveHeld.size === 0) {
+    endSimWatch?.();
+    endSimWatch = null;
+  }
+
+  await endHold(contextId);
 }
 
 /** Every member present as a key, so a member added to the interface fails the build here until it is forwarded. */
@@ -130,7 +131,6 @@ export function withHoldsEnded<T>(handler: IDeckActionHandler<T>): IDeckActionHa
 export function _resetIntentHolds(): void {
   endSimWatch?.();
   endSimWatch = null;
-  holding.clear();
   haveHeld.clear();
   letGo.clear();
 }
