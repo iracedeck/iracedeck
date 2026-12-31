@@ -18,19 +18,22 @@ import { _resetBindingDispatcher, initializeBindingDispatcher } from "@iracedeck
 import { createIracingCommander } from "@iracedeck/deck-iracing";
 import { getAllCarNumbers, getCarNumberRawFromSessionInfo, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
-import { beginReplayJump, type ReplayJumpOutcome, type ReplaySpeed, runReplayJump } from "@iracedeck/replay-engine";
+import type { ReplaySpeed } from "@iracedeck/replay-engine/testing";
 import {
+  beginReplayJump,
   type FakeReplay,
   fakeReplay,
   isReplayJumpSequenceOpen,
+  jumpToMarkerFrame,
   jumpToRecordedLapStart,
+  type ReplayJumpOutcome,
+  runReplayJump,
 } from "@iracedeck/replay-engine/testing";
 import { getGlobalSettings } from "@iracedeck/settings";
 import type { SimCommander } from "@iracedeck/sim-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
-import { jumpToMarkerFrame } from "../replay-markers/replay-markers-ops.js";
 import { REPLAY_CONTROL_COMMANDS } from "./replay-control-commands.js";
 
 vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => ({

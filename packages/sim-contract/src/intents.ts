@@ -9,6 +9,10 @@
  * `replay.reverse` turns a playing replay round at the same speed; a paused one
  * stays paused and plays the other way when it is resumed.
  *
+ * A marker is a moment of the recording to jump back to. iRaceDeck keeps them
+ * itself, so adding and deleting one works in the car too and sends the sim
+ * nothing.
+ *
  * The `pit` ones are about the next stop. `pit.requestRefuel` asks for the
  * amount already set, and `pit.cancelRefuel` keeps it; `pit.setRefuelAmount`
  * asks for it too, but for 0, which leaves none set and none asked for.
@@ -147,6 +151,10 @@ export const SIM_INTENTS = [
   "replay.jumpToViewedCarsFastestLap",
   "replay.jumpToMyFastestLap",
   "replay.jumpToRaceStart",
+  "replay.nextMarker",
+  "replay.previousMarker",
+  "replay.addMarker",
+  "replay.deleteMarker",
   "camera.myCar",
   "camera.nextCar",
   "camera.previousCar",
@@ -262,6 +270,15 @@ export interface IntentValues {
   readonly "pit.setTireCompound": string;
   /** How fast the replay plays: 1 as it was driven, 0.25 a quarter of it, negative backwards, 0 paused. */
   readonly "replay.setSpeed": number;
+  /** How many whole seconds before the moment on screen to mark. */
+  readonly "replay.addMarker": number;
+  /** Which marker goes: the nearest one, if it is near enough. */
+  readonly "replay.deleteMarker": {
+    /** How many whole seconds away it may be. */
+    readonly within: number;
+    /** Whether to pass over those added at an incident. */
+    readonly sparesIncidents: boolean;
+  };
   /** The race position of the car to watch, 1 the leader. */
   readonly "camera.position": number;
   /** The number on the car to watch, as it is written: `07` is not `7`. */

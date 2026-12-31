@@ -336,6 +336,54 @@ export interface StepsEitherWay {
   readonly forward: boolean;
 }
 
+/**
+ * Where a marker came from: one the driver placed, or one added at an incident
+ * of theirs, with how many incidents they had by then (`null` when that isn't
+ * known).
+ */
+export type MarkerOrigin = { readonly kind: "manual" } | { readonly kind: "incident"; readonly count: number | null };
+
+/** One of the markers. */
+export interface MarkerPick {
+  /** Which of them it is, 1 the first of the recording. */
+  readonly number: number;
+  /** `null` for a marker of a kind this version doesn't know. */
+  readonly origin: MarkerOrigin | null;
+}
+
+/** A marker, and how far from it the driver is. */
+export interface NearMarker extends MarkerPick {
+  /**
+   * Whole seconds of the recording to it, rounded up, or to where the driver
+   * was when they placed it if that is nearer.
+   */
+  readonly within: number;
+}
+
+/**
+ * The moments of the session's recording that were marked, to jump back to. They
+ * are iRaceDeck's own: no sim knows of them.
+ */
+export interface ReplayMarkersState {
+  /** Where each is, in seconds into the recording, the first of the recording first. */
+  readonly places: readonly number[];
+  /** How far into the recording what is on screen is, in seconds: its end when that is the live session. */
+  readonly at: number;
+  /** Whether another can be added: not while the session isn't recorded. */
+  readonly canAdd: boolean;
+  /** The number of the one whose moment plays now, or `null`. */
+  readonly playing: number | null;
+  /** Where the one being reviewed came from, up to ten seconds past it, or `null` with none. */
+  readonly reviewed: MarkerOrigin | null;
+  /** Where a step either way leads, or `null` when it leads nowhere: never outside a replay. */
+  readonly next: MarkerPick | null;
+  readonly previous: MarkerPick | null;
+  /** The nearest one, or `null` with none. */
+  readonly nearest: NearMarker | null;
+  /** The nearest one that wasn't added at an incident, or `null` with none. */
+  readonly nearestOwn: NearMarker | null;
+}
+
 /** The replay on screen. Where a jump is under way, its place is where the jump leads. */
 export interface ReplayState {
   /** Whether there is one on screen, rather than the live session. */
@@ -362,6 +410,8 @@ export interface ReplayState {
   readonly canStep: { readonly lap: StepsEitherWay; readonly session: StepsEitherWay };
   /** The steps the sim is still looking for, one after the other: how many are left, negative backwards. `null` with none. */
   readonly search: { readonly for: "lap" | "session" | "incident"; readonly stepsLeft: number } | null;
+  /** The markers of the session, in a replay and live alike; `null` while they or the place on screen can't be told. */
+  readonly markers: ReplayMarkersState | null;
 }
 
 /** The car on camera and the camera it is seen from, in a replay and live alike. */

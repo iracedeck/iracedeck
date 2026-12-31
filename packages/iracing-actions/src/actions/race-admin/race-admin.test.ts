@@ -7,12 +7,14 @@ import {
   getPlayerCarNumberFromSessionInfo,
 } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
-import { beginReplayJump, pressReplayCommand, runReplayJump } from "@iracedeck/replay-engine";
+import { pressReplayCommand } from "@iracedeck/replay-engine";
 import {
+  beginReplayJump,
   claimReplayCursor,
   type FakeReplay,
   fakeReplay,
   FASTEST_LAP_WALK_OWNER,
+  runReplayJump,
   steppedReplayState,
 } from "@iracedeck/replay-engine/testing";
 import { getGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";

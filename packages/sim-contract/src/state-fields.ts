@@ -131,6 +131,7 @@ export const STRUCTURED_FIELDS: Readonly<Record<StructuredFieldPath, true>> = {
   "pit.tireCompounds": true,
   "replay.canStep": true,
   "replay.search": true,
+  "replay.markers": true,
   "camera.groups": true,
   "camera.subCamerasBeside": true,
   "camera.beside": true,

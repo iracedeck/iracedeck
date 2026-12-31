@@ -138,6 +138,11 @@ export const IRACING_ROUTES = {
   "replay.jumpToViewedCarsFastestLap": API,
   "replay.jumpToMyFastestLap": API,
   "replay.jumpToRaceStart": API,
+  "replay.nextMarker": API,
+  "replay.previousMarker": API,
+  // iRacing hears nothing of these two: the markers are iRaceDeck's own, and need no binding either.
+  "replay.addMarker": API,
+  "replay.deleteMarker": API,
   "camera.myCar": API,
   "camera.nextCar": binding(CAR_CYCLE_BINDING_KEYS.next),
   "camera.previousCar": binding(CAR_CYCLE_BINDING_KEYS.previous),

@@ -8,6 +8,8 @@ import { type ReplayState, type StateGroupProvider, type StateSignal, UNKNOWN_RE
 
 import { getReplayGateRecord, subscribeReplayGate } from "./replay-command-gate.js";
 import { recordStepSource } from "./replay-key-presses.js";
+import { onMarkersChange } from "./replay-marker-presses.js";
+import { markersState } from "./replay-markers-view.js";
 import { createReplayMomentReader, isMidSeek, isMoving, isPausedReplay, type ReplayMoment } from "./replay-moment.js";
 import { type ReplayPlace, replayPlaceAt } from "./replay-place.js";
 import { onReplaySearchChange } from "./replay-search-queue.js";
@@ -45,7 +47,8 @@ function hasNews(before: ReplayMoment, after: ReplayMoment): boolean {
     before.resumeSpeed !== after.resumeSpeed ||
     before.hasRace !== after.hasRace ||
     before.searchFor !== after.searchFor ||
-    before.searchStepsLeft !== after.searchStepsLeft
+    before.searchStepsLeft !== after.searchStepsLeft ||
+    before.markers?.markers !== after.markers?.markers
   );
 }
 
@@ -155,6 +158,7 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
           }),
           subscribeReplayGate(check),
           onReplaySearchChange(check),
+          onMarkersChange(check),
           onReplaySpeedChanged(() => {
             checkOnceLapsed();
             check();
@@ -190,6 +194,7 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
         hasRace: at.hasRace,
         resumeSpeed: at.resumeSpeed,
         search: at.searchFor && { for: at.searchFor, stepsLeft: at.searchStepsLeft },
+        markers: at.markers && markersState(at.markers),
       });
     },
   };
