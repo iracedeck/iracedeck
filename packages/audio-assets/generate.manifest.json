@@ -88294,6 +88294,19 @@
           "wQbjGdDMXjdhPsbc4Zbe"
         ]
       }
+    },
+    "voice/default/briefing/who-ahead-01.mp3": {
+      "hash": "02235affe634c6ca",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "ahead.",
+      "generatedAt": "2026-12-31T15:39:57.724Z",
+      "requestId": "oE0nQWMhjArnwjRPjbw1",
+      "conditionedOn": {
+        "previous": [
+          "wQbjGdDMXjdhPsbc4Zbe"
+        ]
+      }
     }
   }
 }

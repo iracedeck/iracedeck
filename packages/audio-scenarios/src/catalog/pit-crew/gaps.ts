@@ -252,14 +252,16 @@ function resolveSpeakableGap(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver
 }
 
 const GAP_SECOND_VAR = "gap.second";
+const DRIVER_NAME_VAR = "gap.driverName";
+const CAR_NUMBER_VAR = "gap.carNumber";
 
 /**
- * Records the gap the line is about to tell (issue #2110), for the car it is
- * about. A threshold line tells it without its readout too (issue #2240): the
+ * Records what the line is about to tell of its car: that it is the car ahead,
+ * when the line says who that is (issue #2239), and the gap (issue #2110). A threshold line tells it without its readout too (issue #2240): the
  * sentence itself says the gap is about the alert threshold. A trend line tells
  * it only with the readout.
  */
-function recordGap(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver): void {
+function recordTold(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver): void {
   const fire = gapFireOf(ctx);
 
   if (fire === null) return;
@@ -267,7 +269,17 @@ function recordGap(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver): void {
   const isTold = ctx.event?.event === "gap.thresholdCrossed" || Boolean(ctx.vars[GAP_SECOND_VAR]);
   const gap = isTold ? speakableGap(getLiveGaps(), fire.side, fire.carIdx) : null;
 
-  recordSaid(ctx.event, fire.carIdx, { gap: gap ? gap.seconds + gap.tenths / 10 : undefined }, ctx.now);
+  const isNamed = Boolean(ctx.vars[DRIVER_NAME_VAR] || ctx.vars[CAR_NUMBER_VAR]);
+
+  recordSaid(
+    ctx.event,
+    fire.carIdx,
+    {
+      gap: gap ? gap.seconds + gap.tenths / 10 : undefined,
+      isAhead: (fire.side === "ahead" && isNamed) || undefined,
+    },
+    ctx.now,
+  );
 }
 
 /** The keys of the `gap.change` case, each with what it means for a pack author. */
@@ -382,7 +394,7 @@ export function registerGapVocabulary(
   );
 
   engine.defineVar(
-    "gap.carNumber",
+    CAR_NUMBER_VAR,
     gapCarNumberRef,
     'The number of the car the gap line is about: the neighbour in the class standings the gap was measured against, as the firing event names it. Spoken from the car-number group exactly as the sim spells it, so "09" and "9" are different clips, and each clip already says "car". Nothing when the session cannot spell that car\'s number, so branch on gap.hasCarNumber and give the other branch the numberless line. A voice that names it needs the whole car-number group, every spelling from 0 to 999, because a number with no clip skips the callout.',
   );
@@ -456,7 +468,7 @@ function gapWhereGates(
  * point: the claim is the last thing that can refuse, so a fire the caution
  * turns away leaves the window free for the first call after the green.
  *
- * It also records the gap said about the car, and takes that back from a line
+ * It also records what was said about the car, and takes that back from a line
  * the driver did not hear; the window stays claimed. A line said again after a
  * cut reads the gap afresh, so it is recorded afresh.
  */
@@ -471,14 +483,14 @@ function gapSpeakGate(
     admit: (ctx) => {
       if (getUnderFullCourseCaution() || !tryClaimGapCallout(ctx.now, getGapCooldownMs())) return false;
 
-      recordGap(ctx, getLiveGaps);
+      recordTold(ctx, getLiveGaps);
 
       return true;
     },
     readmit: (ctx, wasHeard) => {
       if (wasHeard) keepSaid(ctx.event);
 
-      recordGap(ctx, getLiveGaps);
+      recordTold(ctx, getLiveGaps);
 
       return true;
     },
