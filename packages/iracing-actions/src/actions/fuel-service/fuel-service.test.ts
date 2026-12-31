@@ -186,6 +186,14 @@ describe("what a press asks for", () => {
     expect(asked()).toEqual(["off"]);
   });
 
+  it("the fueling toggle turns fueling on right after a clear, while the sim still tells it as on", async () => {
+    sim.change({ refuel: true });
+    await tap(action, { mode: "clear-fuel" });
+    await tap(action, { mode: "toggle-fuel-fill" });
+
+    expect(asked()).toEqual(["off", "pit.requestRefuel"]);
+  });
+
   it("Clear Fuel asks every time, whoever turned fueling on since", async () => {
     await tap(action, { mode: "clear-fuel" });
     await tap(action, { mode: "clear-fuel" });

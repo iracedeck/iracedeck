@@ -101,13 +101,12 @@ export class FuelKeyPresses {
     if (this.isRunningKeptOff !== null) return this.isRunningKeptOff;
 
     // The settings store "false" as text, which the schema makes a boolean (#1376); only that turns it off.
-    return (
-      getGlobalSettings().enableFuelingOnChange === false && (this.pipeline.isClearSettling || !this.isFuelingOn())
-    );
+    return getGlobalSettings().enableFuelingOnChange === false && !this.isFuelingOn();
   }
 
+  /** Off from the moment a press turned it off, though the sim still says "on". */
   private isFuelingOn(): boolean {
-    return this.host.getState()?.pit.refuelRequested === true;
+    return !this.pipeline.isClearSettling && this.host.getState()?.pit.refuelRequested === true;
   }
 
   /** The key's amount in litres, or `null` when it can't be worked out. */
