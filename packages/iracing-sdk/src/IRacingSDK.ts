@@ -83,6 +83,7 @@ export class IRacingSDK {
     }
 
     this.connected = true;
+    this.resetSessionInfo();
 
     // Parse variable headers
     this.parseVarHeaders(header.numVars);
@@ -104,6 +105,15 @@ export class IRacingSDK {
     }
 
     this.varHeaders = [];
+    this.resetSessionInfo();
+  }
+
+  /**
+   * Forget the session info and everything kept with it for one connection. On
+   * a connect too: a connection that dropped by itself is reconnected without
+   * a {@link disconnect}.
+   */
+  private resetSessionInfo(): void {
     this.sessionInfo = null;
     this.lastSessionInfoUpdate = -1;
     this.reportedRepeatedKeys.clear();

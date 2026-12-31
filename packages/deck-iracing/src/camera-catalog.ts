@@ -231,7 +231,9 @@ export function recordCameraGroups(
 
   tracks[key] = { name: trackName, config: trackConfig, groups: names, lastSeen: iso };
 
-  const damaged = Object.keys(groups).filter((remembered) => remembered.includes("\ufffd"));
+  const damaged = Object.keys(groups).filter(
+    (remembered) => remembered.includes("\ufffd") && !names.includes(remembered),
+  );
 
   for (const name of names) {
     const lost = damaged.find((remembered) => isNameWithLostLetters(remembered, name));

@@ -405,6 +405,20 @@ describe("IRacingSDK", () => {
       expect(logger.error).not.toHaveBeenCalled();
     });
 
+    it("starts over on a reconnect no disconnect came before, as the controller's reconnect poll makes (#1916)", () => {
+      const logger = { ...silentLogger, warn: vi.fn() };
+      sdk = new IRacingSDK(mockNative, logger);
+      vi.mocked(mockNative.getVarHeaderEntry).mockReturnValue(null);
+      sdk.connect();
+      publish(LEGACY_YAML, 1);
+
+      sdk.connect();
+      expect(sdk.getSessionInfoHealth()).toBe(HEALTHY_SESSION_INFO);
+      publish(LEGACY_YAML, 1);
+
+      expect(logger.warn).toHaveBeenCalledTimes(2);
+    });
+
     it("logs a failure once however its position moves, and keeps the string that failed (#1916)", () => {
       const logger = { ...silentLogger, error: vi.fn() };
       sdk = new IRacingSDK(mockNative, logger);
