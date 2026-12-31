@@ -231,27 +231,24 @@ export function recordCameraGroups(
 
   tracks[key] = { name: trackName, config: trackConfig, groups: names, lastSeen: iso };
 
+  for (const name of names) {
+    groups[name] = { firstSeen: own(catalog.groups, name)?.firstSeen || iso, lastSeen: iso };
+  }
+
   const damaged = Object.keys(groups).filter(
     (remembered) => remembered.includes("\ufffd") && !names.includes(remembered),
   );
 
-  // A damaged name that fits two groups says nothing about either, so it stays
-  const replaced = new Map<string, string>();
-
   for (const remembered of damaged) {
     const matches = names.filter((name) => isNameWithLostLetters(remembered, name));
 
-    if (matches.length === 1) replaced.set(matches[0], remembered);
-  }
+    // One that fits two groups says nothing about either, so it stays
+    if (matches.length !== 1) continue;
 
-  for (const name of names) {
-    const lost = replaced.get(name);
-    const seen = own(catalog.groups, name)?.firstSeen ?? "";
-    const lostSeen = lost === undefined ? "" : (own(catalog.groups, lost)?.firstSeen ?? "");
+    const [name] = matches;
 
-    if (lost !== undefined) delete groups[lost];
-
-    groups[name] = { firstSeen: earlier(seen, lostSeen) || iso, lastSeen: iso };
+    groups[name] = { firstSeen: earlier(groups[name].firstSeen, groups[remembered].firstSeen), lastSeen: iso };
+    delete groups[remembered];
   }
 
   return { catalog: { version: CAMERA_CATALOG_VERSION, tracks, groups }, changed: true };

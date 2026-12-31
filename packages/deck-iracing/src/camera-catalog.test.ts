@@ -96,6 +96,14 @@ describe("recordCameraGroups (#1653)", () => {
     expect(second.groups["Camèra"]?.firstSeen).toBe(at(HOUR).toISOString());
   });
 
+  it("replaces every damaged name that fits a group, keeping the earliest time (#1916)", () => {
+    const first = record(emptyCameraCatalog(), { ...spa, groups: ["T\ufffdlé"] }, T0);
+    const second = record(first, { ...spa, groups: ["Tél\ufffd"] }, at(HOUR));
+    const third = record(second, { ...spa, groups: ["Télé"] }, at(2 * HOUR));
+
+    expect(third.groups).toEqual({ Télé: { firstSeen: T0.toISOString(), lastSeen: at(2 * HOUR).toISOString() } });
+  });
+
   it("treats a reordered list as a change, since the order is the sim's", () => {
     const first = record(emptyCameraCatalog(), spa, T0);
 
