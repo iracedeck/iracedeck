@@ -25,7 +25,12 @@ vi.mock("./sdk-singleton.js", () => {
     );
 
   return {
-    getCommands: () => ({ camera: group("camera"), videoCapture: group("videoCapture"), texture: group("texture") }),
+    getCommands: () => ({
+      camera: group("camera"),
+      videoCapture: group("videoCapture"),
+      texture: group("texture"),
+      telem: group("telem"),
+    }),
     getController: () => ({ getCurrentTelemetry: () => sim.telemetry }),
   };
 });
@@ -75,7 +80,7 @@ describe("SIM_APP_SENDERS", () => {
 
   it("has a sender for every intent of the program itself that no binding carries out", () => {
     const own = SIM_INTENTS.filter(
-      (intent) => /^(interface|media)\./.test(intent) && IRACING_ROUTES[intent].method !== "binding",
+      (intent) => /^(interface|media|telemetry)\./.test(intent) && IRACING_ROUTES[intent].method !== "binding",
     );
 
     expect(Object.keys(SIM_APP_SENDERS).sort()).toEqual([...own].sort());
@@ -87,6 +92,9 @@ describe("SIM_APP_SENDERS", () => {
     ["media.takeScreenshot", "videoCapture.screenshot"],
     ["media.reloadAllTextures", "texture.reloadAll"],
     ["media.reloadCarTextures", "texture.reloadCar 0"],
+    ["telemetry.startRecording", "telem.start"],
+    ["telemetry.stopRecording", "telem.stop"],
+    ["telemetry.restartRecording", "telem.restart"],
   ] as const)("sends %s as %s", (intent, command) => {
     expect(SIM_APP_SENDERS[intent]()).toBe("sent");
     expect(sim.sent).toEqual([command]);

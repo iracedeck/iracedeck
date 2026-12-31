@@ -18,6 +18,9 @@
  * from where the car is.
  *
  * `interface.escape` is the way out of a menu, and into one from the car.
+ *
+ * The `telemetry` ones are about the sim's own recording of the car's data, on
+ * disk; `telemetry.restartRecording` goes on in a new file.
  */
 export const SIM_INTENTS = [
   "tractionControl.toggle",
@@ -232,6 +235,11 @@ export const SIM_INTENTS = [
   "media.takeGiantScreenshot",
   "media.reloadAllTextures",
   "media.reloadCarTextures",
+  "telemetry.toggleLogging",
+  "telemetry.markEvent",
+  "telemetry.startRecording",
+  "telemetry.stopRecording",
+  "telemetry.restartRecording",
 ] as const;
 
 export type SimIntent = (typeof SIM_INTENTS)[number];

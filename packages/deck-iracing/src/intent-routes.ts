@@ -230,4 +230,9 @@ export const IRACING_ROUTES = {
   "media.takeGiantScreenshot": binding("mediaCaptureGiantScreenshot"),
   "media.reloadAllTextures": API,
   "media.reloadCarTextures": API,
+  "telemetry.toggleLogging": binding("telemetryControlToggleLogging"),
+  "telemetry.markEvent": binding("telemetryControlMarkEvent"),
+  "telemetry.startRecording": API,
+  "telemetry.stopRecording": API,
+  "telemetry.restartRecording": API,
 } satisfies SimRouteTable;

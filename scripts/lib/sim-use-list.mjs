@@ -44,6 +44,8 @@ export const IRACING_PACKAGES = [
 export const ADDED = {
   "packages/iracing-actions/src/actions/comms-catalog.ts":
     "joins the commands of the actions that have moved with iRacing's routes; it goes when the last action has moved (#714)",
+  "packages/iracing-actions/src/actions/telemetry-control/telemetry-snapshot.ts":
+    "split out of telemetry-control.ts: writes iRacing's telemetry and session info to disk as iRacing gives them, to look into a problem with",
 };
 
 /**
@@ -78,16 +80,7 @@ export const EXISTING = [
   "packages/iracing-actions/src/actions/camera-controls/camera-controls.ts",
   "packages/iracing-actions/src/actions/camera-controls/camera-dial-surface.ts",
   "packages/iracing-actions/src/actions/camera-controls/camera-groups.ts",
-  "packages/iracing-actions/src/actions/camera-editor-adjustments/camera-editor-adjustments-dial-surface.ts",
-  "packages/iracing-actions/src/actions/camera-editor-adjustments/camera-editor-adjustments.ts",
-  "packages/iracing-actions/src/actions/car-control/car-control.ts",
-  "packages/iracing-actions/src/actions/car-control/wipers-and-visor.ts",
   "packages/iracing-actions/src/actions/chat/chat.ts",
-  "packages/iracing-actions/src/actions/cockpit-misc/cockpit-misc-dial-surface.ts",
-  "packages/iracing-actions/src/actions/cockpit-misc/cockpit-misc.ts",
-  "packages/iracing-actions/src/actions/force-feedback/force-feedback-dial-surface.ts",
-  "packages/iracing-actions/src/actions/force-feedback/force-feedback.ts",
-  "packages/iracing-actions/src/actions/media-capture/media-capture.ts",
   "packages/iracing-actions/src/actions/pit-crew/pit-crew.ts",
   "packages/iracing-actions/src/actions/race-admin/race-admin-commands.ts",
   "packages/iracing-actions/src/actions/race-admin/race-admin-selector.ts",
@@ -98,11 +91,7 @@ export const EXISTING = [
   "packages/iracing-actions/src/actions/replay-navigation/replay-navigation.ts",
   "packages/iracing-actions/src/actions/replay-speed/replay-speed.ts",
   "packages/iracing-actions/src/actions/replay-transport/replay-transport.ts",
-  "packages/iracing-actions/src/actions/telemetry-control/telemetry-control.ts",
   "packages/iracing-actions/src/actions/tire-service/tire-service.ts",
-  "packages/iracing-actions/src/actions/toggle-ui-elements/toggle-ui-elements.ts",
-  "packages/iracing-actions/src/actions/view-adjustment/view-adjustment-dial-surface.ts",
-  "packages/iracing-actions/src/actions/view-adjustment/view-adjustment.ts",
 ];
 
 /**
@@ -112,11 +101,20 @@ export const EXISTING = [
  * @type {string[]}
  */
 export const LEFT = [
+  "packages/iracing-actions/src/actions/camera-editor-adjustments/camera-editor-adjustments-dial-surface.ts",
+  "packages/iracing-actions/src/actions/camera-editor-adjustments/camera-editor-adjustments.ts",
+  "packages/iracing-actions/src/actions/car-control/car-control.ts",
+  "packages/iracing-actions/src/actions/car-control/wipers-and-visor.ts",
+  "packages/iracing-actions/src/actions/cockpit-misc/cockpit-misc-dial-surface.ts",
+  "packages/iracing-actions/src/actions/cockpit-misc/cockpit-misc.ts",
+  "packages/iracing-actions/src/actions/force-feedback/force-feedback-dial-surface.ts",
+  "packages/iracing-actions/src/actions/force-feedback/force-feedback.ts",
   "packages/iracing-actions/src/actions/fuel-service/fuel-dial-surface.ts",
   "packages/iracing-actions/src/actions/fuel-service/fuel-pipeline.ts",
   "packages/iracing-actions/src/actions/fuel-service/fuel-service-settings.ts",
   "packages/iracing-actions/src/actions/fuel-service/fuel-service.ts",
   "packages/iracing-actions/src/actions/fuel-service/fuel-step.ts",
+  "packages/iracing-actions/src/actions/media-capture/media-capture.ts",
   "packages/iracing-actions/src/actions/pit-quick-actions/pit-quick-actions.ts",
   "packages/iracing-actions/src/actions/replay-control/replay-car-arrays.ts",
   "packages/iracing-actions/src/actions/replay-control/replay-car-numbers.ts",
@@ -151,7 +149,11 @@ export const LEFT = [
   "packages/iracing-actions/src/actions/setup-hybrid/setup-hybrid.ts",
   "packages/iracing-actions/src/actions/setup-traction/setup-traction-dial-surface.ts",
   "packages/iracing-actions/src/actions/setup-traction/setup-traction.ts",
+  "packages/iracing-actions/src/actions/telemetry-control/telemetry-control.ts",
   "packages/iracing-actions/src/actions/telemetry-display/telemetry-display.ts",
+  "packages/iracing-actions/src/actions/toggle-ui-elements/toggle-ui-elements.ts",
+  "packages/iracing-actions/src/actions/view-adjustment/view-adjustment-dial-surface.ts",
+  "packages/iracing-actions/src/actions/view-adjustment/view-adjustment.ts",
   "packages/iracing-actions/src/shared/adjust-styles.ts",
   "packages/iracing-actions/src/shared/car-cycle-focus.ts",
   "packages/iracing-actions/src/shared/car-picks.ts",

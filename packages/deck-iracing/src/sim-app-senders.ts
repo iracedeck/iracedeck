@@ -48,4 +48,7 @@ export const SIM_APP_SENDERS = {
   "media.takeScreenshot": send(({ videoCapture }) => videoCapture.screenshot()),
   "media.reloadAllTextures": send(({ texture }) => texture.reloadAll()),
   "media.reloadCarTextures": send(({ texture }) => texture.reloadCar(0)),
-} satisfies Pick<Senders, Extract<keyof Senders, `${"interface" | "media"}.${string}`>>;
+  "telemetry.startRecording": send(({ telem }) => telem.start()),
+  "telemetry.stopRecording": send(({ telem }) => telem.stop()),
+  "telemetry.restartRecording": send(({ telem }) => telem.restart()),
+} satisfies Pick<Senders, Extract<keyof Senders, `${"interface" | "media" | "telemetry"}.${string}`>>;

@@ -70,6 +70,7 @@ import { SETUP_FUEL_COMMANDS, SETUP_FUEL_DIAL_COMMANDS } from "./setup-fuel/setu
 import { SETUP_HYBRID_COMMANDS, SETUP_HYBRID_DIAL_COMMANDS } from "./setup-hybrid/setup-hybrid-modes.js";
 import { SETUP_TRACTION_COMMANDS, SETUP_TRACTION_DIAL_COMMANDS } from "./setup-traction/setup-traction-modes.js";
 import { SPLITS_COMMANDS, SPLITS_DIAL_COMMANDS } from "./splits-delta-cycle/splits-delta-cycle-commands.js";
+import { TELEMETRY_CONTROL_COMMANDS } from "./telemetry-control/telemetry-control-commands.js";
 import { TIRE_SERVICE_COMMANDS } from "./tire-service/tire-service-commands.js";
 import { TOGGLE_UI_COMMANDS } from "./toggle-ui-elements/toggle-ui-elements-commands.js";
 import { VIEW_ADJUSTMENT_COMMANDS, VIEW_ADJUSTMENT_TURNS } from "./view-adjustment/view-adjustment-commands.js";
@@ -375,11 +376,7 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     allApi(["play", "pause", "stop", "fast-forward", "rewind", "slow-motion", "frame-forward", "frame-backward"]),
   ),
 
-  "telemetry-control": entry("mode", {
-    "toggle-logging": keybind("telemetryControlToggleLogging"),
-    "mark-event": keybind("telemetryControlMarkEvent"),
-    ...allApi(["start-recording", "stop-recording", "restart-recording"]),
-  }),
+  "telemetry-control": entry("mode", describeModes(TELEMETRY_CONTROL_COMMANDS, IRACING_ROUTES)),
 
   "race-admin": entry("mode", {
     ...allChat([
