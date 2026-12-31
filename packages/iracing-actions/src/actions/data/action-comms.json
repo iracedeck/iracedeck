@@ -1493,6 +1493,20 @@
         "key": "cockpitMiscTriggerWipers"
       }
     },
+    "report-latency": {
+      "method": "keybind",
+      "binding": {
+        "scope": "global",
+        "key": "cockpitMiscReportLatency"
+      }
+    },
+    "in-lap-mode": {
+      "method": "keybind",
+      "binding": {
+        "scope": "global",
+        "key": "cockpitMiscInLapMode"
+      }
+    },
     "ffb-max-force": {
       "method": "keybind",
       "binding": {
@@ -1504,13 +1518,6 @@
             "decrease": "cockpitMiscFfbForceDecrease"
           }
         }
-      }
-    },
-    "report-latency": {
-      "method": "keybind",
-      "binding": {
-        "scope": "global",
-        "key": "cockpitMiscReportLatency"
       }
     },
     "dash-page-1": {
@@ -1537,13 +1544,6 @@
             "decrease": "cockpitMiscDashPage2Decrease"
           }
         }
-      }
-    },
-    "in-lap-mode": {
-      "method": "keybind",
-      "binding": {
-        "scope": "global",
-        "key": "cockpitMiscInLapMode"
       }
     }
   },
@@ -1585,18 +1585,18 @@
         "key": "cockpitMiscTriggerWipers"
       }
     },
-    "in-lap-mode": {
-      "method": "keybind",
-      "binding": {
-        "scope": "global",
-        "key": "cockpitMiscInLapMode"
-      }
-    },
     "report-latency": {
       "method": "keybind",
       "binding": {
         "scope": "global",
         "key": "cockpitMiscReportLatency"
+      }
+    },
+    "in-lap-mode": {
+      "method": "keybind",
+      "binding": {
+        "scope": "global",
+        "key": "cockpitMiscInLapMode"
       }
     }
   },

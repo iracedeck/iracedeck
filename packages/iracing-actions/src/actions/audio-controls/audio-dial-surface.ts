@@ -196,7 +196,11 @@ export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioCon
     const taps = Math.min(Math.abs(ticks), MAX_TAPS_PER_EVENT);
 
     await tapTimes(taps, async () => {
-      if (await this.host.tapBinding(key)) tickIRacingVolumeStep(direction);
+      const went = await this.host.tapBinding(key);
+
+      if (went) tickIRacingVolumeStep(direction);
+
+      return went;
     });
   }
 

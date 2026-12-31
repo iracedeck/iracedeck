@@ -64,7 +64,7 @@ const shapeOf = (schema: unknown): Record<string, unknown> => core(schema).shape
 /** Every choice of each field of the action's own that offers some. */
 function choicesOf(shape: Record<string, unknown>): Record<string, readonly (string | boolean)[]> {
   return Object.fromEntries(
-    Object.entries(shape).flatMap(([name, field]) => {
+    Object.entries(shape).flatMap(([name, field]): [string, readonly (string | boolean)[]][] => {
       if (name.startsWith("_") || name in CommonSettings.shape) return [];
 
       const { options, def } = core(field) as { options?: readonly unknown[]; def?: { type?: string } };
@@ -262,12 +262,12 @@ export const MOVED_ACTIONS: readonly MovedAction[] = [
           Voltage: 13.8,
           DRS_Status: 2,
           P2P_Status: true,
-          dcTearOffVisor: 0,
+          dcTearOffVisor: false,
           dcHeadlightFlash: true,
         }),
       },
       "with DRS to use, in a car with wipers": {
-        telemetry: telemetry({ DRS_Status: 1, dcToggleWindshieldWipers: 1, dcTriggerWindshieldWipers: 0 }),
+        telemetry: telemetry({ DRS_Status: 1, dcToggleWindshieldWipers: true, dcTriggerWindshieldWipers: false }),
       },
       "with the engine off": {
         telemetry: telemetry({ EngineWarnings: EngineWarnings.EngineStalled, RPM: 0, Voltage: 12.1 }),

@@ -10,6 +10,7 @@
  * `DECK_GOLDEN_UPDATE=1 pnpm test <this file>` and say in the pull request
  * what changed.
  */
+import { type IDeckActionHandler, withHoldsEnded } from "@iracedeck/deck-core";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import type { DeckSlot } from "../shared/live-deck.test-support.js";
@@ -78,7 +79,7 @@ describe.each(MOVED_ACTIONS.map((action) => [action.name, action] as const))("%s
     "keys %i",
     { timeout: 300_000 },
     async (at, keys: readonly Settings[]) => {
-      const it = action.create();
+      const it = withHoldsEnded(action.create() as IDeckActionHandler<unknown>);
 
       await run(
         keys.map((settings) => slot(it, settings)),
@@ -92,7 +93,7 @@ describe.each(MOVED_ACTIONS.map((action) => [action.name, action] as const))("%s
     "dials %i",
     { timeout: 300_000 },
     async (at, dials: readonly Settings[]) => {
-      const it = action.create();
+      const it = withHoldsEnded(action.create() as IDeckActionHandler<unknown>);
 
       await run(
         dials.map((dial) => slot(it, { dial }, "dial")),

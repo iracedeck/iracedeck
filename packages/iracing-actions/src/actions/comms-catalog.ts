@@ -41,8 +41,7 @@ import {
 import { CAR_CYCLE_BINDING_KEYS } from "@iracedeck/deck-iracing/car-cycle-bindings";
 import { IRACING_ROUTES } from "@iracedeck/deck-iracing/intent-routes";
 
-import { BLACK_BOX_CONTROL_KEYS, BLACK_BOX_GLOBAL_KEYS, BLACK_BOX_SELECTED_CONTROL_KEYS } from "../shared/black-box.js";
-import { SPOTTER_GLOBAL_KEYS } from "../shared/spotter-bindings.js";
+import { AI_SPOTTER_COMMANDS } from "./ai-spotter-controls/ai-spotter-controls-commands.js";
 import {
   dialMuteBindingMap,
   dialMuteDriverBindingMap,
@@ -50,10 +49,20 @@ import {
   type KeybindDialCategory,
   rotationBindingKeys,
 } from "./audio-controls/audio-controls-settings.js";
+import { BLACK_BOX_COMMANDS, BLACK_BOX_DIAL_COMMANDS } from "./black-box-selector/black-box-selector-commands.js";
 import { SUB_CAMERA_BINDING_KEYS } from "./camera-controls/sub-camera-bindings.js";
+import {
+  CAMERA_EDITOR_ADJUSTMENT_COMMANDS,
+  CAMERA_EDITOR_ADJUSTMENT_DIAL_COMMANDS,
+} from "./camera-editor-adjustments/camera-editor-adjustments-commands.js";
+import { CAMERA_EDITOR_CONTROL_COMMANDS } from "./camera-editor-controls/camera-editor-controls-commands.js";
 import { WIPERS_AND_VISOR_BINDING_KEYS } from "./car-control/wipers-and-visor-bindings.js";
+import { COCKPIT_MISC_COMMANDS, COCKPIT_MISC_DIAL_COMMANDS } from "./cockpit-misc/cockpit-misc-commands.js";
 import { describeModes } from "./describe-commands.js";
+import { FORCE_FEEDBACK_COMMANDS, FORCE_FEEDBACK_DIAL_COMMANDS } from "./force-feedback/force-feedback-commands.js";
 import { FUEL_DIAL_GESTURE_COMMANDS, FUEL_SERVICE_COMMANDS } from "./fuel-service/fuel-service-commands.js";
+import { LOOK_DIRECTION_COMMANDS } from "./look-direction/look-direction-commands.js";
+import { MEDIA_CAPTURE_COMMANDS } from "./media-capture/media-capture-commands.js";
 import { PIT_QUICK_ACTIONS_COMMANDS } from "./pit-quick-actions/pit-quick-actions-commands.js";
 import {
   REPLAY_CONTROL_COMMANDS,
@@ -67,7 +76,10 @@ import { SETUP_ENGINE_COMMANDS, SETUP_ENGINE_DIAL_COMMANDS } from "./setup-engin
 import { SETUP_FUEL_COMMANDS, SETUP_FUEL_DIAL_COMMANDS } from "./setup-fuel/setup-fuel-modes.js";
 import { SETUP_HYBRID_COMMANDS, SETUP_HYBRID_DIAL_COMMANDS } from "./setup-hybrid/setup-hybrid-modes.js";
 import { SETUP_TRACTION_COMMANDS, SETUP_TRACTION_DIAL_COMMANDS } from "./setup-traction/setup-traction-modes.js";
+import { SPLITS_COMMANDS, SPLITS_DIAL_COMMANDS } from "./splits-delta-cycle/splits-delta-cycle-commands.js";
 import { TIRE_SERVICE_COMMANDS } from "./tire-service/tire-service-commands.js";
+import { TOGGLE_UI_COMMANDS } from "./toggle-ui-elements/toggle-ui-elements-commands.js";
+import { VIEW_ADJUSTMENT_COMMANDS, VIEW_ADJUSTMENT_TURNS } from "./view-adjustment/view-adjustment-commands.js";
 
 const api: CommDescriptor = { method: "api" };
 const chat: CommDescriptor = { method: "chat" };
@@ -107,11 +119,6 @@ function entry(modeSetting: string, modes: ActionCommMap): ActionCommEntry {
   return { _meta: { modeSetting }, ...modes };
 }
 
-/** Directional keybind mode whose key is chosen by the `direction` secondary setting. */
-function dir(increase: string, decrease: string): CommDescriptor {
-  return keybindBy("direction", { increase, decrease });
-}
-
 /**
  * Setup `view-*` mode: nudges-and-reads via the adjustment's increase AND
  * decrease keys (both required — warn if either is unset).
@@ -141,77 +148,15 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
 
   "tire-service": entry("mode", describeModes(TIRE_SERVICE_COMMANDS, IRACING_ROUTES)),
 
-  "black-box-selector": entry("mode", {
-    direct: keybindBy("blackBox", BLACK_BOX_GLOBAL_KEYS),
-    next: keybind(BLACK_BOX_CONTROL_KEYS.cycleNext),
-    previous: keybind(BLACK_BOX_CONTROL_KEYS.cyclePrevious),
-    "toggle-size": keybind(BLACK_BOX_CONTROL_KEYS.toggleSize),
-    // One mode for the five presses on the open box's selected control (#1585),
-    // its binding resolved by the `control` sub-setting as Direct's is by `blackBox`.
-    "selected-control": keybindBy("control", BLACK_BOX_SELECTED_CONTROL_KEYS),
-  }),
+  "black-box-selector": entry("mode", describeModes(BLACK_BOX_COMMANDS, IRACING_ROUTES)),
 
-  // The dial surface of Black Box Selector (#808). The rotation descriptors are
-  // keyed by `dial.rotation` (#1585): `boxes` (the default) cycles the boxes,
-  // `select-control` walks the open box's controls and `adjust-control` changes
-  // the selected one, each the clockwise / counter-clockwise key PAIR (warn if
-  // either is unset) — the pairs the surface's ROTATION_KEYS turns, which a test
-  // holds this map to. The press gesture `open-selected-box` opens the box
-  // chosen by `dial.pressBox`, reusing the keypad Direct mode's per-box keys via
-  // the keyBy descriptor (the audio-controls `mute-unmute` pattern);
-  // `toggle-size` taps Toggle Black Box Size (#1238); `toggle-control`,
-  // `next-control` and `previous-control` tap the selected-control presses
-  // (#1585). Every dial path that reaches iRacing is keybind-backed — black-box
-  // selection has no SDK support. The gesture values "switch-rotation" and
-  // "none" are intentionally omitted: switch-rotation only flips the dial's own
-  // `dial.rotation` and sends nothing to iRacing, so the status line renders
-  // nothing for it (like Fuel Service's "switch-mode"). A separate entry from
-  // the keypad map: the keypad `next`/`previous` are single keys, the dial
-  // rotation needs both.
-  "black-box-selector-dial": entry("dial.rotation", {
-    boxes: pair(BLACK_BOX_CONTROL_KEYS.cycleNext, BLACK_BOX_CONTROL_KEYS.cyclePrevious),
-    "select-control": pair(BLACK_BOX_CONTROL_KEYS.selectNextControl, BLACK_BOX_CONTROL_KEYS.selectPreviousControl),
-    "adjust-control": pair(BLACK_BOX_CONTROL_KEYS.incrementControl, BLACK_BOX_CONTROL_KEYS.decrementControl),
-    "open-selected-box": keybindBy("dial.pressBox", BLACK_BOX_GLOBAL_KEYS),
-    "toggle-size": keybind(BLACK_BOX_CONTROL_KEYS.toggleSize),
-    "toggle-control": keybind(BLACK_BOX_CONTROL_KEYS.toggleControl),
-    "next-control": keybind(BLACK_BOX_CONTROL_KEYS.selectNextControl),
-    "previous-control": keybind(BLACK_BOX_CONTROL_KEYS.selectPreviousControl),
-  }),
+  "black-box-selector-dial": entry("dial.rotation", describeModes(BLACK_BOX_DIAL_COMMANDS, IRACING_ROUTES)),
 
-  "splits-delta-cycle": entry("mode", {
-    cycle: keybindBy("direction", { next: "splitsDeltaNext", previous: "splitsDeltaPrevious" }),
-    "toggle-ref-car": keybind("toggleUiDisplayRefCar"),
-    "custom-sector-start": keybind("splitsDeltaCustomSectorStart"),
-    "custom-sector-end": keybind("splitsDeltaCustomSectorEnd"),
-    "active-reset-set": keybind("splitsDeltaActiveResetSet"),
-    "active-reset-run": keybind("splitsDeltaActiveResetRun"),
-  }),
+  "splits-delta-cycle": entry("mode", describeModes(SPLITS_COMMANDS, IRACING_ROUTES)),
 
-  // The dial surface of Splits & Reference (#807) — the smallest of the batch: a
-  // single rotation behavior (cycle) and no `dial.setting` select. Rotation taps
-  // BOTH the Next and Previous bindings (either unset → warn); the press / touch
-  // gesture slots offer every one-shot mode the keypad map above has (#807
-  // follow-up). Separate from the keypad map because the dial has no
-  // `direction` setting — rotation needs the pair, while the keypad `cycle`
-  // mode resolves one key via `direction`. `_meta.modeSetting` names the
-  // (control-less) rotation slot, so the PI's rotation status line falls back to
-  // its `default-mode="cycle"`; the gesture lines read `dial.pressAction` etc.
-  "splits-delta-cycle-dial": entry("dial.rotation", {
-    cycle: pair("splitsDeltaNext", "splitsDeltaPrevious"),
-    "toggle-ref-car": keybind("toggleUiDisplayRefCar"),
-    "custom-sector-start": keybind("splitsDeltaCustomSectorStart"),
-    "custom-sector-end": keybind("splitsDeltaCustomSectorEnd"),
-    "active-reset-set": keybind("splitsDeltaActiveResetSet"),
-    "active-reset-run": keybind("splitsDeltaActiveResetRun"),
-  }),
+  "splits-delta-cycle-dial": entry("dial.rotation", describeModes(SPLITS_DIAL_COMMANDS, IRACING_ROUTES)),
 
-  "look-direction": entry("direction", {
-    "look-left": keybind("lookDirectionLeft"),
-    "look-right": keybind("lookDirectionRight"),
-    "look-up": keybind("lookDirectionUp"),
-    "look-down": keybind("lookDirectionDown"),
-  }),
+  "look-direction": entry("direction", describeModes(LOOK_DIRECTION_COMMANDS, IRACING_ROUTES)),
 
   "car-control": entry("control", {
     "pit-speed-limiter": keybind("carControlPitSpeedLimiter"),
@@ -235,145 +180,21 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     escape: keybindFixed(),
   }),
 
-  // `mouse-to-sim` is intentionally absent from BOTH View Adjustment maps (#926):
-  // it is a native Windows window/pointer call, not an iRacing command, so it has
-  // no binding and the status line renders nothing for it (the Telemetry Control
-  // `snapshot` precedent). The same value is also a dial gesture-slot option.
-  "view-adjustment": entry("adjustment", {
-    fov: keybindBy("direction", { increase: "viewAdjustFovIncrease", decrease: "viewAdjustFovDecrease" }),
-    horizon: keybindBy("direction", { increase: "viewAdjustHorizonUp", decrease: "viewAdjustHorizonDown" }),
-    "driver-height": keybindBy("direction", {
-      increase: "viewAdjustDriverHeightUp",
-      decrease: "viewAdjustDriverHeightDown",
-    }),
-    "recenter-vr": keybind("viewAdjustRecenterVr"),
-    "ui-size": keybindBy("direction", { increase: "viewAdjustUiSizeIncrease", decrease: "viewAdjustUiSizeDecrease" }),
-  }),
+  "view-adjustment": entry("adjustment", describeModes(VIEW_ADJUSTMENT_COMMANDS, IRACING_ROUTES)),
 
-  // The dial surface of View Adjustment (#806). Separate from the keypad map:
-  // the same setting names carry different descriptors per surface (keypad
-  // `fov` is direction-keyed via `keybindBy`, dial rotation requires BOTH keys
-  // via `pair` since the dial has no `direction` setting). Recenter VR is not a
-  // rotation mode here — it is the default press gesture (`recenter-vr`), a
-  // single keybind. iRacing exposes no telemetry for any of these, so the strip
-  // is label-only; every setting still needs both increase and decrease bound.
-  "view-adjustment-dial": entry("dial.setting", {
-    fov: pair("viewAdjustFovIncrease", "viewAdjustFovDecrease"),
-    horizon: pair("viewAdjustHorizonUp", "viewAdjustHorizonDown"),
-    "driver-height": pair("viewAdjustDriverHeightUp", "viewAdjustDriverHeightDown"),
-    "ui-size": pair("viewAdjustUiSizeIncrease", "viewAdjustUiSizeDecrease"),
-    "recenter-vr": keybind("viewAdjustRecenterVr"),
-  }),
+  "view-adjustment-dial": entry(
+    "dial.setting",
+    describeModes({ ...VIEW_ADJUSTMENT_TURNS, "recenter-vr": VIEW_ADJUSTMENT_COMMANDS["recenter-vr"] }, IRACING_ROUTES),
+  ),
 
-  "camera-editor-adjustments": entry("adjustment", {
-    latitude: dir("camEditLatitudeIncrease", "camEditLatitudeDecrease"),
-    longitude: dir("camEditLongitudeIncrease", "camEditLongitudeDecrease"),
-    altitude: dir("camEditAltitudeIncrease", "camEditAltitudeDecrease"),
-    yaw: dir("camEditYawIncrease", "camEditYawDecrease"),
-    pitch: dir("camEditPitchIncrease", "camEditPitchDecrease"),
-    "fov-zoom": dir("camEditFovZoomIncrease", "camEditFovZoomDecrease"),
-    "key-step": dir("camEditKeyStepIncrease", "camEditKeyStepDecrease"),
-    "vanish-x": dir("camEditVanishXIncrease", "camEditVanishXDecrease"),
-    "vanish-y": dir("camEditVanishYIncrease", "camEditVanishYDecrease"),
-    "blimp-radius": dir("camEditBlimpRadiusIncrease", "camEditBlimpRadiusDecrease"),
-    "blimp-velocity": dir("camEditBlimpVelocityIncrease", "camEditBlimpVelocityDecrease"),
-    "mic-gain": dir("camEditMicGainIncrease", "camEditMicGainDecrease"),
-    // Both directions trigger the same key — a single fixed binding.
-    "auto-set-mic-gain": keybind("camEditAutoSetMicGain"),
-    "f-number": dir("camEditFNumberIncrease", "camEditFNumberDecrease"),
-    "focus-depth": dir("camEditFocusDepthIncrease", "camEditFocusDepthDecrease"),
-  }),
+  "camera-editor-adjustments": entry("adjustment", describeModes(CAMERA_EDITOR_ADJUSTMENT_COMMANDS, IRACING_ROUTES)),
 
-  // The dial surface of Camera Editor Adjustments (#804). Rotation steps one of
-  // the 14 camera-tool parameters via BOTH increase/decrease keys (warn if
-  // either is unset). Auto Set Mic Gain is not a rotation value — it is offered
-  // only as a press gesture, a single fixed binding. Separate from the keypad
-  // map: rotation has no `direction` setting, so each value needs the pair.
-  "camera-editor-adjustments-dial": entry("dial.setting", {
-    latitude: pair("camEditLatitudeIncrease", "camEditLatitudeDecrease"),
-    longitude: pair("camEditLongitudeIncrease", "camEditLongitudeDecrease"),
-    altitude: pair("camEditAltitudeIncrease", "camEditAltitudeDecrease"),
-    yaw: pair("camEditYawIncrease", "camEditYawDecrease"),
-    pitch: pair("camEditPitchIncrease", "camEditPitchDecrease"),
-    "fov-zoom": pair("camEditFovZoomIncrease", "camEditFovZoomDecrease"),
-    "f-number": pair("camEditFNumberIncrease", "camEditFNumberDecrease"),
-    "focus-depth": pair("camEditFocusDepthIncrease", "camEditFocusDepthDecrease"),
-    "vanish-x": pair("camEditVanishXIncrease", "camEditVanishXDecrease"),
-    "vanish-y": pair("camEditVanishYIncrease", "camEditVanishYDecrease"),
-    "blimp-radius": pair("camEditBlimpRadiusIncrease", "camEditBlimpRadiusDecrease"),
-    "blimp-velocity": pair("camEditBlimpVelocityIncrease", "camEditBlimpVelocityDecrease"),
-    "key-step": pair("camEditKeyStepIncrease", "camEditKeyStepDecrease"),
-    "mic-gain": pair("camEditMicGainIncrease", "camEditMicGainDecrease"),
-    // Press/touch gesture values (dial.pressAction/longPressAction/tapAction/
-    // longTouchAction all share this map). Auto Set Mic Gain taps the
-    // camera-editor's own fixed binding; the camera-tool one-shots reuse Camera
-    // Editor Controls' camCtrl* keys verbatim (#804) — cross-action binding
-    // reuse, keys shared plugin-wide (precedent: cockpit-misc ffb-max-force).
-    "auto-mic-gain": keybind("camEditAutoSetMicGain"),
-    "open-camera-tool": keybind("camCtrlOpenCameraTool"),
-    "key-acceleration-toggle": keybind("camCtrlKeyAccelerationToggle"),
-    "key-10x-toggle": keybind("camCtrlKey10xToggle"),
-    "parabolic-mic-toggle": keybind("camCtrlParabolicMicToggle"),
-    "cycle-position-type": keybind("camCtrlCyclePositionType"),
-    "cycle-aim-type": keybind("camCtrlCycleAimType"),
-    "acquire-start": keybind("camCtrlAcquireStart"),
-    "acquire-end": keybind("camCtrlAcquireEnd"),
-    "temporary-edits-toggle": keybind("camCtrlTemporaryEditsToggle"),
-    "dampening-toggle": keybind("camCtrlDampeningToggle"),
-    "zoom-toggle": keybind("camCtrlZoomToggle"),
-    "beyond-fence-toggle": keybind("camCtrlBeyondFenceToggle"),
-    "in-cockpit-toggle": keybind("camCtrlInCockpitToggle"),
-    "mouse-navigation-toggle": keybind("camCtrlMouseNavigationToggle"),
-    "pitch-gyro-toggle": keybind("camCtrlPitchGyroToggle"),
-    "roll-gyro-toggle": keybind("camCtrlRollGyroToggle"),
-    "limit-shot-range-toggle": keybind("camCtrlLimitShotRangeToggle"),
-    "show-camera-toggle": keybind("camCtrlShowCameraToggle"),
-    "shot-selection-toggle": keybind("camCtrlShotSelectionToggle"),
-    "manual-focus-toggle": keybind("camCtrlManualFocusToggle"),
-    "insert-camera": keybind("camCtrlInsertCamera"),
-    "remove-camera": keybind("camCtrlRemoveCamera"),
-    "copy-camera": keybind("camCtrlCopyCamera"),
-    "paste-camera": keybind("camCtrlPasteCamera"),
-    "copy-group": keybind("camCtrlCopyGroup"),
-    "paste-group": keybind("camCtrlPasteGroup"),
-    "save-track-camera": keybind("camCtrlSaveTrackCamera"),
-    "load-track-camera": keybind("camCtrlLoadTrackCamera"),
-    "save-car-camera": keybind("camCtrlSaveCarCamera"),
-    "load-car-camera": keybind("camCtrlLoadCarCamera"),
-  }),
+  "camera-editor-adjustments-dial": entry(
+    "dial.setting",
+    describeModes(CAMERA_EDITOR_ADJUSTMENT_DIAL_COMMANDS, IRACING_ROUTES),
+  ),
 
-  "camera-editor-controls": entry("control", {
-    "open-camera-tool": keybind("camCtrlOpenCameraTool"),
-    "key-acceleration-toggle": keybind("camCtrlKeyAccelerationToggle"),
-    "key-10x-toggle": keybind("camCtrlKey10xToggle"),
-    "parabolic-mic-toggle": keybind("camCtrlParabolicMicToggle"),
-    "cycle-position-type": keybind("camCtrlCyclePositionType"),
-    "cycle-aim-type": keybind("camCtrlCycleAimType"),
-    "acquire-start": keybind("camCtrlAcquireStart"),
-    "acquire-end": keybind("camCtrlAcquireEnd"),
-    "temporary-edits-toggle": keybind("camCtrlTemporaryEditsToggle"),
-    "dampening-toggle": keybind("camCtrlDampeningToggle"),
-    "zoom-toggle": keybind("camCtrlZoomToggle"),
-    "beyond-fence-toggle": keybind("camCtrlBeyondFenceToggle"),
-    "in-cockpit-toggle": keybind("camCtrlInCockpitToggle"),
-    "mouse-navigation-toggle": keybind("camCtrlMouseNavigationToggle"),
-    "pitch-gyro-toggle": keybind("camCtrlPitchGyroToggle"),
-    "roll-gyro-toggle": keybind("camCtrlRollGyroToggle"),
-    "limit-shot-range-toggle": keybind("camCtrlLimitShotRangeToggle"),
-    "show-camera-toggle": keybind("camCtrlShowCameraToggle"),
-    "shot-selection-toggle": keybind("camCtrlShotSelectionToggle"),
-    "manual-focus-toggle": keybind("camCtrlManualFocusToggle"),
-    "insert-camera": keybind("camCtrlInsertCamera"),
-    "remove-camera": keybind("camCtrlRemoveCamera"),
-    "copy-camera": keybind("camCtrlCopyCamera"),
-    "paste-camera": keybind("camCtrlPasteCamera"),
-    "copy-group": keybind("camCtrlCopyGroup"),
-    "paste-group": keybind("camCtrlPasteGroup"),
-    "save-track-camera": keybind("camCtrlSaveTrackCamera"),
-    "load-track-camera": keybind("camCtrlLoadTrackCamera"),
-    "save-car-camera": keybind("camCtrlSaveCarCamera"),
-    "load-car-camera": keybind("camCtrlLoadCarCamera"),
-  }),
+  "camera-editor-controls": entry("control", describeModes(CAMERA_EDITOR_CONTROL_COMMANDS, IRACING_ROUTES)),
 
   // Camera Controls' KEYPAD surface. Every mode is an SDK camera broadcast
   // (`getCommands().camera.*`) except Cycle Sub-Camera, which taps iRacing's
@@ -436,69 +257,13 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     "auto-group": api,
   }),
 
-  "cockpit-misc": entry("control", {
-    "toggle-wipers": keybind("cockpitMiscToggleWipers"),
-    "trigger-wipers": keybind("cockpitMiscTriggerWipers"),
-    "ffb-max-force": keybindBy("direction", {
-      increase: "cockpitMiscFfbForceIncrease",
-      decrease: "cockpitMiscFfbForceDecrease",
-    }),
-    "report-latency": keybind("cockpitMiscReportLatency"),
-    "dash-page-1": keybindBy("direction", {
-      increase: "cockpitMiscDashPage1Increase",
-      decrease: "cockpitMiscDashPage1Decrease",
-    }),
-    "dash-page-2": keybindBy("direction", {
-      increase: "cockpitMiscDashPage2Increase",
-      decrease: "cockpitMiscDashPage2Decrease",
-    }),
-    "in-lap-mode": keybind("cockpitMiscInLapMode"),
-  }),
+  "cockpit-misc": entry("control", describeModes(COCKPIT_MISC_COMMANDS, IRACING_ROUTES)),
 
-  // The dial surface of the Cockpit Misc action (#805). Rotation cycles a
-  // dashboard page via BOTH the increase AND decrease keys (`pair` — the dial
-  // has no `direction` setting, unlike the keypad map above); the press gesture
-  // can run any of the keypad's one-shots (toggle/trigger wipers, in-lap mode,
-  // report latency). `ffb-max-force` is intentionally absent as a rotation
-  // setting (FFB rotation belongs to the Force Feedback dial).
-  "cockpit-misc-dial": entry("dial.setting", {
-    "dash-page-1": pair("cockpitMiscDashPage1Increase", "cockpitMiscDashPage1Decrease"),
-    "dash-page-2": pair("cockpitMiscDashPage2Increase", "cockpitMiscDashPage2Decrease"),
-    "toggle-wipers": keybind("cockpitMiscToggleWipers"),
-    "trigger-wipers": keybind("cockpitMiscTriggerWipers"),
-    "in-lap-mode": keybind("cockpitMiscInLapMode"),
-    "report-latency": keybind("cockpitMiscReportLatency"),
-  }),
+  "cockpit-misc-dial": entry("dial.setting", describeModes(COCKPIT_MISC_DIAL_COMMANDS, IRACING_ROUTES)),
 
-  "force-feedback": entry("mode", {
-    "auto-compute-ffb-force": keybind("forceFeedbackAutoCompute"),
-    "ffb-force": keybindBy("direction", {
-      increase: "cockpitMiscFfbForceIncrease",
-      decrease: "cockpitMiscFfbForceDecrease",
-    }),
-    "wheel-lfe": keybindBy("direction", {
-      increase: "forceFeedbackWheelLfeLouder",
-      decrease: "forceFeedbackWheelLfeQuieter",
-    }),
-    "bass-shaker-lfe": keybindBy("direction", {
-      increase: "forceFeedbackBassShakerLfeLouder",
-      decrease: "forceFeedbackBassShakerLfeQuieter",
-    }),
-  }),
+  "force-feedback": entry("mode", describeModes(FORCE_FEEDBACK_COMMANDS, IRACING_ROUTES)),
 
-  // The dial surface of the Force Feedback action (#802). Rotation is keyed by
-  // `dial.setting` (BOTH the increase and decrease keys required); the Auto FFB
-  // press gesture taps the shared auto-compute binding. A separate entry from
-  // the keypad map because the same setting values need different descriptors
-  // per surface (keypad resolves one key via `direction`, dial rotation needs
-  // the pair). FFB Force reuses the Cockpit Misc keys (#827). `auto-compute-ffb-force`
-  // is keypad-only (no rotation), so it is absent here.
-  "force-feedback-dial": entry("dial.setting", {
-    "ffb-force": pair("cockpitMiscFfbForceIncrease", "cockpitMiscFfbForceDecrease"),
-    "wheel-lfe": pair("forceFeedbackWheelLfeLouder", "forceFeedbackWheelLfeQuieter"),
-    "bass-shaker-lfe": pair("forceFeedbackBassShakerLfeLouder", "forceFeedbackBassShakerLfeQuieter"),
-    "auto-ffb": keybind("forceFeedbackAutoCompute"),
-  }),
+  "force-feedback-dial": entry("dial.setting", describeModes(FORCE_FEEDBACK_DIAL_COMMANDS, IRACING_ROUTES)),
 
   chat: entry("mode", {
     "open-chat": api,
@@ -556,29 +321,9 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     "skip-call": keybindBy("dial.category", dialSkipCallBindingMap()),
   }),
 
-  "toggle-ui-elements": entry("element", {
-    "dash-box": keybind("toggleUiDashBox"),
-    "speed-gear-pedals": keybind("toggleUiSpeedGearPedals"),
-    "radio-display": keybind("toggleUiRadioDisplay"),
-    "fps-network-display": keybind("toggleUiFpsNetworkDisplay"),
-    "weather-radar": keybind("toggleUiWeatherRadar"),
-    "virtual-mirror": keybind("toggleUiVirtualMirror"),
-    "ui-edit-mode": keybind("toggleUiEditMode"),
-    "driving-line": keybind("toggleUiDrivingLine"),
-    "minimal-drive-ui": keybind("toggleUiMinimalDriveUi"),
-    "display-ref-car": keybind("toggleUiDisplayRefCar"),
-    "replay-ui": api,
-  }),
+  "toggle-ui-elements": entry("element", describeModes(TOGGLE_UI_COMMANDS, IRACING_ROUTES)),
 
-  "ai-spotter-controls": entry("control", {
-    "damage-report": keybind(SPOTTER_GLOBAL_KEYS["damage-report"]),
-    "weather-report": keybind(SPOTTER_GLOBAL_KEYS["weather-report"]),
-    "toggle-report-laps": keybind(SPOTTER_GLOBAL_KEYS["toggle-report-laps"]),
-    "announce-leader": keybind(SPOTTER_GLOBAL_KEYS["announce-leader"]),
-    louder: keybind(SPOTTER_GLOBAL_KEYS.louder),
-    quieter: keybind(SPOTTER_GLOBAL_KEYS.quieter),
-    silence: keybind(SPOTTER_GLOBAL_KEYS.silence),
-  }),
+  "ai-spotter-controls": entry("control", describeModes(AI_SPOTTER_COMMANDS, IRACING_ROUTES)),
 
   // --- Setup actions (mode setting "setting"): view-* modes nudge-and-read via
   // both the increase AND decrease keys; adjust modes pick one by `direction`. ---
@@ -646,17 +391,7 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
 
   // --- API / chat actions (no binding required) ---
 
-  "media-capture": entry("mode", {
-    ...allApi([
-      "start-stop-video",
-      "video-timer",
-      "toggle-video-capture",
-      "take-screenshot",
-      "reload-all-textures",
-      "reload-car-textures",
-    ]),
-    "take-giant-screenshot": keybind("mediaCaptureGiantScreenshot"),
-  }),
+  "media-capture": entry("mode", describeModes(MEDIA_CAPTURE_COMMANDS, IRACING_ROUTES)),
 
   "pit-quick-actions": entry("mode", describeModes(PIT_QUICK_ACTIONS_COMMANDS, IRACING_ROUTES)),
 
