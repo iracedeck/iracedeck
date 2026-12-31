@@ -53,6 +53,7 @@ function tracker(places: readonly (CarPitPlace | null)[]): CarPitPlaceState {
     rejoined: [],
     leftZone: [],
     onFirstLap: [],
+    drivenLong: [],
     seeded: true,
   };
 }
@@ -1940,6 +1941,7 @@ describe("keepPitStopPositionAcrossReplay", () => {
       byDistance: [],
       leftZone: [],
       onFirstLap: [],
+      drivenLong: [],
       seeded: false,
     };
 

@@ -28,7 +28,7 @@ import {
   prComments,
   replayRebase,
 } from "./claude-hooks/merge-gate-reads.mjs";
-import { fixEvidence, ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import { fixEvidence, ghReader, openReplies, readPr } from "./claude-hooks/merge-gate-rest.mjs";
 import { MERGE_GATE_CHECK, reviewedText, reviewVerdict } from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 
@@ -115,7 +115,7 @@ async function judge(number, head, deps) {
         if (!worked(got)) failed.push(got?.reason ?? "GitHub did not answer");
         return got;
       };
-    const { replayRebase, fixSize, fixEvidence, prChangedFiles, baseChangedSince, prComments } = deps.gate;
+    const { replayRebase, fixSize, fixEvidence, openReplies, prChangedFiles, baseChangedSince, prComments } = deps.gate;
     try {
       const pr = await deps.readPr(number);
       if (!pr) throw new Error("GitHub's answers about it were incomplete");
@@ -127,6 +127,7 @@ async function judge(number, head, deps) {
           (...args) => ((byEvidence = true), fixEvidence(...args)),
           (r) => r !== undefined,
         ),
+        openReplies: noting(openReplies, (r) => r !== undefined),
         prChangedFiles: noting(prChangedFiles, (r) => r?.ok),
         baseChangedSince: noting(baseChangedSince, (r) => r !== undefined),
         prComments: noting(prComments, commentsRead),
@@ -189,6 +190,7 @@ function realDeps() {
       replayRebase,
       fixSize,
       fixEvidence: (repo, number, head, context) => fixEvidence(read, repo, number, head, context),
+      openReplies: (repo, number) => openReplies(read, repo, number),
       prChangedFiles,
       baseChangedSince: (n, since, dir) => baseChangedSince(n, since, dir, home),
       prComments: (n, dir) => prComments(n, dir, home),

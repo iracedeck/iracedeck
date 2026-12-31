@@ -8,7 +8,14 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { ghJson } from "./lib.mjs";
-import { MERGE_GATE_CHECK, readEvidence, reviewDecision, reviewedText } from "./merge-gate.mjs";
+import {
+  isCodeRabbits,
+  isSettled,
+  MERGE_GATE_CHECK,
+  readEvidence,
+  reviewDecision,
+  reviewedText,
+} from "./merge-gate.mjs";
 
 const PER_PAGE = 100;
 /** Pages read before a list is taken as too long to read whole. */
@@ -171,15 +178,64 @@ export function evidenceComments(read, repo, number, head, context) {
     if (evidence?.context !== context || evidence.head !== head || !user?.login) return [];
     return [{ id, said: evidence.said, edited: created_at !== updated_at, login: user.login }];
   });
-  const mayPush = new Map();
-  for (const { login } of found) {
-    if (mayPush.has(login)) continue;
+  const writers = whoMayPush(read, repo, found);
+  // GitHub lists them oldest first.
+  return writers && found.filter(({ login }) => writers.has(login)).toReversed();
+}
+
+/** The logins among `people`, each `{ login }`, who may push to the repository, or `undefined` where one could not be read. */
+function whoMayPush(read, repo, people) {
+  const writers = new Set();
+  for (const login of new Set(people.map((p) => p.login))) {
     const permission = read(`repos/${repo}/collaborators/${encodeURIComponent(login)}/permission`)?.permission;
     if (!permission) return undefined;
-    mayPush.set(login, WRITERS.has(permission));
+    if (WRITERS.has(permission)) writers.add(login);
   }
-  // GitHub lists them oldest first.
-  return found.filter(({ login }) => mayPush.get(login)).toReversed();
+  return writers;
+}
+
+/** Whether a reply in a thread was edited. CodeRabbit edits the finding that starts one only to mark it as addressed. */
+const isEdited = (comment) => !!comment.in_reply_to_id && comment.updated_at !== comment.created_at;
+/** When a comment got the text it has. */
+const saidAt = (comment) => (isEdited(comment) ? comment.updated_at : comment.created_at);
+/** The comment's number, with the time of its last edit in seconds where it has one, so that another edit makes another. */
+const version = (comment) =>
+  isEdited(comment) ? `${comment.id}-${Date.parse(comment.updated_at) / 1000}` : String(comment.id);
+
+/**
+ * The comments with which CodeRabbit has the last word in a review thread of
+ * the PR (#2237), each `{ id, url }` with the {@link version} as `id`, or
+ * `undefined` where they could not be read. Resolved threads too, since we resolve a thread before CodeRabbit
+ * answers. A reply that settles the finding is left out, and an answer counts
+ * only from someone who may push, as anyone may comment, and only as a new
+ * comment: an edit of an older answer can be a typo. A bot's is passed
+ * over, since GitHub gives no permission of one.
+ */
+export function openReplies(read, repo, number) {
+  const comments = allPages(read, `repos/${repo}/pulls/${number}/comments`);
+  if (!comments) return undefined;
+  const unsettled = [];
+  for (const thread of Map.groupBy(comments, (c) => c.in_reply_to_id ?? c.id).values()) {
+    const last = thread
+      .filter(isCodeRabbits)
+      .toSorted((a, b) => (saidAt(a) < saidAt(b) ? -1 : saidAt(a) > saidAt(b) ? 1 : a.id - b.id))
+      .at(-1);
+    if (!last || isSettled(last)) continue;
+    const isLater = (c) => (isEdited(last) ? c.created_at > saidAt(last) : c.id > last.id);
+    const later = thread.filter((c) => isLater(c) && c.user?.login && c.user.type !== "Bot");
+    unsettled.push({ last, answers: later.map((c) => c.user) });
+  }
+  const writers = whoMayPush(
+    read,
+    repo,
+    unsettled.flatMap(({ answers }) => answers),
+  );
+  return (
+    writers &&
+    unsettled
+      .filter(({ answers }) => !answers.some(({ login }) => writers.has(login)))
+      .map(({ last }) => ({ id: version(last), url: last.html_url }))
+  );
 }
 
 /**

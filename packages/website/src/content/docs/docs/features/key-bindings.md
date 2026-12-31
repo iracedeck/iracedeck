@@ -52,7 +52,7 @@ If you switch from vJoy or an Arduino board to the built-in virtual controllers,
 
 If you don't have roles yet, our output mapping is a good starting point. It has roles for 326 iRacing controls, and their names are universal, so they should fit many other racing simulators too. [SimHub Mapping](/docs/reference/simhub-mapping/) lists them all.
 
-1. If you already have an output mapping in SimHub, export it first, so you have a backup
+1. If you already have an output mapping in SimHub, export it first, so you have a backup. The export doesn't include your bindings in iRacing or the roles picked in iRaceDeck, so note down the ones you are going to change
 2. Download the <a href="/downloads/simhub/iRaceDeck-universal.shomapping" download>iRaceDeck output mapping</a> and import it in Control Mapper
 3. Bind the controls you use in iRacing and pick their roles in iRaceDeck, as in steps 5 and 6 above. The import does neither for you
 

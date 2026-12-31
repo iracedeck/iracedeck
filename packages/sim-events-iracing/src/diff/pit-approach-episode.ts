@@ -100,7 +100,12 @@ export type PitApproachReading = {
 
 /** What a tick made of an open episode: still open, a pit entry, or over without one. */
 export type PitApproachStep =
-  | { readonly outcome: "open"; readonly episode: PitApproachEpisode }
+  | {
+      readonly outcome: "open";
+      readonly episode: PitApproachEpisode;
+      /** The car was moved here, not driven: the approach starts over. */
+      readonly placed?: true;
+    }
   | {
       readonly outcome: "confirmed";
       /** By the distance alone: a car that comes back onto the track from here was clipping the zone after all (#2227). */
@@ -161,6 +166,15 @@ export function couldHaveDriven(
   return moved <= fastest * elapsed + PIT_APPROACH_POSITION_SLACK_M;
 }
 
+/** Whether the car had driven `distanceM` in the zone where the episode last placed it, whatever distance confirms an entry. */
+export function hasDrivenInZone(episode: PitApproachEpisode, trackLengthM: number | null, distanceM: number): boolean {
+  const { startPct, last } = episode;
+
+  if (startPct === null || last === null || trackLengthM === null) return false;
+
+  return pitLaneSignedDeltaPct(startPct, last.pct) * trackLengthM >= distanceM;
+}
+
 /** Open an episode on the tick the car arrives in the approach zone. */
 export function openPitApproachEpisode(reading: PitApproachReading): PitApproachEpisode {
   const { pct, sessionTime, sessionTick } = reading;
@@ -184,7 +198,7 @@ export function stepPitApproachEpisode(episode: PitApproachEpisode, reading: Pit
   // Placed rather than driven here: closed, or started again where it is.
   const placed = (): PitApproachStep =>
     surface === TrkLoc.AproachingPits && !onPitRoad
-      ? { outcome: "open", episode: openPitApproachEpisode(reading) }
+      ? { outcome: "open", episode: openPitApproachEpisode(reading), placed: true }
       : PLACED;
   // `NaN` (no clock moved) is no time that can be judged: held.
   const sinceSeen = elapsedSeconds(episode.seen, sessionTime, sessionTick);

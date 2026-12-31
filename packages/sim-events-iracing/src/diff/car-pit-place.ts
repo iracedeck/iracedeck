@@ -36,11 +36,13 @@
  */
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import type { CarPitPlace } from "@iracedeck/race-model";
+import { PIT_ENTRY_CONFIRM_M } from "@iracedeck/track-data";
 
 import type { CarPitPlaceState, PitApproachEpisode, PitApproachPosition } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import {
   couldHaveDriven,
+  hasDrivenInZone,
   openPitApproachEpisode,
   PIT_APPROACH_MAX_ABSENCE_S,
   type PitApproachReading,
@@ -59,7 +61,7 @@ export type PitZoneClipSeen = {
   readonly lap: number | null;
   /** Its lap fraction there; `null` when unreadable. */
   readonly pct: number | null;
-  /** Whether it had driven far enough in the zone for that to confirm its entry (#2227). */
+  /** Whether it had driven `PIT_ENTRY_CONFIRM_M` in the zone, whether or not that confirmed its entry (#2227). */
   readonly long: boolean;
   /** The wall clock there, epoch ms. */
   readonly leftAt: number;
@@ -201,6 +203,7 @@ export function stepCarPitPlaces(
   const rejoined = new Array<CarPitPlaceState["rejoined"][number]>(count);
   const leftZone = new Array<CarPitPlaceState["leftZone"][number]>(count);
   const onFirstLap = new Array<boolean>(count);
+  const drivenLong = new Array<boolean>(count);
   let approaching: number[] | null = null;
   let confirmed: number[] | null = null;
   let clipped: PitZoneClipSeen[] | null = null;
@@ -216,6 +219,7 @@ export function stepCarPitPlaces(
     rejoined[carIdx] = slice.rejoined[carIdx] ?? null;
     leftZone[carIdx] = slice.leftZone[carIdx] ?? null;
     onFirstLap[carIdx] = slice.onFirstLap[carIdx] ?? false;
+    drivenLong[carIdx] = slice.drivenLong[carIdx] ?? false;
 
     runUnit<never>(noEmit, () => {
       const surface: unknown = surfaces[carIdx];
@@ -256,6 +260,19 @@ export function stepCarPitPlaces(
         couldHaveDriven(from, reading, elapsedSeconds(from, clock.sessionTime, clock.sessionTick)) !== false;
       // Off the approach without a pit entry, driven rather than moved.
       let offApproach = drivenOn && place === "circuit" && !onPitRoad;
+      // As far into the zone as confirms an entry elsewhere, whether or not the distance confirms one here.
+      // Moved rather than driven, it starts over.
+      let isLong = (drivenLong[carIdx] === true || byDistanceAt !== null) && (from === null || drivenOn);
+      const left = leftZone[carIdx];
+
+      // Back in the zone it just left: it wavered over the edge, and goes on.
+      if (reading !== null && episode === null && arrived && left?.long === true) {
+        const leftFrom = left.pct === null ? null : { ...left, pct: left.pct };
+
+        isLong ||=
+          couldHaveDriven(leftFrom, reading, elapsedSeconds(left, clock.sessionTime, clock.sessionTick)) !== false;
+      }
+
       // Still in the zone, its entry confirmed by the distance alone.
       let unproven = drivenOn && byDistanceAt !== null && place === "pitLane" && !onPitRoad;
 
@@ -263,7 +280,12 @@ export function stepCarPitPlaces(
       // The arrival tick is stepped too: a car whose pit-road flag is already
       // up needs no second tick to be confirmed.
       if (reading !== null && (episode !== null || arrived)) {
-        const step = stepPitApproachEpisode(episode ?? openPitApproachEpisode(reading), reading);
+        const open = episode ?? openPitApproachEpisode(reading);
+        const step = stepPitApproachEpisode(open, reading);
+
+        if (step.outcome !== "confirmed" && step.placed === true) isLong = false;
+        else
+          isLong ||= hasDrivenInZone(step.outcome === "open" ? step.episode : open, trackLengthM, PIT_ENTRY_CONFIRM_M);
 
         episode = step.outcome === "open" ? step.episode : null;
         entryConfirmed = step.outcome === "confirmed";
@@ -297,14 +319,19 @@ export function stepCarPitPlaces(
         rejoined[carIdx] = clock;
       }
 
-      const long = byDistanceAt !== null || strayedAt?.long === true;
+      // Kept over the grass and back into the zone, until it is back on the track.
+      const long = reading !== null && isLong;
       const position = reading === null ? null : readPitApproachPosition(reading);
+
       const clippedZone = offApproach && surface === TrkLoc.OnTrack;
+
+      // Back on the track, the clip it left holds it.
+      drivenLong[carIdx] = long && !clippedZone;
 
       // A repeated position keeps its first clocks: the next move has all that time.
       if (reading === null || !offApproach || clippedZone) strayed[carIdx] = null;
       else if (strayedAt === null || strayedAt.pct !== reading.pct) {
-        strayed[carIdx] = position === null ? null : { ...position, long };
+        strayed[carIdx] = position;
       }
 
       // A blink out of the world decides nothing, as before the confirmation.
@@ -352,6 +379,7 @@ export function stepCarPitPlaces(
   slice.rejoined = rejoined;
   slice.leftZone = leftZone;
   slice.onFirstLap = onFirstLap;
+  slice.drivenLong = drivenLong;
 
   if (!slice.seeded) {
     slice.places = next;

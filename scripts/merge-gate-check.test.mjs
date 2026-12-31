@@ -100,6 +100,7 @@ describe("checkHead", () => {
       replayRebase: () => ({ ok: true, followUp: 1 }),
       fixSize: () => ({ ok: true, lines: 3, binary: [], conflicted: [] }),
       fixEvidence: (_repo, _number, _head, context) => (context === "Fix judge" ? "simple: x" : "0 findings: x"),
+      openReplies: () => [],
     };
     const files = { ...CODE, files: ["packages/logger/src/index.ts"] };
     const [[, passed]] = (await judge({ pr, files, gate })).posts;
@@ -107,6 +108,8 @@ describe("checkHead", () => {
     expect(passed).toMatchObject({ state: "success", description: "A small fix with the evidence it needs." });
     expect(await outcome({ pr, files, gate: { ...gate, fixEvidence: () => null } })).toBe("pending");
     expect(await outcome({ pr, files, gate: { ...gate, fixEvidence: () => undefined } })).toBe("error");
+    expect(await outcome({ pr, files, gate: { ...gate, openReplies: () => [{ id: 1, url: "u" }] } })).toBe("pending");
+    expect(await outcome({ pr, files, gate: { ...gate, openReplies: () => undefined } })).toBe("error");
     expect(await outcome({ pr, files, gate: { ...gate, fixSize: () => ({ ok: false, reason: "x" }) } })).toBe("error");
     expect(await outcome({ pr, gate: { ...gate }, files: { ...CODE, files: ["scripts/merge-pr.mjs"] } })).toBe(
       "pending",

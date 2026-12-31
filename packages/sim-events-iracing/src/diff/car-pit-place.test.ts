@@ -435,6 +435,82 @@ describe("stepCarPitPlaces: a pit entry counts once it is confirmed (#1728)", ()
       expect(clipsFrom(150)).toEqual([0]);
     });
 
+    it.each([null, PIT_ENTRY_CONFIRM_M])("is known to be a long one when the confirm distance is %s", (confirm) => {
+      longClip(confirm);
+      expect(slice.leftZone[0]).toMatchObject({ long: true });
+    });
+
+    it("is known to be a long one over the grass where no distance confirms one", () => {
+      longClip(null, OffTrack);
+      drive(OnTrack, 180, false, true, null);
+      expect(slice.leftZone[0]).toMatchObject({ long: true });
+    });
+
+    it.each([null, PIT_ENTRY_CONFIRM_M])("is still a long one after the grass and the zone again, at %s", (confirm) => {
+      longClip(confirm, OffTrack);
+      drive(AproachingPits, 165, false, true, confirm);
+      drive(OnTrack, 180, false, true, confirm);
+      expect(slice.leftZone[0]).toMatchObject({ long: true });
+    });
+
+    it("is still a long one after wavering over the zone's edge", () => {
+      longClip(null);
+      drive(OnTrack, 155, false, true, null);
+      drive(AproachingPits, 160, false, true, null);
+      drive(OnTrack, 170, false, true, null);
+      expect(slice.leftZone[0]).toMatchObject({ long: true });
+    });
+
+    it.each<[string, () => void]>([
+      ["straight into the zone", () => {}],
+      [
+        "and parked there",
+        () => {
+          for (let i = 0; i < 25; i++) drive(AproachingPits, 1900, false, true, null);
+        },
+      ],
+      ["after wavering back into the zone", () => drive(AproachingPits, 165, false, true, null)],
+    ])("is a short one for a car moved %s after a long one", (_, first) => {
+      longClip(null);
+      first();
+      drive(AproachingPits, 1900, false, true, null);
+      drive(OnTrack, 1910, false, true, null);
+      expect(slice.leftZone[0]).toMatchObject({ long: false });
+    });
+
+    it("is still a long one when the car rolled back in the zone", () => {
+      for (const metres of [0, 60, 120, 80, 50]) drive(AproachingPits, metres, false, true, null);
+
+      drive(OnTrack, 45, false, true, null);
+      expect(slice.leftZone[0]).toMatchObject({ long: true });
+    });
+
+    it.each([OnTrack, AproachingPits])("starts over when the car was moved to surface %s", (surface) => {
+      for (const metres of [0, 60, 120]) drive(AproachingPits, metres, false, true, null);
+
+      drive(surface, 1900, false, true, null);
+      expect(slice.drivenLong[0]).toBe(false);
+    });
+
+    it("starts over when the car was moved from the grass", () => {
+      longClip(null, OffTrack);
+      drive(OffTrack, 1900, false, true, null);
+      expect(slice.drivenLong[0]).toBe(false);
+    });
+
+    it("says nothing of the next approach", () => {
+      longClip(PIT_ENTRY_CONFIRM_M);
+      drive(OnTrack, 180);
+      expect(slice.drivenLong[0]).toBe(false);
+    });
+
+    it("is no long one when it left the zone sooner", () => {
+      for (const metres of [0, 45, 90]) drive(AproachingPits, metres, false, true, null);
+
+      drive(OnTrack, 95, false, true, null);
+      expect(slice.leftZone[0]).toMatchObject({ long: false });
+    });
+
     it("is confirmed at the pit-road flag there, however far the car has driven", () => {
       drive(AproachingPits, 0, false, true, null);
       drive(AproachingPits, 80, false, true, null);

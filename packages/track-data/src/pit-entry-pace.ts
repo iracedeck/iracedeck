@@ -39,7 +39,7 @@ import { pitLaneSignedDeltaPct } from "./pit-lane-landmarks.js";
 export const PIT_ENTRY_RUN_UP_M = 150;
 
 /**
- * How far past the learned start of the zone the stretch goes at least. Enough
+ * How far past the start of the zone it was laid out from the stretch goes at least. Enough
  * to reach the pit-road line at Oran Park South, up to 147 m on (30 December
  * 2026, #2227). Where the line is learned and further on, the stretch goes
  * {@link PIT_ENTRY_PAST_LINE_M} past it instead, up to {@link PIT_ENTRY_MAX_ZONE_M}.
