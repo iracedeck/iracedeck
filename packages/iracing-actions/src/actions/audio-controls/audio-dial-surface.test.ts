@@ -205,6 +205,21 @@ describe("Push to Talk", () => {
     expect(await shownOn(dial)).not.toContain("ON AIR");
   });
 
+  it("forgets a press whose dial left the screen before it went out", async () => {
+    let finish!: (sent: boolean) => void;
+
+    deck.hold.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const dial = await appear(TALK);
+    const pressed = action.onDialDown(eventOf(dial, TALK));
+
+    await action.onWillDisappear(eventOf(dial, TALK));
+    await appear(TALK, dial);
+    finish(true);
+    await pressed;
+
+    expect(await shownOn(dial)).not.toContain("ON AIR");
+  });
+
   it("goes by the newest press, whatever comes of an earlier one", async () => {
     let finish!: (sent: boolean) => void;
 

@@ -144,6 +144,11 @@ export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioDia
   }
 
   willDisappear(contextId: string): void {
+    const ctx = this.contextsState.get(contextId);
+
+    // The dial may be back, with a press of its own, before this one's send is.
+    if (ctx) ctx.talking = null;
+
     this.forgetContext(contextId);
   }
 
