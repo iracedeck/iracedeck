@@ -47,14 +47,14 @@ describe("readPlayerCar", () => {
     },
   );
 
-  it("leaves out what is no number, no name or no entry", () => {
+  it("leaves out what is no number and no entry", () => {
     const car = readPlayerCar(
       session({
         DriverCarIdx: 0,
         Drivers: [null, { CarIdx: 0, CarPath: "" }],
         DriverCarFuelMaxLtr: 0,
         DriverCarFuelKgPerLtr: Number.NaN,
-        DriverTires: [null, { TireIndex: 0 }, { TireCompoundType: "Soft" }],
+        DriverTires: [null, { TireCompoundType: "Soft" }],
       }),
     );
 
@@ -63,6 +63,17 @@ describe("readPlayerCar", () => {
 });
 
 describe("a car's tires", () => {
+  it("each have a name of their own, also when iRacing gives two the same or one none", () => {
+    const DriverTires = [
+      { TireIndex: 0, TireCompoundType: "Hard" },
+      { TireIndex: 1, TireCompoundType: "Hard" },
+      { TireIndex: 2, TireCompoundType: "" },
+    ];
+
+    expect(readPlayerCar(session({ DriverTires })).tires.map(({ name }) => name)).toEqual(["Hard", "Hard 2", "Tire 3"]);
+    expect(tireIndexOf(session({ DriverTires }), "Hard 2")).toBe(1);
+  });
+
   it("are told apart by the sim's index, whatever their place in the list", () => {
     const car = readPlayerCar(session({ DriverTires: TIRES }));
 

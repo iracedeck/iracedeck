@@ -16,6 +16,7 @@ export interface PlayerCar {
 export interface PlayerCarTire {
   /** What the telemetry and the pit commands name the tires by. */
   readonly index: number;
+  /** No two of a car's tires share one, since all but iRacing tells tires apart by it. */
   readonly name: string;
 }
 
@@ -40,12 +41,20 @@ function recordsOf(value: unknown): Record<string, unknown>[] {
 }
 
 function readTires(value: unknown): PlayerCarTire[] {
-  return recordsOf(value).flatMap((tire) => {
-    const index = numberOrNull(tire.TireIndex);
-    const name = textOrNull(tire.TireCompoundType);
+  const tires: PlayerCarTire[] = [];
 
-    return index === null || name === null ? [] : [{ index, name }];
-  });
+  for (const tire of recordsOf(value)) {
+    const index = numberOrNull(tire.TireIndex);
+
+    if (index === null) continue;
+
+    const given = textOrNull(tire.TireCompoundType);
+    const isTaken = tires.some(({ name }) => name === given);
+
+    tires.push({ index, name: given === null || isTaken ? `${given ?? "Tire"} ${index + 1}` : given });
+  }
+
+  return tires;
 }
 
 export function readPlayerCar(sessionInfo: unknown): PlayerCar {
