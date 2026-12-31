@@ -2,8 +2,9 @@
  * A hold always ends (#714, decision 12): when the key or dial is let go, when
  * it leaves the screen and when the sim goes away, whichever comes first. No
  * action has to see to any of it. {@link holdIntent} remembers who holds,
- * {@link withHoldsEnded} hears the key or dial let go, and the sim's state
- * tells when it is gone.
+ * {@link withHoldsEnded} hears the key or dial let go, and
+ * {@link onSimPresenceChange} tells when the sim is gone: for good, not for a
+ * connection that drops for a moment under the driver's finger.
  *
  * A wrapper rather than `BaseAction`'s own `onKeyUp`, which most actions
  * override without calling it.
@@ -14,13 +15,13 @@
 import type { SendOutcome } from "@iracedeck/sim-contract";
 
 import { getSimCommander } from "./sim-commander.js";
-import { getSimState, onSimStateChange } from "./sim-state.js";
+import { onSimPresenceChange } from "./sim-connection.js";
 import type { IDeckActionHandler } from "./types.js";
 
 /** Keys and dials that hold something now, as far as is known. */
 const holding = new Set<string>();
 
-/** Those on the screen that have held something. One whose release failed is released again as it leaves. */
+/** Those on the screen that have held something: each is released again when let go and as it leaves, in case a release failed. */
 const haveHeld = new Set<string>();
 
 /** Those let go, or gone from the screen, since they were last pressed. */
@@ -35,7 +36,7 @@ let endSimWatch: (() => void) | null = null;
 export function holdIntent(contextId: string, send: () => Promise<SendOutcome>): Promise<SendOutcome> {
   holding.add(contextId);
   haveHeld.add(contextId);
-  endSimWatch ??= onSimStateChange(endAllWithoutSim);
+  endSimWatch ??= onSimPresenceChange(endAllWithoutSim);
 
   const sending = send();
 
@@ -45,8 +46,8 @@ export function holdIntent(contextId: string, send: () => Promise<SendOutcome>):
 }
 
 /** Listened to only while something is held. */
-function endAllWithoutSim(): void {
-  if (getSimState() !== null) return;
+function endAllWithoutSim(isAbsent: boolean): void {
+  if (!isAbsent) return;
 
   for (const contextId of [...holding]) void endHold(contextId);
 }
@@ -67,7 +68,7 @@ function onPressed(contextId: string): void {
 async function onLetGo(contextId: string): Promise<void> {
   letGo.add(contextId);
 
-  if (holding.has(contextId)) await endHold(contextId);
+  if (haveHeld.has(contextId)) await endHold(contextId);
 }
 
 async function onGone(contextId: string): Promise<void> {

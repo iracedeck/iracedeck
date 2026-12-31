@@ -64,17 +64,16 @@ describe.each(HELD)("%s", (setting, binding) => {
     expect(deck.release.mock.calls).toEqual([["key-1"]]);
   });
 
-  it("is let go when the key leaves the screen, and when the sim goes away", async () => {
+  it("is let go when the key leaves the screen, and not when the readings are gone for a moment", async () => {
     await hosted.onKeyDown?.(keyEvent({ setting }));
-    await hosted.onWillDisappear?.(keyEvent({ setting }));
-
-    expect(deck.release.mock.calls).toEqual([["key-1"]]);
-
-    await hosted.onKeyDown?.(keyEvent({ setting }, "key-2"));
     deck.car(null);
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(deck.release.mock.calls).toEqual([["key-1"], ["key-2"]]);
+    expect(deck.release).not.toHaveBeenCalled();
+
+    await hosted.onWillDisappear?.(keyEvent({ setting }));
+
+    expect(deck.release.mock.calls).toEqual([["key-1"]]);
   });
 
   it("is let go though the key's mode changed while it was held", async () => {
