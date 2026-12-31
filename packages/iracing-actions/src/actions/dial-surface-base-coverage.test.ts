@@ -648,6 +648,13 @@ const DIAL_EVENT_MEMBERS = [
   "onTouchTap",
 ] as const;
 
+/** Where in a masked body the member's own `super` call stands as a statement, whatever else asks the base before it. */
+function topLevelSuperCall(maskedBody: string, member: string): number | undefined {
+  return [...maskedBody.matchAll(new RegExp(`\\bsuper\\s*\\.\\s*${member}\\s*\\(`, "g"))].find((m) =>
+    isTopLevelStatement(maskedBody, m.index),
+  )?.index;
+}
+
 /**
  * Whether a lifecycle member hands on to the base first, so that the base's own
  * order holds. One {@link PRE_SUPER_WORK} names has to run something before it,
@@ -658,7 +665,7 @@ function handsOnFirst(text: string, name: string, runsPreSuper: boolean): boolea
 
   if (bodies.length !== 1) return false;
 
-  const [{ statements, bodyOpen }] = bodies;
+  const [{ statements, bodyOpen, bodyClose }] = bodies;
   const at = statements?.indexOf(`await super.${name}(ev);`) ?? -1;
 
   if (!runsPreSuper) return at === 0;
@@ -667,7 +674,11 @@ function handsOnFirst(text: string, name: string, runsPreSuper: boolean): boolea
 
   const { code, masked } = scanSource(text);
   const start = bodyOpen + 1;
-  const end = masked.indexOf("super", start);
+  const superAt = topLevelSuperCall(masked.slice(start, bodyClose), name);
+
+  if (superAt === undefined) return false;
+
+  const end = start + superAt;
 
   return preSuperProblems(masked.slice(start, end), code.slice(start, end), [SHARED_SURFACE_FIELD]).length === 0;
 }
@@ -846,17 +857,15 @@ function superOrderProblems(text: string, allowPreSuper: readonly OrderedLifecyc
     const [{ bodyOpen, bodyClose }] = bodies;
     const start = bodyOpen + 1;
     const maskedBody = masked.slice(start, bodyClose);
-    const superCall = [...maskedBody.matchAll(new RegExp(`\\bsuper\\s*\\.\\s*${member}\\s*\\(`, "g"))].find((m) =>
-      isTopLevelStatement(maskedBody, m.index),
-    );
+    const superAt = topLevelSuperCall(maskedBody, member);
 
-    if (superCall === undefined) {
+    if (superAt === undefined) {
       problems.push(`${member} has no super.${member}(…) statement at the top level of its body`);
       continue;
     }
 
     // Everything ahead of the call but its own `await`: comments are blanked in the masked body.
-    const preSuperMasked = maskedBody.slice(0, superCall.index).replace(/\bawait\s*$/, "");
+    const preSuperMasked = maskedBody.slice(0, superAt).replace(/\bawait\s*$/, "");
     const superFirst = preSuperMasked.trim() === "";
     const allowed = allowPreSuper.includes(member);
 
@@ -871,7 +880,7 @@ function superOrderProblems(text: string, allowPreSuper: readonly OrderedLifecyc
     if (!allowed) {
       const firstCode = start + preSuperMasked.search(/\S/);
       problems.push(
-        `${member} runs code at line ${lineOf(text, firstCode)}, before super.${member}(…) at line ${lineOf(text, start + superCall.index)}: super must be its first statement`,
+        `${member} runs code at line ${lineOf(text, firstCode)}, before super.${member}(…) at line ${lineOf(text, start + superAt)}: super must be its first statement`,
       );
       continue;
     }
@@ -1641,6 +1650,7 @@ describe("dial surface base coverage: positive control", () => {
     expect(preSuper("this.modes.appear(ev.action.id);")).toEqual([]);
     expect(preSuper("await this.dialSurface.willAppear(ev.action);")).toHaveLength(1);
     expect(preSuper("await this.setDialImage(ev, image);")).toHaveLength(1);
+    expect(preSuper("super.keep(ev);", "this.dialSurface.willAppear(ev.action);")).toHaveLength(1);
     expect(preSuper(), "an entry that is no longer needed").toHaveLength(1);
     expect(EXTENDS_SHARED_SURFACE.test("export class PlantDialSurface extends CommandDialSurface<Dial, Hold> {")).toBe(
       true,

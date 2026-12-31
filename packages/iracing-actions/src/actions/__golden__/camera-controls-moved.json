@@ -5431,7 +5431,7 @@
       "{\"target\":\"auto-group\",\"autoGroupPick\":\"in-order\"}": "OFF #bde377280dd9",
       "{\"target\":\"auto-group\",\"autoGroupPick\":\"random\"}": "OFF #bde377280dd9",
       "{\"target\":\"change-camera\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 #de7332bc9938",
-      "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":[\"Cockpit\",\"Chase\"]}": "TV1 | TV2 | TV3 | CYCLE CAM #d6c88015b2d7",
+      "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":{\"groups\":{\"Cockpit\":true,\"Chase\":true}}}": "CYCLE CAM #9d2f0e27fac2",
       "{\"target\":\"switch-by-position\",\"position\":2}": "P2 | SWITCH | TO POS #8ad53544b150",
       "{\"target\":\"switch-by-car-number\",\"carNumber\":\"7\"}": "7 | SWITCH | TO CAR #a0ed157a29e7"
     },
@@ -5819,16 +5819,16 @@
         "atRest": "LAP 2 #de7332bc9938"
       }
     },
-    "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":[\"Cockpit\",\"Chase\"]} in the race": {
+    "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":{\"groups\":{\"Cockpit\":true,\"Chase\":true}}} in the race": {
       "tapped": {
         "sent": [],
-        "soon": "TV1 | TV2 | TV3 | CYCLE CAM #d6c88015b2d7",
-        "atRest": "TV1 | TV2 | TV3 | CYCLE CAM #d6c88015b2d7"
+        "soon": "CYCLE CAM #9d2f0e27fac2",
+        "atRest": "CYCLE CAM #9d2f0e27fac2"
       },
       "held": {
         "sent": [],
-        "soon": "TV1 | TV2 | TV3 | CYCLE CAM #d6c88015b2d7",
-        "atRest": "TV1 | TV2 | TV3 | CYCLE CAM #d6c88015b2d7"
+        "soon": "CYCLE CAM #9d2f0e27fac2",
+        "atRest": "CYCLE CAM #9d2f0e27fac2"
       }
     },
     "{\"target\":\"switch-by-position\",\"position\":2} in the race": {
@@ -5890,7 +5890,7 @@
       "{\"target\":\"auto-group\",\"autoGroupPick\":\"in-order\"}": "OFF #bde377280dd9",
       "{\"target\":\"auto-group\",\"autoGroupPick\":\"random\"}": "OFF #bde377280dd9",
       "{\"target\":\"change-camera\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 #de7332bc9938",
-      "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":[\"Cockpit\",\"Chase\"]}": "CAMERA | CHASE #49d654e2d582",
+      "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":{\"groups\":{\"Cockpit\":true,\"Chase\":true}}}": "CAMERA | CHASE #49d654e2d582",
       "{\"target\":\"switch-by-position\",\"position\":2}": "P2 | SWITCH | TO POS #8ad53544b150",
       "{\"target\":\"switch-by-car-number\",\"carNumber\":\"7\"}": "7 | SWITCH | TO CAR #a0ed157a29e7"
     },
@@ -6282,7 +6282,7 @@
         "atRest": "LAP 2 #de7332bc9938"
       }
     },
-    "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":[\"Cockpit\",\"Chase\"]} from another car": {
+    "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":{\"groups\":{\"Cockpit\":true,\"Chase\":true}}} from another car": {
       "tapped": {
         "sent": [
           "camera.switchNum 6 6 0"
@@ -6357,7 +6357,7 @@
       "{\"target\":\"auto-group\",\"autoGroupPick\":\"in-order\"}": "OFF #bde377280dd9",
       "{\"target\":\"auto-group\",\"autoGroupPick\":\"random\"}": "OFF #bde377280dd9",
       "{\"target\":\"change-camera\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 #de7332bc9938",
-      "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":[\"Cockpit\",\"Chase\"]}": "CAMERA | NOSE #a9f7a25349bd",
+      "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":{\"groups\":{\"Cockpit\":true,\"Chase\":true}}}": "CAMERA | COCKPIT #2239a4b538e8",
       "{\"target\":\"switch-by-position\",\"position\":2}": "P2 | SWITCH | TO POS #8ad53544b150",
       "{\"target\":\"switch-by-car-number\",\"carNumber\":\"7\"}": "7 | SWITCH | TO CAR #a0ed157a29e7"
     },
@@ -6749,20 +6749,20 @@
         "atRest": "LAP 2 #de7332bc9938"
       }
     },
-    "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":[\"Cockpit\",\"Chase\"]} from a group none of its settings name": {
+    "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":{\"groups\":{\"Cockpit\":true,\"Chase\":true}}} from a group none of its settings name": {
       "tapped": {
         "sent": [
-          "camera.switchNum 6 1 0"
+          "camera.switchNum 6 2 0"
         ],
-        "soon": "CAMERA | NOSE #a9f7a25349bd",
-        "atRest": "CAMERA | NOSE #a9f7a25349bd"
+        "soon": "CAMERA | COCKPIT #2239a4b538e8",
+        "atRest": "CAMERA | COCKPIT #2239a4b538e8"
       },
       "held": {
         "sent": [
-          "camera.switchNum 6 1 0"
+          "camera.switchNum 6 2 0"
         ],
-        "soon": "CAMERA | NOSE #a9f7a25349bd",
-        "atRest": "CAMERA | NOSE #a9f7a25349bd"
+        "soon": "CAMERA | COCKPIT #2239a4b538e8",
+        "atRest": "CAMERA | COCKPIT #2239a4b538e8"
       }
     },
     "{\"target\":\"switch-by-position\",\"position\":2} from a group none of its settings name": {
@@ -6824,7 +6824,7 @@
       "{\"target\":\"auto-group\",\"autoGroupPick\":\"in-order\"}": "OFF #bde377280dd9",
       "{\"target\":\"auto-group\",\"autoGroupPick\":\"random\"}": "OFF #bde377280dd9",
       "{\"target\":\"change-camera\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 #de7332bc9938",
-      "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":[\"Cockpit\",\"Chase\"]}": "TV1 | CAMERA | TV1 #7cef57a0590a",
+      "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":{\"groups\":{\"Cockpit\":true,\"Chase\":true}}}": "CAMERA | CHASE #49d654e2d582",
       "{\"target\":\"switch-by-position\",\"position\":2}": "P2 | SWITCH | TO POS #8ad53544b150",
       "{\"target\":\"switch-by-car-number\",\"carNumber\":\"7\"}": "7 | SWITCH | TO CAR #a0ed157a29e7"
     },
@@ -7216,20 +7216,20 @@
         "atRest": "LAP 2 #de7332bc9938"
       }
     },
-    "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":[\"Cockpit\",\"Chase\"]} in a replay": {
+    "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":{\"groups\":{\"Cockpit\":true,\"Chase\":true}}} in a replay": {
       "tapped": {
         "sent": [
-          "camera.switchNum 6 3 0"
+          "camera.switchNum 6 6 0"
         ],
-        "soon": "TV1 | CAMERA | TV1 #7cef57a0590a",
-        "atRest": "TV1 | CAMERA | TV1 #7cef57a0590a"
+        "soon": "CAMERA | CHASE #49d654e2d582",
+        "atRest": "CAMERA | CHASE #49d654e2d582"
       },
       "held": {
         "sent": [
-          "camera.switchNum 6 3 0"
+          "camera.switchNum 6 6 0"
         ],
-        "soon": "TV1 | CAMERA | TV1 #7cef57a0590a",
-        "atRest": "TV1 | CAMERA | TV1 #7cef57a0590a"
+        "soon": "CAMERA | CHASE #49d654e2d582",
+        "atRest": "CAMERA | CHASE #49d654e2d582"
       }
     },
     "{\"target\":\"switch-by-position\",\"position\":2} in a replay": {
@@ -7291,7 +7291,7 @@
       "{\"target\":\"auto-group\",\"autoGroupPick\":\"in-order\"}": "OFF #0db9d90d7ea7",
       "{\"target\":\"auto-group\",\"autoGroupPick\":\"random\"}": "OFF #0db9d90d7ea7",
       "{\"target\":\"change-camera\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP  #d706b54ec022",
-      "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":[\"Cockpit\",\"Chase\"]}": "TV1 | TV2 | TV3 | CYCLE CAM #f04b7662c8cd",
+      "{\"target\":\"cycle-camera\",\"cameraGroupSubset\":{\"groups\":{\"Cockpit\":true,\"Chase\":true}}}": "CYCLE CAM #3489193087bb",
       "{\"target\":\"switch-by-position\",\"position\":2}": "P2 | SWITCH | TO POS #95e79ffef392",
       "{\"target\":\"switch-by-car-number\",\"carNumber\":\"7\"}": "7 | SWITCH | TO CAR #27a65687f3d6"
     }

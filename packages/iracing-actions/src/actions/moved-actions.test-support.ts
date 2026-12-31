@@ -342,7 +342,7 @@ export const MOVED_ACTIONS: readonly MovedAction[] = [
   }),
   moved("camera-controls", () => new CameraControls(), {
     keys: keysOf(CameraControlsSettings, "target", [
-      { target: "cycle-camera", cameraGroupSubset: ["Cockpit", "Chase"] },
+      { target: "cycle-camera", cameraGroupSubset: { groups: { Cockpit: true, Chase: true } } },
       { target: "switch-by-position", position: 2 },
       { target: "switch-by-car-number", carNumber: "7" },
     ]),
