@@ -165,6 +165,8 @@ describe("the lap-time scenario ids (issues #1163, #1571)", () => {
       getLiveCarPosition: () => null,
       getLivePosition: () => null,
       getLiveGaps: () => null,
+      getCallDriversBy: () => "name",
+      getDriverFirstName: () => null,
     });
 
     expect(FASTEST_LAP_SCENARIO_IDS).toEqual(["pit-crew.fastest-lap-race"]);
@@ -181,6 +183,8 @@ describe("the sector-comparison scenario ids (issue #1572)", () => {
       getRaceFinishedFired: () => false,
       getLapCompletedSnapshot: () => null,
       isSelectable: () => false,
+      getCallDriversBy: () => "name",
+      getDriverFirstName: () => null,
     });
 
     expect(SECTOR_COMPARISON_SCENARIO_IDS).toEqual([

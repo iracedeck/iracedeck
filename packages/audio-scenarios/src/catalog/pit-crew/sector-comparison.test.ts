@@ -698,11 +698,18 @@ const LEADER_ENTRY: CalloutScriptEntry = {
   ],
 };
 
+/** The driver by first name, else the car by number (#2230). */
+const WHO = {
+  if: "sectorComparison.hasDriverName",
+  then: ["{{sectorComparison.driverName}}"],
+  else: ["{{sectorComparison.carNumber}}"],
+};
+
 const AHEAD_ENTRY: CalloutScriptEntry = {
   comment: "The car ahead is slower in one sector.",
   test: "Harness → Sectors → Chance on the car ahead.",
   sequence: [
-    "{{sectorComparison.carNumber}}",
+    WHO,
     "pool:sector-comparison/ahead-slower",
     "{{sectorComparison.gainSector}}",
   ],
@@ -712,7 +719,7 @@ const BEHIND_ENTRY: CalloutScriptEntry = {
   comment: "The car behind is quicker in one sector.",
   test: "Harness → Sectors → Car behind quicker.",
   sequence: [
-    "{{sectorComparison.carNumber}}",
+    WHO,
     "pool:sector-comparison/behind-quicker",
     "{{sectorComparison.lossSector}}",
   ],
@@ -786,6 +793,8 @@ function familyDeps(isSelectable: SectorComparisonDeps["isSelectable"]): SectorC
     getRaceFinishedFired: () => raceFinished,
     getLapCompletedSnapshot: () => latestLap,
     isSelectable,
+    getCallDriversBy: () => "name",
+    getDriverFirstName: () => null,
   };
 }
 
@@ -1502,6 +1511,7 @@ describe("the vocabulary", () => {
 
     expect(vars.filter((v) => ours(v.name)).map((v) => v.name)).toEqual([
       "sectorComparison.carNumber",
+      "sectorComparison.driverName",
       "sectorComparison.gainSector",
       "sectorComparison.lossSector",
       "sectorComparison.paceDecimal",
@@ -1518,7 +1528,10 @@ describe("the vocabulary", () => {
     // The positive control: a group a var does not draw from is not named.
     expect(descriptionNamesGroup(description("sectorComparison.carNumber"), "sector-comparison-sector")).toBe(false);
 
-    expect(conds.filter((c) => ours(c.name)).map((c) => c.name)).toEqual(["sectorComparison.hasGain"]);
+    expect(conds.filter((c) => ours(c.name)).map((c) => c.name)).toEqual([
+      "sectorComparison.hasDriverName",
+      "sectorComparison.hasGain",
+    ]);
 
     const caseKeys = (name: string) => Object.keys(cases.find((c) => c.name === name)?.keys ?? {});
 

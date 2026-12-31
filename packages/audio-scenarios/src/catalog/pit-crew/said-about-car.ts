@@ -28,7 +28,7 @@ export type CarFacts = {
   /** The license together with the safety rating, which no line says apart, and the approach they were said in. */
   license: Pick<DriverRating, "licenseClass" | "safetyRatingHundredths"> & { approachId: number | null };
   irating: number;
-  /** The gap to the player in seconds, as spoken. */
+  /** The gap to the player in seconds: as spoken, or as it was when a line said the car is within the alert threshold. */
   gap: number;
   /** Whether it is of a slower or a faster class than the player. */
   class: "slower" | "faster";
