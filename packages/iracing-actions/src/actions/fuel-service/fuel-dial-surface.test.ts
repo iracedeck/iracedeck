@@ -1845,6 +1845,38 @@ describe("FuelService dial surface", () => {
       expect(sim.setAmount).toHaveBeenCalledWith(4);
     });
 
+    it("sends no gathered turn once autofuel is on", async () => {
+      const ctx = dialContext("sm-auto-mid-turn");
+      const settings = { dialMode: "add-amount", stepSize: 1, unitMode: "liters" };
+      sim.banks(Math.trunc);
+      sim.set({ units: "metric", bank: 5, level: 30, refuel: true });
+      await appear(ctx, settings);
+      sim.setAmount.mockClear();
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+
+      sim.change({ autofuelOn: true, autofuelAvailable: true });
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(sim.setAmount).toHaveBeenCalledExactlyOnceWith(6);
+    });
+
+    it("leaves fueling off after a key's quick second press, though the first one's shows as on in between", async () => {
+      const key = { ...dialContext("sm-key"), isKey: () => true, isDial: () => false };
+      const press = { mode: "set-fuel-amount", amount: 20, unit: "l" };
+      deck.set({ enableFuelingOnChange: false });
+      sim.set({ units: "metric", bank: 5, level: 30, refuel: false });
+      // The dial is what follows the sim for the action.
+      await appear(dialContext("sm-watching"), {});
+      await action.onKeyDown({ action: key, payload: { settings: press } } as never);
+      sim.change({ bank: 20, refuel: true });
+      sim.cancel.mockClear();
+
+      await action.onKeyDown({ action: key, payload: { settings: press } } as never);
+
+      expect(sim.cancel).toHaveBeenCalledOnce();
+    });
+
     it("asks for no target while autofuel is on in a car that can't use it", async () => {
       sim.banks(Math.trunc);
       sim.set({ units: "metric", bank: 5, level: 30, refuel: true });

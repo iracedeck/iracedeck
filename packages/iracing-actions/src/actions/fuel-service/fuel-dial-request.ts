@@ -409,7 +409,10 @@ export class FuelDialRequest {
     this.sendTurned();
     this.sendWindow = setTimeout(() => {
       this.sendWindow = null;
-      this.sendTurned();
+
+      // Autofuel turned on meanwhile: the amount is the sim's to set now.
+      if (isManual(this.host.read())) this.sendTurned();
+
       // What the sim did meanwhile was left alone.
       this.review(this.host.read());
     }, THROTTLE_WINDOW_MS);
