@@ -74,6 +74,22 @@ describe("a car's tires", () => {
     expect(tireIndexOf(session({ DriverTires }), "Hard 2")).toBe(1);
   });
 
+  it("have no made-up name that iRacing gives another of them", () => {
+    const DriverTires = [
+      { TireIndex: 0, TireCompoundType: "Dry" },
+      { TireIndex: 1, TireCompoundType: "Dry" },
+      { TireIndex: 2, TireCompoundType: "Dry 2" },
+      { TireIndex: 3, TireCompoundType: "Dry 3" },
+    ];
+
+    expect(readPlayerCar(session({ DriverTires })).tires.map(({ name }) => name)).toEqual([
+      "Dry",
+      "Dry 4",
+      "Dry 2",
+      "Dry 3",
+    ]);
+  });
+
   it("are told apart by the sim's index, whatever their place in the list", () => {
     const car = readPlayerCar(session({ DriverTires: TIRES }));
 

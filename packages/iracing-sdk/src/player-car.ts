@@ -41,9 +41,21 @@ function recordsOf(value: unknown): Record<string, unknown>[] {
 }
 
 function readTires(value: unknown): PlayerCarTire[] {
+  const entries = recordsOf(value);
   const tires: PlayerCarTire[] = [];
+  // A made-up name is none that iRacing gives, also further down the list.
+  const names = new Set(entries.map((tire) => textOrNull(tire.TireCompoundType)));
+  const nameApart = (base: string, number: number): string => {
+    const name = `${base} ${number}`;
 
-  for (const tire of recordsOf(value)) {
+    if (names.has(name)) return nameApart(base, number + 1);
+
+    names.add(name);
+
+    return name;
+  };
+
+  for (const tire of entries) {
     const index = numberOrNull(tire.TireIndex);
 
     if (index === null) continue;
@@ -51,7 +63,7 @@ function readTires(value: unknown): PlayerCarTire[] {
     const given = textOrNull(tire.TireCompoundType);
     const isTaken = tires.some(({ name }) => name === given);
 
-    tires.push({ index, name: given === null || isTaken ? `${given ?? "Tire"} ${index + 1}` : given });
+    tires.push({ index, name: given === null || isTaken ? nameApart(given ?? "Tire", index + 1) : given });
   }
 
   return tires;
