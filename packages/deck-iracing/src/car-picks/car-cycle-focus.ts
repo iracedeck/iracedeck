@@ -14,11 +14,11 @@
  * cleared while the switch waits behind a jump.
  *
  * Every tap of the two bindings passes one of the three callers: Camera
- * Controls' `tapCycleKey` (Cycle by Track Order, keypad and dial), the
- * commander's guard in `camera-senders.ts` (Replay Control's Next / Previous
- * Car keys) and Replay Control's dial io's `tapBinding` (the Track Order turn). They pass the key they are about
- * to tap, whatever it is, so a Sub Camera tap, which keeps the car, ends
- * nothing. A new tap cannot skip it: `replay-engine`'s
+ * Controls' `tapCycleKey` (Cycle by Track Order, keypad and dial), and in
+ * `camera-senders.ts` the commander's guard (Replay Control's Next / Previous
+ * Car keys) and `turnTrackOrder`'s `tapCarStep` (its dial's Track Order turn).
+ * They pass the key they are about to tap, whatever it is, so a Sub Camera tap,
+ * which keeps the car, ends nothing. A new tap cannot skip it: `replay-engine`'s
  * `camera-switch-waiter.single-policy.test.ts` fails on any camera key tap
  * that this function, with the same key, does not precede on every path
  * through its body, but the commander's, which `camera-senders.test.ts` holds.

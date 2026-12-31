@@ -189,9 +189,12 @@ export function createCameraSenders(logger: ILogger, { racePositions }: CameraSe
 
   /**
    * iRacing's own Next / Previous Car key, which waits as every switch does.
-   * Only a tap that goes out ends the director focus the SDK keeps (#1656), so
-   * a binding cleared while it waited notes nothing; the note comes before the
-   * tap, so a tap that throws still counts as the driver's pick.
+   * The director focus the SDK keeps (#1656) ends as the tap is handed to the
+   * binding's queue, not at the press: a switch the waiter drops, or a binding
+   * cleared while it waited, notes nothing. The note comes before the tap, so
+   * one that then fails, or is no longer wanted when its turn in that queue
+   * comes, has ended the focus all the same: the cheaper mistake
+   * (`CameraCommand`).
    */
   const tapCarKey =
     (direction: CarWalkDirection): BindingGuard =>
