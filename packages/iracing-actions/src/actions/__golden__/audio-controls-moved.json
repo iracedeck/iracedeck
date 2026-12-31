@@ -1,0 +1,2757 @@
+{
+  "keys 0": {
+    "shown in the race": {
+      "{\"category\":\"push-to-talk\"}": "TALK #e408916055db",
+      "{\"category\":\"voice-chat\"}": "VOL UP | VOICE #22d89e44ace5",
+      "{\"category\":\"master\"}": "VOL UP | MASTER #bf57afa41f0f",
+      "{\"category\":\"race-engineer\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"radar\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"push-to-talk\",\"action\":\"volume-up\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"action\":\"volume-down\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"action\":\"mute\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"action\":\"mute-driver\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"legacy\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"edge-chevrons\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"split\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"joined-pill\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"big-glyph\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"big-chevron\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"pill-end\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"pill-middle-horizontal\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"pill-middle-vertical\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"pairPosition\":\"auto\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"pairPosition\":\"left\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"pairPosition\":\"right\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"pairPosition\":\"top\"}": "TALK #e408916055db",
+      "{\"category\":\"push-to-talk\",\"pairPosition\":\"bottom\"}": "TALK #e408916055db",
+      "{\"category\":\"voice-chat\",\"action\":\"volume-up\"}": "VOL UP | VOICE #22d89e44ace5",
+      "{\"category\":\"voice-chat\",\"action\":\"volume-down\"}": "VOL DOWN | VOICE #f1374dff6964",
+      "{\"category\":\"voice-chat\",\"action\":\"mute\"}": "MUTE | VOICE #ccb0b1cc56d2",
+      "{\"category\":\"voice-chat\",\"action\":\"mute-driver\"}": "MUTE | DRIVER #a4ca4af8c849",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"legacy\"}": "VOL UP | VOICE #22d89e44ace5",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"edge-chevrons\"}": "VOICE #94afa9708fa2",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"split\"}": "+ | VOICE #2db53d58edb0",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"joined-pill\"}": "+ | VOICE #5aa679c6f774",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"big-glyph\"}": "+ | VOICE #2db53d58edb0",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"big-chevron\"}": "VOICE #94afa9708fa2",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"pill-end\"}": "+ | VOICE #5aa679c6f774",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"pill-middle-horizontal\"}": "VOL UP | VOICE #22d89e44ace5",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"pill-middle-vertical\"}": "VOL UP | VOICE #22d89e44ace5",
+      "{\"category\":\"voice-chat\",\"pairPosition\":\"auto\"}": "VOL UP | VOICE #22d89e44ace5",
+      "{\"category\":\"voice-chat\",\"pairPosition\":\"left\"}": "VOL UP | VOICE #22d89e44ace5",
+      "{\"category\":\"voice-chat\",\"pairPosition\":\"right\"}": "VOL UP | VOICE #22d89e44ace5",
+      "{\"category\":\"voice-chat\",\"pairPosition\":\"top\"}": "VOL UP | VOICE #22d89e44ace5"
+    },
+    "{\"category\":\"push-to-talk\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"voice-chat\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      }
+    },
+    "{\"category\":\"master\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      }
+    },
+    "{\"category\":\"race-engineer\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      }
+    },
+    "{\"category\":\"radar\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"action\":\"volume-up\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"action\":\"volume-down\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"action\":\"mute\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"action\":\"mute-driver\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"keyStyle\":\"edge-chevrons\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"keyStyle\":\"big-glyph\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"keyStyle\":\"big-chevron\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"keyStyle\":\"pill-end\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"keyStyle\":\"pill-middle-horizontal\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"keyStyle\":\"pill-middle-vertical\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"pairPosition\":\"auto\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"pairPosition\":\"left\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"pairPosition\":\"right\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"pairPosition\":\"top\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"pairPosition\":\"bottom\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "TALK #e408916055db",
+        "atRest": "TALK #e408916055db"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"action\":\"volume-up\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"action\":\"volume-down\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "VOL DOWN | VOICE #f1374dff6964",
+        "atRest": "VOL DOWN | VOICE #f1374dff6964"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "VOL DOWN | VOICE #f1374dff6964",
+        "atRest": "VOL DOWN | VOICE #f1374dff6964"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"action\":\"mute\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatMute"
+        ],
+        "soon": "MUTE | VOICE #ccb0b1cc56d2",
+        "atRest": "MUTE | VOICE #ccb0b1cc56d2"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatMute"
+        ],
+        "soon": "MUTE | VOICE #ccb0b1cc56d2",
+        "atRest": "MUTE | VOICE #ccb0b1cc56d2"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"action\":\"mute-driver\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatMuteDriver"
+        ],
+        "soon": "MUTE | DRIVER #a4ca4af8c849",
+        "atRest": "MUTE | DRIVER #a4ca4af8c849"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatMuteDriver"
+        ],
+        "soon": "MUTE | DRIVER #a4ca4af8c849",
+        "atRest": "MUTE | DRIVER #a4ca4af8c849"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"keyStyle\":\"edge-chevrons\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOICE #94afa9708fa2",
+        "atRest": "VOICE #94afa9708fa2"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp",
+          "tap audioVoiceChatVolumeUp",
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOICE #94afa9708fa2",
+        "atRest": "VOICE #94afa9708fa2"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "+ | VOICE #2db53d58edb0",
+        "atRest": "+ | VOICE #2db53d58edb0"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp",
+          "tap audioVoiceChatVolumeUp",
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "+ | VOICE #2db53d58edb0",
+        "atRest": "+ | VOICE #2db53d58edb0"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "+ | VOICE #5aa679c6f774",
+        "atRest": "+ | VOICE #5aa679c6f774"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp",
+          "tap audioVoiceChatVolumeUp",
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "+ | VOICE #5aa679c6f774",
+        "atRest": "+ | VOICE #5aa679c6f774"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"keyStyle\":\"big-glyph\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "+ | VOICE #2db53d58edb0",
+        "atRest": "+ | VOICE #2db53d58edb0"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp",
+          "tap audioVoiceChatVolumeUp",
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "+ | VOICE #2db53d58edb0",
+        "atRest": "+ | VOICE #2db53d58edb0"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"keyStyle\":\"big-chevron\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOICE #94afa9708fa2",
+        "atRest": "VOICE #94afa9708fa2"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp",
+          "tap audioVoiceChatVolumeUp",
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOICE #94afa9708fa2",
+        "atRest": "VOICE #94afa9708fa2"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"keyStyle\":\"pill-end\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "+ | VOICE #5aa679c6f774",
+        "atRest": "+ | VOICE #5aa679c6f774"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp",
+          "tap audioVoiceChatVolumeUp",
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "+ | VOICE #5aa679c6f774",
+        "atRest": "+ | VOICE #5aa679c6f774"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"keyStyle\":\"pill-middle-horizontal\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"keyStyle\":\"pill-middle-vertical\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"pairPosition\":\"auto\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"pairPosition\":\"left\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"pairPosition\":\"right\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"pairPosition\":\"top\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      }
+    },
+    "shown without the sim": {
+      "{\"category\":\"push-to-talk\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"voice-chat\"}": "VOL UP | VOICE #7ce0988ec5e6",
+      "{\"category\":\"master\"}": "VOL UP | MASTER #d4ba774add2a",
+      "{\"category\":\"race-engineer\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"radar\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"push-to-talk\",\"action\":\"volume-up\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"action\":\"volume-down\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"action\":\"mute\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"action\":\"mute-driver\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"legacy\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"edge-chevrons\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"split\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"joined-pill\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"big-glyph\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"big-chevron\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"pill-end\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"pill-middle-horizontal\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"keyStyle\":\"pill-middle-vertical\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"pairPosition\":\"auto\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"pairPosition\":\"left\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"pairPosition\":\"right\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"pairPosition\":\"top\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"push-to-talk\",\"pairPosition\":\"bottom\"}": "TALK #000a7bdaa239",
+      "{\"category\":\"voice-chat\",\"action\":\"volume-up\"}": "VOL UP | VOICE #7ce0988ec5e6",
+      "{\"category\":\"voice-chat\",\"action\":\"volume-down\"}": "VOL DOWN | VOICE #8e834ca9aa2d",
+      "{\"category\":\"voice-chat\",\"action\":\"mute\"}": "MUTE | VOICE #e6dc336f8eac",
+      "{\"category\":\"voice-chat\",\"action\":\"mute-driver\"}": "MUTE | DRIVER #d92e603ea7f2",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"legacy\"}": "VOL UP | VOICE #7ce0988ec5e6",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"edge-chevrons\"}": "VOICE #5a99053bdd0d",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"split\"}": "+ | VOICE #60565b9b7747",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"joined-pill\"}": "+ | VOICE #3fd3e5e93417",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"big-glyph\"}": "+ | VOICE #60565b9b7747",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"big-chevron\"}": "VOICE #5a99053bdd0d",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"pill-end\"}": "+ | VOICE #3fd3e5e93417",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"pill-middle-horizontal\"}": "VOL UP | VOICE #7ce0988ec5e6",
+      "{\"category\":\"voice-chat\",\"keyStyle\":\"pill-middle-vertical\"}": "VOL UP | VOICE #7ce0988ec5e6",
+      "{\"category\":\"voice-chat\",\"pairPosition\":\"auto\"}": "VOL UP | VOICE #7ce0988ec5e6",
+      "{\"category\":\"voice-chat\",\"pairPosition\":\"left\"}": "VOL UP | VOICE #7ce0988ec5e6",
+      "{\"category\":\"voice-chat\",\"pairPosition\":\"right\"}": "VOL UP | VOICE #7ce0988ec5e6",
+      "{\"category\":\"voice-chat\",\"pairPosition\":\"top\"}": "VOL UP | VOICE #7ce0988ec5e6"
+    }
+  },
+  "keys 1": {
+    "shown in the race": {
+      "{\"category\":\"voice-chat\",\"pairPosition\":\"bottom\"}": "VOL UP | VOICE #22d89e44ace5",
+      "{\"category\":\"master\",\"action\":\"volume-up\"}": "VOL UP | MASTER #bf57afa41f0f",
+      "{\"category\":\"master\",\"action\":\"volume-down\"}": "VOL DOWN | MASTER #4e7119af4357",
+      "{\"category\":\"master\",\"action\":\"mute\"}": "MUTE | MASTER #1578cf43aac4",
+      "{\"category\":\"master\",\"action\":\"mute-driver\"}": "MUTE DRIVER | MASTER #c1ebf8df25ac",
+      "{\"category\":\"master\",\"keyStyle\":\"legacy\"}": "VOL UP | MASTER #bf57afa41f0f",
+      "{\"category\":\"master\",\"keyStyle\":\"edge-chevrons\"}": "MASTER #ea45bfebe55c",
+      "{\"category\":\"master\",\"keyStyle\":\"split\"}": "+ | MASTER #859e540a5adc",
+      "{\"category\":\"master\",\"keyStyle\":\"joined-pill\"}": "+ | MASTER #c4756a8a9ace",
+      "{\"category\":\"master\",\"keyStyle\":\"big-glyph\"}": "+ | MASTER #859e540a5adc",
+      "{\"category\":\"master\",\"keyStyle\":\"big-chevron\"}": "MASTER #ea45bfebe55c",
+      "{\"category\":\"master\",\"keyStyle\":\"pill-end\"}": "+ | MASTER #c4756a8a9ace",
+      "{\"category\":\"master\",\"keyStyle\":\"pill-middle-horizontal\"}": "VOL UP | MASTER #bf57afa41f0f",
+      "{\"category\":\"master\",\"keyStyle\":\"pill-middle-vertical\"}": "VOL UP | MASTER #bf57afa41f0f",
+      "{\"category\":\"master\",\"pairPosition\":\"auto\"}": "VOL UP | MASTER #bf57afa41f0f",
+      "{\"category\":\"master\",\"pairPosition\":\"left\"}": "VOL UP | MASTER #bf57afa41f0f",
+      "{\"category\":\"master\",\"pairPosition\":\"right\"}": "VOL UP | MASTER #bf57afa41f0f",
+      "{\"category\":\"master\",\"pairPosition\":\"top\"}": "VOL UP | MASTER #bf57afa41f0f",
+      "{\"category\":\"master\",\"pairPosition\":\"bottom\"}": "VOL UP | MASTER #bf57afa41f0f",
+      "{\"category\":\"race-engineer\",\"action\":\"volume-up\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"action\":\"volume-down\"}": "VOL DOWN | ENGINEER #a8848a4900ce",
+      "{\"category\":\"race-engineer\",\"action\":\"mute\"}": "MUTE | ENGINEER #c488162b899c",
+      "{\"category\":\"race-engineer\",\"action\":\"mute-driver\"}": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"legacy\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"edge-chevrons\"}": "OFF | ENGINEER #664bd92f5969",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"split\"}": "OFF | + | ENGINEER #ac21e41acba5",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"joined-pill\"}": "OFF | + | ENGINEER #19cb1dfa9fcb",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"big-glyph\"}": "+ | ENGINEER #746560fd7d23",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"big-chevron\"}": "ENGINEER #5d2d1e26e438",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"pill-end\"}": "+ | ENGINEER #aa460881cd46",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"pill-middle-horizontal\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"pill-middle-vertical\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"pairPosition\":\"auto\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"pairPosition\":\"left\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"pairPosition\":\"right\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"pairPosition\":\"top\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"pairPosition\":\"bottom\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"radar\",\"action\":\"volume-up\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"action\":\"volume-down\"}": "VOL DOWN | RADAR #f387ebd59044",
+      "{\"category\":\"radar\",\"action\":\"mute\"}": "MUTE | RADAR #c1d1b27befb3"
+    },
+    "{\"category\":\"voice-chat\",\"pairPosition\":\"bottom\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeUp"
+        ],
+        "soon": "VOL UP | VOICE #22d89e44ace5",
+        "atRest": "VOL UP | VOICE #22d89e44ace5"
+      }
+    },
+    "{\"category\":\"master\",\"action\":\"volume-up\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      }
+    },
+    "{\"category\":\"master\",\"action\":\"volume-down\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeDown"
+        ],
+        "soon": "VOL DOWN | MASTER #4e7119af4357",
+        "atRest": "VOL DOWN | MASTER #4e7119af4357"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeDown"
+        ],
+        "soon": "VOL DOWN | MASTER #4e7119af4357",
+        "atRest": "VOL DOWN | MASTER #4e7119af4357"
+      }
+    },
+    "{\"category\":\"master\",\"action\":\"mute\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE | MASTER #1578cf43aac4",
+        "atRest": "MUTE | MASTER #1578cf43aac4"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE | MASTER #1578cf43aac4",
+        "atRest": "MUTE | MASTER #1578cf43aac4"
+      }
+    },
+    "{\"category\":\"master\",\"action\":\"mute-driver\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE DRIVER | MASTER #c1ebf8df25ac",
+        "atRest": "MUTE DRIVER | MASTER #c1ebf8df25ac"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE DRIVER | MASTER #c1ebf8df25ac",
+        "atRest": "MUTE DRIVER | MASTER #c1ebf8df25ac"
+      }
+    },
+    "{\"category\":\"master\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      }
+    },
+    "{\"category\":\"master\",\"keyStyle\":\"edge-chevrons\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "MASTER #ea45bfebe55c",
+        "atRest": "MASTER #ea45bfebe55c"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp",
+          "tap audioMasterVolumeUp",
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "MASTER #ea45bfebe55c",
+        "atRest": "MASTER #ea45bfebe55c"
+      }
+    },
+    "{\"category\":\"master\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "+ | MASTER #859e540a5adc",
+        "atRest": "+ | MASTER #859e540a5adc"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp",
+          "tap audioMasterVolumeUp",
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "+ | MASTER #859e540a5adc",
+        "atRest": "+ | MASTER #859e540a5adc"
+      }
+    },
+    "{\"category\":\"master\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "+ | MASTER #c4756a8a9ace",
+        "atRest": "+ | MASTER #c4756a8a9ace"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp",
+          "tap audioMasterVolumeUp",
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "+ | MASTER #c4756a8a9ace",
+        "atRest": "+ | MASTER #c4756a8a9ace"
+      }
+    },
+    "{\"category\":\"master\",\"keyStyle\":\"big-glyph\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "+ | MASTER #859e540a5adc",
+        "atRest": "+ | MASTER #859e540a5adc"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp",
+          "tap audioMasterVolumeUp",
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "+ | MASTER #859e540a5adc",
+        "atRest": "+ | MASTER #859e540a5adc"
+      }
+    },
+    "{\"category\":\"master\",\"keyStyle\":\"big-chevron\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "MASTER #ea45bfebe55c",
+        "atRest": "MASTER #ea45bfebe55c"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp",
+          "tap audioMasterVolumeUp",
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "MASTER #ea45bfebe55c",
+        "atRest": "MASTER #ea45bfebe55c"
+      }
+    },
+    "{\"category\":\"master\",\"keyStyle\":\"pill-end\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "+ | MASTER #c4756a8a9ace",
+        "atRest": "+ | MASTER #c4756a8a9ace"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp",
+          "tap audioMasterVolumeUp",
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "+ | MASTER #c4756a8a9ace",
+        "atRest": "+ | MASTER #c4756a8a9ace"
+      }
+    },
+    "{\"category\":\"master\",\"keyStyle\":\"pill-middle-horizontal\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      }
+    },
+    "{\"category\":\"master\",\"keyStyle\":\"pill-middle-vertical\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      }
+    },
+    "{\"category\":\"master\",\"pairPosition\":\"auto\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      }
+    },
+    "{\"category\":\"master\",\"pairPosition\":\"left\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      }
+    },
+    "{\"category\":\"master\",\"pairPosition\":\"right\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      }
+    },
+    "{\"category\":\"master\",\"pairPosition\":\"top\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      }
+    },
+    "{\"category\":\"master\",\"pairPosition\":\"bottom\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "VOL UP | MASTER #bf57afa41f0f",
+        "atRest": "VOL UP | MASTER #bf57afa41f0f"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"action\":\"volume-up\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"action\":\"volume-down\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL DOWN | ENGINEER #a8848a4900ce",
+        "atRest": "VOL DOWN | ENGINEER #a8848a4900ce"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL DOWN | ENGINEER #a8848a4900ce",
+        "atRest": "VOL DOWN | ENGINEER #a8848a4900ce"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"action\":\"mute\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE | ENGINEER #c488162b899c",
+        "atRest": "MUTE | ENGINEER #c488162b899c"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE | ENGINEER #c488162b899c",
+        "atRest": "MUTE | ENGINEER #c488162b899c"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"action\":\"mute-driver\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+        "atRest": "MUTE DRIVER | ENGINEER #1bd9f9f52e21"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+        "atRest": "MUTE DRIVER | ENGINEER #1bd9f9f52e21"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"keyStyle\":\"edge-chevrons\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "OFF | ENGINEER #664bd92f5969",
+        "atRest": "OFF | ENGINEER #664bd92f5969"
+      },
+      "held": {
+        "sent": [],
+        "soon": "OFF | ENGINEER #664bd92f5969",
+        "atRest": "OFF | ENGINEER #664bd92f5969"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "OFF | + | ENGINEER #ac21e41acba5",
+        "atRest": "OFF | + | ENGINEER #ac21e41acba5"
+      },
+      "held": {
+        "sent": [],
+        "soon": "OFF | + | ENGINEER #ac21e41acba5",
+        "atRest": "OFF | + | ENGINEER #ac21e41acba5"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "OFF | + | ENGINEER #19cb1dfa9fcb",
+        "atRest": "OFF | + | ENGINEER #19cb1dfa9fcb"
+      },
+      "held": {
+        "sent": [],
+        "soon": "OFF | + | ENGINEER #19cb1dfa9fcb",
+        "atRest": "OFF | + | ENGINEER #19cb1dfa9fcb"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"keyStyle\":\"big-glyph\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "+ | ENGINEER #746560fd7d23",
+        "atRest": "+ | ENGINEER #746560fd7d23"
+      },
+      "held": {
+        "sent": [],
+        "soon": "+ | ENGINEER #746560fd7d23",
+        "atRest": "+ | ENGINEER #746560fd7d23"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"keyStyle\":\"big-chevron\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "ENGINEER #5d2d1e26e438",
+        "atRest": "ENGINEER #5d2d1e26e438"
+      },
+      "held": {
+        "sent": [],
+        "soon": "ENGINEER #5d2d1e26e438",
+        "atRest": "ENGINEER #5d2d1e26e438"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"keyStyle\":\"pill-end\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "+ | ENGINEER #aa460881cd46",
+        "atRest": "+ | ENGINEER #aa460881cd46"
+      },
+      "held": {
+        "sent": [],
+        "soon": "+ | ENGINEER #aa460881cd46",
+        "atRest": "+ | ENGINEER #aa460881cd46"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"keyStyle\":\"pill-middle-horizontal\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"keyStyle\":\"pill-middle-vertical\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"pairPosition\":\"auto\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"pairPosition\":\"left\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"pairPosition\":\"right\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"pairPosition\":\"top\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"pairPosition\":\"bottom\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | ENGINEER #173311de0086",
+        "atRest": "VOL UP | ENGINEER #173311de0086"
+      }
+    },
+    "{\"category\":\"radar\",\"action\":\"volume-up\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      }
+    },
+    "{\"category\":\"radar\",\"action\":\"volume-down\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL DOWN | RADAR #f387ebd59044",
+        "atRest": "VOL DOWN | RADAR #f387ebd59044"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL DOWN | RADAR #f387ebd59044",
+        "atRest": "VOL DOWN | RADAR #f387ebd59044"
+      }
+    },
+    "{\"category\":\"radar\",\"action\":\"mute\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE | RADAR #c1d1b27befb3",
+        "atRest": "MUTE | RADAR #c1d1b27befb3"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE | RADAR #c1d1b27befb3",
+        "atRest": "MUTE | RADAR #c1d1b27befb3"
+      }
+    },
+    "shown without the sim": {
+      "{\"category\":\"voice-chat\",\"pairPosition\":\"bottom\"}": "VOL UP | VOICE #7ce0988ec5e6",
+      "{\"category\":\"master\",\"action\":\"volume-up\"}": "VOL UP | MASTER #d4ba774add2a",
+      "{\"category\":\"master\",\"action\":\"volume-down\"}": "VOL DOWN | MASTER #3ad595c6dc42",
+      "{\"category\":\"master\",\"action\":\"mute\"}": "MUTE | MASTER #ff62049fb0bb",
+      "{\"category\":\"master\",\"action\":\"mute-driver\"}": "MUTE DRIVER | MASTER #38037b8f8af6",
+      "{\"category\":\"master\",\"keyStyle\":\"legacy\"}": "VOL UP | MASTER #d4ba774add2a",
+      "{\"category\":\"master\",\"keyStyle\":\"edge-chevrons\"}": "MASTER #0a3b4a0c3749",
+      "{\"category\":\"master\",\"keyStyle\":\"split\"}": "+ | MASTER #4881ac2c4492",
+      "{\"category\":\"master\",\"keyStyle\":\"joined-pill\"}": "+ | MASTER #93542b76703b",
+      "{\"category\":\"master\",\"keyStyle\":\"big-glyph\"}": "+ | MASTER #4881ac2c4492",
+      "{\"category\":\"master\",\"keyStyle\":\"big-chevron\"}": "MASTER #0a3b4a0c3749",
+      "{\"category\":\"master\",\"keyStyle\":\"pill-end\"}": "+ | MASTER #93542b76703b",
+      "{\"category\":\"master\",\"keyStyle\":\"pill-middle-horizontal\"}": "VOL UP | MASTER #d4ba774add2a",
+      "{\"category\":\"master\",\"keyStyle\":\"pill-middle-vertical\"}": "VOL UP | MASTER #d4ba774add2a",
+      "{\"category\":\"master\",\"pairPosition\":\"auto\"}": "VOL UP | MASTER #d4ba774add2a",
+      "{\"category\":\"master\",\"pairPosition\":\"left\"}": "VOL UP | MASTER #d4ba774add2a",
+      "{\"category\":\"master\",\"pairPosition\":\"right\"}": "VOL UP | MASTER #d4ba774add2a",
+      "{\"category\":\"master\",\"pairPosition\":\"top\"}": "VOL UP | MASTER #d4ba774add2a",
+      "{\"category\":\"master\",\"pairPosition\":\"bottom\"}": "VOL UP | MASTER #d4ba774add2a",
+      "{\"category\":\"race-engineer\",\"action\":\"volume-up\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"action\":\"volume-down\"}": "VOL DOWN | ENGINEER #a8848a4900ce",
+      "{\"category\":\"race-engineer\",\"action\":\"mute\"}": "MUTE | ENGINEER #c488162b899c",
+      "{\"category\":\"race-engineer\",\"action\":\"mute-driver\"}": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"legacy\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"edge-chevrons\"}": "OFF | ENGINEER #664bd92f5969",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"split\"}": "OFF | + | ENGINEER #ac21e41acba5",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"joined-pill\"}": "OFF | + | ENGINEER #19cb1dfa9fcb",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"big-glyph\"}": "+ | ENGINEER #746560fd7d23",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"big-chevron\"}": "ENGINEER #5d2d1e26e438",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"pill-end\"}": "+ | ENGINEER #aa460881cd46",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"pill-middle-horizontal\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"keyStyle\":\"pill-middle-vertical\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"pairPosition\":\"auto\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"pairPosition\":\"left\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"pairPosition\":\"right\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"pairPosition\":\"top\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"race-engineer\",\"pairPosition\":\"bottom\"}": "VOL UP | ENGINEER #173311de0086",
+      "{\"category\":\"radar\",\"action\":\"volume-up\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"action\":\"volume-down\"}": "VOL DOWN | RADAR #f387ebd59044",
+      "{\"category\":\"radar\",\"action\":\"mute\"}": "MUTE | RADAR #c1d1b27befb3"
+    }
+  },
+  "keys 2": {
+    "shown in the race": {
+      "{\"category\":\"radar\",\"action\":\"mute-driver\"}": "MUTE DRIVER | RADAR #ceb41bba0a35",
+      "{\"category\":\"radar\",\"keyStyle\":\"legacy\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"keyStyle\":\"edge-chevrons\"}": "OFF | RADAR #ec865ab1c692",
+      "{\"category\":\"radar\",\"keyStyle\":\"split\"}": "OFF | + | RADAR #fb833698144d",
+      "{\"category\":\"radar\",\"keyStyle\":\"joined-pill\"}": "OFF | + | RADAR #7a43073c5bd6",
+      "{\"category\":\"radar\",\"keyStyle\":\"big-glyph\"}": "+ | RADAR #1abae7a0b588",
+      "{\"category\":\"radar\",\"keyStyle\":\"big-chevron\"}": "RADAR #1cae6dbfecb6",
+      "{\"category\":\"radar\",\"keyStyle\":\"pill-end\"}": "+ | RADAR #712edb81b4d2",
+      "{\"category\":\"radar\",\"keyStyle\":\"pill-middle-horizontal\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"keyStyle\":\"pill-middle-vertical\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"pairPosition\":\"auto\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"pairPosition\":\"left\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"pairPosition\":\"right\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"pairPosition\":\"top\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"pairPosition\":\"bottom\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"push-to-talk\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 #a3b3996ec956",
+      "{\"category\":\"voice-chat\",\"action\":\"volume-down\",\"keyStyle\":\"legacy\"}": "VOL DOWN | VOICE #f1374dff6964",
+      "{\"category\":\"voice-chat\",\"action\":\"volume-down\",\"keyStyle\":\"split\"}": "− | VOICE #64df8ce5ff0d",
+      "{\"category\":\"voice-chat\",\"action\":\"volume-down\",\"keyStyle\":\"joined-pill\"}": "− | VOICE #1008d8434f9c",
+      "{\"category\":\"voice-chat\",\"action\":\"mute\",\"keyStyle\":\"legacy\"}": "MUTE | VOICE #ccb0b1cc56d2",
+      "{\"category\":\"voice-chat\",\"action\":\"mute\",\"keyStyle\":\"split\"}": "MUTE | VOICE #ccb0b1cc56d2",
+      "{\"category\":\"voice-chat\",\"action\":\"mute\",\"keyStyle\":\"joined-pill\"}": "MUTE | VOICE #ccb0b1cc56d2",
+      "{\"category\":\"voice-chat\",\"action\":\"mute-driver\",\"keyStyle\":\"legacy\"}": "MUTE | DRIVER #a4ca4af8c849",
+      "{\"category\":\"voice-chat\",\"action\":\"mute-driver\",\"keyStyle\":\"split\"}": "MUTE | DRIVER #a4ca4af8c849",
+      "{\"category\":\"voice-chat\",\"action\":\"mute-driver\",\"keyStyle\":\"joined-pill\"}": "MUTE | DRIVER #a4ca4af8c849",
+      "{\"category\":\"master\",\"action\":\"volume-down\",\"keyStyle\":\"legacy\"}": "VOL DOWN | MASTER #4e7119af4357",
+      "{\"category\":\"master\",\"action\":\"volume-down\",\"keyStyle\":\"split\"}": "− | MASTER #0754b9a3ae73",
+      "{\"category\":\"master\",\"action\":\"volume-down\",\"keyStyle\":\"joined-pill\"}": "− | MASTER #c185a9edbdea",
+      "{\"category\":\"master\",\"action\":\"mute\",\"keyStyle\":\"legacy\"}": "MUTE | MASTER #1578cf43aac4",
+      "{\"category\":\"master\",\"action\":\"mute\",\"keyStyle\":\"split\"}": "MUTE | MASTER #1578cf43aac4",
+      "{\"category\":\"master\",\"action\":\"mute\",\"keyStyle\":\"joined-pill\"}": "MUTE | MASTER #1578cf43aac4",
+      "{\"category\":\"master\",\"action\":\"mute-driver\",\"keyStyle\":\"legacy\"}": "MUTE DRIVER | MASTER #c1ebf8df25ac",
+      "{\"category\":\"master\",\"action\":\"mute-driver\",\"keyStyle\":\"split\"}": "MUTE DRIVER | MASTER #c1ebf8df25ac",
+      "{\"category\":\"master\",\"action\":\"mute-driver\",\"keyStyle\":\"joined-pill\"}": "MUTE DRIVER | MASTER #c1ebf8df25ac",
+      "{\"category\":\"race-engineer\",\"action\":\"volume-down\",\"keyStyle\":\"legacy\"}": "VOL DOWN | ENGINEER #a8848a4900ce",
+      "{\"category\":\"race-engineer\",\"action\":\"volume-down\",\"keyStyle\":\"split\"}": "OFF | − | ENGINEER #942a74c649f8",
+      "{\"category\":\"race-engineer\",\"action\":\"volume-down\",\"keyStyle\":\"joined-pill\"}": "− | OFF | ENGINEER #dbfe4b08dca5",
+      "{\"category\":\"race-engineer\",\"action\":\"mute\",\"keyStyle\":\"legacy\"}": "MUTE | ENGINEER #c488162b899c",
+      "{\"category\":\"race-engineer\",\"action\":\"mute\",\"keyStyle\":\"split\"}": "MUTE | ENGINEER #c488162b899c",
+      "{\"category\":\"race-engineer\",\"action\":\"mute\",\"keyStyle\":\"joined-pill\"}": "MUTE | ENGINEER #c488162b899c"
+    },
+    "{\"category\":\"radar\",\"action\":\"mute-driver\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE DRIVER | RADAR #ceb41bba0a35",
+        "atRest": "MUTE DRIVER | RADAR #ceb41bba0a35"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE DRIVER | RADAR #ceb41bba0a35",
+        "atRest": "MUTE DRIVER | RADAR #ceb41bba0a35"
+      }
+    },
+    "{\"category\":\"radar\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      }
+    },
+    "{\"category\":\"radar\",\"keyStyle\":\"edge-chevrons\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "OFF | RADAR #ec865ab1c692",
+        "atRest": "OFF | RADAR #ec865ab1c692"
+      },
+      "held": {
+        "sent": [],
+        "soon": "OFF | RADAR #ec865ab1c692",
+        "atRest": "OFF | RADAR #ec865ab1c692"
+      }
+    },
+    "{\"category\":\"radar\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "OFF | + | RADAR #fb833698144d",
+        "atRest": "OFF | + | RADAR #fb833698144d"
+      },
+      "held": {
+        "sent": [],
+        "soon": "OFF | + | RADAR #fb833698144d",
+        "atRest": "OFF | + | RADAR #fb833698144d"
+      }
+    },
+    "{\"category\":\"radar\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "OFF | + | RADAR #7a43073c5bd6",
+        "atRest": "OFF | + | RADAR #7a43073c5bd6"
+      },
+      "held": {
+        "sent": [],
+        "soon": "OFF | + | RADAR #7a43073c5bd6",
+        "atRest": "OFF | + | RADAR #7a43073c5bd6"
+      }
+    },
+    "{\"category\":\"radar\",\"keyStyle\":\"big-glyph\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "+ | RADAR #1abae7a0b588",
+        "atRest": "+ | RADAR #1abae7a0b588"
+      },
+      "held": {
+        "sent": [],
+        "soon": "+ | RADAR #1abae7a0b588",
+        "atRest": "+ | RADAR #1abae7a0b588"
+      }
+    },
+    "{\"category\":\"radar\",\"keyStyle\":\"big-chevron\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "RADAR #1cae6dbfecb6",
+        "atRest": "RADAR #1cae6dbfecb6"
+      },
+      "held": {
+        "sent": [],
+        "soon": "RADAR #1cae6dbfecb6",
+        "atRest": "RADAR #1cae6dbfecb6"
+      }
+    },
+    "{\"category\":\"radar\",\"keyStyle\":\"pill-end\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "+ | RADAR #712edb81b4d2",
+        "atRest": "+ | RADAR #712edb81b4d2"
+      },
+      "held": {
+        "sent": [],
+        "soon": "+ | RADAR #712edb81b4d2",
+        "atRest": "+ | RADAR #712edb81b4d2"
+      }
+    },
+    "{\"category\":\"radar\",\"keyStyle\":\"pill-middle-horizontal\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      }
+    },
+    "{\"category\":\"radar\",\"keyStyle\":\"pill-middle-vertical\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      }
+    },
+    "{\"category\":\"radar\",\"pairPosition\":\"auto\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      }
+    },
+    "{\"category\":\"radar\",\"pairPosition\":\"left\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      }
+    },
+    "{\"category\":\"radar\",\"pairPosition\":\"right\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      }
+    },
+    "{\"category\":\"radar\",\"pairPosition\":\"top\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      }
+    },
+    "{\"category\":\"radar\",\"pairPosition\":\"bottom\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL UP | RADAR #281c4093be56",
+        "atRest": "VOL UP | RADAR #281c4093be56"
+      }
+    },
+    "{\"category\":\"push-to-talk\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
+      "tapped": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "LAP 2 #a3b3996ec956",
+        "atRest": "LAP 2 #a3b3996ec956"
+      },
+      "held": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "LAP 2 #a3b3996ec956",
+        "atRest": "LAP 2 #a3b3996ec956"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"action\":\"volume-down\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "VOL DOWN | VOICE #f1374dff6964",
+        "atRest": "VOL DOWN | VOICE #f1374dff6964"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "VOL DOWN | VOICE #f1374dff6964",
+        "atRest": "VOL DOWN | VOICE #f1374dff6964"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"action\":\"volume-down\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "− | VOICE #64df8ce5ff0d",
+        "atRest": "− | VOICE #64df8ce5ff0d"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "− | VOICE #64df8ce5ff0d",
+        "atRest": "− | VOICE #64df8ce5ff0d"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"action\":\"volume-down\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "− | VOICE #1008d8434f9c",
+        "atRest": "− | VOICE #1008d8434f9c"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "− | VOICE #1008d8434f9c",
+        "atRest": "− | VOICE #1008d8434f9c"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"action\":\"mute\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatMute"
+        ],
+        "soon": "MUTE | VOICE #ccb0b1cc56d2",
+        "atRest": "MUTE | VOICE #ccb0b1cc56d2"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatMute"
+        ],
+        "soon": "MUTE | VOICE #ccb0b1cc56d2",
+        "atRest": "MUTE | VOICE #ccb0b1cc56d2"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"action\":\"mute\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatMute"
+        ],
+        "soon": "MUTE | VOICE #ccb0b1cc56d2",
+        "atRest": "MUTE | VOICE #ccb0b1cc56d2"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatMute"
+        ],
+        "soon": "MUTE | VOICE #ccb0b1cc56d2",
+        "atRest": "MUTE | VOICE #ccb0b1cc56d2"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"action\":\"mute\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatMute"
+        ],
+        "soon": "MUTE | VOICE #ccb0b1cc56d2",
+        "atRest": "MUTE | VOICE #ccb0b1cc56d2"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatMute"
+        ],
+        "soon": "MUTE | VOICE #ccb0b1cc56d2",
+        "atRest": "MUTE | VOICE #ccb0b1cc56d2"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"action\":\"mute-driver\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatMuteDriver"
+        ],
+        "soon": "MUTE | DRIVER #a4ca4af8c849",
+        "atRest": "MUTE | DRIVER #a4ca4af8c849"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatMuteDriver"
+        ],
+        "soon": "MUTE | DRIVER #a4ca4af8c849",
+        "atRest": "MUTE | DRIVER #a4ca4af8c849"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"action\":\"mute-driver\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatMuteDriver"
+        ],
+        "soon": "MUTE | DRIVER #a4ca4af8c849",
+        "atRest": "MUTE | DRIVER #a4ca4af8c849"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatMuteDriver"
+        ],
+        "soon": "MUTE | DRIVER #a4ca4af8c849",
+        "atRest": "MUTE | DRIVER #a4ca4af8c849"
+      }
+    },
+    "{\"category\":\"voice-chat\",\"action\":\"mute-driver\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioVoiceChatMuteDriver"
+        ],
+        "soon": "MUTE | DRIVER #a4ca4af8c849",
+        "atRest": "MUTE | DRIVER #a4ca4af8c849"
+      },
+      "held": {
+        "sent": [
+          "tap audioVoiceChatMuteDriver"
+        ],
+        "soon": "MUTE | DRIVER #a4ca4af8c849",
+        "atRest": "MUTE | DRIVER #a4ca4af8c849"
+      }
+    },
+    "{\"category\":\"master\",\"action\":\"volume-down\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeDown"
+        ],
+        "soon": "VOL DOWN | MASTER #4e7119af4357",
+        "atRest": "VOL DOWN | MASTER #4e7119af4357"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeDown"
+        ],
+        "soon": "VOL DOWN | MASTER #4e7119af4357",
+        "atRest": "VOL DOWN | MASTER #4e7119af4357"
+      }
+    },
+    "{\"category\":\"master\",\"action\":\"volume-down\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeDown"
+        ],
+        "soon": "− | MASTER #0754b9a3ae73",
+        "atRest": "− | MASTER #0754b9a3ae73"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeDown",
+          "tap audioMasterVolumeDown",
+          "tap audioMasterVolumeDown"
+        ],
+        "soon": "− | MASTER #0754b9a3ae73",
+        "atRest": "− | MASTER #0754b9a3ae73"
+      }
+    },
+    "{\"category\":\"master\",\"action\":\"volume-down\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap audioMasterVolumeDown"
+        ],
+        "soon": "− | MASTER #c185a9edbdea",
+        "atRest": "− | MASTER #c185a9edbdea"
+      },
+      "held": {
+        "sent": [
+          "tap audioMasterVolumeDown",
+          "tap audioMasterVolumeDown",
+          "tap audioMasterVolumeDown"
+        ],
+        "soon": "− | MASTER #c185a9edbdea",
+        "atRest": "− | MASTER #c185a9edbdea"
+      }
+    },
+    "{\"category\":\"master\",\"action\":\"mute\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE | MASTER #1578cf43aac4",
+        "atRest": "MUTE | MASTER #1578cf43aac4"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE | MASTER #1578cf43aac4",
+        "atRest": "MUTE | MASTER #1578cf43aac4"
+      }
+    },
+    "{\"category\":\"master\",\"action\":\"mute\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE | MASTER #1578cf43aac4",
+        "atRest": "MUTE | MASTER #1578cf43aac4"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE | MASTER #1578cf43aac4",
+        "atRest": "MUTE | MASTER #1578cf43aac4"
+      }
+    },
+    "{\"category\":\"master\",\"action\":\"mute\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE | MASTER #1578cf43aac4",
+        "atRest": "MUTE | MASTER #1578cf43aac4"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE | MASTER #1578cf43aac4",
+        "atRest": "MUTE | MASTER #1578cf43aac4"
+      }
+    },
+    "{\"category\":\"master\",\"action\":\"mute-driver\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE DRIVER | MASTER #c1ebf8df25ac",
+        "atRest": "MUTE DRIVER | MASTER #c1ebf8df25ac"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE DRIVER | MASTER #c1ebf8df25ac",
+        "atRest": "MUTE DRIVER | MASTER #c1ebf8df25ac"
+      }
+    },
+    "{\"category\":\"master\",\"action\":\"mute-driver\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE DRIVER | MASTER #c1ebf8df25ac",
+        "atRest": "MUTE DRIVER | MASTER #c1ebf8df25ac"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE DRIVER | MASTER #c1ebf8df25ac",
+        "atRest": "MUTE DRIVER | MASTER #c1ebf8df25ac"
+      }
+    },
+    "{\"category\":\"master\",\"action\":\"mute-driver\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE DRIVER | MASTER #c1ebf8df25ac",
+        "atRest": "MUTE DRIVER | MASTER #c1ebf8df25ac"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE DRIVER | MASTER #c1ebf8df25ac",
+        "atRest": "MUTE DRIVER | MASTER #c1ebf8df25ac"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"action\":\"volume-down\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL DOWN | ENGINEER #a8848a4900ce",
+        "atRest": "VOL DOWN | ENGINEER #a8848a4900ce"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL DOWN | ENGINEER #a8848a4900ce",
+        "atRest": "VOL DOWN | ENGINEER #a8848a4900ce"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"action\":\"volume-down\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "OFF | − | ENGINEER #942a74c649f8",
+        "atRest": "OFF | − | ENGINEER #942a74c649f8"
+      },
+      "held": {
+        "sent": [],
+        "soon": "OFF | − | ENGINEER #942a74c649f8",
+        "atRest": "OFF | − | ENGINEER #942a74c649f8"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"action\":\"volume-down\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "− | OFF | ENGINEER #dbfe4b08dca5",
+        "atRest": "− | OFF | ENGINEER #dbfe4b08dca5"
+      },
+      "held": {
+        "sent": [],
+        "soon": "− | OFF | ENGINEER #dbfe4b08dca5",
+        "atRest": "− | OFF | ENGINEER #dbfe4b08dca5"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"action\":\"mute\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE | ENGINEER #c488162b899c",
+        "atRest": "MUTE | ENGINEER #c488162b899c"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE | ENGINEER #c488162b899c",
+        "atRest": "MUTE | ENGINEER #c488162b899c"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"action\":\"mute\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE | ENGINEER #c488162b899c",
+        "atRest": "MUTE | ENGINEER #c488162b899c"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE | ENGINEER #c488162b899c",
+        "atRest": "MUTE | ENGINEER #c488162b899c"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"action\":\"mute\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE | ENGINEER #c488162b899c",
+        "atRest": "MUTE | ENGINEER #c488162b899c"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE | ENGINEER #c488162b899c",
+        "atRest": "MUTE | ENGINEER #c488162b899c"
+      }
+    },
+    "shown without the sim": {
+      "{\"category\":\"radar\",\"action\":\"mute-driver\"}": "MUTE DRIVER | RADAR #ceb41bba0a35",
+      "{\"category\":\"radar\",\"keyStyle\":\"legacy\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"keyStyle\":\"edge-chevrons\"}": "OFF | RADAR #ec865ab1c692",
+      "{\"category\":\"radar\",\"keyStyle\":\"split\"}": "OFF | + | RADAR #fb833698144d",
+      "{\"category\":\"radar\",\"keyStyle\":\"joined-pill\"}": "OFF | + | RADAR #7a43073c5bd6",
+      "{\"category\":\"radar\",\"keyStyle\":\"big-glyph\"}": "+ | RADAR #1abae7a0b588",
+      "{\"category\":\"radar\",\"keyStyle\":\"big-chevron\"}": "RADAR #1cae6dbfecb6",
+      "{\"category\":\"radar\",\"keyStyle\":\"pill-end\"}": "+ | RADAR #712edb81b4d2",
+      "{\"category\":\"radar\",\"keyStyle\":\"pill-middle-horizontal\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"keyStyle\":\"pill-middle-vertical\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"pairPosition\":\"auto\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"pairPosition\":\"left\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"pairPosition\":\"right\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"pairPosition\":\"top\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"radar\",\"pairPosition\":\"bottom\"}": "VOL UP | RADAR #281c4093be56",
+      "{\"category\":\"push-to-talk\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP  #af33611e33f0",
+      "{\"category\":\"voice-chat\",\"action\":\"volume-down\",\"keyStyle\":\"legacy\"}": "VOL DOWN | VOICE #8e834ca9aa2d",
+      "{\"category\":\"voice-chat\",\"action\":\"volume-down\",\"keyStyle\":\"split\"}": "− | VOICE #a96be9ed6469",
+      "{\"category\":\"voice-chat\",\"action\":\"volume-down\",\"keyStyle\":\"joined-pill\"}": "− | VOICE #7f4043b7a41b",
+      "{\"category\":\"voice-chat\",\"action\":\"mute\",\"keyStyle\":\"legacy\"}": "MUTE | VOICE #e6dc336f8eac",
+      "{\"category\":\"voice-chat\",\"action\":\"mute\",\"keyStyle\":\"split\"}": "MUTE | VOICE #e6dc336f8eac",
+      "{\"category\":\"voice-chat\",\"action\":\"mute\",\"keyStyle\":\"joined-pill\"}": "MUTE | VOICE #e6dc336f8eac",
+      "{\"category\":\"voice-chat\",\"action\":\"mute-driver\",\"keyStyle\":\"legacy\"}": "MUTE | DRIVER #d92e603ea7f2",
+      "{\"category\":\"voice-chat\",\"action\":\"mute-driver\",\"keyStyle\":\"split\"}": "MUTE | DRIVER #d92e603ea7f2",
+      "{\"category\":\"voice-chat\",\"action\":\"mute-driver\",\"keyStyle\":\"joined-pill\"}": "MUTE | DRIVER #d92e603ea7f2",
+      "{\"category\":\"master\",\"action\":\"volume-down\",\"keyStyle\":\"legacy\"}": "VOL DOWN | MASTER #3ad595c6dc42",
+      "{\"category\":\"master\",\"action\":\"volume-down\",\"keyStyle\":\"split\"}": "− | MASTER #d37ef5fadc06",
+      "{\"category\":\"master\",\"action\":\"volume-down\",\"keyStyle\":\"joined-pill\"}": "− | MASTER #8d66131e0e68",
+      "{\"category\":\"master\",\"action\":\"mute\",\"keyStyle\":\"legacy\"}": "MUTE | MASTER #ff62049fb0bb",
+      "{\"category\":\"master\",\"action\":\"mute\",\"keyStyle\":\"split\"}": "MUTE | MASTER #ff62049fb0bb",
+      "{\"category\":\"master\",\"action\":\"mute\",\"keyStyle\":\"joined-pill\"}": "MUTE | MASTER #ff62049fb0bb",
+      "{\"category\":\"master\",\"action\":\"mute-driver\",\"keyStyle\":\"legacy\"}": "MUTE DRIVER | MASTER #38037b8f8af6",
+      "{\"category\":\"master\",\"action\":\"mute-driver\",\"keyStyle\":\"split\"}": "MUTE DRIVER | MASTER #38037b8f8af6",
+      "{\"category\":\"master\",\"action\":\"mute-driver\",\"keyStyle\":\"joined-pill\"}": "MUTE DRIVER | MASTER #38037b8f8af6",
+      "{\"category\":\"race-engineer\",\"action\":\"volume-down\",\"keyStyle\":\"legacy\"}": "VOL DOWN | ENGINEER #a8848a4900ce",
+      "{\"category\":\"race-engineer\",\"action\":\"volume-down\",\"keyStyle\":\"split\"}": "OFF | − | ENGINEER #942a74c649f8",
+      "{\"category\":\"race-engineer\",\"action\":\"volume-down\",\"keyStyle\":\"joined-pill\"}": "− | OFF | ENGINEER #dbfe4b08dca5",
+      "{\"category\":\"race-engineer\",\"action\":\"mute\",\"keyStyle\":\"legacy\"}": "MUTE | ENGINEER #c488162b899c",
+      "{\"category\":\"race-engineer\",\"action\":\"mute\",\"keyStyle\":\"split\"}": "MUTE | ENGINEER #c488162b899c",
+      "{\"category\":\"race-engineer\",\"action\":\"mute\",\"keyStyle\":\"joined-pill\"}": "MUTE | ENGINEER #c488162b899c"
+    }
+  },
+  "keys 3": {
+    "shown in the race": {
+      "{\"category\":\"race-engineer\",\"action\":\"mute-driver\",\"keyStyle\":\"legacy\"}": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+      "{\"category\":\"race-engineer\",\"action\":\"mute-driver\",\"keyStyle\":\"split\"}": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+      "{\"category\":\"race-engineer\",\"action\":\"mute-driver\",\"keyStyle\":\"joined-pill\"}": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+      "{\"category\":\"radar\",\"action\":\"volume-down\",\"keyStyle\":\"legacy\"}": "VOL DOWN | RADAR #f387ebd59044",
+      "{\"category\":\"radar\",\"action\":\"volume-down\",\"keyStyle\":\"split\"}": "OFF | − | RADAR #ea0f0879b2e4",
+      "{\"category\":\"radar\",\"action\":\"volume-down\",\"keyStyle\":\"joined-pill\"}": "− | OFF | RADAR #7883ca427c46",
+      "{\"category\":\"radar\",\"action\":\"mute\",\"keyStyle\":\"legacy\"}": "MUTE | RADAR #c1d1b27befb3",
+      "{\"category\":\"radar\",\"action\":\"mute\",\"keyStyle\":\"split\"}": "MUTE | RADAR #c1d1b27befb3",
+      "{\"category\":\"radar\",\"action\":\"mute\",\"keyStyle\":\"joined-pill\"}": "MUTE | RADAR #c1d1b27befb3",
+      "{\"category\":\"radar\",\"action\":\"mute-driver\",\"keyStyle\":\"legacy\"}": "MUTE DRIVER | RADAR #ceb41bba0a35",
+      "{\"category\":\"radar\",\"action\":\"mute-driver\",\"keyStyle\":\"split\"}": "MUTE DRIVER | RADAR #ceb41bba0a35",
+      "{\"category\":\"radar\",\"action\":\"mute-driver\",\"keyStyle\":\"joined-pill\"}": "MUTE DRIVER | RADAR #ceb41bba0a35"
+    },
+    "{\"category\":\"race-engineer\",\"action\":\"mute-driver\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+        "atRest": "MUTE DRIVER | ENGINEER #1bd9f9f52e21"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+        "atRest": "MUTE DRIVER | ENGINEER #1bd9f9f52e21"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"action\":\"mute-driver\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+        "atRest": "MUTE DRIVER | ENGINEER #1bd9f9f52e21"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+        "atRest": "MUTE DRIVER | ENGINEER #1bd9f9f52e21"
+      }
+    },
+    "{\"category\":\"race-engineer\",\"action\":\"mute-driver\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+        "atRest": "MUTE DRIVER | ENGINEER #1bd9f9f52e21"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+        "atRest": "MUTE DRIVER | ENGINEER #1bd9f9f52e21"
+      }
+    },
+    "{\"category\":\"radar\",\"action\":\"volume-down\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL DOWN | RADAR #f387ebd59044",
+        "atRest": "VOL DOWN | RADAR #f387ebd59044"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL DOWN | RADAR #f387ebd59044",
+        "atRest": "VOL DOWN | RADAR #f387ebd59044"
+      }
+    },
+    "{\"category\":\"radar\",\"action\":\"volume-down\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "OFF | − | RADAR #ea0f0879b2e4",
+        "atRest": "OFF | − | RADAR #ea0f0879b2e4"
+      },
+      "held": {
+        "sent": [],
+        "soon": "OFF | − | RADAR #ea0f0879b2e4",
+        "atRest": "OFF | − | RADAR #ea0f0879b2e4"
+      }
+    },
+    "{\"category\":\"radar\",\"action\":\"volume-down\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "− | OFF | RADAR #7883ca427c46",
+        "atRest": "− | OFF | RADAR #7883ca427c46"
+      },
+      "held": {
+        "sent": [],
+        "soon": "− | OFF | RADAR #7883ca427c46",
+        "atRest": "− | OFF | RADAR #7883ca427c46"
+      }
+    },
+    "{\"category\":\"radar\",\"action\":\"mute\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE | RADAR #c1d1b27befb3",
+        "atRest": "MUTE | RADAR #c1d1b27befb3"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE | RADAR #c1d1b27befb3",
+        "atRest": "MUTE | RADAR #c1d1b27befb3"
+      }
+    },
+    "{\"category\":\"radar\",\"action\":\"mute\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE | RADAR #c1d1b27befb3",
+        "atRest": "MUTE | RADAR #c1d1b27befb3"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE | RADAR #c1d1b27befb3",
+        "atRest": "MUTE | RADAR #c1d1b27befb3"
+      }
+    },
+    "{\"category\":\"radar\",\"action\":\"mute\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE | RADAR #c1d1b27befb3",
+        "atRest": "MUTE | RADAR #c1d1b27befb3"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE | RADAR #c1d1b27befb3",
+        "atRest": "MUTE | RADAR #c1d1b27befb3"
+      }
+    },
+    "{\"category\":\"radar\",\"action\":\"mute-driver\",\"keyStyle\":\"legacy\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE DRIVER | RADAR #ceb41bba0a35",
+        "atRest": "MUTE DRIVER | RADAR #ceb41bba0a35"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE DRIVER | RADAR #ceb41bba0a35",
+        "atRest": "MUTE DRIVER | RADAR #ceb41bba0a35"
+      }
+    },
+    "{\"category\":\"radar\",\"action\":\"mute-driver\",\"keyStyle\":\"split\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE DRIVER | RADAR #ceb41bba0a35",
+        "atRest": "MUTE DRIVER | RADAR #ceb41bba0a35"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE DRIVER | RADAR #ceb41bba0a35",
+        "atRest": "MUTE DRIVER | RADAR #ceb41bba0a35"
+      }
+    },
+    "{\"category\":\"radar\",\"action\":\"mute-driver\",\"keyStyle\":\"joined-pill\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "MUTE DRIVER | RADAR #ceb41bba0a35",
+        "atRest": "MUTE DRIVER | RADAR #ceb41bba0a35"
+      },
+      "held": {
+        "sent": [],
+        "soon": "MUTE DRIVER | RADAR #ceb41bba0a35",
+        "atRest": "MUTE DRIVER | RADAR #ceb41bba0a35"
+      }
+    },
+    "shown without the sim": {
+      "{\"category\":\"race-engineer\",\"action\":\"mute-driver\",\"keyStyle\":\"legacy\"}": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+      "{\"category\":\"race-engineer\",\"action\":\"mute-driver\",\"keyStyle\":\"split\"}": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+      "{\"category\":\"race-engineer\",\"action\":\"mute-driver\",\"keyStyle\":\"joined-pill\"}": "MUTE DRIVER | ENGINEER #1bd9f9f52e21",
+      "{\"category\":\"radar\",\"action\":\"volume-down\",\"keyStyle\":\"legacy\"}": "VOL DOWN | RADAR #f387ebd59044",
+      "{\"category\":\"radar\",\"action\":\"volume-down\",\"keyStyle\":\"split\"}": "OFF | − | RADAR #ea0f0879b2e4",
+      "{\"category\":\"radar\",\"action\":\"volume-down\",\"keyStyle\":\"joined-pill\"}": "− | OFF | RADAR #7883ca427c46",
+      "{\"category\":\"radar\",\"action\":\"mute\",\"keyStyle\":\"legacy\"}": "MUTE | RADAR #c1d1b27befb3",
+      "{\"category\":\"radar\",\"action\":\"mute\",\"keyStyle\":\"split\"}": "MUTE | RADAR #c1d1b27befb3",
+      "{\"category\":\"radar\",\"action\":\"mute\",\"keyStyle\":\"joined-pill\"}": "MUTE | RADAR #c1d1b27befb3",
+      "{\"category\":\"radar\",\"action\":\"mute-driver\",\"keyStyle\":\"legacy\"}": "MUTE DRIVER | RADAR #ceb41bba0a35",
+      "{\"category\":\"radar\",\"action\":\"mute-driver\",\"keyStyle\":\"split\"}": "MUTE DRIVER | RADAR #ceb41bba0a35",
+      "{\"category\":\"radar\",\"action\":\"mute-driver\",\"keyStyle\":\"joined-pill\"}": "MUTE DRIVER | RADAR #ceb41bba0a35"
+    }
+  },
+  "dials 0": {
+    "shown in the race": {
+      "{\"dial\":{}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"category\":\"voice-chat\"}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"category\":\"master\"}}": "MASTER | Turn to adjust volume #722472e620e5",
+      "{\"dial\":{\"category\":\"spotter\"}}": "SPOTTER | Turn to adjust volume #88e6794b5770",
+      "{\"dial\":{\"category\":\"race-engineer\"}}": "RACE ENGINEER | OFF #7aad631232e9",
+      "{\"dial\":{\"category\":\"radar\"}}": "RADAR | OFF #065bcaa0266f",
+      "{\"dial\":{\"pressAction\":\"push-to-talk\"}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"pressAction\":\"mute-unmute\"}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"pressAction\":\"mute-driver\"}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"pressAction\":\"skip-call\"}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"pressAction\":\"none\"}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+    },
+    "{\"dial\":{}} in the race": {
+      "turned 1": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned -3": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned 1 while down": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      }
+    },
+    "{\"dial\":{\"category\":\"voice-chat\"}} in the race": {
+      "turned 1": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned -3": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned 1 while down": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      }
+    },
+    "{\"dial\":{\"category\":\"master\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "MASTER | Turn to adjust volume #722472e620e5",
+        "atRest": "MASTER | Turn to adjust volume #722472e620e5"
+      },
+      "turned -3": {
+        "sent": [],
+        "soon": "MASTER | Turn to adjust volume #722472e620e5",
+        "atRest": "MASTER | Turn to adjust volume #722472e620e5"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap audioMasterVolumeUp"
+        ],
+        "soon": "MASTER | Turn to adjust volume #722472e620e5",
+        "atRest": "MASTER | Turn to adjust volume #722472e620e5"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "MASTER | Turn to adjust volume #722472e620e5",
+        "atRest": "MASTER | Turn to adjust volume #722472e620e5"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "MASTER | Turn to adjust volume #722472e620e5",
+        "atRest": "MASTER | Turn to adjust volume #722472e620e5"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "MASTER | Turn to adjust volume #722472e620e5",
+        "atRest": "MASTER | Turn to adjust volume #722472e620e5"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "MASTER | Turn to adjust volume #722472e620e5",
+        "atRest": "MASTER | Turn to adjust volume #722472e620e5"
+      }
+    },
+    "{\"dial\":{\"category\":\"spotter\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap spotterLouder"
+        ],
+        "soon": "SPOTTER | Turn to adjust volume #88e6794b5770",
+        "atRest": "SPOTTER | Turn to adjust volume #88e6794b5770"
+      },
+      "turned -3": {
+        "sent": [
+          "tap spotterQuieter",
+          "tap spotterQuieter",
+          "tap spotterQuieter"
+        ],
+        "soon": "SPOTTER | Turn to adjust volume #88e6794b5770",
+        "atRest": "SPOTTER | Turn to adjust volume #88e6794b5770"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap spotterLouder"
+        ],
+        "soon": "SPOTTER | Turn to adjust volume #88e6794b5770",
+        "atRest": "SPOTTER | Turn to adjust volume #88e6794b5770"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "SPOTTER | Turn to adjust volume #88e6794b5770",
+        "atRest": "SPOTTER | Turn to adjust volume #88e6794b5770"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "SPOTTER | Turn to adjust volume #88e6794b5770",
+        "atRest": "SPOTTER | Turn to adjust volume #88e6794b5770"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "SPOTTER | Turn to adjust volume #88e6794b5770",
+        "atRest": "SPOTTER | Turn to adjust volume #88e6794b5770"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "SPOTTER | Turn to adjust volume #88e6794b5770",
+        "atRest": "SPOTTER | Turn to adjust volume #88e6794b5770"
+      }
+    },
+    "{\"dial\":{\"category\":\"race-engineer\"}} in the race": {
+      "turned 1": {
+        "sent": [],
+        "soon": "RACE ENGINEER | OFF #b3f4a2c72284",
+        "atRest": "RACE ENGINEER | OFF #b3f4a2c72284"
+      },
+      "turned -3": {
+        "sent": [],
+        "soon": "RACE ENGINEER | OFF #21953aa14cfe",
+        "atRest": "RACE ENGINEER | OFF #21953aa14cfe"
+      },
+      "turned 1 while down": {
+        "sent": [],
+        "soon": "RACE ENGINEER | OFF #fe6109f8f0d2",
+        "atRest": "RACE ENGINEER | OFF #fe6109f8f0d2"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "RACE ENGINEER | OFF #fe6109f8f0d2",
+        "atRest": "RACE ENGINEER | OFF #fe6109f8f0d2"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "RACE ENGINEER | OFF #fe6109f8f0d2",
+        "atRest": "RACE ENGINEER | OFF #fe6109f8f0d2"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "RACE ENGINEER | OFF #fe6109f8f0d2",
+        "atRest": "RACE ENGINEER | OFF #fe6109f8f0d2"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "RACE ENGINEER | OFF #fe6109f8f0d2",
+        "atRest": "RACE ENGINEER | OFF #fe6109f8f0d2"
+      }
+    },
+    "{\"dial\":{\"category\":\"radar\"}} in the race": {
+      "turned 1": {
+        "sent": [],
+        "soon": "RADAR | OFF #a7f1e106fc7c",
+        "atRest": "RADAR | OFF #a7f1e106fc7c"
+      },
+      "turned -3": {
+        "sent": [],
+        "soon": "RADAR | OFF #50b321fff35b",
+        "atRest": "RADAR | OFF #50b321fff35b"
+      },
+      "turned 1 while down": {
+        "sent": [],
+        "soon": "RADAR | OFF #31f11b9e39df",
+        "atRest": "RADAR | OFF #31f11b9e39df"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "RADAR | OFF #31f11b9e39df",
+        "atRest": "RADAR | OFF #31f11b9e39df"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "RADAR | OFF #31f11b9e39df",
+        "atRest": "RADAR | OFF #31f11b9e39df"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "RADAR | OFF #31f11b9e39df",
+        "atRest": "RADAR | OFF #31f11b9e39df"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "RADAR | OFF #31f11b9e39df",
+        "atRest": "RADAR | OFF #31f11b9e39df"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"push-to-talk\"}} in the race": {
+      "turned 1": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned -3": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed long": {
+        "sent": [
+          "hold audioControlsPushToTalk",
+          "release audioControlsPushToTalk"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"mute-unmute\"}} in the race": {
+      "turned 1": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned -3": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap audioVoiceChatMute"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed": {
+        "sent": [
+          "tap audioVoiceChatMute"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed long": {
+        "sent": [
+          "tap audioVoiceChatMute"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"mute-driver\"}} in the race": {
+      "turned 1": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned -3": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap audioVoiceChatMuteDriver"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed": {
+        "sent": [
+          "tap audioVoiceChatMuteDriver"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed long": {
+        "sent": [
+          "tap audioVoiceChatMuteDriver"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"skip-call\"}} in the race": {
+      "turned 1": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned -3": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned 1 while down": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"none\"}} in the race": {
+      "turned 1": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned -3": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned 1 while down": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      }
+    },
+    "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}} in the race": {
+      "turned 1": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned -3": {
+        "sent": [
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown",
+          "tap audioVoiceChatVolumeDown"
+        ],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "turned 1 while down": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+        "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+      }
+    },
+    "shown without the sim": {
+      "{\"dial\":{}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"category\":\"voice-chat\"}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"category\":\"master\"}}": "MASTER | Turn to adjust volume #722472e620e5",
+      "{\"dial\":{\"category\":\"spotter\"}}": "SPOTTER | Turn to adjust volume #88e6794b5770",
+      "{\"dial\":{\"category\":\"race-engineer\"}}": "RACE ENGINEER | OFF #fe6109f8f0d2",
+      "{\"dial\":{\"category\":\"radar\"}}": "RADAR | OFF #31f11b9e39df",
+      "{\"dial\":{\"pressAction\":\"push-to-talk\"}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"pressAction\":\"mute-unmute\"}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"pressAction\":\"mute-driver\"}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"pressAction\":\"skip-call\"}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"pressAction\":\"none\"}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
+      "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
+    }
+  }
+}
