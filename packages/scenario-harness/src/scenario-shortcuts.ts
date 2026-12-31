@@ -998,6 +998,9 @@ const SECTOR_PLAYER = { carIdx: 5, carNumber: "5" };
 /** A neighbour's live gap to the player, inside the family's 3 s battle range. */
 const NEIGHBOUR_GAP_S = 1.8;
 
+/** A neighbour's live gap well outside it, where only the pace over a lap is compared (issue #2251). */
+const FAR_NEIGHBOUR_GAP_S = 20;
+
 /** The player's lap time in a composed picture, by its sector count (the sector times' sum). */
 const PLAYER_LAP_TIME: Readonly<Record<number, number>> = { 3: 95, 4: 115 };
 
@@ -1013,12 +1016,17 @@ function sectorCall(
     behind?: readonly number[];
     /** The car compared with, when it must be one the race session preset names (issue #2230). */
     car?: { carIdx: number; carNumber: string };
+    /** The neighbour's gap in seconds, inside the battle range when left out. */
+    gapSeconds?: number;
+    /** The player's position in class; third when left out. */
+    classPosition?: number;
   },
 ): BusEventShortcut {
   const lap = SECTOR_CALL_FIRST_LAP + index * SECTOR_CALL_LAP_STEP;
   const car = targets.car ?? { carIdx: 20 + index, carNumber: String(20 + index) };
   const target = (deltas: readonly number[] | undefined, gapSeconds: number | null): ComposedTarget | undefined =>
     deltas === undefined ? undefined : { ...car, gapSeconds, deltas };
+  const gapSeconds = targets.gapSeconds ?? NEIGHBOUR_GAP_S;
   const sectorCount = targets.sectorCount ?? 3;
   const lapTime = PLAYER_LAP_TIME[sectorCount];
 
@@ -1042,9 +1050,10 @@ function sectorCall(
       lap,
       sectorCount,
       player: SECTOR_PLAYER,
+      classPosition: targets.classPosition,
       leader: target(targets.leader, null),
-      ahead: target(targets.ahead, -NEIGHBOUR_GAP_S),
-      behind: target(targets.behind, NEIGHBOUR_GAP_S),
+      ahead: target(targets.ahead, -gapSeconds),
+      behind: target(targets.behind, gapSeconds),
     }),
   };
 }
@@ -7475,7 +7484,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   },
   FUEL_COUNTDOWN_RUN,
 
-  // ── Sectors (issue #1572) ──
+  // ── Sectors (issues #1572, #2251) ──
   // Deltas are the player's sector time minus the target's: a positive delta
   // is a sector the target is quicker in.
   sectorCall(
@@ -7489,14 +7498,14 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     1,
     "leader-largest",
     "Leader pace, the most",
-    "A four-sector race where the leader is 1.0 s a lap quicker with the loss spread (sectors 1 to 3 slower for you by 0.4, 0.3 and 0.3 s, sector 4 level), no neighbours: the leader's pace gap, the largest loss in sector 1 but under half of the time lost. Four sectors because on three a spread loss is every sector.",
+    "A four-sector race where the leader is 1.0 s a lap quicker with the loss spread (sectors 1 to 3 slower for you by 0.4, 0.3 and 0.3 s, sector 4 level), no neighbours: the leader's pace gap, the largest loss in sector 1 but under half of the time lost. ",
     { sectorCount: 4, leader: [0.4, 0.3, 0.3, 0] },
   ),
   sectorCall(
     2,
     "leader-every",
     "Leader pace, every sector",
-    "A three-sector race where the leader is quicker in all three sectors (by 0.2, 0.3 and 0.25 s), no neighbours: the leader's pace gap, slower in every sector, no sector named.",
+    "A three-sector race where the leader is quicker in all three sectors (by 0.2, 0.3 and 0.25 s), no neighbours: the leader's pace gap, and the sector the most is lost in, sector 2.",
     { leader: [0.2, 0.3, 0.25] },
   ),
   sectorCall(
@@ -7510,22 +7519,22 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     4,
     "ahead-chance",
     "Chance on the car ahead",
-    "A three-sector race with a car 1.8 s ahead that is 0.4 s slower than you through sector 1 and level elsewhere, no leader: the attack call naming sector 1.",
+    "A three-sector race with a car 1.8 s ahead that is 0.4 s slower than you through sector 1 and level elsewhere, no leader: the attack call naming sector 1 and what it is worth.",
     { ahead: [-0.4, 0, 0] },
   ),
   sectorCall(
     5,
     "behind-quicker",
     "Car behind quicker",
-    "A three-sector race with a car 1.8 s behind that is 0.35 s quicker than you through sector 2 and level elsewhere, no leader: the defence call naming sector 2.",
+    "A three-sector race with a car 1.8 s behind that is 0.35 s quicker than you through sector 2 and level elsewhere, no leader: the defence call naming sector 2 and what it is worth.",
     { behind: [0, 0.35, 0] },
   ),
   sectorCall(
     6,
     "same-picture-twice",
     "Same picture twice",
-    "A three-sector race with a car 1.8 s ahead that is 0.5 s slower than you through sector 3, no leader: the attack call naming sector 3. Press it twice in a row: the second press is silent, its picture unchanged and its lap inside the two-lap spacing after the call. Any Race Start button clears that and lets it speak again.",
-    { ahead: [0, 0, -0.5] },
+    "A three-sector race with a car 1.8 s ahead that is 0.5 s slower than you through sector 3 and as quick over a lap, no leader: the attack call naming sector 3. Press it twice in a row: the second press is silent, its picture unchanged and its lap inside the two-lap spacing after the call. Any Race Start button clears that and lets it speak again.",
+    { ahead: [0.3, 0.15, -0.5] },
   ),
   sectorCall(
     7,
@@ -7540,6 +7549,47 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     "Car behind quicker, by name",
     "A three-sector race with Felix in car 11, 1.8 s behind and 0.35 s quicker than you through sector 1, no leader: the defence call with the driver's name.",
     { behind: [0.35, 0, 0], car: { carIdx: 6, carNumber: "11" } },
+  ),
+  sectorCall(
+    9,
+    "pace-ahead-slower",
+    "Pace, car ahead slower",
+    "Eighth in class with a car 20 s ahead that is 0.3 s a lap slower than you, all of it in sector 2: the pace line about the car ahead, most of it in sector 2. No sector call, since the car is far away.",
+    { ahead: [0, -0.3, 0], gapSeconds: FAR_NEIGHBOUR_GAP_S, classPosition: 8 },
+  ),
+  sectorCall(
+    10,
+    "pace-ahead-quicker",
+    "Pace, car ahead quicker",
+    "Second in class, four sectors, with the class leader 20 s ahead and 0.7 s a lap quicker (by 0.3, 0.2, 0.1 and 0.1 s): the pace line about the car ahead with the sector you lose the most in, sector 1, and no leader line, because the leader is the car ahead.",
+    {
+      sectorCount: 4,
+      leader: [0.3, 0.2, 0.1, 0.1],
+      ahead: [0.3, 0.2, 0.1, 0.1],
+      gapSeconds: FAR_NEIGHBOUR_GAP_S,
+      classPosition: 2,
+    },
+  ),
+  sectorCall(
+    11,
+    "pace-behind-quicker",
+    "Pace, car behind quicker",
+    "Third in class with a car 20 s behind that is 0.4 s a lap quicker than you, all of it in sector 3: the pace line about the car behind, most of it in sector 3.",
+    { behind: [0, 0, 0.4], gapSeconds: FAR_NEIGHBOUR_GAP_S },
+  ),
+  sectorCall(
+    12,
+    "pace-behind-slower",
+    "Pace, car behind slower",
+    "Eighth in class, four sectors, with a car 20 s behind that is 1.1 s a lap slower than you (by 0.2, 0.4, 0.3 and 0.2 s): the pace line about the car behind with the sector you gain the most in, sector 2.",
+    { sectorCount: 4, behind: [-0.2, -0.4, -0.3, -0.2], gapSeconds: FAR_NEIGHBOUR_GAP_S, classPosition: 8 },
+  ),
+  sectorCall(
+    13,
+    "leader-short",
+    "Leader pace, the short line",
+    "Eighth in class with the leader 0.8 s a lap quicker (by 0.5, 0.2 and 0.1 s), no neighbours: the leader's pace gap alone, no sector named. Silent within 15 minutes of any other leader line; any Race Start button clears that.",
+    { leader: [0.5, 0.2, 0.1], classPosition: 8 },
   ),
 
   // ── Replay (issue #1854) ──
