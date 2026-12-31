@@ -475,15 +475,12 @@ export const GlobalSettingsSchema = z
      */
     raceEngineerBriefingLaps: z.coerce.number().min(1).max(20).default(3).catch(3),
     /**
-     * When true, a briefing calls the driver by first name where the voice
-     * records it, "Chris is catching us"; when false it always speaks of the
-     * car (issue #1117). Default true. Read live by the briefing scripts' vars.
+     * How the Race Engineer refers to another driver (issue #2248): by first
+     * name where the voice records it, "Chris is catching us", or by car
+     * number, "Car eighty-five is catching us". Default "name". Read live by
+     * the scripts' vars; every callout that can say a name follows it.
      */
-    raceEngineerBriefingUseNames: z
-      .union([z.boolean(), z.string()])
-      .transform((val) => val === true || val === "true")
-      .default(true)
-      .catch(true),
+    raceEngineerCallDriversBy: z.enum(["name", "number"]).default("name").catch("name"),
     /**
      * The pit-exit traffic window (issue #1113, spec decisions 4 and 5). The
      * defaults and ranges are the translator's `TRAFFIC_*` constants in
