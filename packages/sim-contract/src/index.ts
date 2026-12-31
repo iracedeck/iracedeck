@@ -36,6 +36,8 @@ export {
   type OneIntent,
 } from "./mode-commands.js";
 export type {
+  DrsState,
+  EngineState,
   CameraState,
   CarState,
   DisplayState,
@@ -48,6 +50,7 @@ export type {
   SimState,
   SimStateGroup,
   StepsEitherWay,
+  SessionKind,
   TireChangeGranularity,
   TireTreadTemperatures,
   TrackWetnessLevel,

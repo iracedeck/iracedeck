@@ -5,7 +5,15 @@
  */
 import { RACE_FLAG_LOOKS, type UnitSystem } from "@iracedeck/app-constants";
 
-import type { SessionState, SimState, TireChangeGranularity, TrackWetnessLevel } from "./state.js";
+import type {
+  DrsState,
+  EngineState,
+  SessionKind,
+  SessionState,
+  SimState,
+  TireChangeGranularity,
+  TrackWetnessLevel,
+} from "./state.js";
 
 /** The single values a field can hold. */
 type SingleValue = number | string | boolean | null;
@@ -141,6 +149,14 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "race.carsClass": { kind: "count", description: "Cars entered in your class" },
   "race.isMultiClass": { kind: "flag", description: "Whether more than one class is entered" },
   "race.ratingChange": { kind: "change", description: "What your rating would change if the session ended now" },
+  "session.kind": choice<SessionKind>("What the session is for", {
+    test: true,
+    practice: true,
+    qualifying: true,
+    warmup: true,
+    race: true,
+  }),
+  "session.hasStarted": { kind: "flag", description: "Whether the session has gone green" },
   "session.lap": { kind: "count", description: "The lap you are on" },
   "session.currentLapTime": { kind: "lap-time", description: "How long the lap you are on has taken so far" },
   "session.lastLapTime": { kind: "lap-time", description: "Your last lap time" },
@@ -175,6 +191,7 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
     kind: "small-length",
     description: "Right rear spring setting for the next stop",
   },
+  "pit.speedLimit": { kind: "speed", description: "The speed limit on the pit road" },
   "pit.isServicing": { kind: "flag", description: "Whether the pit crew is at work on your car" },
   "pit.refuelRequested": { kind: "flag", description: "Whether the next stop adds fuel" },
   "pit.refuelAmount": { kind: "volume", description: "Fuel to add at the next stop" },
@@ -194,12 +211,27 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "pit.fastRepairRequested": { kind: "flag", description: "Whether the next stop makes a fast repair" },
   "pit.fastRepairsLeft": { kind: "count", description: "Fast repairs left, empty with no limit on them" },
   "car.id": { kind: "text", description: "The sim's own name for the model of your car" },
+  "car.isDriverIn": { kind: "flag", description: "Whether you are in your car" },
+  "car.isInPitStall": { kind: "flag", description: "Whether your car stands in its pit stall" },
   "car.speed": { kind: "speed", description: "How fast your car goes" },
   "car.gear": { kind: "gear", description: "The gear your car is in" },
   "car.engineSpeed": { kind: "engine-speed", description: "How fast the engine turns" },
+  "car.engine": choice<EngineState>("What your engine is doing", { stopped: true, cranking: true, running: true }),
+  "car.ignitionOn": { kind: "flag", description: "Whether the ignition is on" },
   "car.waterTemperature": { kind: "temperature", description: "Engine water temperature" },
   "car.oilTemperature": { kind: "temperature", description: "Engine oil temperature" },
   "car.heading": { kind: "bearing", description: "Where your car's nose points" },
+  "car.pitLimiterOn": { kind: "flag", description: "Whether your pit limiter is on" },
+  "car.pushToPassOn": { kind: "flag", description: "Whether you are using push to pass" },
+  "car.drs": choice<DrsState>("How near DRS is to use", {
+    unavailable: true,
+    "next-zone": true,
+    ready: true,
+    active: true,
+  }),
+  "car.hasVisorTearoffs": { kind: "flag", description: "Whether your car has a visor to tear a film off" },
+  "car.hasWiperSwitch": { kind: "flag", description: "Whether your car's wipers can be switched on and off" },
+  "car.hasSingleWipe": { kind: "flag", description: "Whether your car's wipers can wipe once" },
   "car.tractionControlOn": { kind: "flag", description: "Whether traction control is on" },
   "car.tractionControl1": tractionControl(1),
   "car.tractionControl2": tractionControl(2),

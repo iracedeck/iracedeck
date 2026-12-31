@@ -108,11 +108,21 @@ export interface FakeStateSource extends SimStateSource {
 export function carState(values: Partial<CarState> = {}): CarState {
   return Object.freeze({
     id: null,
+    isDriverIn: null,
+    isInPitStall: null,
     speed: null,
     gear: null,
     engineSpeed: null,
+    engine: null,
+    ignitionOn: null,
     waterTemperature: null,
     oilTemperature: null,
+    pitLimiterOn: null,
+    pushToPassOn: null,
+    drs: null,
+    hasVisorTearoffs: null,
+    hasWiperSwitch: null,
+    hasSingleWipe: null,
     tractionControlOn: null,
     tractionControl1: null,
     tractionControl2: null,
@@ -195,6 +205,8 @@ export function raceState(values: Partial<RaceState> = {}): RaceState {
 /** A session the sim says nothing about but what `values` names. */
 export function sessionState(values: Partial<SessionState> = {}): SessionState {
   return Object.freeze({
+    kind: null,
+    hasStarted: null,
     lap: null,
     currentLapTime: null,
     lastLapTime: null,
@@ -237,6 +249,7 @@ export function pitState(values: Partial<PitState> = {}): PitState {
     lastStopTireTemperatures: null,
     leftRearSpring: null,
     rightRearSpring: null,
+    speedLimit: null,
     isServicing: null,
     refuelRequested: null,
     refuelAmount: null,

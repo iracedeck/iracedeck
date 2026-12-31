@@ -47,6 +47,8 @@ The tables have a column for each. A value that is not available, such as tracti
 
 | Variable | Description | Shows | In an expression |
 |----------|-------------|-------|------------------|
+| `{{ird.session.kind}}` | What the session is for | a word, such as `Test` | `'test'`, `'practice'`, `'qualifying'`, `'warmup'`, `'race'` |
+| `{{ird.session.hasStarted}}` | Whether the session has gone green | Yes or No | true or false |
 | `{{ird.session.lap}}` | The lap you are on | a whole number | a whole number |
 | `{{ird.session.currentLapTime}}` | How long the lap you are on has taken so far | M:SS.mmm | seconds |
 | `{{ird.session.lastLapTime}}` | Your last lap time | M:SS.mmm | seconds |
@@ -78,6 +80,7 @@ The tables have a column for each. A value that is not available, such as tracti
 |----------|-------------|-------|------------------|
 | `{{ird.pit.leftRearSpring}}` | Left rear spring setting for the next stop | mm or inches | meters |
 | `{{ird.pit.rightRearSpring}}` | Right rear spring setting for the next stop | mm or inches | meters |
+| `{{ird.pit.speedLimit}}` | The speed limit on the pit road | km/h or mph | m/s |
 | `{{ird.pit.isServicing}}` | Whether the pit crew is at work on your car | Yes or No | true or false |
 | `{{ird.pit.refuelRequested}}` | Whether the next stop adds fuel | Yes or No | true or false |
 | `{{ird.pit.refuelAmount}}` | Fuel to add at the next stop | liters or US gallons | liters |
@@ -98,12 +101,22 @@ The tables have a column for each. A value that is not available, such as tracti
 | Variable | Description | Shows | In an expression |
 |----------|-------------|-------|------------------|
 | `{{ird.car.id}}` | The sim's own name for the model of your car | a text | a text |
+| `{{ird.car.isDriverIn}}` | Whether you are in your car | Yes or No | true or false |
+| `{{ird.car.isInPitStall}}` | Whether your car stands in its pit stall | Yes or No | true or false |
 | `{{ird.car.speed}}` | How fast your car goes | km/h or mph | m/s |
 | `{{ird.car.gear}}` | The gear your car is in | R, N, 1 and up | -1, 0, 1 and up |
 | `{{ird.car.engineSpeed}}` | How fast the engine turns | rpm | rpm |
+| `{{ird.car.engine}}` | What your engine is doing | a word, such as `Stopped` | `'stopped'`, `'cranking'`, `'running'` |
+| `{{ird.car.ignitionOn}}` | Whether the ignition is on | Yes or No | true or false |
 | `{{ird.car.waterTemperature}}` | Engine water temperature | °C or °F | °C |
 | `{{ird.car.oilTemperature}}` | Engine oil temperature | °C or °F | °C |
 | `{{ird.car.heading}}` | Where your car's nose points | degrees from north | degrees from north |
+| `{{ird.car.pitLimiterOn}}` | Whether your pit limiter is on | Yes or No | true or false |
+| `{{ird.car.pushToPassOn}}` | Whether you are using push to pass | Yes or No | true or false |
+| `{{ird.car.drs}}` | How near DRS is to use | a word, such as `Unavailable` | `'unavailable'`, `'next-zone'`, `'ready'`, `'active'` |
+| `{{ird.car.hasVisorTearoffs}}` | Whether your car has a visor to tear a film off | Yes or No | true or false |
+| `{{ird.car.hasWiperSwitch}}` | Whether your car's wipers can be switched on and off | Yes or No | true or false |
+| `{{ird.car.hasSingleWipe}}` | Whether your car's wipers can wipe once | Yes or No | true or false |
 | `{{ird.car.tractionControlOn}}` | Whether traction control is on | Yes or No | true or false |
 | `{{ird.car.tractionControl1}}` | Traction control 1, as the car shows it | the number | a number |
 | `{{ird.car.tractionControl2}}` | Traction control 2, as the car shows it | the number | a number |

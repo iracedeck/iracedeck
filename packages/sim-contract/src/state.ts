@@ -13,6 +13,12 @@
  */
 import type { RaceFlag, UnitSystem } from "@iracedeck/app-constants";
 
+/** What the engine is doing: standing still, turned by the starter, or running by itself. */
+export type EngineState = "stopped" | "cranking" | "running";
+
+/** How near DRS is to use: not at all, from the next zone on, now, or in use. */
+export type DrsState = "unavailable" | "next-zone" | "ready" | "active";
+
 /**
  * The driver's own car. What moves with it (its speed, gear, engine, heading)
  * is `null` while the driver isn't out in it, a replay on screen included.
@@ -23,16 +29,35 @@ export interface CarState {
    * keep something under, not to show. `null` when the sim doesn't say.
    */
   readonly id: string | null;
+  /** Whether the driver is in the car, on the track or in the pits. Watching a replay from there doesn't change it. */
+  readonly isDriverIn: boolean | null;
+  /** Whether it stands in its own pit stall. */
+  readonly isInPitStall: boolean | null;
   /** m/s. */
   readonly speed: number | null;
   /** -1 in reverse, 0 in neutral, then the gear's number. */
   readonly gear: number | null;
   /** Revolutions a minute. */
   readonly engineSpeed: number | null;
+  /** `null` while the driver isn't out in the car, as with the ignition. */
+  readonly engine: EngineState | null;
+  readonly ignitionOn: boolean | null;
   /** °C. */
   readonly waterTemperature: number | null;
   /** °C. */
   readonly oilTemperature: number | null;
+  /** Whether the pit limiter holds the car back, or `null` when the car has none. */
+  readonly pitLimiterOn: boolean | null;
+  /** Whether push to pass is in use, or `null` when the car has none. */
+  readonly pushToPassOn: boolean | null;
+  /** `null` when the car has none. */
+  readonly drs: DrsState | null;
+  /** Whether the driver can tear a film off a visor. `null` while the driver isn't out in the car, as with the wipers. */
+  readonly hasVisorTearoffs: boolean | null;
+  /** Whether the wipers can be switched on and off. */
+  readonly hasWiperSwitch: boolean | null;
+  /** Whether the wipers can be asked for a single wipe. */
+  readonly hasSingleWipe: boolean | null;
   /** Whether traction control is on, or `null` when the car has none or doesn't say. */
   readonly tractionControlOn: boolean | null;
   /** Traction control 1 as the car shows it, or `null` when the car has none. */
@@ -166,8 +191,15 @@ export interface RaceState {
 export type TrackWetnessLevel =
   "dry" | "mostly-dry" | "very-lightly-wet" | "lightly-wet" | "moderately-wet" | "very-wet" | "extremely-wet";
 
+/** What a session is for. One of a sort the sim has no name for here counts as a race. */
+export type SessionKind = "test" | "practice" | "qualifying" | "warmup" | "race";
+
 /** The session the driver is in. */
 export interface SessionState {
+  /** `null` when the sim doesn't say. */
+  readonly kind: SessionKind | null;
+  /** Whether it has gone green: `false` while the cars get in, line up and follow the pace car. */
+  readonly hasStarted: boolean | null;
   /** The lap the driver is on, or `null` when the sim has no count for them. */
   readonly lap: number | null;
   /** Seconds the lap under way has taken, or `null` while the driver isn't out in the car. */
@@ -262,6 +294,8 @@ export interface PitState {
   readonly leftRearSpring: number | null;
   /** The same for the right rear spring. */
   readonly rightRearSpring: number | null;
+  /** The speed limit on the pit road, in m/s, or `null` when the sim doesn't say. */
+  readonly speedLimit: number | null;
   /** Whether the crew is at work on the car now, or `null` when the sim doesn't say. */
   readonly isServicing: boolean | null;
   /** Whether fuel is asked for, or `null` when the sim doesn't say, as with all that is asked for below. */

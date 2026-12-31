@@ -5,15 +5,29 @@
  * read on the change sees that tick.
  */
 import {
+  EngineWarnings,
   getTireChangeGranularity,
   hasFlag,
+  hasPitLimiter,
+  hasVisor,
+  isPitLimiterEngaged,
+  isPlayerInPitStall,
+  parseTrackPitSpeedLimit,
   PitSvFlags,
   type PlayerCar,
   readPlayerCar,
   type TelemetryData,
   tireNameOf,
 } from "@iracedeck/iracing-sdk";
-import type { CarState, FuelState, PitState, StateGroupProviders, StateSignal } from "@iracedeck/sim-contract";
+import type {
+  CarState,
+  DrsState,
+  EngineState,
+  FuelState,
+  PitState,
+  StateGroupProviders,
+  StateSignal,
+} from "@iracedeck/sim-contract";
 
 import type { FuelLap } from "./diff/fuel-laps.js";
 import { readDisplayState } from "./display-state.js";
@@ -33,6 +47,40 @@ import {
 } from "./translator.js";
 
 /**
+ * iRacing has no value for the ignition. The voltage is about 0 with it off and
+ * 13.4 with it on, and halfway between them noise can't turn it over.
+ */
+const IGNITION_ON_VOLTS = 6;
+
+/** Below the slowest idle seen, near 900, and above the 300 a standing engine reports. */
+const RUNNING_ENGINE_RPM = 500;
+
+/**
+ * iRacing takes back its stalled warning as soon as the starter turns the
+ * engine, long before it runs, so the speed tells the two apart (#1438).
+ */
+function engineState(telemetry: TelemetryData | null): EngineState | null {
+  const warnings = numberOrNull(telemetry?.EngineWarnings);
+  const rpm = numberOrNull(telemetry?.RPM);
+  const isFast = rpm === null || rpm >= RUNNING_ENGINE_RPM;
+
+  if (warnings === null) return rpm === null ? null : isFast ? "running" : "stopped";
+
+  if (hasFlag(warnings, EngineWarnings.EngineStalled)) return "stopped";
+
+  return isFast ? "running" : "cranking";
+}
+
+function ignitionOn(telemetry: TelemetryData | null): boolean | null {
+  const volts = numberOrNull(telemetry?.Voltage);
+
+  return volts === null ? null : volts >= IGNITION_ON_VOLTS;
+}
+
+/** iRacing's `DRS_Status`, from 0 up. */
+const DRS_STATES: readonly DrsState[] = ["unavailable", "next-zone", "ready", "active"];
+
+/**
  * The driver's own car, from one tick. A variable iRacing leaves out is a
  * control the car lacks. iRacing has no switch of its own to read for traction
  * control or ABS: the first control at 0 is off.
@@ -47,11 +95,21 @@ export function readCarState(telemetry: TelemetryData | null, isInReplay: boolea
 
   return {
     id: car.path,
+    isDriverIn: telemetry?.IsOnTrack ?? null,
+    isInPitStall: telemetry && isPlayerInPitStall(telemetry),
     speed: numberOrNull(out?.Speed),
     gear: numberOrNull(out?.Gear),
     engineSpeed: numberOrNull(out?.RPM),
+    engine: engineState(out),
+    ignitionOn: ignitionOn(out),
     waterTemperature: numberOrNull(out?.WaterTemp),
     oilTemperature: numberOrNull(out?.OilTemp),
+    pitLimiterOn: hasPitLimiter(telemetry) ? isPitLimiterEngaged(telemetry) : null,
+    pushToPassOn: telemetry?.P2P_Status ?? null,
+    drs: DRS_STATES[telemetry?.DRS_Status ?? -1] ?? null,
+    hasVisorTearoffs: out && hasVisor(out),
+    hasWiperSwitch: out && out.dcToggleWindshieldWipers !== undefined,
+    hasSingleWipe: out && out.dcTriggerWindshieldWipers !== undefined,
     tractionControlOn: tractionControl1 === null ? null : tractionControl1 > 0,
     tractionControl1,
     tractionControl2: numberOrNull(telemetry?.dcTractionControl2),
@@ -129,10 +187,21 @@ function onOrNull(value: unknown): boolean | null {
 /** What iRacing counts as no limit on the fast repairs. */
 const UNLIMITED_FAST_REPAIRS = 255;
 
+const METRES_PER_SECOND = { kmh: 1 / 3.6, mph: 0.44704 } as const;
+
+/** The limit the track publishes for its pit road, in m/s. */
+export function readPitSpeedLimit(sessionInfo: Readonly<Record<string, unknown>> | null): number | null {
+  const { TrackPitSpeedLimit } = (sessionInfo?.WeekendInfo ?? {}) as Readonly<Record<string, unknown>>;
+  const limit = parseTrackPitSpeedLimit(TrackPitSpeedLimit);
+
+  return limit && limit.value * METRES_PER_SECOND[limit.unit];
+}
+
 export function readPitState(
   telemetry: TelemetryData | null,
   lastStop: LastStopTireTemps | null,
   car: PlayerCar,
+  speedLimit: number | null,
 ): PitState {
   const asked = numberOrNull(telemetry?.PitSvFlags);
   const isAsked = (flag: PitSvFlags): boolean | null => (asked === null ? null : hasFlag(asked, flag));
@@ -142,6 +211,7 @@ export function readPitState(
     lastStopTireTemperatures: readTireTemperatures(lastStop),
     leftRearSpring: millimetresAsMetres(telemetry?.dpWeightJackerLeft),
     rightRearSpring: millimetresAsMetres(telemetry?.dpWeightJackerRight),
+    speedLimit,
     isServicing: telemetry?.PitstopActive ?? null,
     refuelRequested: isAsked(PitSvFlags.FuelFill),
     refuelAmount: numberOrNull(telemetry?.PitSvFuel),
@@ -205,7 +275,7 @@ export const TRANSLATOR_STATE_GROUPS: Omit<StateGroupProviders, "replay" | "came
       const lastStop = getLastStopTireTemps();
       const sessionInfo = getLatestSessionInfo();
 
-      return () => readPitState(telemetry, lastStop, readPlayerCar(sessionInfo));
+      return () => readPitState(telemetry, lastStop, readPlayerCar(sessionInfo), readPitSpeedLimit(sessionInfo));
     },
   },
   car: {

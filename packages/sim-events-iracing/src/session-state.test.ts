@@ -29,6 +29,31 @@ const NO_LAPS = { SessionLapsRemainEx: IRSDK_UNLIMITED_LAPS, SessionLapsTotal: I
 const NO_CLOCK = { SessionTimeRemain: IRSDK_UNLIMITED_TIME };
 
 describe("readSessionState", () => {
+  it.each([
+    ["Offline Testing", "test"],
+    ["Practice", "practice"],
+    ["Lone Practice", "practice"],
+    ["Open Qualify", "qualifying"],
+    ["Lone Qualify", "qualifying"],
+    ["Warmup", "warmup"],
+    ["Race", "race"],
+    ["", null],
+  ])("knows a %j session as %s", (type, expected) => {
+    expect(read({}, { type }).kind).toBe(expected);
+  });
+
+  it("has started from the green flag on, and is unknown where iRacing gives no phase", () => {
+    expect([1, 2, 3, 4, 5, 6].map((SessionState) => read({ SessionState }).hasStarted)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+    ]);
+    expect(read({ SessionState: undefined }).hasStarted).toBeNull();
+  });
+
   it("reads the laps, and has none where iRacing says no limit or no lap", () => {
     expect(read({ Lap: 3, SessionLapsTotal: 15, SessionLapsRemainEx: 13 })).toMatchObject({
       lap: 3,
