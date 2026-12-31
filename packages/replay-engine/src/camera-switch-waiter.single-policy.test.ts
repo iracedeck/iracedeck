@@ -236,7 +236,8 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           "deck-iracing/car-picks/car-picks.ts",
         ]),
       );
-      expect(scan.waiterCalls).toBeGreaterThanOrEqual(4);
+      // Auto Group, the camera commander and the track-order steps (#2146).
+      expect(scan.waiterCalls).toBeGreaterThanOrEqual(3);
       // The commander's alone: Replay Control's went with its dial (#2143), Camera Controls' with its commands (#2146).
       expect(scan.wrappers).toEqual(["requestSwitch(2)"]);
       expect(scan.stateCalls).toBeGreaterThanOrEqual(3);
