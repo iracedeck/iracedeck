@@ -2,9 +2,9 @@ import { ContextSettings } from "@iracedeck/deck-core/testing";
 import { silentLogger } from "@iracedeck/logger";
 import { describe, expect, it, vi } from "vitest";
 
-import { legacyDialSettingSeed } from "./legacy-dial-seed.js";
+import { legacyDialSettingSeed, seedDialFromLegacySetting } from "./legacy-dial-seed.js";
 
-/** What a dial surface's `seedDialFromLegacySetting` returns for an eligible payload. */
+/** What `seedDialFromLegacySetting` returns for a payload with something to carry over. */
 const seeded = { setting: "rear-wing", dial: { setting: "rear-wing" } };
 
 describe("legacyDialSettingSeed (#1794)", () => {
@@ -76,5 +76,27 @@ describe("legacyDialSettingSeed (#1794)", () => {
       [{ setting: "rear-wing", dial: { setting: "rear-wing" } }],
     ]);
     expect(logger.warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("seedDialFromLegacySetting", () => {
+  const turned = ["tc-slot-1", "tc-slot-2"];
+
+  it("carries over the setting of a dial placed before dials had their own", () => {
+    expect(seedDialFromLegacySetting({ setting: "tc-slot-2", flagsOverlay: true }, turned)).toEqual({
+      setting: "tc-slot-2",
+      flagsOverlay: true,
+      dial: { setting: "tc-slot-2" },
+    });
+  });
+
+  it.each([
+    ["a dial with settings of its own", { setting: "tc-slot-2", dial: {} }],
+    ["a setting a dial can't turn", { setting: "tc-toggle" }],
+    ["no setting", {}],
+    ["something else than settings", ["tc-slot-2"]],
+    ["nothing", null],
+  ])("leaves %s alone", (_case, raw) => {
+    expect(seedDialFromLegacySetting(raw, turned)).toBeNull();
   });
 });

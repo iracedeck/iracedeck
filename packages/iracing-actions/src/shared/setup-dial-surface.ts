@@ -9,45 +9,27 @@
  * {@link SetupDialDefinition}; a gesture that does more than ask for one intent
  * is a subclass's (`runGesture`).
  */
-import {
-  createHoldPreview,
-  type DeckTriggerDescription,
-  type HoldPreview,
-  type IDeckActionContext,
-  NOOP_HOLD_PREVIEW,
-  type SettingsWriter,
-  type SimDialView,
-  svgToDataUri,
-} from "@iracedeck/deck-core";
-import type { ILogger } from "@iracedeck/logger";
+import { type DeckTriggerDescription, type SimDialView, svgToDataUri } from "@iracedeck/deck-core";
 import type { ModeCommands, PlainIntent, SimState } from "@iracedeck/sim-contract";
 
 import type { ToggleState } from "../icons/status-bar.js";
-import { type DialBoxColorOverrides, renderDialBox, resolveDialBoxColors } from "./dial-box.js";
-import { renderDialNameIcon } from "./dial-name-icon.js";
-import type { DialPendingPreview } from "./dial-preview.js";
 import {
-  type DialGestures,
-  type DialPressState,
-  gestureSlots,
-  NO_DIAL_PRESS,
-  ReleaseDialSurfaceBase,
-} from "./dial-surface-base.js";
-import { type AdjustDirection, readingOf, type SetupAdjustments, type UnitsPreference } from "./setup-modes.js";
+  type CommandDialContext,
+  type CommandDialDefinition,
+  type CommandDialHost,
+  type CommandDialSettings,
+  CommandDialSurface,
+  buildTriggerDescription as describeDial,
+} from "./command-dial-surface.js";
+import { renderDialBox, resolveDialBoxColors } from "./dial-box.js";
+import type { DialPendingPreview } from "./dial-preview.js";
+import type { Press } from "./press.js";
+import { readingOf, type SetupAdjustments, type UnitsPreference } from "./setup-modes.js";
 import { formatViewValue } from "./setup-view.js";
 
-/** The gesture slot that does nothing. */
-const NO_GESTURE = "none";
-
 /** The settings under an action's `dial` key that every setup action has. */
-export interface SetupDialSettings {
+export interface SetupDialSettings extends CommandDialSettings {
   readonly setting: string;
-  readonly pressAction: string;
-  readonly longPressAction: string;
-  readonly tapAction: string;
-  readonly longTouchAction: string;
-  /** Dash-box colours of the user's own (#811). */
-  readonly colors?: DialBoxColorOverrides;
   /** The units of a value that has any; the sim's own where the action has no such setting. */
   readonly units?: UnitsPreference;
 }
@@ -152,247 +134,59 @@ export function setupDialView<D extends SetupDialSettings>(its: SetupDialDefinit
   };
 }
 
+/** The same dial in the terms every dial that sends something shares. */
+function commandDialOf(its: SetupDialDefinition): CommandDialDefinition<SetupDialSettings> {
+  return {
+    name: its.name,
+    nameCard: { line1: "SETUP", ...its.nameCard },
+    commands: its.commands,
+    turned: ({ setting }) => setting,
+    maxStepsPerTurn: 1,
+    turnHint: ({ setting }) => `Adjust ${its.modes[setting].label}`,
+    gestureLabels: Object.fromEntries(Object.entries(its.gestures).map(([gesture, { label }]) => [gesture, label])),
+  };
+}
+
 /** The hints the host shows for the dial, from its current settings. */
 export function buildTriggerDescription(its: SetupDialDefinition, dial: SetupDialSettings): DeckTriggerDescription {
-  const labelOf = (gesture: string): string | undefined => its.gestures[gesture]?.label;
-  const push = labelOf(dial.pressAction);
-  const hold = labelOf(dial.longPressAction);
-  const touch = labelOf(dial.tapAction);
-  const longTouch = labelOf(dial.longTouchAction);
-  const description: DeckTriggerDescription = { rotate: `Adjust ${its.modes[dial.setting].label}` };
-
-  if (push) {
-    description.push = hold ? `${push} (hold: ${hold})` : push;
-  } else if (hold) {
-    description.push = `Hold: ${hold}`;
-  }
-
-  if (touch) description.touch = touch;
-
-  if (longTouch) description.longTouch = longTouch;
-
-  return description;
+  return describeDial(commandDialOf(its), dial);
 }
 
-/**
- * The settings with the flat `setting` of a dial placed before dials had
- * settings of their own (#795 to #800) carried over to `dial.setting`, or
- * `null` when there is nothing to carry over.
- */
-export function seedDialFromLegacySetting(raw: unknown, turned: readonly string[]): Record<string, unknown> | null {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-
-  const { dial, setting } = raw as Record<string, unknown>;
-
-  if (dial !== undefined || typeof setting !== "string" || !turned.includes(setting)) return null;
-
-  return { ...raw, dial: { setting } };
-}
-
-/** One dial's press, and what it was last set to. */
-export interface SetupDialContext<D extends SetupDialSettings> extends DialPressState {
-  dial: D;
-  action: IDeckActionContext;
-  /** Arms the preview at the long-press threshold and reverts it on release. */
-  holdPreview: HoldPreview;
-}
+export type SetupDialContext<D extends SetupDialSettings> = CommandDialContext<D>;
 
 /** What the surface needs from its action. */
-export interface SetupDialHost {
-  readonly logger: ILogger;
-  setDialNameCard(action: IDeckActionContext, image: string): void;
+export interface SetupDialHost extends CommandDialHost<SetupDialPreview> {
   /** The sim now: a long press's preview comes from a timer. */
   getState(): SimState | null;
-  /** Asks the sim for something on the dial's behalf. */
-  send(intent: PlainIntent, contextId: string): Promise<unknown>;
-  /** Puts a long press's preview on the dial's screen, or takes it off. */
-  setPreview(contextId: string, preview: SetupDialPreview | null): void;
 }
 
-/**
- * Owns the state of each dial's press and carries out its turns and gestures.
- * The action routes every event of a dial here.
- */
-export class SetupDialSurface<D extends SetupDialSettings = SetupDialSettings> extends ReleaseDialSurfaceBase<
-  SetupDialContext<D>,
-  D
+/** The dial of one setup action, whose turns step its {@link SetupDialDefinition.adjustments}. */
+export class SetupDialSurface<D extends SetupDialSettings = SetupDialSettings> extends CommandDialSurface<
+  D,
+  SetupDialPreview
 > {
   constructor(
-    protected readonly its: SetupDialDefinition,
+    private readonly setup: SetupDialDefinition,
     protected override readonly host: SetupDialHost,
   ) {
-    super();
+    super(commandDialOf(setup), host);
   }
 
-  async willAppear(action: IDeckActionContext, dial: D): Promise<void> {
-    const ctx = this.ensureContext(action, dial);
-
-    this.host.setDialNameCard(action, renderDialNameIcon({ line1: "SETUP", ...this.its.nameCard }));
-    await this.takeSettings(ctx, dial);
+  protected override turnPress({ setting }: D, isClockwise: boolean): Press {
+    return { intent: this.setup.adjustments[setting].steps[isClockwise ? "increase" : "decrease"] };
   }
 
-  willDisappear(actionId: string): void {
-    // The context is gone, so a frame pushed at it would be wasted: tear the
-    // preview down without reverting.
-    this.contextsState.get(actionId)?.holdPreview.dispose();
-    this.forgetContext(actionId);
+  protected override gesturePress(_dial: D, gesture: string): Press | null {
+    const intent = this.setup.gestures[gesture]?.intent;
+
+    return intent ? { intent } : null;
   }
 
-  async didReceiveSettings(action: IDeckActionContext, dial: D): Promise<void> {
-    const ctx = this.ensureContext(action, dial);
+  protected override previewOf(ctx: SetupDialContext<D>): SetupDialPreview | null {
+    const { dial } = ctx;
+    const { longPress } = this.dialGestures(ctx, dial);
+    const outcome = this.setup.gestures[longPress ?? "none"]?.outcome?.(this.host.getState(), dial.setting);
 
-    // The gesture may be the thing that just changed, so a preview armed under
-    // the old one is void: its timer, and what it drew if it fired while the
-    // new settings were being drawn.
-    ctx.holdPreview.dispose();
-    this.host.setPreview(action.id, null);
-    await this.takeSettings(ctx, dial);
-  }
-
-  async rotate(action: IDeckActionContext, dial: D, ticks: number, pressed: boolean): Promise<void> {
-    const ctx = this.inputContext(action, dial, "rotate");
-
-    if (!ctx) return;
-
-    if (pressed) {
-      ctx.rotatedWhilePressed = true;
-      // Push+turn pre-empts the press, so the preview goes at once rather than
-      // waiting for the release.
-      ctx.holdPreview.rotated();
-    }
-
-    const direction: AdjustDirection = ticks > 0 ? "increase" : "decrease";
-
-    this.host.logger.info(`${this.its.name} dial rotated`);
-    this.host.logger.debug(`${ctx.dial.setting} ${direction}`);
-    await this.host.send(this.its.adjustments[ctx.dial.setting].steps[direction], ctx.action.id);
-  }
-
-  down(action: IDeckActionContext, dial: D): void {
-    const ctx = this.inputContext(action, dial, "down");
-
-    if (!ctx) return;
-
-    this.beginPress(ctx);
-    // The only timer this arms DRAWS and never dispatches: press vs long press
-    // is still classified once at dialUp (#1120).
-    ctx.holdPreview.down();
-  }
-
-  /** @param write - Changes the dial's stored settings, bound to the event that ended the press (#1929) */
-  async up(actionId: string, write: SettingsWriter): Promise<void> {
-    const ctx = this.contextsState.get(actionId);
-
-    if (!ctx) return;
-
-    // Take the preview off the screen before any of the early returns below: a
-    // release that runs no gesture must still revert what the hold drew.
-    ctx.holdPreview.up();
-
-    const kind = this.endPress(ctx);
-
-    if (kind === null || kind === "push-turn") return;
-
-    const isLong = kind === "long";
-
-    await this.startGesture(
-      ctx,
-      isLong ? ctx.dial.longPressAction : ctx.dial.pressAction,
-      isLong ? "long-pressed" : "pressed",
-      write,
-    );
-  }
-
-  /** @param write - As for {@link up} */
-  async touchTap(action: IDeckActionContext, dial: D, hold: boolean, write: SettingsWriter): Promise<void> {
-    if (!__FEATURE_DIAL_EXTENDED_GESTURES__) return;
-
-    const ctx = this.inputContext(action, dial, "touchTap");
-
-    if (!ctx) return;
-
-    await this.startGesture(
-      ctx,
-      hold ? ctx.dial.longTouchAction : ctx.dial.tapAction,
-      hold ? "long touch" : "tap",
-      write,
-    );
-  }
-
-  /** Runs a gesture that is not `none`; a subclass runs those of its own. */
-  protected async runGesture(ctx: SetupDialContext<D>, gesture: string, _write: SettingsWriter): Promise<void> {
-    const intent = this.its.gestures[gesture]?.intent;
-
-    if (intent) await this.host.send(intent, ctx.action.id);
-  }
-
-  protected override createContext(action: IDeckActionContext, dial: D): SetupDialContext<D> {
-    const ctx: SetupDialContext<D> = {
-      dial,
-      action,
-      ...NO_DIAL_PRESS,
-      // Replaced immediately below: the preview's callbacks close over the
-      // very context being built. On a host with no long press the no-op is
-      // what stays.
-      holdPreview: NOOP_HOLD_PREVIEW,
-    };
-
-    if (__FEATURE_DIAL_EXTENDED_GESTURES__) {
-      ctx.holdPreview = createHoldPreview({
-        // The press's own read (`beginPress`), which the release classifies by
-        // too, so the screen changes at exactly the instant it counts as long.
-        thresholdMs: () => ctx.pressThresholdMs,
-        onThreshold: () => this.showPreview(ctx),
-        onCancel: () => this.host.setPreview(ctx.action.id, null),
-      });
-    }
-
-    return ctx;
-  }
-
-  protected override refreshContext(ctx: SetupDialContext<D>, action: IDeckActionContext, dial: D): void {
-    ctx.action = action;
-    ctx.dial = dial;
-  }
-
-  protected override dialGestures(_ctx: SetupDialContext<D>, dial: D): DialGestures {
-    return gestureSlots(dial);
-  }
-
-  protected async applyTriggerDescription(ctx: SetupDialContext<D>): Promise<void> {
-    if (!__FEATURE_DIAL_EXTENDED_GESTURES__ || !ctx.action.isDial()) return;
-
-    await ctx.action.setTriggerDescription(buildTriggerDescription(this.its, ctx.dial));
-  }
-
-  /** What a lifecycle event delivers always counts, also where an input event's settings don't. */
-  private async takeSettings(ctx: SetupDialContext<D>, dial: D): Promise<void> {
-    ctx.dial = dial;
-    await this.applyTriggerDescription(ctx);
-  }
-
-  private async startGesture(
-    ctx: SetupDialContext<D>,
-    gesture: string,
-    how: string,
-    write: SettingsWriter,
-  ): Promise<void> {
-    if (gesture === NO_GESTURE) return;
-
-    this.host.logger.info(`${this.its.name} dial ${how}`);
-    this.host.logger.debug(`Gesture: ${gesture}`);
-    await this.runGesture(ctx, gesture, write);
-  }
-
-  /** Draws the long-press outcome. Returns whether there was one, so that a release reverts only what was drawn. */
-  private showPreview(ctx: SetupDialContext<D>): boolean {
-    const { longPressAction, setting } = ctx.dial;
-    const outcome = this.its.gestures[longPressAction]?.outcome?.(this.host.getState(), setting);
-
-    if (!outcome) return false;
-
-    this.host.setPreview(ctx.action.id, { ...outcome, color: accentOf(this.its, ctx.dial).value });
-
-    return true;
+    return outcome ? { ...outcome, color: accentOf(this.setup, dial).value } : null;
   }
 }

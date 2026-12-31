@@ -93,6 +93,7 @@ export class OrderedActionHost {
     setSettings(settings: HostSettings): Promise<void>;
     setTitle(title: string): Promise<void>;
     setImage(image: string): Promise<void>;
+    setTriggerDescription(): Promise<void>;
   };
 
   private readonly order = new ContextEventOrder(silentLogger);
@@ -123,6 +124,7 @@ export class OrderedActionHost {
       },
       setTitle: async () => {},
       setImage: async () => {},
+      setTriggerDescription: async () => {},
     };
   }
 

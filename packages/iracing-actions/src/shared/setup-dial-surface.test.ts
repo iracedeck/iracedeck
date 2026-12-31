@@ -10,7 +10,7 @@ import { describeLateInput } from "./dial-late-input.test-support.js";
 import { describePressThreshold } from "./dial-press-threshold.test-support.js";
 import { NeutralDeck } from "./neutral-deck.test-support.js";
 import { actionPressShapes, describePressShapes } from "./press-shape.test-support.js";
-import { buildTriggerDescription, seedDialFromLegacySetting, setupDialView } from "./setup-dial-surface.js";
+import { buildTriggerDescription, setupDialView } from "./setup-dial-surface.js";
 
 /**
  * What every setup action's dial does, seen through Setup Traction's. What each
@@ -123,28 +123,6 @@ describe("what a dial shows and says", () => {
     it("is none while the state isn't known", () => {
       expect(outcome(null)).toBeNull();
       expect(outcome(carWith({ tractionControl2: 5 }))).toBeNull();
-    });
-  });
-
-  describe("seedDialFromLegacySetting", () => {
-    const turned = ["tc-slot-1", "tc-slot-2"];
-
-    it("carries over the setting of a dial placed before dials had their own", () => {
-      expect(seedDialFromLegacySetting({ setting: "tc-slot-2", flagsOverlay: true }, turned)).toEqual({
-        setting: "tc-slot-2",
-        flagsOverlay: true,
-        dial: { setting: "tc-slot-2" },
-      });
-    });
-
-    it.each([
-      ["a dial with settings of its own", { setting: "tc-slot-2", dial: {} }],
-      ["a setting a dial can't turn", { setting: "tc-toggle" }],
-      ["no setting", {}],
-      ["something else than settings", ["tc-slot-2"]],
-      ["nothing", null],
-    ])("leaves %s alone", (_case, raw) => {
-      expect(seedDialFromLegacySetting(raw, turned)).toBeNull();
     });
   });
 });
