@@ -75,7 +75,12 @@ export function tractionControlAt(seconds: number): readonly (number | undefined
 
 /** The key `setup-traction`'s tests bind; slot 4's decrease is left unbound, for the warning. */
 const bindingOf = (key: string): string =>
-  JSON.stringify({ type: "keyboard", key, code: key.toUpperCase(), modifiers: [] });
+  JSON.stringify({
+    type: "keyboard",
+    key,
+    code: /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key.toUpperCase(),
+    modifiers: [],
+  });
 const BINDING = bindingOf("f3");
 const BOUND = [
   "setupTractionTcToggle",

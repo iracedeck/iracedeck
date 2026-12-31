@@ -291,7 +291,11 @@ export class SimViews {
     return this.views.get(contextId)?.local;
   }
 
-  /** Changes what the action remembers for the context, and draws at once if that shows. */
+  /**
+   * Changes what the action remembers for the context, and draws if that shows:
+   * a key at once, a dial within the limit on drawing, since a fast spin
+   * changes it more often than a dial's screen may be sent an image.
+   */
   setLocal(contextId: string, next: unknown): void {
     const view = this.views.get(contextId);
 
@@ -299,7 +303,10 @@ export class SimViews {
 
     view.local = next;
 
-    if (!view.isSettling) this.showIfChanged(view);
+    if (view.isSettling) return;
+
+    if (view.surface.kind === "dial") this.schedule(view);
+    else this.showIfChanged(view);
   }
 
   private takeSettings(view: OpenView, stored: unknown): string | null {
