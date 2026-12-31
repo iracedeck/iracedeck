@@ -87,11 +87,6 @@ export const EXISTING = [
   "packages/iracing-actions/src/actions/cockpit-misc/cockpit-misc.ts",
   "packages/iracing-actions/src/actions/force-feedback/force-feedback-dial-surface.ts",
   "packages/iracing-actions/src/actions/force-feedback/force-feedback.ts",
-  "packages/iracing-actions/src/actions/fuel-service/fuel-dial-surface.ts",
-  "packages/iracing-actions/src/actions/fuel-service/fuel-pipeline.ts",
-  "packages/iracing-actions/src/actions/fuel-service/fuel-service-settings.ts",
-  "packages/iracing-actions/src/actions/fuel-service/fuel-service.ts",
-  "packages/iracing-actions/src/actions/fuel-service/fuel-step.ts",
   "packages/iracing-actions/src/actions/media-capture/media-capture.ts",
   "packages/iracing-actions/src/actions/pit-crew/pit-crew.ts",
   "packages/iracing-actions/src/actions/race-admin/race-admin-commands.ts",
@@ -117,6 +112,11 @@ export const EXISTING = [
  * @type {string[]}
  */
 export const LEFT = [
+  "packages/iracing-actions/src/actions/fuel-service/fuel-dial-surface.ts",
+  "packages/iracing-actions/src/actions/fuel-service/fuel-pipeline.ts",
+  "packages/iracing-actions/src/actions/fuel-service/fuel-service-settings.ts",
+  "packages/iracing-actions/src/actions/fuel-service/fuel-service.ts",
+  "packages/iracing-actions/src/actions/fuel-service/fuel-step.ts",
   "packages/iracing-actions/src/actions/pit-quick-actions/pit-quick-actions.ts",
   "packages/iracing-actions/src/actions/replay-control/replay-car-arrays.ts",
   "packages/iracing-actions/src/actions/replay-control/replay-car-numbers.ts",
