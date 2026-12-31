@@ -98,7 +98,7 @@ function sessionEntries(sessionInfo: unknown): readonly SessionEntry[] | null {
     ? getAllCarNumbers(sessionInfo, true, true).map(({ carIdx, carNumber, userName }) => ({
         id: carIdx,
         number: carNumber,
-        lastName: splitDriverName(userName).lastName,
+        lastName: splitDriverName(userName).lastName || null,
       }))
     : null;
 

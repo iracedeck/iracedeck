@@ -55,7 +55,7 @@ describe("readSessionState", () => {
     };
 
     expect(read({}, { session }).entries).toEqual([
-      { id: 7, number: "007", lastName: "" },
+      { id: 7, number: "007", lastName: null },
       { id: 4, number: "24", lastName: "van der Berg" },
     ]);
   });
@@ -65,7 +65,7 @@ describe("readSessionState", () => {
       DriverInfo: { Drivers: [null, { CarIdx: 4, CarNumber: "24", CarNumberRaw: 24, UserName: 12345 }] },
     };
 
-    expect(read({}, { session }).entries).toEqual([{ id: 4, number: "24", lastName: "" }]);
+    expect(read({}, { session }).entries).toEqual([{ id: 4, number: "24", lastName: null }]);
   });
 
   it("has no entries where the session info lists no drivers", () => {

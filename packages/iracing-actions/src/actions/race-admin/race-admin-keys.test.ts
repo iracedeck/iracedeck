@@ -36,7 +36,7 @@ const FIELD: readonly SessionEntry[] = [
   { id: 9, number: "3", lastName: "Senna" },
   { id: 2, number: "7", lastName: "Hunt" },
   { id: 5, number: "24", lastName: "Doe" },
-  { id: 1, number: "44", lastName: "" },
+  { id: 1, number: "44", lastName: null },
 ];
 const RING = 'stroke="#2ecc71"';
 const FOCUS = { action: "focus-camera" } as const;

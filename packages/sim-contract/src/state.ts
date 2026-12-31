@@ -202,8 +202,8 @@ export interface SessionEntry {
   readonly id: number;
   /** Its number as it is written. */
   readonly number: string;
-  /** Its driver's last name, empty when the sim gives none. */
-  readonly lastName: string;
+  /** Its driver's last name, `null` when the sim gives none. */
+  readonly lastName: string | null;
 }
 
 /** The session the driver is in. */

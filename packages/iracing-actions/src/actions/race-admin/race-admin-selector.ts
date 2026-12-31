@@ -69,7 +69,7 @@ export interface SelectedCar {
 /** What the selector key renders: the car number plus an optional driver name. */
 export interface SelectorDisplayCar {
   carNumber: string;
-  lastName?: string;
+  lastName?: string | null;
 }
 
 /**
