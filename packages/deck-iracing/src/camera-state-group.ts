@@ -165,18 +165,15 @@ export function createCameraStateGroup({
 }: CameraStateReads): StateGroupProvider<"camera"> {
   let last: CameraReading | null = null;
 
-  const isReplayOnScreen = (): boolean => signal.moment().isOnScreen;
-
   return {
     signal: {
       moment: () => signal.moment(),
       onChange: (listener) => {
         const ends = [
           signal.onChange(listener),
-          // Live, the replay has nothing to tell and the camera may move all the same.
-          onTick(() => {
-            if (!isReplayOnScreen()) listener();
-          }),
+          // Live, the replay has nothing to tell and the camera may move all the same. In a replay it may
+          // have told of a tick before the plugin ranked it, and a paused one sends no other.
+          onTick(listener),
         ];
 
         return () => {

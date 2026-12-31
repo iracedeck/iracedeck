@@ -82,13 +82,7 @@ beforeEach(() => see({}));
 
 describe("the camera group", () => {
   it("says which car is on camera and which are beside it", () => {
-    const state = createGroup().capture()();
-
-    expect(state).toEqual({
-      ...ON_CAMERA,
-      beside: { ...ON_CAMERA.beside, byNumber: { previous: expect.any(String), next: expect.any(String) } },
-    });
-    expect(state.beside.byNumber?.previous).not.toBe("0");
+    expect(createGroup().capture()()).toEqual(ON_CAMERA);
   });
 
   it("goes by the order the plugin ranks before iRacing's own", () => {
@@ -170,7 +164,26 @@ describe("the camera group", () => {
     expect(read().carNumber).toBe("7");
   });
 
-  it("tells of every tick live, and leaves a replay's to the replay", () => {
+  it("follows the order the plugin ranks after the replay has told of the tick", () => {
+    let ranked = [0, 3, 2, 1];
+    const group = createGroup(() => ranked);
+    let read = group.capture();
+    const stop = group.signal.onChange(() => {
+      read = group.capture();
+    });
+
+    see({ isOnScreen: true, isSavedReplay: true, position: at() });
+    replayChanged();
+    expect(read().position).toBe(3);
+
+    // The same telemetry, so the replay has nothing more to tell.
+    ranked = [0, 1, 2, 3];
+    tick();
+    expect(read().position).toBe(1);
+    stop();
+  });
+
+  it("tells of every tick and of every change of the replay", () => {
     const listener = vi.fn();
     const stop = createGroup().signal.onChange(listener);
 
@@ -179,14 +192,14 @@ describe("the camera group", () => {
 
     see({ isOnScreen: true, position: at() });
     tick();
-    expect(listener).toHaveBeenCalledTimes(1);
-    replayChanged();
     expect(listener).toHaveBeenCalledTimes(2);
+    replayChanged();
+    expect(listener).toHaveBeenCalledTimes(3);
 
     stop();
     see({});
     tick();
     replayChanged();
-    expect(listener).toHaveBeenCalledTimes(2);
+    expect(listener).toHaveBeenCalledTimes(3);
   });
 });

@@ -17,13 +17,13 @@ const reading = (values: Partial<SimReading>): SimReading => ({
   ...values,
 });
 
-/** The lap over the laps in the session, as a button writes it: never past the count, `--` for one that is not known. */
+/** The lap over the laps in the session, `--` for one that is not known. A cool-down lap is past the count: a button caps it. */
 function lapReadout(values: Partial<SimReading>, position: ReplayPosition, source: RecordStepSource): string {
   const { lap, lapsTotal } = replayPlaceAt(reading(values), position, source);
 
   if (lap === null) return lapsTotal === null ? "--" : `--/${lapsTotal}`;
 
-  return lapsTotal === null ? String(lap) : `${Math.min(lap, lapsTotal)}/${lapsTotal}`;
+  return lapsTotal === null ? String(lap) : `${lap}/${lapsTotal}`;
 }
 
 /** Laps 1-4 of car 4 in session 2, the line crossed at 50 000, 53 000, 56 000 and 59 000. */
@@ -295,9 +295,9 @@ describe("the lap readout: the numerator and the denominator count the same laps
     );
   }
 
-  it("a 25-lap race's finisher on the cool-down lap reads 25/25, not the recorder's 26", () => {
+  it("a 25-lap race's finisher on the cool-down lap is on lap 26 of 25", () => {
     // The finish crossing at 78 000 is recorded as lap 26's start.
-    expect(readout(lapStarts(26), { SessionLaps: 25 }, 79_000)).toBe("25/25");
+    expect(readout(lapStarts(26), { SessionLaps: 25 }, 79_000)).toBe("26/25");
     expect(readout(lapStarts(26), { SessionLaps: 25 }, 76_000)).toBe("25/25");
     expect(readout(lapStarts(26), { SessionLaps: 25 }, 73_000)).toBe("24/25");
   });
@@ -311,11 +311,11 @@ describe("the lap readout: the numerator and the denominator count the same laps
     expect(readout(lapStarts(13), live, 39_500)).toBe("13/13");
   });
 
-  it("after a timed race's flag, with 16 complete, reads 16/16 on the cool-down lap and k/16 before it", () => {
+  it("after a timed race's flag, with 16 complete, reads 17/16 on the cool-down lap and k/16 before it", () => {
     const over = { SessionLaps: "unlimited", ResultsOfficial: 1, ResultsPositions: [{ CarIdx: 4, LapsComplete: 16 }] };
 
     // The crossing that completed lap 16 is recorded as lap 17's start, at 51 000.
-    expect(readout(lapStarts(17), over, 52_000)).toBe("16/16");
+    expect(readout(lapStarts(17), over, 52_000)).toBe("17/16");
     expect(readout(lapStarts(17), over, 16_000)).toBe("5/16");
   });
 });
@@ -373,8 +373,8 @@ describe("the lap readout without a recorded lap: the lap from telemetry where t
     expect(readout({ ...car4Completed(13), CamCarIdx: 9 } as TelemetryData)).toBe("--/25");
   });
 
-  it("caps the lap at the count: a finisher's cool-down lap, 25 of 25 completed, reads 25/25", () => {
-    expect(readout(car4Completed(25))).toBe("25/25");
+  it("counts on past the last lap: a finisher's cool-down lap, 25 of 25 completed, is lap 26", () => {
+    expect(readout(car4Completed(25))).toBe("26/25");
   });
 
   it("keeps an unlimited session's denominator from its results, and none without them", () => {
