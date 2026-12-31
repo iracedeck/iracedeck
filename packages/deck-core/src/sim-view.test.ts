@@ -473,7 +473,7 @@ describe("a key drawn from a view", () => {
     expect(seen).toEqual([true, false]);
   });
 
-  it("draws at once for a change in what the action remembers, limit or no limit", async () => {
+  it("draws a key at once for a change in what the action remembers, limit or no limit", async () => {
     const key = device("a");
     const action = new ViewAction();
 
@@ -486,6 +486,29 @@ describe("a key drawn from a view", () => {
     expect(key.images.slice(2).map(shownOf)).toEqual([{ value: 6, local: "flash" }, { value: 6 }]);
 
     expect(() => action.setLocal("gone", "flash")).not.toThrow();
+  });
+
+  it("keeps a dial to ten images a second through a fast spin, and ends on the last of it", async () => {
+    const dial = device("a", SD_PLUS_STRIP_CANVAS);
+    const action = new ViewAction({ dial: keyView as unknown as SimDialView });
+
+    await appear(action, dial);
+    await vi.advanceTimersByTimeAsync(1_000);
+    dial.images.length = 0;
+
+    // A detent every 10 ms, for half a second.
+    for (let detent = 1; detent <= 50; detent += 1) {
+      action.setLocal("a", detent);
+
+      // The first shows at once.
+      if (detent === 1) expect(dial.images.map(shownOf)).toMatchObject([{ local: 1 }]);
+
+      await vi.advanceTimersByTimeAsync(10);
+    }
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(dial.images.length).toBeLessThanOrEqual(6);
+    expect(shownOf(dial.images.at(-1)!)).toMatchObject({ local: 50 });
   });
 
   it("forgets what the action remembered under the old settings before it draws the new ones", async () => {
