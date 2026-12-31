@@ -1,7 +1,7 @@
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
 import { homedir as osHomedir } from "node:os";
-import { sep as pathSep } from "node:path";
+import { join, sep as pathSep } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -44,7 +44,8 @@ vi.mock("node:fs", async (importOriginal) => ({
   writeFileSync: mockWriteFileSync,
 }));
 
-vi.mock("@iracedeck/deck-iracing", () => ({
+vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@iracedeck/deck-iracing")>()),
   getController: () => ({ getCurrentTelemetry: mockGetCurrentTelemetry, getSessionInfo: mockGetSessionInfo }),
 }));
 
@@ -134,10 +135,8 @@ describe("saveTelemetrySnapshot", () => {
     mockGetLatestTelemetry.mockReset();
   });
 
-  it("defaultSnapshotDir ends with the telemetry-snapshots folder under home", () => {
-    expect(defaultSnapshotDir()).toMatch(/[\\/]iRaceDeck[\\/]telemetry-snapshots$/);
-    // Must NOT assume a "Documents" known folder (OneDrive / localization safe).
-    expect(defaultSnapshotDir()).not.toMatch(/Documents/i);
+  it("defaultSnapshotDir is a folder right under home, not in a Documents that may be moved or translated", () => {
+    expect(defaultSnapshotDir()).toBe(join(osHomedir(), "iRaceDeck", "telemetry-snapshots"));
   });
 
   it("resolveSnapshotDir falls back to the default for blank input", () => {
