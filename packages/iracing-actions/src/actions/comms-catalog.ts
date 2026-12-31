@@ -33,7 +33,6 @@ import {
   type ActionCommMap,
   type CommDescriptor,
   keybind,
-  keybindAnyKeys,
   keybindBy,
   keybindFixed,
   keybindKeys,
@@ -56,7 +55,7 @@ import {
   CAMERA_EDITOR_ADJUSTMENT_DIAL_COMMANDS,
 } from "./camera-editor-adjustments/camera-editor-adjustments-commands.js";
 import { CAMERA_EDITOR_CONTROL_COMMANDS } from "./camera-editor-controls/camera-editor-controls-commands.js";
-import { WIPERS_AND_VISOR_BINDING_KEYS } from "./car-control/wipers-and-visor-bindings.js";
+import { CAR_CONTROL_COMMANDS } from "./car-control/car-control-commands.js";
 import { COCKPIT_MISC_COMMANDS, COCKPIT_MISC_DIAL_COMMANDS } from "./cockpit-misc/cockpit-misc-commands.js";
 import { describeModes } from "./describe-commands.js";
 import { FORCE_FEEDBACK_COMMANDS, FORCE_FEEDBACK_DIAL_COMMANDS } from "./force-feedback/force-feedback-commands.js";
@@ -158,27 +157,7 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
 
   "look-direction": entry("direction", describeModes(LOOK_DIRECTION_COMMANDS, IRACING_ROUTES)),
 
-  "car-control": entry("control", {
-    "pit-speed-limiter": keybind("carControlPitSpeedLimiter"),
-    "push-to-pass": keybind("carControlPushToPass"),
-    drs: keybind("carControlDrs"),
-    "headlight-flash": keybind("carControlHeadlightFlash"),
-    "tear-off-visor": keybind("carControlTearOffVisor"),
-    // Sends the visor binding in an open-cockpit car and the wiper bindings in a closed
-    // one (#1463), so the PI warns only when none of the three is bound: a driver of one
-    // kind of car never binds the other side. The key's own warning follows the car.
-    "wipers-and-visor": keybindAnyKeys([...WIPERS_AND_VISOR_BINDING_KEYS]),
-    ignition: keybind("carControlIgnition"),
-    starter: keybind("carControlStarter"),
-    "enter-exit-tow": keybind("carControlEnterExitTow"),
-    "pause-sim": keybind("carControlPauseSim"),
-    handbrake: keybind("carControlHandbrake"),
-    "second-clutch": keybind("carControlSecondClutch"),
-    "second-up-shift": keybind("carControlSecondUpShift"),
-    "second-down-shift": keybind("carControlSecondDownShift"),
-    // Hardcoded Escape — no user binding.
-    escape: keybindFixed(),
-  }),
+  "car-control": entry("control", describeModes(CAR_CONTROL_COMMANDS, IRACING_ROUTES)),
 
   "view-adjustment": entry("adjustment", describeModes(VIEW_ADJUSTMENT_COMMANDS, IRACING_ROUTES)),
 

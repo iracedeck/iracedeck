@@ -17,18 +17,24 @@ import {
 } from "@iracedeck/deck-core";
 import { getGlobalColors } from "@iracedeck/settings";
 
+import { unavailableLook } from "./unavailable-look.js";
+
 /** An icon, and the title it has until the user writes another. */
 export interface KeyFace {
   readonly iconSvg: string;
   readonly title: string;
+  /** A press would do nothing right now, so the key is drawn greyed out. */
+  readonly isUnavailable?: boolean;
 }
 
-export function drawKeyFace({ iconSvg, title }: KeyFace, look: KeyLook): string {
+export function drawKeyFace({ iconSvg, title, isUnavailable = false }: KeyFace, look: KeyLook): string {
+  const colors = resolveIconColors(iconSvg, getGlobalColors(), look.colorOverrides);
+  const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), look.borderOverrides);
+
   return assembleIcon({
     graphicSvg: iconSvg,
-    colors: resolveIconColors(iconSvg, getGlobalColors(), look.colorOverrides),
+    ...(isUnavailable ? unavailableLook(colors, border) : { colors, border }),
     title: resolveTitleSettings(iconSvg, getGlobalTitleSettings(), look.titleOverrides, title),
-    border: resolveBorderSettings(iconSvg, getGlobalBorderSettings(), look.borderOverrides),
     graphic: resolveGraphicSettings(getGlobalGraphicSettings(), look.graphicOverrides),
     bindingMissing: look.bindingMissing,
   });
