@@ -159,15 +159,20 @@ function offerOf(ctx: Pick<ScenarioContext, "event">): ClassNeighborOffered | nu
   return ctx.event?.event === "classNeighbor.offered" ? (ctx.event as SimEventOf<"classNeighbor.offered">).data : null;
 }
 
+/** Whether the call after a pass has just named the offered car as the one ahead. */
+function isJustCalled(offer: ClassNeighborOffered, now: number): boolean {
+  const called = offer.side === "ahead" ? lastSaid(offer.carIdx, "calledAhead") : null;
+
+  return called !== null && now - called.at < BRIEFING_WAIT_AFTER_CALLED_AHEAD_MS;
+}
+
 /** Whether it is time for a line about the offered car (module header). */
 function isDue(offer: ClassNeighborOffered, now: number, everyLaps: number): boolean {
   const last = lastBriefing(offer.side);
 
   if (last !== null && now - last.at < BRIEFING_COOLDOWN_MS) return false;
 
-  const called = offer.side === "ahead" ? lastSaid(offer.carIdx, "calledAhead") : null;
-
-  if (called !== null && now - called.at < BRIEFING_WAIT_AFTER_CALLED_AHEAD_MS) return false;
+  if (isJustCalled(offer, now)) return false;
 
   const own = briefings[offer.side].get(offer.carIdx);
 
@@ -461,6 +466,9 @@ function briefingContract(side: GapSide, deps: BriefingDeps): ScenarioContract {
         if (offer === null) return true;
 
         if (wasHeard) keepSaid(ctx.event);
+
+        // The call may have come between, while this one waited after its cut.
+        if (isJustCalled(offer, ctx.now)) return false;
 
         // Said again from the start, so this is when it is heard.
         return cleanRacingAllows(deps) && isStillNeighbor(offer, deps) && recordTold(ctx, offer, deps);

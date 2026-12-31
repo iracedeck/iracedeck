@@ -402,6 +402,24 @@ describe("the call after a pass", () => {
       expect(heard()).toEqual(["names/adam", ...SAM_AHEAD]);
     });
 
+    it("a briefing cut before it waits too, and comes back whole at a later offer", () => {
+      const name = NAMES[SAM];
+
+      NAMES[SAM] = "Zebulon";
+      publishBriefing(SAM);
+      audio._triggerChannelEnd(AudioChannel.SFX);
+      blockRadio(WEIGHT.CRITICAL, true);
+      publishPass();
+      audio._played.length = 0;
+
+      const at = Date.now();
+
+      expect(heard()).toEqual(["car-number/85", "briefing/who-ahead"]);
+      waitUntil(at, 40_000);
+      expect(briefing(SAM)).toEqual(expect.arrayContaining(RATINGS));
+      NAMES[SAM] = name;
+    });
+
     it("a briefing on another car ahead doesn't wait", () => {
       pass();
       setAhead(TOMMY);

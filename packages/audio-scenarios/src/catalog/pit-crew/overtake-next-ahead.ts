@@ -49,10 +49,8 @@ export type OvertakeNextAheadDeps = CleanRacingDeps &
     getCarNumber: CarNumberResolver;
   };
 
-/** The car to call now, or null when nobody is close enough ahead. */
-function carToCall(ctx: ScenarioContext, deps: OvertakeNextAheadDeps): number | null {
-  if (ctx.event?.event !== "overtake.completed") return null;
-
+/** The next car ahead now, or null when nobody is close enough. */
+function closeCarAhead(deps: OvertakeNextAheadDeps): number | null {
   const carIdx = deps.getRacingClassNeighbors()?.ahead?.carIdx ?? null;
   const live = deps.getLiveGaps()?.ahead ?? null;
 
@@ -63,26 +61,37 @@ function carToCall(ctx: ScenarioContext, deps: OvertakeNextAheadDeps): number | 
   return live.gapSeconds >= 0 && live.gapSeconds < NEXT_AHEAD_MAX_GAP_SECONDS ? carIdx : null;
 }
 
+/** The car the fire is about: whoever is close ahead now. Null for another event. */
+function carOf(ctx: ScenarioContext, deps: OvertakeNextAheadDeps): number | null {
+  return ctx.event?.event === "overtake.completed" ? closeCarAhead(deps) : null;
+}
+
+/** The car to call, or null when the moment, the gap or a recent line about the same car speaks against it. */
+function carToCall(now: number, deps: OvertakeNextAheadDeps): number | null {
+  if (!cleanRacingAllows(deps) || !overtakeContextAllows(deps.getOvertakeGate())) return null;
+
+  const carIdx = closeCarAhead(deps);
+  const said = carIdx === null ? null : lastSaid(carIdx, "isAhead");
+
+  return said !== null && now - said.at < SAME_CAR_AHEAD_MS ? null : carIdx;
+}
+
 /** Registers what the line's script may name. Runs before the contract is defined. */
 export function registerOvertakeNextAheadVocabulary(
   engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "recordedBases">,
   deps: OvertakeNextAheadDeps,
 ): void {
-  defineDriverName(engine, "overtakeNextAhead", (ctx) => carToCall(ctx, deps), deps);
+  defineDriverName(engine, "overtakeNextAhead", (ctx) => carOf(ctx, deps), deps);
 
   engine.defineVar(
     "overtakeNextAhead.carNumber",
     (ctx) => {
-      const carIdx = carToCall(ctx, deps);
+      const carIdx = carOf(ctx, deps);
 
       return carIdx === null ? null : carNumberRef(deps.getCarNumber(carIdx));
     },
     'The number of the next car ahead after a pass, drawn from the car-number group exactly as the sim spells it; each clip already says "car". Nothing when the session cannot spell the number, and then the callout says nothing.',
   );
-}
-
-function isCleanMoment(deps: OvertakeNextAheadDeps): boolean {
-  return cleanRacingAllows(deps) && overtakeContextAllows(deps.getOvertakeGate());
 }
 
 /** Builds the contract (module header). */
@@ -93,22 +102,20 @@ export function buildOvertakeNextAheadContract(deps: OvertakeNextAheadDeps): Sce
       "You gain a place on the track in a race and hold it a few seconds in a clean moment, and the next car in your class is less than three seconds ahead.",
     when: {
       event: "overtake.completed",
+      // Asked here too, so that a line with nobody to call takes no place in the queue from another.
       where: (ev) =>
         ev.event === "overtake.completed" &&
         (ev.data as SimEventOf<"overtake.completed">["data"]).fromRetirement !== true &&
-        isCleanMoment(deps),
+        carToCall(Date.now(), deps) !== null,
     },
     speakGate: {
       description:
         "The moment is still clean, the next car in your class is still less than three seconds ahead, and no line has called it the car ahead by name or number in the last two minutes.",
       admit: (ctx) => {
-        const carIdx = carToCall(ctx, deps);
+        // An imperative fire is no pass, and its vars resolve to nothing.
+        const carIdx = ctx.event === null ? null : carToCall(ctx.now, deps);
 
-        if (carIdx === null || !isCleanMoment(deps)) return false;
-
-        const said = lastSaid(carIdx, "isAhead");
-
-        if (said !== null && ctx.now - said.at < SAME_CAR_AHEAD_MS) return false;
+        if (carIdx === null) return false;
 
         recordSaid(ctx.event, carIdx, { isAhead: true, calledAhead: true }, ctx.now);
 
