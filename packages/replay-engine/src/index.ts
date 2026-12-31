@@ -25,19 +25,8 @@
 export { configureReplayEngine } from "./replay-engine-configure.js";
 export type { ReplayEngineController, ReplayEngineEnv } from "./replay-engine-env.js";
 export type { ReplayCursorClaim } from "./replay-cursor.js";
-export { planFrameMove, type FrameMove } from "./replay-frame-move.js";
-export { isSameSpeed, PAUSED, type ReplaySpeed } from "./replay-jump-speed.js";
+export type { ReplaySpeed } from "./replay-jump-speed.js";
 export type { ReplayPosition } from "./replay-position-state.js";
-export { isSeeking, type ReplaySeekSample } from "./replay-seek.js";
-export { REPLAY_JUMP_MAX_WAIT_MS } from "./replay-timing.js";
-export {
-  keepDialPendingSpeed,
-  onReplaySpeedChanged,
-  REPLAY_SPEED_HOLD_MS,
-  rememberedSpeed,
-  reverseRememberedSpeed,
-} from "./replay-speed-state.js";
-export { shownReplaySpeed } from "./replay-speed-view.js";
 export {
   type CameraSwitchOptions,
   type CameraSwitchWaitNotice,
@@ -47,33 +36,28 @@ export {
   subscribeCameraSwitchWaits,
 } from "./camera-switch-waiter.js";
 export { type LapPressResult, pressJumpToFastestLap } from "./fastest-lap-press.js";
-export { canJumpToRaceStart, pressJumpToRaceStart } from "./race-start-press.js";
+export { pressJumpToRaceStart } from "./race-start-press.js";
+export { pressReplay } from "./replay-dial-turns.js";
+export { areCarArraysOnScreen } from "./replay-car-arrays.js";
+export { createReplayMomentReader, isMidSeek, isMoving, type ReplayMoment, type SimReading } from "./replay-moment.js";
+export { pressReplaySpeed, type ReplayKeyCommand, type ReplayKeyPress } from "./replay-key-presses.js";
 export {
-  pressReplayKey,
-  pressReplaySpeed,
-  recordStepSource,
-  type ReplayKeyCommand,
-  type ReplayKeyPress,
-} from "./replay-key-presses.js";
-export { createReplayStateGroup, type ReplayStateReads } from "./replay-state-group.js";
-export { formatLapOfLaps, sessionLapCount } from "./replay-lap-count.js";
-export { formatPlayCaption, formatSpeedDisplay, parseSpeedSetting } from "./replay-speed-format.js";
+  createReplayStateGroup,
+  type ReplaySignal,
+  type ReplayStateGroup,
+  type ReplayStateReads,
+} from "./replay-state-group.js";
 export {
-  getReplayGateRecord,
-  type ReplayGateRecord,
   getReplayGateView,
   type ReplayGateView,
   pressReplayCommand,
-  readReplayPosition,
   type ReplayPressOptions,
   type ReplayGateCommand,
   type ReplayGateEndReason,
   type ReplayGateFactEnd,
   type ReplayGateNotice,
   type ReplayPressResult,
-  type ReplaySettledOutcome,
   subscribeReplayGate,
-  waitForReplaySettled,
 } from "./replay-command-gate.js";
 export {
   beginReplayJump,
@@ -85,15 +69,6 @@ export {
   type ReplayJumpReport,
   runReplayJump,
 } from "./replay-jump-playback.js";
-export {
-  isReplaySearchRunning,
-  onReplaySearchChange,
-  pendingReplaySearch,
-  queueReplaySearch,
-  type ReplaySearchPending,
-  type ReplaySearchTarget,
-  type ReplaySearchTurn,
-} from "./replay-search-queue.js";
 export {
   awaitReplayWalkStart,
   recordedIndexAt,
@@ -107,15 +82,4 @@ export {
   walkRecordedEntries,
   walkRecordedIndex,
 } from "./replay-record-walk.js";
-export {
-  findRecordStep,
-  listRecord,
-  NO_CAR_IDX,
-  RECORD_STEPS,
-  type RecordListing,
-  type RecordStepMode,
-  type RecordStepResult,
-  type RecordStepSource,
-  type RecordStepSpec,
-  stepRecordListing,
-} from "./replay-record-step.js";
+export { NO_CAR_IDX } from "./replay-record-step.js";

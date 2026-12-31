@@ -424,10 +424,13 @@ export function rememberedSpeed(): ReplaySpeed {
 /**
  * Flips the remembered speed's direction, keeping its magnitude and
  * slow-motion flag — Reverse while paused, so the next Play/Pause resumes the
- * other way. Returns the flipped speed.
+ * other way. Returns the flipped speed. Nothing goes out, and the
+ * {@link onReplaySpeedChanged} listeners are told all the same: what a paused
+ * replay resumes at is on screen.
  */
 export function reverseRememberedSpeed(): ReplaySpeed {
   remembered = { speed: -remembered.speed, slowMotion: remembered.slowMotion };
+  announceReplaySpeedSent(remembered);
 
   return { ...remembered };
 }

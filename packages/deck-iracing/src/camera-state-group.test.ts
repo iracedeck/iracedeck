@@ -1,0 +1,192 @@
+import type { ReplayMoment, ReplayStateGroup } from "@iracedeck/replay-engine";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { createCameraStateGroup } from "./camera-state-group.js";
+
+const SESSION = {
+  DriverInfo: {
+    DriverCarIdx: 2,
+    Drivers: [
+      { CarIdx: 0, CarNumber: "0", CarNumberRaw: 0, CarIsPaceCar: 1 },
+      { CarIdx: 1, CarNumber: "7", CarNumberRaw: 7 },
+      { CarIdx: 2, CarNumber: "07", CarNumberRaw: 2007 },
+      { CarIdx: 3, CarNumber: "12", CarNumberRaw: 12 },
+    ],
+  },
+};
+
+/** Car 1 is second and between car 3 behind it and car 2 ahead. */
+const TELEMETRY = {
+  CamCarIdx: 1,
+  CarIdxLapDistPct: [0.9, 0.5, 0.6, 0.4],
+  CarIdxTrackSurface: [3, 3, 3, 3],
+  CarIdxPosition: [0, 2, 1, 3],
+};
+
+const ON_CAMERA = {
+  carNumber: "7",
+  position: 2,
+  canShowMyCar: true,
+  beside: {
+    onTrack: { behind: "12", ahead: "07" },
+    byNumber: { previous: "12", next: "07" },
+    byPosition: { previous: 1, next: 3 },
+  },
+};
+
+const at = (seeking = false) => ({ frame: 100, time: 5, endFrame: 9_000, seeking });
+
+let moment: ReplayMoment;
+let tick: () => void;
+let replayChanged: () => void;
+
+function see(values: object, telemetry: object | null = {}): void {
+  moment = {
+    telemetry: telemetry && { ...TELEMETRY, ...telemetry },
+    sessionInfo: SESSION,
+    isOnScreen: false,
+    isSavedReplay: false,
+    position: null,
+    ...values,
+  } as unknown as ReplayMoment;
+}
+
+const replay = {
+  signal: {
+    moment: () => moment,
+    onChange: (listener: () => void) => {
+      replayChanged = listener;
+
+      return () => {
+        replayChanged = () => {};
+      };
+    },
+  },
+} as unknown as ReplayStateGroup;
+
+function createGroup(racePositions: () => readonly number[] | null = () => null) {
+  return createCameraStateGroup({
+    replay,
+    racePositions,
+    onTick: (listener) => {
+      tick = listener;
+
+      return () => {
+        tick = () => {};
+      };
+    },
+  });
+}
+
+beforeEach(() => see({}));
+
+describe("the camera group", () => {
+  it("says which car is on camera and which are beside it", () => {
+    const state = createGroup().capture()();
+
+    expect(state).toEqual({
+      ...ON_CAMERA,
+      beside: { ...ON_CAMERA.beside, byNumber: { previous: expect.any(String), next: expect.any(String) } },
+    });
+    expect(state.beside.byNumber?.previous).not.toBe("0");
+  });
+
+  it("goes by the order the plugin ranks before iRacing's own", () => {
+    expect(createGroup(() => [0, 3, 2, 1]).capture()().position).toBe(3);
+  });
+
+  it("knows no car with none on camera, and still where a step enters the order", () => {
+    see({}, { CamCarIdx: -1 });
+
+    expect(createGroup().capture()()).toMatchObject({
+      carNumber: null,
+      position: null,
+      canShowMyCar: true,
+      beside: { onTrack: null, byPosition: null },
+    });
+
+    // The pace car, which has no place.
+    see({}, { CamCarIdx: 0 });
+    expect(createGroup().capture()()).toMatchObject({
+      position: null,
+      beside: { byPosition: { previous: 3, next: 1 } },
+    });
+  });
+
+  it("knows nothing with no session", () => {
+    see({ sessionInfo: null }, null);
+
+    expect(createGroup().capture()()).toEqual({
+      carNumber: null,
+      position: null,
+      canShowMyCar: false,
+      beside: { onTrack: null, byNumber: null, byPosition: null },
+    });
+  });
+
+  it("says nothing of the other cars in a replay scrubbed back in a live session", () => {
+    see({ isOnScreen: true, position: at() }, { ReplayFrameNumEnd: 50_000 });
+
+    expect(createGroup().capture()()).toMatchObject({
+      carNumber: "7",
+      position: null,
+      beside: { onTrack: null, byNumber: {}, byPosition: null },
+    });
+
+    see({ isOnScreen: true, isSavedReplay: true, position: at() }, { ReplayFrameNumEnd: 50_000 });
+    expect(createGroup().capture()().position).toBe(2);
+  });
+
+  it("keeps everything on a tick read mid-seek", () => {
+    const group = createGroup();
+
+    see({ isOnScreen: true, isSavedReplay: true, position: at() });
+
+    const before = group.capture()();
+
+    see({ isOnScreen: true, isSavedReplay: true }, { CamCarIdx: 3 });
+    expect(group.capture()()).toEqual(before);
+  });
+
+  it("keeps the place of the same car while the replay is on its way, but not its neighbours on the track", () => {
+    const group = createGroup();
+
+    see({ isOnScreen: true, isSavedReplay: true, position: at() });
+    group.capture()();
+    see({ isOnScreen: true, isSavedReplay: true, position: at(true) }, { CarIdxPosition: [0, 3, 2, 1] });
+    expect(group.capture()()).toMatchObject({
+      position: 2,
+      beside: { onTrack: null, byPosition: ON_CAMERA.beside.byPosition },
+    });
+
+    see({ isOnScreen: true, isSavedReplay: true, position: at(true) }, { CamCarIdx: 3 });
+    expect(group.capture()()).toMatchObject({ carNumber: "12", position: null, beside: { byPosition: null } });
+  });
+
+  it("holds what it was captured from", () => {
+    const read = createGroup().capture();
+
+    see({}, { CamCarIdx: 3 });
+    expect(read().carNumber).toBe("7");
+  });
+
+  it("tells of every tick live, and leaves a replay's to the replay", () => {
+    const listener = vi.fn();
+    const stop = createGroup().signal.onChange(listener);
+
+    tick();
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    see({ isOnScreen: true, position: at() });
+    tick();
+    expect(listener).toHaveBeenCalledTimes(1);
+    replayChanged();
+    expect(listener).toHaveBeenCalledTimes(2);
+
+    stop();
+    see({});
+    tick();
+    replayChanged();
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+});

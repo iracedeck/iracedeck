@@ -1,7 +1,6 @@
 /**
- * Replay Control dial — the viewed car's lap over the laps in the session,
- * `12/25` (#801): Lap's value and Session's caption, read the same way for
- * both, so it lives apart from either mode. Design:
+ * Where the replay is, as the neutral state says it (#714): the session, the
+ * viewed car's lap (`12/25`, #801) and whether there is one to step to. Design:
  * `docs/superpowers/specs/2026-10-12-issue-801-replay-control-dial-stepping.md`
  * ("The display").
  *
@@ -24,18 +23,20 @@
  * from 0 again, and the first instance's laps are not the second's. The laps
  * in the session are `replay-lap-count.ts`'s.
  */
+import type { LapStartListEntry, ReplaySessionStart } from "@iracedeck/replay-store";
+import type { StepsEitherWay } from "@iracedeck/sim-contract";
+
+import { areCarArraysOnScreen } from "./replay-car-arrays.js";
+import { findSession, sessionLapCount } from "./replay-lap-count.js";
+import type { SimReading } from "./replay-moment.js";
+import type { ReplayPosition } from "./replay-position-state.js";
 import {
-  formatLapOfLaps,
   listRecord,
   NO_CAR_IDX,
   type RecordListing,
-  type ReplayPosition,
-  sessionLapCount,
-} from "@iracedeck/replay-engine";
-import type { LapStartListEntry, ReplaySessionStart } from "@iracedeck/replay-store";
-
-import { carArraysTrusted } from "./replay-car-arrays.js";
-import type { ReplayDialStepIo } from "./replay-control-dial-mode.js";
+  type RecordStepSource,
+  stepRecordListing,
+} from "./replay-record-step.js";
 
 /**
  * @internal Exported for testing
@@ -159,7 +160,7 @@ export function recordedMaxLap(
  * unknown. Null when neither can say which session.
  */
 function sessionOnScreen(
-  io: ReplayDialStepIo,
+  { telemetry }: SimReading,
   position: ReplayPosition,
   sessionListing: RecordListing,
 ): SessionOnScreen | null {
@@ -169,7 +170,7 @@ function sessionOnScreen(
     return start === null ? null : { sessionNum: start.sessionNum, sessionUniqueId: start.sessionUniqueId };
   }
 
-  const sessionNum = io.telemetry()?.ReplaySessionNum;
+  const sessionNum = telemetry?.ReplaySessionNum;
 
   if (typeof sessionNum !== "number" || sessionNum < 0) return null;
 
@@ -184,15 +185,13 @@ function sessionOnScreen(
  * numbering (`replay-laps.ts` records a crossing as the start of lap
  * `completed + 1`). Only on a reading that is the replay's (`position` not
  * seeking) where the per-car arrays are the replay's own
- * ({@link carArraysTrusted}); null otherwise, and when there is no camera car
+ * ({@link areCarArraysOnScreen}); null otherwise, and when there is no camera car
  * or its count is missing or negative (−1: not yet on the lap).
  */
-export function telemetryLapAt(io: ReplayDialStepIo, position: ReplayPosition): number | null {
-  if (position.seeking) return null;
+export function telemetryLapAt(reading: SimReading, position: ReplayPosition): number | null {
+  if (position.seeking || !areCarArraysOnScreen(reading)) return null;
 
-  const telemetry = io.telemetry();
-
-  if (!carArraysTrusted(io, telemetry)) return null;
+  const { telemetry } = reading;
 
   const carIdx = telemetry?.CamCarIdx;
 
@@ -203,37 +202,75 @@ export function telemetryLapAt(io: ReplayDialStepIo, position: ReplayPosition): 
   return typeof completed === "number" && Number.isInteger(completed) && completed >= 0 ? completed + 1 : null;
 }
 
+/** What {@link replayPlaceAt} says of where the replay is. */
+export interface ReplayPlace {
+  readonly time: number | null;
+  readonly sessionName: string | null;
+  readonly lap: number | null;
+  readonly lapsTotal: number | null;
+  readonly canStep: { readonly lap: StepsEitherWay; readonly session: StepsEitherWay };
+}
+
+/** The name the session info gives session `sessionNum`, or `S2` when it lists none. */
+function sessionNameOf(sessionInfo: unknown, sessionNum: number): string {
+  const type = findSession(sessionInfo, sessionNum)?.SessionType;
+
+  return typeof type === "string" && type.trim() !== "" ? type.trim() : `S${sessionNum}`;
+}
+
 /**
- * @internal Exported for testing
- *
- * The viewed car's lap over the laps in the session on screen, `12/25`, from
- * the camera car's lap list already read (`lapListing`) and the session list
- * (`sessionListing`, read here when the caller has none to hand). With no
- * recorded lap for the car at the cursor, the lap is telemetry's where the
- * per-car arrays can be trusted ({@link telemetryLapAt}). An unknown lap reads `--` and an unknown count drops the denominator
- * (`formatLapOfLaps`). Null on a tick read mid-seek (no position): the box
- * keeps what it showed.
+ * Whether a step each way leads anywhere from `frame`, from the list already
+ * read. It leads nowhere only when the record has entries and none lies that
+ * way. Every other miss — no store, no car on camera, outside the record, a
+ * gap — is left to iRacing's search, which may still move.
  */
-export function lapOfLapsReadout(
-  io: ReplayDialStepIo,
-  position: ReplayPosition | null,
-  lapListing: RecordListing,
-  sessionListing: RecordListing | null = null,
-): string | null {
-  if (position === null) return null;
+function canStepFrom(frame: number, listing: RecordListing): StepsEitherWay {
+  const leads = (direction: "next" | "previous"): boolean => {
+    const found = stepRecordListing(listing, frame, direction);
 
-  const session = sessionOnScreen(io, position, sessionListing ?? listRecord("session", io.recordSource()));
+    return found.hit || found.reason !== "nothing that way";
+  };
 
-  if (session === null) return formatLapOfLaps(null, null);
+  return { back: leads("previous"), forward: leads("next") };
+}
+
+/**
+ * Where the replay is at `position`, or is headed while a jump is under way,
+ * by the record `source` holds and by telemetry.
+ * `last` is what it said before: the session's name is kept from it while the
+ * record can't say which session a jump lands in.
+ */
+export function replayPlaceAt(
+  reading: SimReading,
+  position: ReplayPosition,
+  source: RecordStepSource,
+  last: Pick<ReplayPlace, "sessionName"> | null = null,
+): ReplayPlace {
+  const { telemetry, sessionInfo } = reading;
+  const laps = listRecord("lap", source);
+  const sessions = listRecord("session", source);
+  const session = sessionOnScreen(reading, position, sessions);
+  const place = {
+    time: position.time ?? null,
+    canStep: { lap: canStepFrom(position.frame, laps), session: canStepFrom(position.frame, sessions) },
+  };
+
+  if (session === null) {
+    return { ...place, sessionName: position.seeking ? (last?.sessionName ?? null) : null, lap: null, lapsTotal: null };
+  }
 
   const { sessionNum, sessionUniqueId } = session;
-  const start = recordedLapStartAt(position.frame, lapListing, sessionNum, sessionUniqueId);
-  const laps = sessionLapCount(
-    io.sessionInfo(),
-    sessionNum,
-    io.telemetry()?.CamCarIdx,
-    recordedMaxLap(lapListing, sessionNum, sessionUniqueId),
-  );
+  const start = recordedLapStartAt(position.frame, laps, sessionNum, sessionUniqueId);
 
-  return formatLapOfLaps(start?.lap ?? telemetryLapAt(io, position), laps);
+  return {
+    ...place,
+    sessionName: sessionNameOf(sessionInfo, sessionNum),
+    lap: start?.lap ?? telemetryLapAt(reading, position),
+    lapsTotal: sessionLapCount(
+      sessionInfo,
+      sessionNum,
+      telemetry?.CamCarIdx,
+      recordedMaxLap(laps, sessionNum, sessionUniqueId),
+    ),
+  };
 }

@@ -1,30 +1,17 @@
 /**
- * Shared race-position cycling for every dial that steps the camera through
- * the field by RACE ORDER: Camera Controls' Cycle by Race Position (#803) and
- * the Replay Control dial's Position mode (#1448), so the two surfaces agree on
- * which car a step lands on. Moved here from the Camera Controls dial surface
- * by #1448, unchanged in behaviour. Design:
- * `docs/superpowers/specs/2026-10-18-issue-1448-replay-dial-camera-car-modes.md`.
+ * The walk through a field by race position (#803, #1448): which position a
+ * step lands on, for every dial and key that takes the camera through the race
+ * order, and for the neighbours they show.
  *
- * The order is a per-car, 1-based rank array indexed by `carIdx`, `0` for a car
- * it does not rank: the canonical live order (`getLiveRacePositions`, per
- * `.claude/rules/race-positions.md`), with the official `CarIdxPosition` as the
- * fallback ({@link resolveRaceOrder}). A target is resolved to a car NUMBER
- * from that same order ({@link carNumberRawAtPosition}) and switched to with
- * `camera.switchNum`, never `switchPos`, which iRacing would resolve against
- * its own, possibly different, official order.
- *
- * As with the car-number walk (`walkCars`, #1281) there is no
- * world-presence filter: every ranked car is a target, frozen ranks of a
- * towed, finished or departed car included.
+ * As with the walk along a list (`walkCars`, #1281) there is no presence test:
+ * every ranked car is a target, the frozen rank of a car that has been towed,
+ * has finished or has left included.
  */
-import { getCarNumberRawFromSessionInfo } from "@iracedeck/iracing-sdk";
-import { type CarWalkDirection, wrapIndex } from "@iracedeck/race-model";
+import { type CarWalkDirection, wrapIndex } from "./car-walk.js";
 
 /**
  * Compute the target race position for a rotation. `order` is a per-car,
- * 1-based rank array indexed by `carIdx` (the canonical live order, or the
- * `CarIdxPosition` fallback the caller supplies) — `0` = not classified.
+ * 1-based rank array indexed by `carIdx`; `0` is a car it does not rank.
  *
  * When the focused car IS classified, returns its current position, the wrapped
  * target one detent away, and the field size. When the focused car is NOT
@@ -95,52 +82,4 @@ function heldPositions(order: readonly number[]): number[] {
   }
 
   return [...held].sort((a, b) => a - b);
-}
-
-/** The carIdx running at a given race position (the inverse of `order`), or null when unclassified. */
-function carIdxAtPosition(order: readonly number[], position: number): number | null {
-  const carIdx = order.findIndex((p) => p === position);
-
-  return carIdx < 0 ? null : carIdx;
-}
-
-/**
- * The raw car number (the camera-API identity, not the display string) running
- * at a given race position. Used by the race-position rotation dispatch so
- * execution focuses the car at the SAME target position the side preview
- * shows, rather than a bare position that iRacing's own `switchPos` would
- * resolve against a potentially different (official) order.
- */
-export function carNumberRawAtPosition(
-  order: readonly number[],
-  sessionInfo: unknown,
-  position: number,
-): number | null {
-  const carIdx = carIdxAtPosition(order, position);
-
-  return carIdx === null ? null : getCarNumberRawFromSessionInfo(sessionInfo, carIdx);
-}
-
-/**
- * The race order, canonical first, official `CarIdxPosition` as fallback.
- *
- * The canonical order is a dense array of 1-based ranks with `0` for every
- * car it omits, so "no order at all" arrives as a NON-NULL array of zeros —
- * `??` alone accepts it and strands the walk at `maxPosition = 0`. An order
- * that ranks NOBODY is therefore "no live order at all" in the sense
- * `race-positions.md` means it, and the official counter takes over (#968).
- *
- * Before the green flag of a race the canonical order is the qualifying grid
- * (issue #974), so the walk cycles the formation exactly as it does the race;
- * the all-zero case is the rarer one — a non-race session, or a race whose
- * grid can't be resolved — where the official counter is the last resort and
- * is itself all-zero pre-green (iRacing scores positions at start/finish).
- */
-export function resolveRaceOrder(
-  canonical: readonly number[] | null,
-  carIdxPosition: number[] | null | undefined,
-): readonly number[] | null {
-  if (canonical?.some((position) => position > 0)) return canonical;
-
-  return carIdxPosition ?? canonical ?? null;
 }

@@ -17,7 +17,7 @@ describe("SendOptionsFor", () => {
       optionsFor("replay.setSpeed", { origin, value: 0.5 }),
       optionsFor("camera.leader", { origin, isStillWanted }),
       // @ts-expect-error A step command that takes one step at a time.
-      optionsFor("replay.nextLap", { origin, steps: 2 }),
+      optionsFor("replay.jumpToLive", { origin, steps: 2 }),
       // @ts-expect-error Nothing withdraws a replay command once it is asked for.
       optionsFor("replay.nextLap", { origin, isStillWanted }),
       // @ts-expect-error A value the intent can't do without.

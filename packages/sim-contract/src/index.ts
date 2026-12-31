@@ -36,6 +36,7 @@ export {
   type OneIntent,
 } from "./mode-commands.js";
 export type {
+  CameraState,
   CarState,
   DisplayState,
   FuelState,
@@ -46,6 +47,7 @@ export type {
   SessionState,
   SimState,
   SimStateGroup,
+  StepsEitherWay,
   TireTreadTemperatures,
   TrackWetnessLevel,
 } from "./state.js";
@@ -54,6 +56,8 @@ export { type FieldUnits, stateValueText, unitsOfField } from "./state-text.js";
 export {
   createSimStateSource,
   NO_REPLAY,
+  UNKNOWN_CAMERA,
+  UNKNOWN_REPLAY,
   type SimStateSource,
   type SimStateSourceOptions,
   type StateGroupProvider,

@@ -1,85 +1,44 @@
 /**
- * Replay Control dial — the speed ladder (#1316). Pure: the stops the Speed
- * Control rotation walks, built from the magnitudes ticked in `dial.speedStops`,
- * and the walk itself. Design:
- * `docs/superpowers/specs/2026-10-04-issue-1316-replay-control-dial.md`.
- *
- * The ladder is mirrored by construction — `−m(n) … −m(1), 0x, m(1) … m(n)` —
- * and signed: clockwise always moves toward the fastest forward stop, so from
- * −8x a clockwise detent goes to −4x. 0x is a stop like any other.
+ * Replay Control dial — the speeds a turn of Speed Control walks (#1316): the
+ * magnitudes ticked in `dial.speedStops`, mirrored round a pause. A speed is
+ * one signed number, as the state has it: 4 is 4x, -0.25 is a quarter
+ * backwards, 0 is paused. Pure.
  */
-import { isSameSpeed, parseSpeedSetting, PAUSED } from "@iracedeck/replay-engine";
+import { parsePlaybackSpeed } from "@iracedeck/app-constants";
 
-import type { ReplaySpeed } from "./replay-control-dial-mode.js";
-import { SPEED_STOP_TOKENS, type SpeedStops, type SpeedStopToken } from "./replay-control-dial-settings.js";
+import { SPEED_STOP_TOKENS, type SpeedStops } from "./replay-control-dial-settings.js";
 
-/**
- * How close two {@link speedValue}s must be to count as the same speed. The
- * nearest two speeds iRacing plays are 1/16x and 1/17x, 0.0037 apart.
- */
+/** How close two speeds must be to count as the same. The nearest two a sim plays, 1/16x and 1/17x, are 0.0037 apart. */
 const SAME_SPEED_EPSILON = 1e-6;
 
-/** Which way a turn goes on the ladder: 1 is clockwise (toward +16x), −1 counter-clockwise. */
+/** Which way a turn goes: 1 is clockwise, toward the fastest forward, -1 counter-clockwise. */
 export type LadderDirection = 1 | -1;
 
 /**
- * A replay speed as one signed number, so the ladder's order and "where am I"
- * share one comparison: 8x is 8, −¼x (`{ -4, true }`) is −0.25, paused is 0.
+ * The stops, slowest number first: every ticked magnitude backwards, fastest
+ * first, then a pause, then the same magnitudes forward. A pause is always a
+ * stop, and is not ticked.
  */
-export function speedValue(s: ReplaySpeed): number {
-  if (s.speed === 0) return 0;
+export function buildLadder(stops: SpeedStops): number[] {
+  // The tokens are listed slowest first, so the forward half is in order already.
+  const forward = SPEED_STOP_TOKENS.filter((token) => stops[token]).map(parsePlaybackSpeed);
 
-  return s.slowMotion ? Math.sign(s.speed) / Math.abs(s.speed) : s.speed;
-}
-
-export { isSameSpeed };
-
-/** The forward stop a `dial.speedStops` token names: `"s4"` is ¼x (`{ 4, true }`), `"2"` is 2x. */
-export function stopFromToken(token: SpeedStopToken): ReplaySpeed {
-  return parseSpeedSetting(token);
+  return [...forward.map((speed) => -speed).reverse(), 0, ...forward];
 }
 
 /**
- * The ladder for the ticked magnitudes, ascending by {@link speedValue}: every
- * ticked magnitude in reverse, fastest first, then 0x, then the same
- * magnitudes forward. `stops` is the parsed map, so at least one is ticked.
+ * Where a turn of `ticks` detents takes the replay from `speed`: one stop a
+ * detent, stopping at the end of the ladder. From a speed that is no stop the
+ * first detent goes to the nearest one that way. `null` with none that way.
  */
-export function buildLadder(stops: SpeedStops): ReplaySpeed[] {
-  // The tokens are listed slowest first, so the forward half is already ascending.
-  const forward = SPEED_STOP_TOKENS.filter((token) => stops[token]).map(stopFromToken);
-  const reverse = forward.map((stop) => ({ speed: -stop.speed, slowMotion: stop.slowMotion })).reverse();
-
-  // The paused stop, in the middle of every ladder.
-  return [...reverse, { ...PAUSED }, ...forward];
-}
-
-/**
- * The index a turn's first detent lands on, or −1 when there is no stop that
- * way. On the ladder that is the neighbouring stop; off it (a key set 3x,
- * iRacing's own bar set 16x when 16 is not ticked) it is the nearest stop
- * strictly beyond the live speed in the turn's direction.
- */
-function firstStopIndex(ladder: readonly ReplaySpeed[], live: ReplaySpeed, direction: LadderDirection): number {
-  const value = speedValue(live);
-
-  if (direction > 0) return ladder.findIndex((stop) => speedValue(stop) > value + SAME_SPEED_EPSILON);
-
-  return ladder.findLastIndex((stop) => speedValue(stop) < value - SAME_SPEED_EPSILON);
-}
-
-/**
- * Where a turn of `ticks` detents (positive is clockwise) takes the replay
- * from `live`: `|ticks|` stops in the turn's direction, with no per-event cap,
- * clamped at the ladder's ends and never wrapping — a wrap from +8x to −8x
- * would throw the replay backwards at full speed. Returns the stop reached,
- * or `null` when that is the live speed: a zero-tick turn, or a turn past an
- * end, for which nothing is sent.
- */
-export function walkLadder(ladder: readonly ReplaySpeed[], live: ReplaySpeed, ticks: number): ReplaySpeed | null {
+export function walkLadder(ladder: readonly number[], speed: number, ticks: number): number | null {
   if (ticks === 0) return null;
 
   const direction: LadderDirection = ticks > 0 ? 1 : -1;
-  const first = firstStopIndex(ladder, live, direction);
+  const first =
+    direction > 0
+      ? ladder.findIndex((stop) => stop > speed + SAME_SPEED_EPSILON)
+      : ladder.findLastIndex((stop) => stop < speed - SAME_SPEED_EPSILON);
 
   if (first === -1) return null;
 
@@ -89,10 +48,7 @@ export function walkLadder(ladder: readonly ReplaySpeed[], live: ReplaySpeed, ti
   return ladder[target];
 }
 
-/**
- * Whether a turn that way would change the speed — the same walk the rotation
- * runs, so the dial's side marks cannot promise a turn the dial will not make.
- */
-export function canStep(ladder: readonly ReplaySpeed[], live: ReplaySpeed, direction: LadderDirection): boolean {
-  return walkLadder(ladder, live, direction) !== null;
+/** Whether a turn that way would change the speed: the walk itself, so a side mark can't promise a turn the dial won't make. */
+export function canStep(ladder: readonly number[], speed: number, direction: LadderDirection): boolean {
+  return walkLadder(ladder, speed, direction) !== null;
 }

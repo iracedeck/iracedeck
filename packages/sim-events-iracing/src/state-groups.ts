@@ -114,7 +114,7 @@ export function readPitState(telemetry: TelemetryData | null, lastStop: LastStop
 const translatorSignal: StateSignal = { onChange: onTranslatorTick, moment: getStateMoment };
 
 /** The groups the translator fills. */
-export const TRANSLATOR_STATE_GROUPS: Omit<StateGroupProviders, "replay"> = {
+export const TRANSLATOR_STATE_GROUPS: Omit<StateGroupProviders, "replay" | "camera"> = {
   race: {
     signal: translatorSignal,
     capture: () => {

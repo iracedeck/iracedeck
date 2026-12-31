@@ -34,6 +34,9 @@ describe("stateValueText", () => {
     ["session.trackWetness", "mostly-dry", "Mostly dry"],
     ["replay.speed", 0.0625, "0.06"],
     ["replay.speed", -4, "-4"],
+    // As it is written, unlike the words of a choice.
+    ["camera.carNumber", "007", "007"],
+    ["replay.sessionName", "Open Qualify", "Open Qualify"],
   ] as const)("shows %s, %s, as %s for everyone", (path, value, expected) => {
     expect(text(path, value)).toBe(expected);
     expect(text(path, value, "imperial")).toBe(expected);

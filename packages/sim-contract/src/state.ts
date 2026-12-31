@@ -240,8 +240,16 @@ export interface PitState {
   readonly rightRearSpringChange: number | null;
 }
 
-/** The replay on screen. */
+/** Whether a step to either side leads anywhere. */
+export interface StepsEitherWay {
+  readonly back: boolean;
+  readonly forward: boolean;
+}
+
+/** The replay on screen. Where a jump is under way, its place is where the jump leads. */
 export interface ReplayState {
+  /** Whether there is one on screen, rather than the live session. */
+  readonly isOnScreen: boolean;
   /**
    * How fast it plays: 1 as it was driven, 0.25 a quarter of it, negative
    * backwards, 0 paused. A speed just asked for counts at once, before the sim
@@ -250,6 +258,41 @@ export interface ReplayState {
   readonly speed: number | null;
   /** Whether it has a race whose start can be jumped to, or `null` when the sim doesn't say. */
   readonly hasRace: boolean | null;
+  /** How fast it plays once resumed: the last speed it played at, as {@link speed} is written. `null` when it isn't known. */
+  readonly resumeSpeed: number | null;
+  /** Seconds into the session it is at, or `null` when that isn't known. */
+  readonly time: number | null;
+  /** The session it is in, as the sim names it, or `null` when that isn't known. */
+  readonly sessionName: string | null;
+  /** The lap the car on camera is on, or `null` when that isn't known. */
+  readonly lap: number | null;
+  /** The laps in the session the replay is in, or `null` with no count of them. */
+  readonly lapsTotal: number | null;
+  /** Whether there is a lap and a session to step to. `false` only when it is known that there is none. */
+  readonly canStep: { readonly lap: StepsEitherWay; readonly session: StepsEitherWay };
+  /** The steps the sim is still looking for, one after the other: how many are left, negative backwards. `null` with none. */
+  readonly search: { readonly for: "lap" | "session" | "incident"; readonly stepsLeft: number } | null;
+}
+
+/** The car on camera, in a replay and live alike. */
+export interface CameraState {
+  /** Its number as it is written, or `null` with no car on camera. */
+  readonly carNumber: string | null;
+  /** Its race position, or `null` when it has none or the sim doesn't say for the moment on screen. */
+  readonly position: number | null;
+  /** Whether the driver has a car the camera can go to. */
+  readonly canShowMyCar: boolean;
+  /**
+   * The cars the camera would go to one step either way, each `null` while that
+   * can't be told: the numbers of those behind and ahead on the track, and of
+   * the next lower and higher number, and the next better and worse position
+   * someone holds. The last car's next is the first.
+   */
+  readonly beside: {
+    readonly onTrack: { readonly behind: string; readonly ahead: string } | null;
+    readonly byNumber: { readonly previous: string; readonly next: string } | null;
+    readonly byPosition: { readonly previous: number; readonly next: number } | null;
+  };
 }
 
 /**
@@ -265,6 +308,7 @@ export interface SimState {
   readonly pit: PitState;
   readonly car: CarState;
   readonly replay: ReplayState;
+  readonly camera: CameraState;
 }
 
 /** The name of a {@link SimState} group. */

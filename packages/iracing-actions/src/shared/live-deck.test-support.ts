@@ -35,7 +35,7 @@ import {
   initPluginConfig,
   SD_PLUS_STRIP_CANVAS,
 } from "@iracedeck/deck-core";
-import { _resetSDK, createIracingCommander, initializeSDK } from "@iracedeck/deck-iracing";
+import { _resetSDK, createCameraStateGroup, createIracingCommander, initializeSDK } from "@iracedeck/deck-iracing";
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import type { SDKBundle, TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
@@ -44,7 +44,7 @@ import { _resetGlobalSettings, initGlobalSettings } from "@iracedeck/settings";
 import {
   _resetSimEventsIracing,
   createIracingStateSource,
-  getLatestTelemetry,
+  getLiveRacePositions,
   initializeSimEventsIracing,
   onTranslatorTick,
 } from "@iracedeck/sim-events-iracing";
@@ -189,12 +189,16 @@ export class LiveDeck {
 
     readsFrom(sdk, this.options.memory ?? this.tape);
     initializeSimEventsIracing(getEventBus(), controller, this.logger);
+
+    const replay = createReplayStateGroup({ onTick: onTranslatorTick });
+
     initializeSimState(
       createIracingStateSource(this.logger, {
-        replay: createReplayStateGroup({ latestTelemetry: getLatestTelemetry, onTick: onTranslatorTick }),
+        replay,
+        camera: createCameraStateGroup({ replay, onTick: onTranslatorTick, racePositions: getLiveRacePositions }),
       }),
     );
-    initializeSimCommander(createIracingCommander(this.logger));
+    initializeSimCommander(createIracingCommander(this.logger, { racePositions: getLiveRacePositions }));
     this.options.onInstalled?.(bundle);
     await this.options.advance(0);
 

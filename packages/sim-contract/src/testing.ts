@@ -3,11 +3,20 @@
  * code. Reached as `@iracedeck/sim-contract/testing`. Nothing here imports
  * `vitest`: each check returns what is wrong, and a test expects none.
  */
-import type { SimRouteTable } from "./commander.js";
-import { SIM_INTENTS } from "./intents.js";
+import {
+  type CommandProgress,
+  NO_PROGRESS,
+  type ProgressChange,
+  type SendOptions,
+  type SendOutcome,
+  type SimCommander,
+  type SimRouteTable,
+} from "./commander.js";
+import { SIM_INTENTS, type SimIntent } from "./intents.js";
 import { STATE_FIELDS, STRUCTURED_FIELDS } from "./state-fields.js";
-import type { SimStateSource } from "./state-source.js";
+import { type SimStateSource, UNKNOWN_CAMERA, UNKNOWN_REPLAY } from "./state-source.js";
 import type {
+  CameraState,
   CarState,
   DisplayState,
   FuelState,
@@ -139,9 +148,26 @@ export function carState(values: Partial<CarState> = {}): CarState {
   });
 }
 
+/** A copy of `value`, frozen with every object in it. */
+function frozen<Value>(value: Value): Value {
+  const freeze = (part: unknown): void => {
+    if (typeof part === "object" && part !== null) Object.values(Object.freeze(part)).forEach(freeze);
+  };
+  const copy = structuredClone(value);
+
+  freeze(copy);
+
+  return copy;
+}
+
 /** A replay the sim says nothing about but what `values` names. */
 export function replayState(values: Partial<ReplayState> = {}): ReplayState {
-  return Object.freeze({ speed: null, hasRace: null, ...values });
+  return frozen({ ...UNKNOWN_REPLAY, ...values });
+}
+
+/** A camera the sim says nothing about but what `values` names. */
+export function cameraState(values: Partial<CameraState> = {}): CameraState {
+  return frozen({ ...UNKNOWN_CAMERA, ...values });
 }
 
 /** A race the sim says nothing about but what `values` names. */
@@ -212,6 +238,7 @@ export function simState({
   pit,
   car,
   replay,
+  camera,
 }: { readonly [Group in SimStateGroup]?: Partial<SimState[Group]> } = {}): SimState {
   return Object.freeze({
     race: raceState(race),
@@ -221,6 +248,7 @@ export function simState({
     pit: pitState(pit),
     car: carState(car),
     replay: replayState(replay),
+    camera: cameraState(camera),
   });
 }
 
@@ -246,5 +274,55 @@ export function createFakeStateSource(initial: SimState | null = null): FakeStat
       for (const listener of [...listeners]) listener();
     },
     listenerCount: () => listeners.size,
+  };
+}
+
+/** A command a {@link FakeCommander} was asked for. */
+export interface FakeSend extends SendOptions {
+  readonly intent: SimIntent;
+  readonly value?: unknown;
+}
+
+/** A commander that sends nothing and keeps what it was asked for. */
+export interface FakeCommander extends SimCommander {
+  /** Everything asked for, oldest first. */
+  readonly sent: FakeSend[];
+  /** What comes of the next commands; `sent` at first. */
+  outcome: SendOutcome;
+  /** Says how far a key's or dial's commands have come, and whether one failed. */
+  tell(contextId: string, progress: Partial<CommandProgress>, hasFailed?: boolean): void;
+}
+
+/** A commander of a sim with a command of its own for every intent. */
+export function createFakeCommander(): FakeCommander {
+  const listeners = new Set<(change: ProgressChange) => void>();
+  const progressOf = new Map<string, CommandProgress>();
+  const sent: FakeSend[] = [];
+
+  return {
+    sent,
+    outcome: "sent",
+    routeOf: () => ({ method: "api" }),
+    send(intent, options) {
+      sent.push({ intent, ...options });
+
+      return Promise.resolve(this.outcome);
+    },
+    release: () => Promise.resolve(),
+    progressOf: (contextId) => progressOf.get(contextId) ?? NO_PROGRESS,
+    onProgress: (listener) => {
+      listeners.add(listener);
+
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    tell: (contextId, change, hasFailed = false) => {
+      const progress = { ...NO_PROGRESS, ...change };
+
+      progressOf.set(contextId, progress);
+
+      for (const listener of [...listeners]) listener({ contextId, progress, hasFailed });
+    },
   };
 }

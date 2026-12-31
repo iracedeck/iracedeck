@@ -35,8 +35,13 @@ export type SendOutcome = "sent" | "waiting" | "not-sent";
 export interface CommandOrigin {
   /** The key or dial pressed. */
   readonly contextId: string;
-  /** Whether it is a held key repeating rather than a new press. */
+  /**
+   * Whether it goes on from the press before it rather than being a new one: a
+   * held key repeating, or a dial being turned.
+   */
   readonly isRepeat?: boolean;
+  /** Whether it is a dial. A turn repeats too; without that it is the dial's button or touch strip. */
+  readonly isDial?: boolean;
 }
 
 /** Everything a sender may be handed. What a caller may pass for an intent is {@link SendOptionsFor}. */
