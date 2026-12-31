@@ -19,9 +19,9 @@ import { onSimPresenceChange } from "./sim-connection.js";
 import type { IDeckActionHandler } from "./types.js";
 
 /**
- * Keys and dials on the screen that have held something. Each is released at
- * every chance until it leaves, since a release can fail and one with nothing
- * held does nothing.
+ * Keys and dials that have held something. Each is released at every chance,
+ * also once it has left the screen, since a release can fail and one with
+ * nothing held does nothing.
  */
 const haveHeld = new Set<string>();
 
@@ -65,19 +65,6 @@ async function onLetGo(contextId: string): Promise<void> {
   if (haveHeld.has(contextId)) await endHold(contextId);
 }
 
-async function onGone(contextId: string): Promise<void> {
-  letGo.add(contextId);
-
-  if (!haveHeld.delete(contextId)) return;
-
-  if (haveHeld.size === 0) {
-    endSimWatch?.();
-    endSimWatch = null;
-  }
-
-  await endHold(contextId);
-}
-
 /** Every member present as a key, so a member added to the interface fails the build here until it is forwarded. */
 type EveryHandlerMember<H> = { [K in keyof Required<H>]: H[K] | undefined };
 
@@ -101,7 +88,7 @@ export function withHoldsEnded<T>(handler: IDeckActionHandler<T>): IDeckActionHa
     dialPressShape: handler.dialPressShape ? (ev) => handler.dialPressShape!(ev) : undefined,
     touchPressShape: handler.touchPressShape ? (ev) => handler.touchPressShape!(ev) : undefined,
     onWillAppear: handler.onWillAppear ? (ev) => handler.onWillAppear!(ev) : undefined,
-    onWillDisappear: (ev) => alongside(onGone(ev.action.id), () => handler.onWillDisappear?.(ev)),
+    onWillDisappear: (ev) => alongside(onLetGo(ev.action.id), () => handler.onWillDisappear?.(ev)),
     onDidReceiveSettings: handler.onDidReceiveSettings ? (ev) => handler.onDidReceiveSettings!(ev) : undefined,
     onSendToPlugin: handler.onSendToPlugin ? (ev) => handler.onSendToPlugin!(ev) : undefined,
     onKeyDown: handler.onKeyDown
