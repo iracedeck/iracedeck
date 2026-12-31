@@ -15,7 +15,7 @@
  * cannot drift apart. The key names keep their original `replayControl`
  * prefix because they are persisted user settings. This module is the single
  * home for them and is dependency-free on purpose, so neither action imports
- * the other (the `spotter-bindings.ts` / `sub-camera-bindings.ts` pattern).
+ * the other (the `sub-camera-bindings.ts` pattern).
  * The user-facing defaults live in `actions/data/key-bindings.json`, listed
  * under both `replayControl` and `cameraControls` with the same `setting`; a
  * test cross-checks both sections against the keys and the defaults below.

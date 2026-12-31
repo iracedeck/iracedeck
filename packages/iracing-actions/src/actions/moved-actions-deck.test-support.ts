@@ -21,6 +21,7 @@ import { vi } from "vitest";
 
 import { _resetVolumeTicks } from "../audio/volume-tick.js";
 import { type DeckSlot, LiveDeck, type SimMemory } from "../shared/live-deck.test-support.js";
+import { soundless } from "../shared/silent-audio.test-support.js";
 import { hash, wait } from "./pit-service-deck.test-support.js";
 
 export type Settings = Record<string, unknown>;
@@ -233,7 +234,9 @@ export class SpyDeck {
     initializeClipboard(silentLogger, (text) => note(`copy ${text}`));
     initializeAudio(
       silentLogger,
-      soundless((channel, file) => note(`play ${path.basename(file)} on ${channel}`)),
+      soundless({
+        playOnChannel: (channel: number, file: string) => note(`play ${path.basename(file)} on ${channel}`),
+      }),
     );
 
     const bindings = getBindingDispatcher();
@@ -265,19 +268,6 @@ export class SpyDeck {
         );
     }
   }
-}
-
-type AudioNative = Parameters<typeof initializeAudio>[1];
-
-/** Audio that plays nothing and never ends a clip, and says what it is asked to play. */
-function soundless(play: (channel: number, file: string) => true): AudioNative {
-  const answers: Record<string, (...args: never[]) => unknown> = {
-    playOnChannel: play,
-    isChannelPlaying: () => false,
-    getAudioDevices: () => [{ index: 0, name: "Default", id: "default", isDefault: true }],
-  };
-
-  return new Proxy({}, { get: (_, name) => answers[String(name)] ?? (() => true) }) as AudioNative;
 }
 
 function methodsOf(object: object): string[] {

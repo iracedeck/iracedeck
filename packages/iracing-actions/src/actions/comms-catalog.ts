@@ -41,13 +41,7 @@ import { CAR_CYCLE_BINDING_KEYS } from "@iracedeck/deck-iracing/car-cycle-bindin
 import { IRACING_ROUTES } from "@iracedeck/deck-iracing/intent-routes";
 
 import { AI_SPOTTER_COMMANDS } from "./ai-spotter-controls/ai-spotter-controls-commands.js";
-import {
-  dialMuteBindingMap,
-  dialMuteDriverBindingMap,
-  dialSkipCallBindingMap,
-  type KeybindDialCategory,
-  rotationBindingKeys,
-} from "./audio-controls/audio-controls-settings.js";
+import { AUDIO_CONTROLS_COMMANDS, AUDIO_CONTROLS_DIAL_COMMANDS } from "./audio-controls/audio-controls-commands.js";
 import { BLACK_BOX_COMMANDS, BLACK_BOX_DIAL_COMMANDS } from "./black-box-selector/black-box-selector-commands.js";
 import { SUB_CAMERA_BINDING_KEYS } from "./camera-controls/sub-camera-bindings.js";
 import {
@@ -124,15 +118,6 @@ function entry(modeSetting: string, modes: ActionCommMap): ActionCommEntry {
  */
 function pair(increase: string, decrease: string): CommDescriptor {
   return keybindKeys([increase, decrease]);
-}
-
-/**
- * The Audio Controls dial's rotation descriptor for a keybind category, taken
- * from the settings module's own binding table (the surface dispatches from
- * that table, so the PI status line can't describe a different key).
- */
-function dialRotation(category: KeybindDialCategory): CommDescriptor {
-  return keybindKeys(rotationBindingKeys(category));
 }
 
 export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
@@ -254,51 +239,12 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     toggle: keybind("chatToggle"),
   }),
 
-  "audio-controls": entry("category", {
-    "push-to-talk": keybind("audioControlsPushToTalk"),
-    "voice-chat": keybindBy("action", {
-      "volume-up": "audioVoiceChatVolumeUp",
-      "volume-down": "audioVoiceChatVolumeDown",
-      mute: "audioVoiceChatMute",
-      // iRacing's *Mute a Driver* — the per-driver mute (#863).
-      "mute-driver": "audioVoiceChatMuteDriver",
-    }),
-    master: keybindBy("action", {
-      "volume-up": "audioMasterVolumeUp",
-      "volume-down": "audioMasterVolumeDown",
-    }),
-    // Plugin audio, not iRacing — no binding.
-    "race-engineer": keybindFixed(),
-    radar: keybindFixed(),
-  }),
+  "audio-controls": entry("category", describeModes(AUDIO_CONTROLS_COMMANDS, IRACING_ROUTES)),
 
-  // The dial surface of Audio Controls (#782): rotation is keyed by
-  // `dial.category` (BOTH volume keys required for the keybind categories; the
-  // internal categories drive plugin audio — no binding), press by
-  // `dial.pressAction` — one shared map, the value sets don't collide (the
-  // #759 shared-map pattern). A separate entry from the keypad map because
-  // the same category values need different descriptors per surface (keypad
-  // resolves one key via the `action` setting; dial rotation needs the pair).
-  // The spotter category (#809) reuses the AI Spotter Controls bindings —
-  // louder/quieter for rotation, silence for Skip Spotter Call. Every keybind
-  // descriptor here is DERIVED from the settings module's tables, so the PI
-  // status line and the surface's dispatch can't disagree. The PI hides the
-  // press status line for internal-category Mute / Unmute (plugin audio,
-  // nothing to configure); "none" is omitted so its line renders nothing.
-  // Mute a Driver (#863) and Skip Spotter Call (#1015) are presses with their
-  // own tables — the PI derives which categories offer each (voice chat only,
-  // spotter only) from this entry's keyBy maps.
-  "audio-controls-dial": entry("dial.category", {
-    "voice-chat": dialRotation("voice-chat"),
-    master: dialRotation("master"),
-    spotter: dialRotation("spotter"),
-    "race-engineer": keybindFixed(),
-    radar: keybindFixed(),
-    "push-to-talk": keybind("audioControlsPushToTalk"),
-    "mute-unmute": keybindBy("dial.category", dialMuteBindingMap()),
-    "mute-driver": keybindBy("dial.category", dialMuteDriverBindingMap()),
-    "skip-call": keybindBy("dial.category", dialSkipCallBindingMap()),
-  }),
+  // The dial of Audio Controls (#782): a turn by `dial.category`, a press by
+  // `dial.pressAction`, in one map, since the values don't collide. The page
+  // reads from the presses' maps which categories offer each (#863, #1015).
+  "audio-controls-dial": entry("dial.category", describeModes(AUDIO_CONTROLS_DIAL_COMMANDS, IRACING_ROUTES)),
 
   "toggle-ui-elements": entry("element", describeModes(TOGGLE_UI_COMMANDS, IRACING_ROUTES)),
 
