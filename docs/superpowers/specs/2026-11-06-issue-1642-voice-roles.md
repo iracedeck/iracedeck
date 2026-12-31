@@ -8,6 +8,29 @@
 
 None: roles, packs and the voice for a line are in `callout-script`, `voice-packs`, `settings` and `audio-scenarios`. The callouts in the table are named by contract, and those only iRacing has keep their role with them.
 
+## Amended 2026-12-31: the epic and its Work Items
+
+#1642 is an epic now, and this is its spec. Where this section and the text below differ, this one holds.
+
+| Order | Issue | Kind |
+| --- | --- | --- |
+| 1 | #2258, roles in the engine and the pack format | Groundwork |
+| 2 | #2259, pick a voice for the Spotter. The feature becomes visible | Complete slice |
+| 3 | #2001, the spotter talks over a quieter engineer. Needs #2259 | Complete slice |
+| any time after #2258 | #1644, the new female voice. Its clips are recorded after #2210's | Complete slice |
+
+**The line between #2258 and #2259:**
+
+- **#2258** has the role ids and labels, the role on every contract, everything under *Voice resolution per role*, *Pack format* and *Generated reference*, the scan's role map (`voicePacks.state.voiceRoles`), the harness's voice per role, and the rules on contracts and packs. Its changelog fragment is for pack authors only.
+- **#2259** has everything under *Settings* and *Settings window and Property Inspector*: `spotterVoice`, `resolveVoiceForRole`, `_voiceRoles`, the two pickers, the Spotter's test line, the badge and the banner that names the role. It also has the rules on those.
+- **The interface** is `getVoiceForRole(role)`, which the engine asks. In #2258 the plugins answer it with the Race Engineer's voice for both roles, so nobody hears a difference. In #2259 they answer it with `resolveVoiceForRole`.
+
+They go out in the same release. Until #2259 is in, a voice that covers only the Spotter would still be listed as a Race Engineer voice.
+
+There is no flag. #2258 changes nothing anyone hears, and #2259 starts on "Same as Race Engineer".
+
+**Callouts added since this was written** are not in the table below. #2258 gives each a role by the rule above the table and lists them in its pull request. The test that every contract sets a role finds any that is missed.
+
 ## Context
 
 The engine resolves every clip, script and frame through one active voice: `getActiveVoice()`, threaded through `PoolStore`, `ScriptSet`, `Expansion`, `Scheduler` and the resume check in `@iracedeck/audio-scenarios`, and fed from the `raceEngineerVoice` setting through `resolveActiveRaceEngineerVoice`. A pack's `voice-pack.json` lists voices, but the user picks one of them for everything.
