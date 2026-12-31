@@ -79,9 +79,9 @@ function addToSearch(target: ReplaySearchTarget, ticks: number, { origin }: Repl
 }
 
 /**
- * As many frames as the dial turned. A playing replay is paused first: a step
- * is meant for the frame it is seen on. Where the pause has to wait for a jump
- * or a search to land, it is all the turn asks for. One frame on a replay that stands is a
+ * As many frames as the dial turned. A playing replay is paused first, and the
+ * step goes from wherever the pause catches it. Where the pause has to wait for
+ * a search, it is all the turn asks for. One frame on a replay that stands is a
  * step; the rest is a jump from where it is headed, since a step sent into a
  * jump on its way ends it thousands of frames off.
  */

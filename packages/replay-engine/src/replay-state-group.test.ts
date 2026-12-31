@@ -378,6 +378,25 @@ describe("where the replay is", () => {
     expect(midSeekRead()).toMatchObject({ isOnScreen: true, time: 83.5, sessionName: "Race" });
   });
 
+  it("is forgotten once nobody listens, since the replay may be left and another opened unseen", () => {
+    const provider = group();
+    const stop = provider.signal.onChange(() => {});
+    const seen = vi.spyOn(sim, "telemetry").mockReturnValue({
+      ...sim.telemetry(),
+      ReplaySessionTime: 83.5,
+      ReplaySessionNum: 0,
+    });
+
+    tick();
+    expect(provider.capture()()).toMatchObject({ time: 83.5 });
+
+    stop();
+    seen.mockReturnValue({ ...sim.telemetry(), IsReplayPlaying: false, ReplayFrameNum: 0, ReplaySessionTime: 0 });
+    tick();
+
+    expect(provider.capture()()).toMatchObject({ isOnScreen: true, time: null });
+  });
+
   it("is not taken from a state of the replay before, first read once that one is left", () => {
     const provider = group();
     const midSeek = { ...sim.telemetry(), IsReplayPlaying: false, ReplayFrameNum: 0, ReplaySessionTime: 0 };

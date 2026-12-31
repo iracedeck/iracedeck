@@ -163,6 +163,8 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
 
             clearTimeout(follow);
             follow = undefined;
+            // Nobody looks from now on, so the replay may be left and another opened unseen.
+            keep(null);
           },
         ];
 
