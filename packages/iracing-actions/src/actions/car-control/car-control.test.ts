@@ -1,3 +1,4 @@
+import type { UnitSystem } from "@iracedeck/app-constants";
 import { assembleIcon } from "@iracedeck/deck-core";
 import tearOffVisorIcon from "@iracedeck/icons/car-control/tear-off-visor.svg";
 import wipersAndVisorIcon from "@iracedeck/icons/car-control/wipers-and-visor.svg";
@@ -5,6 +6,7 @@ import toggleWipersIcon from "@iracedeck/icons/cockpit-misc/toggle-wipers.svg";
 import triggerWipersIcon from "@iracedeck/icons/cockpit-misc/trigger-wipers.svg";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { getGlobalSettings } from "@iracedeck/settings";
+import type { SimState } from "@iracedeck/sim-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ZodRawShape } from "zod";
 
@@ -105,11 +107,10 @@ vi.mock("@iracedeck/icons/car-control/second-down-shift.svg", () => ({
 }));
 
 vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => {
-  // The real parser and enum, so the key's figure is read from the string iRacing publishes (#1476).
-  const { DisplayUnits, parseTrackPitSpeedLimit } = await importOriginal<typeof import("@iracedeck/iracing-sdk")>();
+  // The real parser, so the key's figure is read from the string iRacing publishes (#1476).
+  const { parseTrackPitSpeedLimit } = await importOriginal<typeof import("@iracedeck/iracing-sdk")>();
 
   return {
-    DisplayUnits,
     parseTrackPitSpeedLimit,
     hasFlag: (value: number, flag: number) => (value & flag) !== 0,
     hasPitLimiter: (t: { dcPitSpeedLimiterToggle?: unknown } | null) => t?.dcPitSpeedLimiterToggle !== undefined,
@@ -171,6 +172,7 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
       getCurrentTelemetry: vi.fn(),
       getSessionInfo: vi.fn(() => null),
     };
+    simState = vi.fn();
     setKeyImage = vi.fn();
     setRegenerateCallback = vi.fn();
     updateKeyImage = vi.fn().mockResolvedValue(true);
@@ -1167,18 +1169,18 @@ describe("CarControl", () => {
   });
 
   describe("resolvePitSpeedDisplayUnit (issue #1476)", () => {
-    it("follows DisplayUnits under auto: English is mph, Metric is km/h", () => {
-      expect(resolvePitSpeedDisplayUnit("auto", 0)).toBe("mph");
-      expect(resolvePitSpeedDisplayUnit("auto", 1)).toBe("kmh");
+    it("follows the units the sim shows under auto", () => {
+      expect(resolvePitSpeedDisplayUnit("auto", "imperial")).toBe("mph");
+      expect(resolvePitSpeedDisplayUnit("auto", "metric")).toBe("kmh");
     });
 
-    it("reads a missing DisplayUnits as metric", () => {
+    it("reads no sim as metric", () => {
       expect(resolvePitSpeedDisplayUnit("auto", undefined)).toBe("kmh");
     });
 
-    it("ignores DisplayUnits when the key is set to a unit", () => {
-      expect(resolvePitSpeedDisplayUnit("kmh", 0)).toBe("kmh");
-      expect(resolvePitSpeedDisplayUnit("mph", 1)).toBe("mph");
+    it("ignores the units the sim shows when the key is set to a unit", () => {
+      expect(resolvePitSpeedDisplayUnit("kmh", "imperial")).toBe("kmh");
+      expect(resolvePitSpeedDisplayUnit("mph", "metric")).toBe("mph");
       expect(resolvePitSpeedDisplayUnit("mph", undefined)).toBe("mph");
     });
   });
@@ -1210,31 +1212,30 @@ describe("CarControl", () => {
       for (const value of [0, 12.34, 44.99, 59.99, 72.42, 88.5, 100.5, 112.65]) {
         for (const unit of ["kmh", "mph"] as const) {
           for (const target of ["auto", "kmh", "mph"] as const) {
-            for (const displayUnits of [0, 1, undefined]) {
-              expect(Number.isInteger(displayedPitSpeedLimit({ value, unit }, target, displayUnits))).toBe(true);
+            for (const unitSystem of ["imperial", "metric", undefined] as const) {
+              expect(Number.isInteger(displayedPitSpeedLimit({ value, unit }, target, unitSystem))).toBe(true);
             }
           }
         }
       }
     });
 
-    it("follows DisplayUnits under auto: 0 → mph, 1 → km/h, missing → km/h", () => {
-      expect(displayedPitSpeedLimit(POSTED_45_MPH, "auto", 0)).toBe(45);
-      expect(displayedPitSpeedLimit(POSTED_45_MPH, "auto", 1)).toBe(72);
+    it("follows the units the sim shows under auto, and shows km/h with no sim", () => {
+      expect(displayedPitSpeedLimit(POSTED_45_MPH, "auto", "imperial")).toBe(45);
+      expect(displayedPitSpeedLimit(POSTED_45_MPH, "auto", "metric")).toBe(72);
       expect(displayedPitSpeedLimit(POSTED_45_MPH, "auto", undefined)).toBe(72);
-      expect(displayedPitSpeedLimit(null, "auto", 0)).toBe(50);
+      expect(displayedPitSpeedLimit(null, "auto", "imperial")).toBe(50);
       expect(displayedPitSpeedLimit(null, "auto", undefined)).toBe(80);
     });
 
-    it("ignores DisplayUnits when the key is set to km/h or mph", () => {
-      expect(displayedPitSpeedLimit(POSTED_45_MPH, "kmh", 0)).toBe(72);
-      expect(displayedPitSpeedLimit(POSTED_45_MPH, "mph", 1)).toBe(45);
+    it("ignores the units the sim shows when the key is set to km/h or mph", () => {
+      expect(displayedPitSpeedLimit(POSTED_45_MPH, "kmh", "imperial")).toBe(72);
+      expect(displayedPitSpeedLimit(POSTED_45_MPH, "mph", "metric")).toBe(45);
     });
   });
 
   describe("pit speed limiter units on the key (issue #1476)", () => {
-    const METRIC = { EngineWarnings: 0, dcPitSpeedLimiterToggle: false, DisplayUnits: 1 } as TelemetryData;
-    const IMPERIAL = { EngineWarnings: 0, dcPitSpeedLimiterToggle: false, DisplayUnits: 0 } as TelemetryData;
+    const FRAME = { EngineWarnings: 0, dcPitSpeedLimiterToggle: false } as TelemetryData;
 
     let action: CarControl;
 
@@ -1245,21 +1246,23 @@ describe("CarControl", () => {
       } as never);
     });
 
-    function setTelemetry(frame: TelemetryData | null): void {
-      vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(frame);
+    /** The sim shows its units in `unitSystem` from now on; there is no sim with `null`. */
+    function simShows(unitSystem: UnitSystem | null): void {
+      vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(unitSystem && FRAME);
+      vi.mocked(action["simState"]).mockReturnValue(unitSystem && ({ display: { unitSystem } } as SimState));
     }
 
-    /** Appear with the given unit, then return a tick that feeds a frame and settles the render. */
-    async function appear(pitSpeedUnit: string, frame: TelemetryData) {
-      setTelemetry(frame);
+    /** Appear with the given unit, then return a tick that has the sim show units and settles the render. */
+    async function appear(pitSpeedUnit: string, unitSystem: UnitSystem) {
+      simShows(unitSystem);
       await action.onWillAppear(fakeEvent("action-1", { control: "pit-speed-limiter", pitSpeedUnit }) as any);
       const onTelemetry = vi.mocked(action["sdkController"].subscribe).mock.calls[0][1] as (
         t: TelemetryData | null,
       ) => void;
 
-      return async (next: TelemetryData) => {
-        setTelemetry(next);
-        onTelemetry(next);
+      return async (next: UnitSystem) => {
+        simShows(next);
+        onTelemetry(FRAME);
         await new Promise((resolve) => setTimeout(resolve, 0));
       };
     }
@@ -1269,24 +1272,29 @@ describe("CarControl", () => {
     const firstImage = () => decodeURIComponent(vi.mocked(action["setKeyImage"]).mock.calls.at(-1)![1]);
 
     it("puts the figure in the key's unit into the telemetry state, from the session's TrackPitSpeedLimit", () => {
-      const state = (unit: "auto" | "kmh" | "mph", frame: TelemetryData | null) =>
-        action["getTelemetryState"](frame, { control: "pit-speed-limiter", pitSpeedUnit: unit }).pitSpeedLimit;
+      const state = (unit: "auto" | "kmh" | "mph", unitSystem: UnitSystem | null) => {
+        simShows(unitSystem);
 
-      expect(state("auto", IMPERIAL)).toBe(45);
-      expect(state("auto", METRIC)).toBe(72);
+        return action["getTelemetryState"](unitSystem && FRAME, { control: "pit-speed-limiter", pitSpeedUnit: unit })
+          .pitSpeedLimit;
+      };
+
+      expect(state("auto", "imperial")).toBe(45);
+      expect(state("auto", "metric")).toBe(72);
       expect(state("auto", null)).toBe(72);
-      expect(state("kmh", IMPERIAL)).toBe(72);
-      expect(state("mph", METRIC)).toBe(45);
+      expect(state("kmh", "imperial")).toBe(72);
+      expect(state("mph", "metric")).toBe(45);
     });
 
     it("falls back to the 80 km/h placeholder in the key's unit with no session", () => {
       vi.mocked(action["sdkController"].getSessionInfo).mockReturnValue(null);
+      simShows("imperial");
 
       expect(
-        action["getTelemetryState"](IMPERIAL, { control: "pit-speed-limiter", pitSpeedUnit: "auto" }).pitSpeedLimit,
+        action["getTelemetryState"](FRAME, { control: "pit-speed-limiter", pitSpeedUnit: "auto" }).pitSpeedLimit,
       ).toBe(50);
       expect(
-        action["getTelemetryState"](IMPERIAL, { control: "pit-speed-limiter", pitSpeedUnit: "kmh" }).pitSpeedLimit,
+        action["getTelemetryState"](FRAME, { control: "pit-speed-limiter", pitSpeedUnit: "kmh" }).pitSpeedLimit,
       ).toBe(80);
     });
 
@@ -1310,38 +1318,38 @@ describe("CarControl", () => {
       expect(key(72)).toBe(key(72));
     });
 
-    it("redraws under auto when DisplayUnits changes, and not when it stays the same", async () => {
-      const tick = await appear("auto", METRIC);
+    it("redraws under auto when the units the sim shows change, and not when it stays the same", async () => {
+      const tick = await appear("auto", "metric");
 
       expect(firstImage()).toContain(">72</text>");
 
-      await tick(METRIC);
+      await tick("metric");
       expect(updates()).toBe(0);
 
-      await tick(IMPERIAL);
+      await tick("imperial");
       expect(updates()).toBe(1);
       expect(lastUpdate()).toContain(">45</text>");
 
-      await tick(IMPERIAL);
+      await tick("imperial");
       expect(updates()).toBe(1);
 
-      await tick(METRIC);
+      await tick("metric");
       expect(updates()).toBe(2);
       expect(lastUpdate()).toContain(">72</text>");
     });
 
-    it("does not redraw under km/h when DisplayUnits changes", async () => {
-      const tick = await appear("kmh", METRIC);
+    it("does not redraw under km/h when the units the sim shows change", async () => {
+      const tick = await appear("kmh", "metric");
 
       expect(firstImage()).toContain(">72</text>");
 
-      await tick(IMPERIAL);
-      await tick(METRIC);
+      await tick("imperial");
+      await tick("metric");
       expect(updates()).toBe(0);
     });
 
     it("redraws in the new unit when the setting changes", async () => {
-      await appear("kmh", IMPERIAL);
+      await appear("kmh", "imperial");
       expect(firstImage()).toContain(">72</text>");
 
       await action.onDidReceiveSettings(
