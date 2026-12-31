@@ -452,9 +452,11 @@ export class FuelDialRequest {
         const now = this.host.read();
         const floorLtr = this.floorOf(this.addLtr(now), now);
 
-        if (!(floorLtr > 0)) return null;
-
+        // Kept for a floor of 0 as well: no bank is short of it, so the review
+        // that follows the step's end doesn't ask for the same again.
         this.checkedFloorLtr = floorLtr;
+
+        if (!(floorLtr > 0)) return null;
 
         return { floorLtr };
       },

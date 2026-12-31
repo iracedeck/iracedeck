@@ -860,6 +860,24 @@ describe("FuelService dial surface", () => {
       expect(sim.setAmount).toHaveBeenLastCalledWith(48);
     });
 
+    it("asks for nothing, once, when the target of a bigger tank meets a full smaller one", async () => {
+      vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
+      const ctx = dialContext("cm-smaller-tank");
+      const settings = { stepSize: 1, unitMode: "liters", dialMode: "fill-to", pressAction: "toggle-fueling" };
+      sim.drive({ id: "big", capacity: 100 });
+      sim.banks((litres) => litres);
+      sim.set({ bank: 80, level: 20, refuel: true });
+      await appear(ctx, settings);
+      sim.setAmount.mockClear();
+
+      // No space is left for any of the 40 L the target is above the tank.
+      sim.drive({ id: "small", capacity: 60 });
+      sim.set({ bank: 60, level: 60, refuel: true });
+      sim.set({ bank: 59, level: 60, refuel: true });
+
+      expect(sim.setAmount).not.toHaveBeenCalled();
+    });
+
     it("does NOT re-send on ticks where the whole-unit add is unchanged", async () => {
       const ctx = dialContext("cm2");
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
