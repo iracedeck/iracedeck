@@ -270,7 +270,10 @@ export const fuelDialView: Required<
   needs: ({ dial }, { mode }) => {
     const needed: SimIntent[] = mode === "autofuel" ? ["pit.fuelMargin.increase", "pit.fuelMargin.decrease"] : [];
 
-    if (Object.values(gestureSlots(dial)).includes("toggle-autofuel-mode")) needed.push("pit.toggleAutofuel");
+    // Where the host tells no long press or touch, a slot of theirs has a stored gesture that never runs.
+    const gestures = __FEATURE_DIAL_EXTENDED_GESTURES__ ? Object.values(gestureSlots(dial)) : [dial.pressAction];
+
+    if (gestures.includes("toggle-autofuel-mode")) needed.push("pit.toggleAutofuel");
 
     return needed.length === 0 ? null : all(...needed);
   },

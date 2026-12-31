@@ -117,7 +117,15 @@ export class FuelDialSurface extends ReleaseDialSurfaceBase<FuelDialContext, Fue
     const reading = readFuel(ird, unit);
 
     this.pipeline.observeFuelFill(reading.refuelRequested === true);
-    this.contextsState.get(contextId)?.request.review(reading);
+
+    const ctx = this.contextsState.get(contextId);
+
+    if (!ctx) return;
+
+    // New settings get here before didReceiveSettings, and what the review asks for is worked out from the context's.
+    if (ctx.settings.unit !== unit) ctx.settings = { ...ctx.settings, unit };
+
+    ctx.request.review(reading);
   }
 
   /** Weighs every dial's request anew: a fuel step check that held them off has ended. */

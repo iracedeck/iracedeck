@@ -5,7 +5,7 @@
  */
 import { all } from "@iracedeck/sim-contract";
 import { simState } from "@iracedeck/sim-contract/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   buildTriggerDescription,
@@ -317,6 +317,17 @@ describe("the bindings a dial needs", () => {
       all("pit.fuelMargin.increase", "pit.fuelMargin.decrease"),
     );
     expect(needs({ longPressAction: "toggle-autofuel-mode" }, "manual")).toEqual(all("pit.toggleAutofuel"));
+  });
+
+  it("leaves out those of a long press and a touch where the host tells neither", () => {
+    vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", false);
+
+    try {
+      expect(needs({ longPressAction: "toggle-autofuel-mode" }, "manual")).toBeNull();
+      expect(needs({ pressAction: "toggle-autofuel-mode" }, "manual")).toEqual(all("pit.toggleAutofuel"));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

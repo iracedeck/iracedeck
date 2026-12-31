@@ -1816,6 +1816,50 @@ describe("FuelService dial surface", () => {
       expect(dialValue("sm-no-sim")).toBe(34);
     });
 
+    it("an emptied request stays at nothing once the sim tells what it has asked for", async () => {
+      sim.set({ units: "metric", level: 30 });
+      const ctx = dialContext("sm-emptied");
+      const settings = { dialMode: "fill-to", stepSize: 1, unitMode: "liters", pushTurnAction: "full-empty" };
+      await appear(ctx, settings);
+      await action.onDialRotate(rotateEvent(ctx, settings, -1, true) as never);
+
+      sim.change({ bank: 0, refuel: false });
+
+      expect(dialValue("sm-emptied")).toBe(0);
+    });
+
+    it("asks for the target anew when its unit changes and the request no longer covers it", async () => {
+      sim.banks(Math.trunc);
+      sim.set({ units: "metric", bank: 0, level: 49.2, refuel: true });
+      const ctx = dialContext("sm-units");
+      const settings = { dialMode: "fill-to", stepSize: 1, unitMode: "liters" };
+      await appear(ctx, settings);
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+      await vi.advanceTimersByTimeAsync(4_000);
+      sim.setAmount.mockClear();
+
+      await action.onDidReceiveSettings(basicEvent(ctx, { ...settings, unitMode: "gallons" }) as never);
+      sim.change({ level: 49.1 });
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(sim.setAmount).toHaveBeenCalledWith(4);
+    });
+
+    it("asks for no target while autofuel is on in a car that can't use it", async () => {
+      sim.banks(Math.trunc);
+      sim.set({ units: "metric", bank: 5, level: 30, refuel: true });
+      const ctx = dialContext("sm-auto-off");
+      await appear(ctx, { dialMode: "fill-to", stepSize: 1, unitMode: "liters" });
+      await vi.advanceTimersByTimeAsync(1_000);
+      sim.setAmount.mockClear();
+
+      sim.change({ autofuelOn: true, autofuelAvailable: false });
+      sim.change({ level: 20 });
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(sim.setAmount).not.toHaveBeenCalled();
+    });
+
     it("a settings change that keeps the Mode leaves the dialed target alone", async () => {
       sim.set({ units: "metric", bank: 4, level: 30, refuel: false });
       const ctx = dialContext("sm-pi2");

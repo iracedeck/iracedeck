@@ -46,8 +46,8 @@ const BANK_EPSILON_LTR = 0.01;
 const wholeKeyOf = (addLtr: number, units: UnitSystem): number | null =>
   addLtr <= 0 ? null : Math.round(fuelToUnitSystem(addLtr, units));
 
-/** Whether the sim works out the amount itself, so that no dial has one to follow or keep up. */
-const isAutofuel = (reading: FuelReading): boolean => resolveDialDisplayMode(reading) === "autofuel";
+/** Whether the amount is a dial's to follow and keep up, and not autofuel's, which can be on without fueling this car. */
+const isManual = (reading: FuelReading): boolean => resolveDialDisplayMode(reading) === "manual";
 
 /** What a dial's request works with. */
 export interface FuelDialRequestHost {
@@ -85,6 +85,8 @@ export class FuelDialRequest {
    * for a sub-litre burn (#681).
    */
   private lastSentWholeAdd: number | null = null;
+  /** The unit that key counts, which the user or the sim can change. */
+  private keyUnits: UnitSystem | null = null;
   /**
    * The bank a Target Amount step ended at when it could not reach its floor
    * (`unmoved`), or null (#1483). Within the same key the monitor doesn't ask
@@ -230,6 +232,7 @@ export class FuelDialRequest {
     }
 
     this.dialValueLtr = reading.capacityLtr;
+    this.isValueKnown = true;
     this.host.logger.debug(`Full tank: requested ${this.arm(reading).toFixed(2)}L`);
     this.host.onChange();
   }
@@ -237,6 +240,7 @@ export class FuelDialRequest {
   /** Empties the request, and parks the dialed value at 0, so that the next full/no-fuel press fills again. */
   empty(): void {
     this.dialValueLtr = 0;
+    this.isValueKnown = true;
     this.host.pipeline.sendNoFuel(this.host.contextId);
     this.record(null, this.host.read().units);
     this.host.onChange();
@@ -256,7 +260,7 @@ export class FuelDialRequest {
 
     this.followBank(reading);
 
-    if (this.currentMode === "fill-to" && !isAutofuel(reading)) this.monitorTarget(reading);
+    if (this.currentMode === "fill-to" && isManual(reading)) this.monitorTarget(reading);
   }
 
   /**
@@ -268,7 +272,7 @@ export class FuelDialRequest {
    * following the bank would lower it as fuel burns (#681).
    */
   private followBank(reading: FuelReading): void {
-    if (this.currentMode !== "add-amount" || isAutofuel(reading) || this.host.stepper.busy) return;
+    if (this.currentMode !== "add-amount" || !isManual(reading) || this.host.stepper.busy) return;
 
     if (Date.now() - this.lastUserActivity < USER_ACTIVITY_GRACE_MS) return;
 
@@ -314,6 +318,8 @@ export class FuelDialRequest {
     if (reading.refuelRequested !== true || reading.isServicing || pipeline.lastPitWasClear || stepper.busy) return;
 
     if (this.sendWindow !== null) return;
+
+    if (this.lastSentWholeAdd !== null && this.keyUnits !== reading.units) this.forgetBaselines();
 
     const addLtr = this.addLtr(reading);
     const wholeKey = wholeKeyOf(addLtr, reading.units);
@@ -565,6 +571,7 @@ export class FuelDialRequest {
   private record(addLtr: number | null, units: UnitSystem): void {
     this.lastSentLtr = addLtr;
     this.lastSentWholeAdd = addLtr === null ? null : wholeKeyOf(addLtr, units);
+    this.keyUnits = units;
   }
 
   /**
