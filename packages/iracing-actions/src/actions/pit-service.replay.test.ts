@@ -89,10 +89,16 @@ let pressed: Promise<void>[] = [];
 beforeEach(beginPitTest);
 
 afterEach(async () => {
-  await wait(5_000);
-  await Promise.all(pressed);
+  const presses = pressed;
+
   pressed = [];
-  await endPitTest();
+
+  try {
+    await wait(5_000);
+    await Promise.all(presses);
+  } finally {
+    await endPitTest();
+  }
 });
 
 describe.each([

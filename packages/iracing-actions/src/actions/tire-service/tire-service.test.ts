@@ -1,7 +1,7 @@
 import { dataUriToSvg, migrateLegacyActionToMode, migrationUpdate } from "@iracedeck/deck-core";
 import { getCommands } from "@iracedeck/deck-iracing";
 import { silentLogger } from "@iracedeck/logger";
-import type { PitState } from "@iracedeck/sim-contract";
+import type { PitState, SendOutcome } from "@iracedeck/sim-contract";
 import { createFakeCommander } from "@iracedeck/sim-contract/testing";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -53,7 +53,7 @@ describe("what a press asks for", () => {
     deck = await NeutralDeck.start({ commander });
   });
 
-  /** Everything sent, in order: the intents, and the macros. */
+  /** Everything sent: the intents in order, and the macros in order. */
   async function press(settings: Record<string, unknown>, pit: Partial<PitState> | null, on: "key" | "dial" = "key") {
     const action = new TireService(logger);
     const ev = { action: { id: "it" }, payload: { settings } } as never;
@@ -88,6 +88,21 @@ describe("what a press asks for", () => {
 
       expect(await press(settings, requested(...asked), on)).toEqual({ intents, macros: ["#!r"] });
     });
+  });
+
+  it("waits for the clear before it types the macro", async () => {
+    let clear: (outcome: SendOutcome) => void = () => {};
+    const send = vi.spyOn(commander, "send").mockReturnValue(new Promise((done) => (clear = done)));
+    const settings = { mode: "toggle-tires", toggleMode: "select", tires: ["rf", "rr"] };
+    const pressing = press(settings, requested(...ALL_FOUR));
+
+    await Promise.resolve();
+    expect(send).toHaveBeenCalledOnce();
+    expect(sendMessage).not.toHaveBeenCalled();
+
+    clear("sent");
+    expect((await pressing).macros).toEqual(["#!r"]);
+    send.mockRestore();
   });
 
   it("sends no macro when the clear before it did not go out", async () => {
