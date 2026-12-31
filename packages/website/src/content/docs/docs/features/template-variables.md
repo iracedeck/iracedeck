@@ -125,6 +125,20 @@ The tables have a column for each. A value that is not available, such as tracti
 |----------|-------------|-------|------------------|
 | `{{ird.replay.speed}}` | How fast the replay plays, 1 as it was driven and 0 paused | a number, such as `0.25` | a number |
 | `{{ird.replay.hasRace}}` | Whether the replay has a race in it | Yes or No | true or false |
+| `{{ird.replay.isOnScreen}}` | Whether a replay is on screen | Yes or No | true or false |
+| `{{ird.replay.resumeSpeed}}` | How fast the replay plays once resumed, negative backwards | a number, such as `0.25` | a number |
+| `{{ird.replay.time}}` | Where in the session the replay is | M:SS, or H:MM:SS from an hour up | seconds |
+| `{{ird.replay.sessionName}}` | The session the replay is in | a text | a text |
+| `{{ird.replay.lap}}` | The lap the car on camera is on in the replay | a whole number | a whole number |
+| `{{ird.replay.lapsTotal}}` | Laps in the session the replay is in | a whole number | a whole number |
+
+### Camera
+
+| Variable | Description | Shows | In an expression |
+|----------|-------------|-------|------------------|
+| `{{ird.camera.carNumber}}` | The number of the car on camera | a text | a text |
+| `{{ird.camera.position}}` | The race position of the car on camera | a whole number | a whole number |
+| `{{ird.camera.canShowMyCar}}` | Whether you have a car the camera can go to | Yes or No | true or false |
 
 ### Display
 

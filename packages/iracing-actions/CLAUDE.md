@@ -31,24 +31,14 @@ src/
                                          # the manual / incident caption and band
                                          # (marker-origin.ts, #1854), and the dial
                                          # surface (replay-markers-dial-surface.ts)
-    replay-control/                      # Same layout plus the dial split (#1316): the dial's
-                                         # schema (replay-control-dial-settings.ts), the seam
-                                         # between the surface and its rotation modes
-                                         # (replay-control-dial-mode.ts), the modes — Speed
-                                         # Control (replay-control-speed-mode.ts) over its ladder
-                                         # (replay-speed-ladder.ts), Frame Jog
-                                         # (replay-control-frame-jog.ts, #1317), and #801's Lap
-                                         # and Session (replay-control-step-mode.ts, -lap-mode.ts,
-                                         # -session-mode.ts), Incident (-incident-mode.ts) and Track
-                                         # Order (-track-order-mode.ts), with the lap readout
-                                         # (replay-dial-lap-readout.ts), and #1448's Cars by
-                                         # Number and Cars by Position over Camera Controls'
-                                         # car-number and race-order walks, shared from
-                                         # shared/ — the dial surface
-                                         # (replay-control-dial-surface.ts), its camera gestures
-                                         # (replay-control-camera-gestures.ts), the Switch by
-                                         # keys' frames (replay-switch-target-value.ts, #1806)
-                                         # and the per-car arrays (replay-car-arrays.ts); the
+    replay-control/                      # Same layout plus the dial on the neutral contract
+                                         # (#1316, #2143): its schema (replay-control-dial-settings.ts),
+                                         # what each mode turns and reads (-dial-modes.ts), its
+                                         # gestures (-dial-gestures.ts), its screen (-dial-view.ts),
+                                         # its events (-dial-surface.ts), the speed ladder
+                                         # (replay-speed-ladder.ts), its texts (replay-dial-text.ts)
+                                         # and the Switch by keys' frames
+                                         # (replay-switch-target-value.ts, #1806); the
                                          # replay engine they drive is @iracedeck/replay-engine
                                          # (#1467)
     comms-catalog.ts                     # Authoritative per-(action, mode) comms source (#612)
@@ -90,7 +80,6 @@ icons/                                   # Dynamic SVG templates (telemetry-driv
 - `black-box.ts` — canonical black-box id↔global-key maps (boxes, the group's non-box controls, and Selected Control's press→key map, #1585), also consumed by `comms-catalog.ts`, plus `showBlackBox()`: it presses a different box first, then the target, because a black-box hotkey toggles and telemetry never reports the shown box (#818). Never tap a black-box key alone. How the two presses leave, keyboard or SimHub, is in its header (#962)
 - `car-pick-settings.ts` — the car picks' settings fields (#1806): `carPickFields`, spread into both actions' schemas so the stored names and their coercion are one definition. A car number keeps its leading zeros (#1353); a junk position reads as 1, and one too large is kept and refused at the press, never rewritten. Sim-free
 - `car-select-intent.ts` — per-device intent deciding what a selector car-key press means (admin target vs camera focus, #790). Armed pending and confirmed when a `select-car` key appears; an unconfirmed one is dropped after `SELECT_INTENT_CONFIRM_MS` (#1840; `profiles-and-devices.md`)
-- `race-position-cycling.ts` — the race-order walk every dial that steps the camera by race position shares (#1448). The order is the canonical one (`race-positions.md`), and a target is resolved to a car number for `camera.switchNum`, never `switchPos`. The car-number walk is `race-model`'s `walkCars` (#1281). `track-order-steps.ts` makes both Track Order dials' taps, at most five waiting (#1911): one per detent in Replay Control, one per rotate event in Camera Controls (#1840)
 - `dial-box.ts` — the dial "dash box" dispatcher + `dialAppearanceFields` settings fragment: `renderDialBox(canvas, args)` dispatches by the context's `DialCanvasProfile` to `renderStripBox` or `renderKnobBox` (#1013); an exhaustive switch, so a new profile stops compiling until it gets a drawing. Fourteen surfaces render through it, with colours from `resolveDialBoxColors` (#811). `DialBoxArgs`' optional slots (side markers, caption, caption mark, neighbours, `dimmed`) are additive: a surface that passes none draws exactly as before, which `dial-box-baseline.test.ts` pins on both canvases. Fuel Service, Audio Controls, Camera Controls and Black Box Selector draw their own strip/knob pairs over the same colours.
 - `dial-strip-box.ts` — `renderStripBox`, the Stream Deck+ 200×100 drawing, byte-pinned by `__fixtures__/dial-strip-box.json`
 - `dial-knob-box.ts` — `renderKnobBox`, the Stream Dock knob drawing at 176×112 (#1013), designed for that screen rather than scaled from the strip. Its `KNOB_BOX_WIDTH` / `KNOB_BOX_HEIGHT` are the one knob size: self-drawn knob renderers import them
@@ -121,9 +110,9 @@ icons/                                   # Dynamic SVG templates (telemetry-driv
 
 ### Replay and camera switches
 
-The replay engine is `@iracedeck/replay-engine` (#1467; `packages/replay-engine/CLAUDE.md` has its module map and rules). What stays here is the deck side: the busy indicator, the dial modes and surfaces, the speed ladder (`replay-speed-ladder.ts`), the per-car arrays (`replay-car-arrays.ts`), the lap readout, Replay Markers and its ops, and the legacy Replay Navigation, Replay Speed and Replay Transport actions. Replay Control's keys name an intent (`replay-control-commands.ts`) and draw from `ird.replay`; its dial still drives the engine, redraws on `onReplaySpeedChanged` and feeds the speed state nothing (#1427).
+The replay engine is `@iracedeck/replay-engine` (#1467; `packages/replay-engine/CLAUDE.md` has its module map and rules). What stays here is the deck side: the busy indicator, what Replay Control's dial turns and shows, Replay Markers and its ops, and the legacy Replay Navigation, Replay Speed and Replay Transport actions. Replay Control's keys and dial name an intent (`replay-control-commands.ts`) and draw from `ird.replay` and `ird.camera`.
 
-Every action's camera switch goes through `requestCameraSwitch` (the engine's *One camera policy*): Replay Control's dial, Camera Controls' keypad and dial (at their shared dispatch, `requestSwitch`) and Race Admin's Car Selector focus press; Replay Control's keys reach it through `deck-iracing`'s commander. What a caller here does:
+Every action's camera switch goes through `requestCameraSwitch` (the engine's *One camera policy*): Camera Controls' keypad and dial (at their shared dispatch, `requestSwitch`) and Race Admin's Car Selector focus press; Replay Control reaches it through `deck-iracing`'s commander. What a caller here does:
 
 - **Pass a `stillValid`** that drops a switch whose context has left the screen or whose sim has gone (no telemetry). A replay left while it waited does not drop it, since iRacing takes a camera switch live too (#1840).
 - **Build the target inside `send`**, from the camera when the switch goes out; for a car pick, by calling the named send in `deck-iracing/src/car-picks/car-picks.ts` there.
@@ -151,7 +140,7 @@ See `.claude/rules/stream-deck-actions.md` for the full requirements. An action 
 
 A dial-capable action routes its dial events to a `*-dial-surface.ts` module beside it; `fuel-service/fuel-dial-surface.ts` is the reference and `.claude/rules/encoders-and-touchscreen.md` holds the rules. Every surface extends `shared/dial-surface-base.ts` (#1589): `ReleaseDialSurfaceBase`, or `DialSurfaceBase` for Audio Controls, whose presses fire at `dialDown`. The base owns the per-context map, created only by the lifecycle events (`willAppear`, `didReceiveSettings`, through `ensureContext`) while the input events go through `inputContext` and never create one (#1329), the release press shapes (#269), and the timing of a press: `beginPress` reads the long-press threshold once and `endPress` classifies by that value, which the hold preview also gets (#1912). A surface writes `createContext`, `refreshContext` and `dialGestures`, and keeps its own `willDisappear` (which calls `forgetContext` where its teardown order requires), input members, rendering and throttling; one whose action has a `dialView` (#714) draws only its name card. Where `__FEATURE_DIAL_EXTENDED_GESTURES__` is off the hold preview is deck-core's one `NOOP_HOLD_PREVIEW`, never a local copy (#1329). A test that drives dial input makes the dial appear first, and every surface's test file runs `describeLateInput`.
 
-Replay Control's `ReplayControlDialSurface` keeps its rotation in a registry: `dial.mode` picks a `ReplayDialMode` from `DIAL_MODES` (`replay-control/replay-control-dial-mode.ts`, #1316), which takes the turn, the box's label and what the box reads, while the surface keeps the per-context state, the in-replay guard, the gestures (one `GESTURES` table) and the hold preview. A new rotation mode there is one module plus one registry row, plus its `dial.mode` value, PI option and comms entry.
+Replay Control's dial keeps its rotation and its gestures in two tables, `DIAL_MODES` (`replay-control/replay-control-dial-modes.ts`) and `GESTURES` (`-dial-gestures.ts`): what a turn or gesture asks for, what the box reads and what a long press would lead to. A new one is one row there, plus its settings value, PI option and command.
 
 **A self-drawn surface keeps its drawing in a sim-free render module beside it (#1662).** Where a surface draws its own pixmap rather than through `renderDialBox` (Audio Controls, Black Box Selector, Camera Controls, Fuel Service), the pure renderers live in `<name>-dial-render.ts` and the surface keeps the behaviour. The render module imports only sim-neutral packages (`SIM_NEUTRAL_PACKAGES` in `eslint.config.js`) and nothing from its own surface, so a sim reading arrives already resolved: Fuel Service's amounts come in a `UnitSystem`, which the surface maps from iRacing's `DisplayUnits` with `iracing-sdk`'s `unitSystemOf`. Vocabulary both need goes in a module below both, such as `black-box-selector-dial-settings.ts` or `audio-controls-settings.ts`. The reason is the website's icon-gallery generator (`packages/website/scripts/generate-icon-gallery.mts`), which imports these modules by relative path and must not load the iRacing SDK and its native addon; `scripts/cross-package-reach.test.mjs` walks every file the gallery loads and fails, naming the import chain. A type a renderer needs from a sim package is an `import type`: a plain import with every binding marked `type` still counts as loading.
 
