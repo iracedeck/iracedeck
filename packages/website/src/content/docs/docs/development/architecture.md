@@ -356,12 +356,13 @@ flowchart TB
   classDef adp fill:#117a68,color:#fff,stroke:#0b5548;
 ```
 
-An adapter hands every event of a key or dial to `deck-core`'s `ContextEventOrder` first. It keeps a key's setup, settings changes and removal in the order they arrived, and drops events for a key that is no longer on the device. A press then passes through four wrappers before it reaches the action, from the outside in:
+An adapter hands every event of a key or dial to `deck-core`'s `ContextEventOrder` first. It keeps a key's setup, settings changes and removal in the order they arrived, and drops events for a key that is no longer on the device. A press then passes through five wrappers before it reaches the action, from the outside in:
 
 1. `withUsageCounting`, from `usage-data`, counts the press if the user has opted in.
 2. `withWindowFocus` brings the sim's window to the front if the key's settings ask for it.
 3. `withPressSounds` plays the press sound that fits the press the action declares: a tap, a hold, or one decided on release.
-4. `withSimState` puts the neutral state on the event as `ird`.
+4. `withHoldsEnded` ends what an action holds through an intent once the key or dial is let go or leaves the screen. It also ends when the sim goes away.
+5. `withSimState` puts the neutral state on the event as `ird`.
 
 An action on the contract then sends an intent. One that is not yet on it picks the mechanism itself: an SDK command through `getCommands()` where there is one, otherwise a bound key, or a chat macro.
 
