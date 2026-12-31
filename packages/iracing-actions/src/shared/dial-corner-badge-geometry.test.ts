@@ -68,7 +68,7 @@ import {
   DialSettings as ForceFeedbackDial,
 } from "../actions/force-feedback/force-feedback-dial.js";
 import { REPLAY_DIAL_MODE_LABELS } from "../actions/replay-control/replay-control-dial-modes.js";
-import { DIAL_LABEL as REPLAY_MARKERS_LABEL } from "../actions/replay-markers/replay-markers-dial-surface.js";
+import { DIAL_LABEL as REPLAY_MARKERS_LABEL } from "../actions/replay-markers/replay-markers-dial-view.js";
 import { SETUP_AERO_DIAL } from "../actions/setup-aero/setup-aero-dial.js";
 import { SETUP_BRAKES_DIAL } from "../actions/setup-brakes/setup-brakes-dial.js";
 import { SETUP_CHASSIS_DIAL } from "../actions/setup-chassis/setup-chassis-dial.js";

@@ -58,6 +58,7 @@ import {
   REPLAY_DIAL_GESTURE_COMMANDS,
   REPLAY_DIAL_TURN_COMMANDS,
 } from "./replay-control/replay-control-commands.js";
+import { REPLAY_MARKERS_COMMANDS, REPLAY_MARKERS_DIAL_COMMANDS } from "./replay-markers/replay-markers-commands.js";
 import { SETUP_AERO_COMMANDS, SETUP_AERO_DIAL_COMMANDS } from "./setup-aero/setup-aero-modes.js";
 import { SETUP_BRAKES_COMMANDS, SETUP_BRAKES_DIAL_COMMANDS } from "./setup-brakes/setup-brakes-modes.js";
 import { SETUP_CHASSIS_COMMANDS, SETUP_CHASSIS_DIAL_COMMANDS } from "./setup-chassis/setup-chassis-modes.js";
@@ -292,7 +293,7 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
   // Add and Delete are intentionally omitted — they only write the plugin's own
   // replay store and send nothing to iRacing, so the status line renders nothing
   // for them (like Fuel Service's "switch-mode").
-  "replay-markers": entry("mode", allApi(["next", "previous"])),
+  "replay-markers": entry("mode", describeModes(REPLAY_MARKERS_COMMANDS, IRACING_ROUTES)),
 
   // The dial surface of Replay Markers (#1230). Rotation steps through the
   // markers with the same jump sequence as the keypad's Next / Previous, one
@@ -301,7 +302,7 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
   // iRaceDeck's own store and send nothing to iRacing. `modeSetting` names the
   // (control-less) rotation slot, so the PI's status line falls back to its
   // `default-mode="step"`.
-  "replay-markers-dial": entry("dial.rotation", { step: api }),
+  "replay-markers-dial": entry("dial.rotation", describeModes(REPLAY_MARKERS_DIAL_COMMANDS, IRACING_ROUTES)),
 
   "replay-speed": entry("direction", allApi(["increase", "decrease"])),
 
