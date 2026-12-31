@@ -525,6 +525,27 @@ function raceOnlyAtRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
   });
 }
 
+/** The eight penalty flag calls about a driver whose name the voices record (issue #2231): Chris, car 19. */
+function namedOpponentFlags(): BusEventShortcut[] {
+  const flags = [
+    ["black", OpponentPenaltyFlag.Black, "black flag"],
+    ["furled", OpponentPenaltyFlag.Furled, "slowdown"],
+    ["meatball", OpponentPenaltyFlag.Repair, "meatball"],
+    ["disqualify", OpponentPenaltyFlag.Disqualify, "DQ"],
+  ] as const;
+
+  return (["ahead", "behind"] as const).flatMap((relation) =>
+    flags.map(([id, flag, label]) => ({
+      id: `opponent-flag-${relation}-${id}-named`,
+      category: "Opponent Flags",
+      label: `Chris ${relation}: ${label}`,
+      description: `The same call as "Car 42 ${relation}: ${label}", about Chris in car 19. Apply the "race" session preset first, which names Chris; without it, and on Car number, it says "Car nineteen ${relation} …".`,
+      event: "opponentFlag.flagged" as const,
+      data: { relation, carIdx: 3, flag, trigger: "raised", position: 5, carNumber: "19", gapSeconds: 1.8 },
+    })),
+  );
+}
+
 /** A place gained with this car next ahead (issue #2239), on track at racing speed. */
 function gainedWithCarAhead(
   carAhead: CarAheadReading,
@@ -5160,6 +5181,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.2,
     },
   },
+  ...namedOpponentFlags(),
   {
     id: "opponent-flag-ahead-black-unsayable-number",
     category: "Opponent Flags",
