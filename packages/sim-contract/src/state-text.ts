@@ -47,6 +47,8 @@ export function unitsOfField(field: StateField): FieldUnits {
       return { value: "liters", metric: "liters", imperial: "US gallons" };
     case "share":
       return { value: "0 to 1", metric: "%", imperial: "%" };
+    case "signed-share":
+      return { value: "-1 to 1", metric: "%", imperial: "%" };
     case "duration":
       return { value: "seconds", metric: CLOCK, imperial: CLOCK };
     case "lap-time":
@@ -80,6 +82,7 @@ function numberText(field: StateField, value: number, unitSystem: UnitSystem): s
     case "volume":
       return formatFixedText(fuelToUnitSystem(value, unitSystem), 1);
     case "share":
+    case "signed-share":
       return formatNumberText(value * 100, 0);
     case "small-length":
       return unitSystem === "metric"

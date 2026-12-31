@@ -113,8 +113,8 @@ The tables have a column for each. A value that is not available, such as tracti
 | `{{ird.car.frontAntiRollBar}}` | Front anti-roll bar, as the car shows it | the number | a number |
 | `{{ird.car.rearAntiRollBar}}` | Rear anti-roll bar, as the car shows it | the number | a number |
 | `{{ird.car.powerSteering}}` | Power steering, as the car shows it | the number | a number |
-| `{{ird.car.leftWeightJacker}}` | How far the left weight jacker is moved, negative the other way | % | 0 to 1 |
-| `{{ird.car.rightWeightJacker}}` | How far the right weight jacker is moved, negative the other way | % | 0 to 1 |
+| `{{ird.car.leftWeightJacker}}` | How far the left weight jacker is moved, negative the other way | % | -1 to 1 |
+| `{{ird.car.rightWeightJacker}}` | How far the right weight jacker is moved, negative the other way | % | -1 to 1 |
 | `{{ird.car.hybridDeployMode}}` | Hybrid deploy mode, as the car shows it | the number | a number |
 | `{{ird.car.hybridRegenGain}}` | Hybrid regeneration gain, as the car shows it | the number | a number |
 | `{{ird.car.hybridFixedDeploy}}` | Hybrid fixed deploy, as the car shows it | the number | a number |

@@ -43,6 +43,11 @@ describe("stateValueText", () => {
 describe("unitsOfField", () => {
   it("names a unit for every measured value and for a setting that has one", () => {
     expect(unitsOfField(STATE_FIELDS["car.speed"])).toEqual({ value: "m/s", metric: "km/h", imperial: "mph" });
+    expect(unitsOfField(STATE_FIELDS["car.leftWeightJacker"])).toEqual({
+      value: "-1 to 1",
+      metric: "%",
+      imperial: "%",
+    });
     expect(unitsOfField(STATE_FIELDS["race.positionClass"]).value).toBeNull();
   });
 });

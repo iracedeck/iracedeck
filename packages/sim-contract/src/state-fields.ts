@@ -78,6 +78,8 @@ export type StateField =
         | "engine-speed"
         | "volume"
         | "share"
+        /** From -1 to 1, 0 in the middle. */
+        | "signed-share"
         | "bearing"
         | "small-length";
       readonly description: string;
@@ -235,11 +237,11 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   },
   "car.powerSteering": { kind: "setting", unit: null, decimals: 0, description: "Power steering, as the car shows it" },
   "car.leftWeightJacker": {
-    kind: "share",
+    kind: "signed-share",
     description: "How far the left weight jacker is moved, negative the other way",
   },
   "car.rightWeightJacker": {
-    kind: "share",
+    kind: "signed-share",
     description: "How far the right weight jacker is moved, negative the other way",
   },
   "car.hybridDeployMode": {
