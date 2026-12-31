@@ -131,6 +131,8 @@ export const STRUCTURED_FIELDS: Readonly<Record<StructuredFieldPath, true>> = {
   "pit.tireCompounds": true,
   "replay.canStep": true,
   "replay.search": true,
+  "camera.groups": true,
+  "camera.subCamerasBeside": true,
   "camera.beside": true,
 };
 
@@ -211,6 +213,7 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "pit.fastRepairRequested": { kind: "flag", description: "Whether the next stop makes a fast repair" },
   "pit.fastRepairsLeft": { kind: "count", description: "Fast repairs left, empty with no limit on them" },
   "car.id": { kind: "text", description: "The sim's own name for the model of your car" },
+  "car.number": { kind: "text", description: "The number on your car" },
   "car.isDriverIn": { kind: "flag", description: "Whether you are in your car" },
   "car.isInPitStall": { kind: "flag", description: "Whether your car stands in its pit stall" },
   "car.speed": { kind: "speed", description: "How fast your car goes" },
@@ -347,4 +350,6 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "camera.carNumber": { kind: "text", description: "The number of the car on camera" },
   "camera.position": { kind: "count", description: "The race position of the car on camera" },
   "camera.canShowMyCar": { kind: "flag", description: "Whether you have a car the camera can go to" },
+  "camera.group": { kind: "text", description: "The camera group in use, such as TV1" },
+  "camera.subCamera": { kind: "text", description: "The camera of that group in use" },
 };

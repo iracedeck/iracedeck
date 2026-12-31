@@ -95,6 +95,7 @@ export function readCarState(telemetry: TelemetryData | null, isInReplay: boolea
 
   return {
     id: car.path,
+    number: car.number,
     isDriverIn: telemetry?.IsOnTrack ?? null,
     isInPitStall: telemetry && isPlayerInPitStall(telemetry),
     speed: numberOrNull(out?.Speed),

@@ -16,6 +16,8 @@ const { camera, dispatcher, replay, sim, waiter } = vi.hoisted(() => ({
     focusOnIncident: vi.fn(() => true),
     focusOnMostExciting: vi.fn(() => true),
     noteCarKeyTapped: vi.fn(),
+    cycleCamera: vi.fn((_car: number, _group: number, _direction: number) => true),
+    cycleDrivingCamera: vi.fn((_car: number, _group: number, _direction: number) => true),
   },
   dispatcher: {
     isConfigured: vi.fn((_binding: string) => true),
@@ -313,5 +315,124 @@ describe("iRacing's own next and previous car keys", () => {
     waiter.asked[0].options.onSent?.(Promise.resolve("not-sent"));
     await vi.waitFor(() => expect(reportFailedPress).toHaveBeenCalledExactlyOnceWith("key-1"));
     expect(camera.noteCarKeyTapped).not.toHaveBeenCalled();
+  });
+});
+
+describe("the senders that keep the car", () => {
+  const withGroups = (...names: string[]) => {
+    sim.session = {
+      ...sim.session,
+      // Out of order, as a camera file may list them.
+      CameraInfo: { Groups: names.map((GroupName, at) => ({ GroupNum: at + 5, GroupName })).reverse() },
+    };
+  };
+  /** Group 5 on camera of 5 to 8. */
+  const withUsualGroups = () => {
+    withGroups("Cockpit", "TV1", "Pit Lane2", "Chase");
+    sim.telemetry = { CamCarIdx: 1, CamGroupNumber: 5, CamCameraNumber: 2 };
+  };
+
+  beforeEach(withUsualGroups);
+
+  it("switch to a group by its name in this session, and leave a search through the laps alone", async () => {
+    expect(await senders["camera.group"]({ origin, value: "chase" })).toBe("sent");
+    expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(7, 8, 0);
+    expect(waiter.asked[0].options).toMatchObject({ interruptsWalks: false, origin: "key-1" });
+
+    await senders["camera.leader"]({ origin });
+    expect(waiter.asked[1].options.interruptsWalks).toBe(true);
+  });
+
+  it("ask the waiter nothing for a group the session lacks, or has twice", () => {
+    expect(senders["camera.group"]({ origin, value: "TV4" })).toBe("not-sent");
+    withGroups("Drone", "DRONE");
+    expect(senders["camera.group"]({ origin, value: "drone" })).toBe("not-sent");
+    expect(waiter.asked).toEqual([]);
+  });
+
+  it("use a standard group's usual number while the list can't be read, and no number for another", async () => {
+    sim.session = { ...sim.session, CameraInfo: {} };
+
+    expect(await senders["camera.group"]({ origin, value: "Cockpit" })).toBe("sent");
+    expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(7, 9, 0);
+    expect(senders["camera.group"]({ origin, value: "Drone" })).toBe("not-sent");
+  });
+
+  it("ask nothing with no car on camera", () => {
+    for (const telemetry of [null, { CamCarIdx: -1, CamGroupNumber: 5 }]) {
+      sim.telemetry = telemetry;
+      expect(senders["camera.group"]({ origin, value: "TV1" })).toBe("not-sent");
+      expect(senders["camera.nextGroup"]({ origin, value: ["TV1"] })).toBe("not-sent");
+      expect(senders["camera.nextDrivingCamera"]({ origin })).toBe("not-sent");
+    }
+
+    expect(waiter.asked).toEqual([]);
+  });
+
+  it("step among the chosen groups, several at once and round at the end", async () => {
+    const value = ["Chase", "TV1", "Cockpit"];
+
+    await senders["camera.nextGroup"]({ origin, value });
+    await senders["camera.previousGroup"]({ origin, value });
+    await senders["camera.nextGroup"]({ origin, value, steps: 2 });
+    expect(camera.switchNum.mock.calls).toEqual([
+      [7, 6, 0],
+      [7, 8, 0],
+      [7, 8, 0],
+    ]);
+  });
+
+  it("step nowhere when the session has none of them, and leave it to iRacing while the list can't be read", async () => {
+    expect(senders["camera.nextGroup"]({ origin, value: ["TV4"] })).toBe("not-sent");
+    expect(waiter.asked).toEqual([]);
+
+    sim.session = { ...sim.session, CameraInfo: {} };
+    expect(await senders["camera.previousGroup"]({ origin, value: ["TV4"] })).toBe("sent");
+    expect(camera.cycleCamera).toHaveBeenCalledExactlyOnceWith(1, 5, -1);
+  });
+
+  it("work the target out when the switch goes out, from the camera then", async () => {
+    waiter.isHeld = true;
+    expect(senders["camera.nextGroup"]({ origin, value: ["Cockpit", "TV1", "Chase"] })).toBe("waiting");
+
+    sim.telemetry = { CamCarIdx: 3, CamGroupNumber: 6, CamCameraNumber: 1 };
+    expect(waiter.asked[0].send()).toBe(true);
+    expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(12, 8, 0);
+
+    sim.telemetry = { CamCarIdx: -1, CamGroupNumber: 6, CamCameraNumber: 1 };
+    expect(waiter.asked[0].send()).toBe(false);
+  });
+
+  it("send nothing for a car without a number", async () => {
+    sim.telemetry = { CamCarIdx: 40, CamGroupNumber: 5, CamCameraNumber: 2 };
+
+    expect(await senders["camera.group"]({ origin, value: "TV1" })).toBe("not-sent");
+    expect(camera.switchNum).not.toHaveBeenCalled();
+  });
+
+  it("step the driving cameras by number, and by iRacing's own step for a car without one", async () => {
+    await senders["camera.nextDrivingCamera"]({ origin });
+    await senders["camera.previousDrivingCamera"]({ origin });
+    expect(camera.switchNum.mock.calls).toEqual([
+      [7, 6, 0],
+      [7, 4, 0],
+    ]);
+
+    sim.telemetry = { CamCarIdx: 40, CamGroupNumber: 5, CamCameraNumber: 2 };
+    await senders["camera.nextDrivingCamera"]({ origin });
+    expect(camera.cycleDrivingCamera).toHaveBeenCalledExactlyOnceWith(40, 5, 1);
+  });
+
+  it("press the sub-camera key once the replay is quiet, and at once when it is unset", async () => {
+    const press = vi.fn(async () => "sent" as const);
+
+    waiter.isHeld = true;
+    expect(guards["camera.nextSubCamera"]({ origin }, { isBound: () => true, press })).toBe("waiting");
+    expect(press).not.toHaveBeenCalled();
+    expect(waiter.asked[0].options.interruptsWalks).toBe(false);
+
+    await guards["camera.previousSubCamera"]({ origin }, { isBound: () => false, press });
+    expect(press).toHaveBeenCalledOnce();
+    expect(waiter.asked).toHaveLength(1);
   });
 });

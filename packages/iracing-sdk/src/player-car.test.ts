@@ -13,7 +13,7 @@ describe("readPlayerCar", () => {
   it("reads the driver's own car, by car index and not by place in the list", () => {
     const Drivers = [
       { CarIdx: 7, CarPath: "bmw m4gt3" },
-      { CarIdx: 3, CarPath: "mx5 mx52016" },
+      { CarIdx: 3, CarPath: "mx5 mx52016", CarNumber: "07" },
     ];
 
     expect(
@@ -21,6 +21,7 @@ describe("readPlayerCar", () => {
         session({ DriverCarIdx: 3, Drivers, DriverCarFuelMaxLtr: 45, DriverCarFuelKgPerLtr: 0.75, DriverTires: TIRES }),
       ),
     ).toEqual({
+      number: "07",
       path: "mx5 mx52016",
       tankCapacity: 45,
       fuelDensity: 0.75,
@@ -43,7 +44,13 @@ describe("readPlayerCar", () => {
   it.each([null, {}, session({}), session({ DriverCarIdx: 0, Drivers: null, DriverTires: null })])(
     "knows nothing from %j",
     (sessionInfo) => {
-      expect(readPlayerCar(sessionInfo)).toEqual({ path: null, tankCapacity: null, fuelDensity: null, tires: [] });
+      expect(readPlayerCar(sessionInfo)).toEqual({
+        number: null,
+        path: null,
+        tankCapacity: null,
+        fuelDensity: null,
+        tires: [],
+      });
     },
   );
 
@@ -58,7 +65,7 @@ describe("readPlayerCar", () => {
       }),
     );
 
-    expect(car).toEqual({ path: null, tankCapacity: null, fuelDensity: null, tires: [] });
+    expect(car).toEqual({ number: null, path: null, tankCapacity: null, fuelDensity: null, tires: [] });
   });
 });
 

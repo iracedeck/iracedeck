@@ -71,6 +71,10 @@ export const UNKNOWN_CAMERA: CameraState = {
   carNumber: null,
   position: null,
   canShowMyCar: false,
+  group: null,
+  groups: null,
+  subCamera: null,
+  subCamerasBeside: null,
   beside: { onTrack: null, byNumber: null, byPosition: null },
 };
 

@@ -108,6 +108,7 @@ export interface FakeStateSource extends SimStateSource {
 export function carState(values: Partial<CarState> = {}): CarState {
   return Object.freeze({
     id: null,
+    number: null,
     isDriverIn: null,
     isInPitStall: null,
     speed: null,

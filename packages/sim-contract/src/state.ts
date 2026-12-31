@@ -29,6 +29,8 @@ export interface CarState {
    * keep something under, not to show. `null` when the sim doesn't say.
    */
   readonly id: string | null;
+  /** The number on it, without a `#`. `null` when the sim doesn't say. */
+  readonly number: string | null;
   /** Whether the driver is in the car, on the track or in the pits. Watching a replay from there doesn't change it. */
   readonly isDriverIn: boolean | null;
   /** Whether it stands in its own pit stall. */
@@ -362,7 +364,7 @@ export interface ReplayState {
   readonly search: { readonly for: "lap" | "session" | "incident"; readonly stepsLeft: number } | null;
 }
 
-/** The car on camera, in a replay and live alike. */
+/** The car on camera and the camera it is seen from, in a replay and live alike. */
 export interface CameraState {
   /** Its number as it is written, or `null` with no car on camera. */
   readonly carNumber: string | null;
@@ -370,6 +372,17 @@ export interface CameraState {
   readonly position: number | null;
   /** Whether the driver has a car the camera can go to. */
   readonly canShowMyCar: boolean;
+  /** The camera group in use, by name, or `null` while the sim names none. */
+  readonly group: string | null;
+  /** Every camera group of this session by name, in the order they are stepped through; `null` while that isn't known. */
+  readonly groups: readonly string[] | null;
+  /** The camera of the group in use, by name, or `null` while the sim names none. */
+  readonly subCamera: string | null;
+  /**
+   * The cameras of the group either side of the one in use, `null` in a group of
+   * one. A guide only: the sim itself picks where a step goes.
+   */
+  readonly subCamerasBeside: { readonly previous: string; readonly next: string } | null;
   /**
    * The cars the camera would go to one step either way, each `null` while that
    * can't be told: the numbers of those behind and ahead on the track, and of

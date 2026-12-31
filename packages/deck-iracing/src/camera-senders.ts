@@ -11,6 +11,7 @@ import type { CarWalkDirection } from "@iracedeck/race-model";
 import { createReplayMomentReader, isMidSeek, isMoving, requestCameraSwitch } from "@iracedeck/replay-engine";
 import type { CommandOrigin, SendOptions, SendOptionsFor, SendOutcome } from "@iracedeck/sim-contract";
 
+import { createCameraGroupSenders } from "./camera-group-senders.js";
 import { CAR_CYCLE_BINDING_KEYS } from "./car-cycle-bindings.js";
 import { noteCameraKeyTap } from "./car-picks/car-cycle-focus.js";
 import {
@@ -62,11 +63,13 @@ export function createCameraSenders(logger: ILogger, { racePositions }: CameraSe
    * dropped if by then it is no longer wanted or the sim has gone. A replay
    * left meanwhile does not drop it: iRacing takes a camera switch live too.
    * A dial's carries no token of who asked, so its box shows nothing of a wait.
+   * One that keeps the car leaves a search through the laps alone.
    */
   const requestSwitch = (
     name: string,
     { origin: { contextId, isDial = false }, isStillWanted = () => true }: SendOptions,
     send: () => boolean | Promise<SendOutcome>,
+    { keepsCar = false }: { readonly keepsCar?: boolean } = {},
   ): Sent => {
     let outcome: Sent = "waiting";
     let hasAnswered = false;
@@ -75,6 +78,7 @@ export function createCameraSenders(logger: ILogger, { racePositions }: CameraSe
     void requestCameraSwitch(send, {
       ...(!isDial && { origin: contextId }),
       by: name,
+      interruptsWalks: !keepsCar,
       label: "Camera",
       name,
       asked: `${name} asked for`,
@@ -213,6 +217,12 @@ export function createCameraSenders(logger: ILogger, { racePositions }: CameraSe
       });
     };
 
+  /** iRacing's own Next / Previous Sub Camera key: its commands switch a group, never a camera within one (#852). */
+  const tapSubCameraKey =
+    (direction: CarWalkDirection): BindingGuard =>
+    (options, { isBound, press }) =>
+      isBound() ? requestSwitch(`${direction} sub-camera`, options, press, { keepsCar: true }) : press();
+
   const switchToPosition = (options: SendOptionsFor<"camera.position">): Sent => {
     const { value: position } = options;
 
@@ -255,10 +265,15 @@ export function createCameraSenders(logger: ILogger, { racePositions }: CameraSe
       "camera.mostExciting": focusOn("focus-on-most-exciting"),
       "camera.position": switchToPosition,
       "camera.carNumber": switchToCarNumber,
+      ...createCameraGroupSenders(reads, (name, options, send) =>
+        requestSwitch(name, options, send, { keepsCar: true }),
+      ),
     },
     guards: {
       "camera.nextCar": tapCarKey("next"),
       "camera.previousCar": tapCarKey("previous"),
+      "camera.nextSubCamera": tapSubCameraKey("next"),
+      "camera.previousSubCamera": tapSubCameraKey("previous"),
     },
   };
 }

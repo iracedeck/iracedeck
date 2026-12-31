@@ -17,6 +17,9 @@
  * out, going back to the pits and calling a tow: which of them it does follows
  * from where the car is.
  *
+ * A camera group is a set of cameras of one kind, such as TV1 or Cockpit, and a
+ * sub-camera is one of its cameras. All of these stay on the car on camera.
+ *
  * `interface.escape` is the way out of a menu, and into one from the car.
  *
  * The `telemetry` ones are about the sim's own recording of the car's data, on
@@ -156,6 +159,13 @@ export const SIM_INTENTS = [
   "camera.mostExciting",
   "camera.position",
   "camera.carNumber",
+  "camera.group",
+  "camera.nextGroup",
+  "camera.previousGroup",
+  "camera.nextSubCamera",
+  "camera.previousSubCamera",
+  "camera.nextDrivingCamera",
+  "camera.previousDrivingCamera",
   "view.lookLeft",
   "view.lookRight",
   "view.lookUp",
@@ -256,6 +266,12 @@ export interface IntentValues {
   readonly "camera.position": number;
   /** The number on the car to watch, as it is written: `07` is not `7`. */
   readonly "camera.carNumber": string;
+  /** The camera group to watch from, by name (`camera-groups.ts` says when two names are the same). */
+  readonly "camera.group": string;
+  /** The groups to choose among, by name. */
+  readonly "camera.nextGroup": readonly string[];
+  /** As for `camera.nextGroup`. */
+  readonly "camera.previousGroup": readonly string[];
 }
 
 /** An intent that says everything by its name. */

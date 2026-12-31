@@ -5,8 +5,9 @@ import type { FuelLap } from "./diff/fuel-laps.js";
 import { readDisplayState } from "./display-state.js";
 import { readCarState, readFuelState, readPitSpeedLimit, readPitState } from "./state-groups.js";
 
-const NO_CAR: PlayerCar = { path: null, tankCapacity: null, fuelDensity: null, tires: [] };
+const NO_CAR: PlayerCar = { number: null, path: null, tankCapacity: null, fuelDensity: null, tires: [] };
 const CAR: PlayerCar = {
+  number: "07",
   path: "mx5 mx52016",
   tankCapacity: 45,
   fuelDensity: 0.75,
@@ -18,6 +19,7 @@ const CAR: PlayerCar = {
 
 const NONE = {
   id: null,
+  number: null,
   isDriverIn: null,
   isInPitStall: null,
   speed: null,
@@ -181,6 +183,7 @@ describe("readCarState", () => {
       ...NONE,
       isInPitStall: false,
       id: "mx5 mx52016",
+      number: "07",
       tireCompound: "Wet",
     });
     expect(readCarState({ PlayerTireCompound: 1 } as TelemetryData, false, CAR).tireCompound).toBeNull();

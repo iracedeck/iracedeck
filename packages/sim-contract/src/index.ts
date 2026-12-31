@@ -5,6 +5,13 @@
  * commands a driver can give, and how a sim says it carries each one out.
  */
 export {
+  type CameraGroupMatch,
+  matchCameraGroup,
+  resolveCameraGroups,
+  type ResolvedCameraGroups,
+  stepCameraGroup,
+} from "./camera-groups.js";
+export {
   type CommandOrigin,
   type CommandProgress,
   type IntentRoute,

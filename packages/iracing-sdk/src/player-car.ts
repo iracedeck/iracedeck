@@ -2,8 +2,11 @@
  * What iRacing's session info says about the driver's own car (#2145): the
  * model, its tank and the tires there are for it.
  */
+import { getCarNumberFromSessionInfo } from "./session-utils.js";
 
 export interface PlayerCar {
+  /** As painted on it, leading zeros kept. */
+  readonly number: string | null;
   /** iRacing's name for the model's folder, such as `mx5 mx52016`. */
   readonly path: string | null;
   /** The litres the tank may hold, the series' limit on the fill taken in. */
@@ -76,6 +79,7 @@ export function readPlayerCar(sessionInfo: unknown): PlayerCar {
   const tankSize = positiveOrNull(driverInfo.DriverCarFuelMaxLtr);
 
   return {
+    number: carIdx === null ? null : getCarNumberFromSessionInfo(sessionInfo, carIdx),
     path: textOrNull(player?.CarPath),
     tankCapacity: tankSize === null ? null : tankSize * (positiveOrNull(driverInfo.DriverCarMaxFuelPct) ?? 1),
     fuelDensity: positiveOrNull(driverInfo.DriverCarFuelKgPerLtr),

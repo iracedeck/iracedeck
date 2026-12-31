@@ -20,8 +20,8 @@ import {
   type CameraCatalogView,
   type CameraCatalogViewCurrent,
   isCameraGroupUnseenSince,
+  normalizeCameraGroupName,
 } from "@iracedeck/app-constants";
-import { normalizeCameraGroupName } from "@iracedeck/iracing-sdk";
 
 /** The file format's version. A file with any other is not read (see {@link parseCameraCatalog}). */
 export const CAMERA_CATALOG_VERSION = 1;
