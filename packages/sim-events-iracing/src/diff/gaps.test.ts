@@ -1358,6 +1358,9 @@ describe("diffGaps — cars side by side (issue #2133)", () => {
         gap > 0 ? [2, 1] : [1, 2],
         () => GAP_DEFAULT_ALERT_THRESHOLD_S,
         emit,
+        null,
+        () => GAP_DEFAULT_MIN_CHANGE_S,
+        4000,
       );
 
       // The first seconds have no trace that reaches back to the car behind.

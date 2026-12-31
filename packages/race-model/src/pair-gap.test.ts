@@ -184,10 +184,10 @@ describe("a car closer than one step of the trace (issue #2133)", () => {
         appendProgressSample(traces[1]!, leader, t);
 
         const lastSample = traces[1]!.at(-1)!.progress;
-        const { gapSeconds } = readPairGap(traces, 1, leader, 0, chaser, t, trackM);
 
         if (t > 19 && t <= 29 && chaser > lastSample) {
-          expect(gapSeconds).toBeNull();
+          expect(readPairGap(traces, 1, leader, 0, chaser, t, trackM).gapSeconds).toBeNull();
+          expect(readPairGap(traces, 1, leader, 0, chaser, t, null).gapSeconds).toBeNull();
           blank++;
         }
       }
