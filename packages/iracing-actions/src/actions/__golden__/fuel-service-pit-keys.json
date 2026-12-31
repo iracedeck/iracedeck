@@ -1453,7 +1453,7 @@
       "{\"mode\":\"reduce-fuel\",\"unit\":\"auto\"}": "REDUCE FUEL | -1 L #78d0b2ac2aac",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"auto\"}": "SET FUEL | 1 L #3b7720a53bd4",
       "{\"mode\":\"clear-fuel\",\"unit\":\"auto\"}": "FUEL | CLEAR #8fe3f5dfff24",
-      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | OFF #fa7b0150be33",
+      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | N/A #a4fb5f8e110a",
       "{\"mode\":\"lap-margin-increase\",\"unit\":\"auto\"}": "LAP MARGIN | INCREASE #941f54de3bbd",
       "{\"mode\":\"lap-margin-decrease\",\"unit\":\"auto\"}": "LAP MARGIN | DECREASE #6dc3eac0d97c",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":\"2,5\"}": "ADD FUEL | +2.5 L #0da484be368a",
@@ -1466,7 +1466,7 @@
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"g\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 GAL #63da955d7cda",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"k\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 KG #163ee5cce1f3",
       "{\"mode\":\"toggle-fuel-fill\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | +0 L | OFF #bf64271fb098",
-      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | OFF #a54259528472",
+      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | N/A #a5b6f68961d9",
       "{\"mode\":\"add-fuel\"}": "ADD FUEL | +1 L #bd18a4b9214c",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0}": "SET FUEL | 0 L #e6b2bd6ce454",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":3,\"showBlackBox\":true}": "ADD FUEL | +3 L #17e5b31a9757"
@@ -1477,7 +1477,7 @@
       "{\"mode\":\"reduce-fuel\",\"unit\":\"auto\"}": "REDUCE FUEL | -1 L #78d0b2ac2aac",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"auto\"}": "SET FUEL | 1 L #3b7720a53bd4",
       "{\"mode\":\"clear-fuel\",\"unit\":\"auto\"}": "FUEL | CLEAR #8fe3f5dfff24",
-      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | OFF #fa7b0150be33",
+      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | N/A #a4fb5f8e110a",
       "{\"mode\":\"lap-margin-increase\",\"unit\":\"auto\"}": "LAP MARGIN | INCREASE #941f54de3bbd",
       "{\"mode\":\"lap-margin-decrease\",\"unit\":\"auto\"}": "LAP MARGIN | DECREASE #6dc3eac0d97c",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":\"2,5\"}": "ADD FUEL | +2.5 L #0da484be368a",
@@ -1490,7 +1490,7 @@
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"g\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 GAL #63da955d7cda",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"k\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 KG #163ee5cce1f3",
       "{\"mode\":\"toggle-fuel-fill\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | +18.9 L | ON #75736c9d8f43",
-      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | OFF #a54259528472",
+      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | N/A #a5b6f68961d9",
       "{\"mode\":\"add-fuel\"}": "ADD FUEL | +1 L #bd18a4b9214c",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0}": "SET FUEL | 0 L #e6b2bd6ce454",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":3,\"showBlackBox\":true}": "ADD FUEL | +3 L #17e5b31a9757"
@@ -1501,7 +1501,7 @@
       "{\"mode\":\"reduce-fuel\",\"unit\":\"auto\"}": "REDUCE FUEL | -1 L #78d0b2ac2aac",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"auto\"}": "SET FUEL | 1 L #3b7720a53bd4",
       "{\"mode\":\"clear-fuel\",\"unit\":\"auto\"}": "FUEL | CLEAR #8fe3f5dfff24",
-      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | OFF #fa7b0150be33",
+      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | N/A #a4fb5f8e110a",
       "{\"mode\":\"lap-margin-increase\",\"unit\":\"auto\"}": "LAP MARGIN | INCREASE #941f54de3bbd",
       "{\"mode\":\"lap-margin-decrease\",\"unit\":\"auto\"}": "LAP MARGIN | DECREASE #6dc3eac0d97c",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":\"2,5\"}": "ADD FUEL | +2.5 L #0da484be368a",
@@ -1514,7 +1514,7 @@
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"g\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 GAL #63da955d7cda",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"k\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 KG #163ee5cce1f3",
       "{\"mode\":\"toggle-fuel-fill\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | +7.6 L | OFF #9b5c6f64272d",
-      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | OFF #a54259528472",
+      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | N/A #a5b6f68961d9",
       "{\"mode\":\"add-fuel\"}": "ADD FUEL | +1 L #bd18a4b9214c",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0}": "SET FUEL | 0 L #e6b2bd6ce454",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":3,\"showBlackBox\":true}": "ADD FUEL | +3 L #17e5b31a9757"
@@ -1525,7 +1525,7 @@
       "{\"mode\":\"reduce-fuel\",\"unit\":\"auto\"}": "REDUCE FUEL | -1 GAL #24d0f4108169",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"auto\"}": "SET FUEL | 1 GAL #99669e0ff3d4",
       "{\"mode\":\"clear-fuel\",\"unit\":\"auto\"}": "FUEL | CLEAR #8fe3f5dfff24",
-      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | OFF #fa7b0150be33",
+      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | N/A #a4fb5f8e110a",
       "{\"mode\":\"lap-margin-increase\",\"unit\":\"auto\"}": "LAP MARGIN | INCREASE #941f54de3bbd",
       "{\"mode\":\"lap-margin-decrease\",\"unit\":\"auto\"}": "LAP MARGIN | DECREASE #6dc3eac0d97c",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":\"2,5\"}": "ADD FUEL | +2.5 L #0da484be368a",
@@ -1538,7 +1538,7 @@
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"g\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 GAL #63da955d7cda",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"k\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 KG #163ee5cce1f3",
       "{\"mode\":\"toggle-fuel-fill\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | +0 g | OFF #1b57762dcdda",
-      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | OFF #a54259528472",
+      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | N/A #a5b6f68961d9",
       "{\"mode\":\"add-fuel\"}": "ADD FUEL | +1 L #bd18a4b9214c",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0}": "SET FUEL | 0 L #e6b2bd6ce454",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":3,\"showBlackBox\":true}": "ADD FUEL | +3 L #17e5b31a9757"
@@ -1549,7 +1549,7 @@
       "{\"mode\":\"reduce-fuel\",\"unit\":\"auto\"}": "REDUCE FUEL | -1 GAL #24d0f4108169",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"auto\"}": "SET FUEL | 1 GAL #99669e0ff3d4",
       "{\"mode\":\"clear-fuel\",\"unit\":\"auto\"}": "FUEL | CLEAR #8fe3f5dfff24",
-      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | OFF #fa7b0150be33",
+      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | N/A #a4fb5f8e110a",
       "{\"mode\":\"lap-margin-increase\",\"unit\":\"auto\"}": "LAP MARGIN | INCREASE #941f54de3bbd",
       "{\"mode\":\"lap-margin-decrease\",\"unit\":\"auto\"}": "LAP MARGIN | DECREASE #6dc3eac0d97c",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":\"2,5\"}": "ADD FUEL | +2.5 L #0da484be368a",
@@ -1562,7 +1562,7 @@
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"g\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 GAL #63da955d7cda",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"k\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 KG #163ee5cce1f3",
       "{\"mode\":\"toggle-fuel-fill\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | +5 g | ON #e028b810c25a",
-      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | OFF #a54259528472",
+      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | N/A #a5b6f68961d9",
       "{\"mode\":\"add-fuel\"}": "ADD FUEL | +1 L #bd18a4b9214c",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0}": "SET FUEL | 0 L #e6b2bd6ce454",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":3,\"showBlackBox\":true}": "ADD FUEL | +3 L #17e5b31a9757"
@@ -1573,7 +1573,7 @@
       "{\"mode\":\"reduce-fuel\",\"unit\":\"auto\"}": "REDUCE FUEL | -1 GAL #24d0f4108169",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"auto\"}": "SET FUEL | 1 GAL #99669e0ff3d4",
       "{\"mode\":\"clear-fuel\",\"unit\":\"auto\"}": "FUEL | CLEAR #8fe3f5dfff24",
-      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | OFF #fa7b0150be33",
+      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | N/A #a4fb5f8e110a",
       "{\"mode\":\"lap-margin-increase\",\"unit\":\"auto\"}": "LAP MARGIN | INCREASE #941f54de3bbd",
       "{\"mode\":\"lap-margin-decrease\",\"unit\":\"auto\"}": "LAP MARGIN | DECREASE #6dc3eac0d97c",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":\"2,5\"}": "ADD FUEL | +2.5 L #0da484be368a",
@@ -1586,7 +1586,7 @@
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"g\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 GAL #63da955d7cda",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"k\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 KG #163ee5cce1f3",
       "{\"mode\":\"toggle-fuel-fill\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | +2 g | OFF #a0ff0e03963a",
-      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | OFF #a54259528472",
+      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | N/A #a5b6f68961d9",
       "{\"mode\":\"add-fuel\"}": "ADD FUEL | +1 L #bd18a4b9214c",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0}": "SET FUEL | 0 L #e6b2bd6ce454",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":3,\"showBlackBox\":true}": "ADD FUEL | +3 L #17e5b31a9757"
@@ -1688,16 +1688,16 @@
         "sent": [
           "key f2"
         ],
-        "soon": "AUTO | FUEL | OFF #fa7b0150be33",
-        "atRest": "AUTO | FUEL | OFF #fa7b0150be33",
+        "soon": "AUTO | FUEL | N/A #a4fb5f8e110a",
+        "atRest": "AUTO | FUEL | N/A #a4fb5f8e110a",
         "asked": "0.00 L, compound 0, autofuel"
       },
       "second": {
         "sent": [
           "key f2"
         ],
-        "soon": "AUTO | FUEL | OFF #fa7b0150be33",
-        "atRest": "AUTO | FUEL | OFF #fa7b0150be33",
+        "soon": "AUTO | FUEL | N/A #a4fb5f8e110a",
+        "atRest": "AUTO | FUEL | N/A #a4fb5f8e110a",
         "asked": "0.00 L, compound 0"
       }
     },
@@ -1914,16 +1914,16 @@
         "sent": [
           "key f2"
         ],
-        "soon": "AUTO | FUEL | OFF #a54259528472",
-        "atRest": "AUTO | FUEL | OFF #a54259528472",
+        "soon": "AUTO | FUEL | N/A #a5b6f68961d9",
+        "atRest": "AUTO | FUEL | N/A #a5b6f68961d9",
         "asked": "0.00 L, compound 0, autofuel"
       },
       "second": {
         "sent": [
           "key f2"
         ],
-        "soon": "AUTO | FUEL | OFF #a54259528472",
-        "atRest": "AUTO | FUEL | OFF #a54259528472",
+        "soon": "AUTO | FUEL | N/A #a5b6f68961d9",
+        "atRest": "AUTO | FUEL | N/A #a5b6f68961d9",
         "asked": "0.00 L, compound 0"
       }
     },
@@ -2083,16 +2083,16 @@
         "sent": [
           "key f2"
         ],
-        "soon": "AUTO | FUEL | OFF #fa7b0150be33",
-        "atRest": "AUTO | FUEL | OFF #fa7b0150be33",
+        "soon": "AUTO | FUEL | N/A #a4fb5f8e110a",
+        "atRest": "AUTO | FUEL | N/A #a4fb5f8e110a",
         "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0, autofuel"
       },
       "second": {
         "sent": [
           "key f2"
         ],
-        "soon": "AUTO | FUEL | OFF #fa7b0150be33",
-        "atRest": "AUTO | FUEL | OFF #fa7b0150be33",
+        "soon": "AUTO | FUEL | N/A #a4fb5f8e110a",
+        "atRest": "AUTO | FUEL | N/A #a4fb5f8e110a",
         "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
       }
     },
@@ -2306,16 +2306,16 @@
         "sent": [
           "key f2"
         ],
-        "soon": "AUTO | FUEL | OFF #a54259528472",
-        "atRest": "AUTO | FUEL | OFF #a54259528472",
+        "soon": "AUTO | FUEL | N/A #a5b6f68961d9",
+        "atRest": "AUTO | FUEL | N/A #a5b6f68961d9",
         "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0, autofuel"
       },
       "second": {
         "sent": [
           "key f2"
         ],
-        "soon": "AUTO | FUEL | OFF #a54259528472",
-        "atRest": "AUTO | FUEL | OFF #a54259528472",
+        "soon": "AUTO | FUEL | N/A #a5b6f68961d9",
+        "atRest": "AUTO | FUEL | N/A #a5b6f68961d9",
         "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
       }
     },
@@ -2475,16 +2475,16 @@
         "sent": [
           "key f2"
         ],
-        "soon": "AUTO | FUEL | OFF #fa7b0150be33",
-        "atRest": "AUTO | FUEL | OFF #fa7b0150be33",
+        "soon": "AUTO | FUEL | N/A #a4fb5f8e110a",
+        "atRest": "AUTO | FUEL | N/A #a4fb5f8e110a",
         "asked": "7.57 L, LFTireChange, LRTireChange, compound 0, autofuel"
       },
       "second": {
         "sent": [
           "key f2"
         ],
-        "soon": "AUTO | FUEL | OFF #fa7b0150be33",
-        "atRest": "AUTO | FUEL | OFF #fa7b0150be33",
+        "soon": "AUTO | FUEL | N/A #a4fb5f8e110a",
+        "atRest": "AUTO | FUEL | N/A #a4fb5f8e110a",
         "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
       }
     },
@@ -2700,16 +2700,16 @@
         "sent": [
           "key f2"
         ],
-        "soon": "AUTO | FUEL | OFF #a54259528472",
-        "atRest": "AUTO | FUEL | OFF #a54259528472",
+        "soon": "AUTO | FUEL | N/A #a5b6f68961d9",
+        "atRest": "AUTO | FUEL | N/A #a5b6f68961d9",
         "asked": "7.57 L, LFTireChange, LRTireChange, compound 0, autofuel"
       },
       "second": {
         "sent": [
           "key f2"
         ],
-        "soon": "AUTO | FUEL | OFF #a54259528472",
-        "atRest": "AUTO | FUEL | OFF #a54259528472",
+        "soon": "AUTO | FUEL | N/A #a5b6f68961d9",
+        "atRest": "AUTO | FUEL | N/A #a5b6f68961d9",
         "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
       }
     },
@@ -2779,7 +2779,7 @@
       "{\"mode\":\"reduce-fuel\",\"unit\":\"auto\"}": "REDUCE FUEL | -1 GAL #24d0f4108169",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"auto\"}": "SET FUEL | 1 GAL #99669e0ff3d4",
       "{\"mode\":\"clear-fuel\",\"unit\":\"auto\"}": "FUEL | CLEAR #8fe3f5dfff24",
-      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | OFF #fa7b0150be33",
+      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | N/A #a4fb5f8e110a",
       "{\"mode\":\"lap-margin-increase\",\"unit\":\"auto\"}": "LAP MARGIN | INCREASE #941f54de3bbd",
       "{\"mode\":\"lap-margin-decrease\",\"unit\":\"auto\"}": "LAP MARGIN | DECREASE #6dc3eac0d97c",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":\"2,5\"}": "ADD FUEL | +2.5 L #0da484be368a",
@@ -2792,7 +2792,7 @@
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"g\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 GAL #63da955d7cda",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"k\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 KG #163ee5cce1f3",
       "{\"mode\":\"toggle-fuel-fill\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | +4 g | ON #20ccc6ca9f1d",
-      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | OFF #a54259528472",
+      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | N/A #a5b6f68961d9",
       "{\"mode\":\"add-fuel\"}": "ADD FUEL | +1 L #bd18a4b9214c",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0}": "SET FUEL | 0 L #e6b2bd6ce454",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":3,\"showBlackBox\":true}": "ADD FUEL | +3 L #17e5b31a9757"
@@ -2827,7 +2827,7 @@
       "{\"mode\":\"reduce-fuel\",\"unit\":\"auto\"}": "REDUCE FUEL | -1 GAL #24d0f4108169",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"auto\"}": "SET FUEL | 1 GAL #99669e0ff3d4",
       "{\"mode\":\"clear-fuel\",\"unit\":\"auto\"}": "FUEL | CLEAR #8fe3f5dfff24",
-      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | OFF #fa7b0150be33",
+      "{\"mode\":\"toggle-autofuel\",\"unit\":\"auto\"}": "AUTO | FUEL | N/A #a4fb5f8e110a",
       "{\"mode\":\"lap-margin-increase\",\"unit\":\"auto\"}": "LAP MARGIN | INCREASE #941f54de3bbd",
       "{\"mode\":\"lap-margin-decrease\",\"unit\":\"auto\"}": "LAP MARGIN | DECREASE #6dc3eac0d97c",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":\"2,5\"}": "ADD FUEL | +2.5 L #0da484be368a",
@@ -2840,7 +2840,7 @@
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"g\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 GAL #63da955d7cda",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"k\",\"amount\":\"2,5\"}": "SET FUEL | 2.5 KG #163ee5cce1f3",
       "{\"mode\":\"toggle-fuel-fill\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | +1 g | ON #ba5924065850",
-      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | OFF #a54259528472",
+      "{\"mode\":\"toggle-autofuel\",\"borderOverrides\":{\"enabled\":true}}": "AUTO | FUEL | N/A #a5b6f68961d9",
       "{\"mode\":\"add-fuel\"}": "ADD FUEL | +1 L #bd18a4b9214c",
       "{\"mode\":\"set-fuel-amount\",\"unit\":\"l\",\"amount\":0}": "SET FUEL | 0 L #e6b2bd6ce454",
       "{\"mode\":\"add-fuel\",\"unit\":\"l\",\"amount\":3,\"showBlackBox\":true}": "ADD FUEL | +3 L #17e5b31a9757"
@@ -5122,8 +5122,8 @@
         "key f2",
         "key f2"
       ],
-      "soon": "AUTO | FUEL | OFF #fa7b0150be33",
-      "atRest": "AUTO | FUEL | OFF #fa7b0150be33",
+      "soon": "AUTO | FUEL | N/A #a4fb5f8e110a",
+      "atRest": "AUTO | FUEL | N/A #a4fb5f8e110a",
       "asked": "0.00 L, compound 0"
     },
     "{\"mode\":\"lap-margin-increase\",\"unit\":\"auto\"} with nothing asked for": {
@@ -5244,8 +5244,8 @@
         "key f2",
         "key f2"
       ],
-      "soon": "AUTO | FUEL | OFF #a54259528472",
-      "atRest": "AUTO | FUEL | OFF #a54259528472",
+      "soon": "AUTO | FUEL | N/A #a5b6f68961d9",
+      "atRest": "AUTO | FUEL | N/A #a5b6f68961d9",
       "asked": "0.00 L, compound 0"
     },
     "{\"mode\":\"add-fuel\"} with nothing asked for": {
@@ -5334,8 +5334,8 @@
         "key f2",
         "key f2"
       ],
-      "soon": "AUTO | FUEL | OFF #fa7b0150be33",
-      "atRest": "AUTO | FUEL | OFF #fa7b0150be33",
+      "soon": "AUTO | FUEL | N/A #a4fb5f8e110a",
+      "atRest": "AUTO | FUEL | N/A #a4fb5f8e110a",
       "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
     },
     "{\"mode\":\"lap-margin-increase\",\"unit\":\"auto\"} with everything asked for": {
@@ -5443,8 +5443,8 @@
         "key f2",
         "key f2"
       ],
-      "soon": "AUTO | FUEL | OFF #a54259528472",
-      "atRest": "AUTO | FUEL | OFF #a54259528472",
+      "soon": "AUTO | FUEL | N/A #a5b6f68961d9",
+      "atRest": "AUTO | FUEL | N/A #a5b6f68961d9",
       "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
     },
     "{\"mode\":\"add-fuel\"} with everything asked for": {
@@ -5535,8 +5535,8 @@
         "key f2",
         "key f2"
       ],
-      "soon": "AUTO | FUEL | OFF #fa7b0150be33",
-      "atRest": "AUTO | FUEL | OFF #fa7b0150be33",
+      "soon": "AUTO | FUEL | N/A #a4fb5f8e110a",
+      "atRest": "AUTO | FUEL | N/A #a4fb5f8e110a",
       "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"lap-margin-increase\",\"unit\":\"auto\"} with two tires and some fuel, unarmed asked for": {
@@ -5657,8 +5657,8 @@
         "key f2",
         "key f2"
       ],
-      "soon": "AUTO | FUEL | OFF #a54259528472",
-      "atRest": "AUTO | FUEL | OFF #a54259528472",
+      "soon": "AUTO | FUEL | N/A #a5b6f68961d9",
+      "atRest": "AUTO | FUEL | N/A #a5b6f68961d9",
       "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
     },
     "{\"mode\":\"add-fuel\"} with two tires and some fuel, unarmed asked for": {
