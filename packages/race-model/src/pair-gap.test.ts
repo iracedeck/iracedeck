@@ -116,8 +116,8 @@ describe("a car closer than one step of the trace (issue #2133)", () => {
       appendProgressSample(traces[0]!, chaser, time);
       appendProgressSample(traces[1]!, leader, time);
 
-      // The leader's speed is known after three seconds.
-      if (i < 4 * perSecond) continue;
+      // The leader's trace has to reach back to where the chaser is.
+      if (i < perSecond) continue;
 
       const gaps = {
         race: readPairGap(traces, 1, leader, 0, chaser, time, trackM).gapSeconds,
@@ -135,7 +135,7 @@ describe("a car closer than one step of the trace (issue #2133)", () => {
 
         seen[kind].push(gaps[kind]);
 
-        if (i >= 5 * perSecond && !holds) held[kind] = false;
+        if (i >= 2 * perSecond && !holds) held[kind] = false;
       }
     }
 
@@ -196,13 +196,27 @@ describe("a car closer than one step of the trace (issue #2133)", () => {
     expect(blank).toBeGreaterThan(0);
   });
 
-  it("does not read past the last sample of a leader whose speed is not known yet", () => {
+  it("does not count a stop as gap for a leader seen for only two seconds", () => {
     const traces: ProgressTrace[] = [[], []];
 
     appendProgressSample(traces[1]!, 5, 100);
     appendProgressSample(traces[1]!, 5.001, 100.2);
 
-    // Both stand, two seconds into the leader's trace.
     expect(readPairGap(traces, 1, 5.001, 0, 5.0005, 102, 7004).gapSeconds).toBeNull();
+  });
+
+  it("stops reading the gap within two seconds of a hard stop, before the leader's average speed shows it", () => {
+    const traces: ProgressTrace[] = [[], []];
+
+    // 50 m/s up to 100 s, then half a step of the trace further and still.
+    for (let t = 90; t <= 100; t += 0.5) {
+      appendProgressSample(traces[0]!, 5 + ((t - 100) * 50 - 5) / 7000, t);
+      appendProgressSample(traces[1]!, 5 + ((t - 100) * 50) / 7000, t);
+    }
+
+    const at = (time: number) => readPairGap(traces, 1, 5 + 7 / 7000, 0, 5 + 2 / 7000, time, 7000).gapSeconds;
+
+    expect(at(100.1)).toBeCloseTo(0.0714, 3);
+    expect(at(102)).toBeNull();
   });
 });

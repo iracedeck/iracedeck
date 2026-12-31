@@ -107,7 +107,7 @@ export type GapReadingInput = {
  *
  * Normally the crossing time (issue #933): how long ago the leader crossed
  * the lookup point, read from the leader's trace and, past its last sample,
- * from where the leader is now (#2133), unless it crawls or its speed is not known. When the leader is
+ * from where the leader is now (#2133), unless it stopped or crawled on that stretch. When the leader is
  * dramatically slower than the chaser AND crawling in absolute terms
  * (stopped, wrecked, limping — the ETA regime, issues #933 and #1285), the
  * crossing time overstates the distance and stops tracking it (both `now`
@@ -139,27 +139,43 @@ export function readGapAt(input: GapReadingInput): PairGapReading {
       : null;
   const chaserRate = recentProgressRate(chaserTrace, chaserProgress, sessionTime, GAP_RATE_WINDOW_S);
   const leaderRate = recentProgressRate(leaderTrace, leaderProgress, sessionTime, GAP_RATE_WINDOW_S);
-  const leaderSpeed = leaderRate !== null && trackLength !== null ? leaderRate * trackLength : null;
 
   if (
     chaserRate !== null &&
     chaserRate > GAP_ETA_CHASER_MIN_RATE &&
     leaderRate !== null &&
     leaderRate < chaserRate * GAP_ETA_LEADER_SLOW_FACTOR &&
-    leaderSpeed !== null &&
-    leaderSpeed < GAP_ETA_LEADER_CRAWL_MPS
+    trackLength !== null &&
+    leaderRate * trackLength < GAP_ETA_LEADER_CRAWL_MPS
   ) {
     return { gapSeconds: Math.max(0, separationLaps) / chaserRate, etaReading: true };
   }
 
-  // Past its last sample the leader is taken to have driven evenly to where it
-  // is now. One that stood there did not: its stop would count as gap. A leader
-  // whose speed is not known may be standing too.
-  const leaderDrives = leaderSpeed !== null && leaderSpeed >= GAP_ETA_LEADER_CRAWL_MPS;
-  const leaderNow = leaderDrives ? { progress: leaderProgress, time: sessionTime } : undefined;
+  const leaderNow = droveOn(leaderTrace, leaderProgress, sessionTime, trackLength)
+    ? { progress: leaderProgress, time: sessionTime }
+    : undefined;
   const crossed = leaderTrace ? crossingTimeAt(leaderTrace, lookupProgress, leaderNow) : null;
 
   return { gapSeconds: crossed !== null ? Math.max(0, sessionTime - crossed) : null, etaReading: false };
+}
+
+/**
+ * Whether a car has kept driving since the last sample of its trace. One that
+ * stood or crawled since then did not cover the stretch evenly, and its stop
+ * would count as gap. Judged on that stretch alone: an average over seconds
+ * still says "driving" long after a stop. False without a track length.
+ */
+function droveOn(
+  trace: ReadonlyProgressTrace | undefined,
+  progress: number,
+  sessionTime: number,
+  trackLength: number | null,
+): boolean {
+  const last = trace?.at(-1);
+
+  if (last === undefined || trackLength === null || sessionTime <= last.time) return false;
+
+  return ((progress - last.progress) * trackLength) / (sessionTime - last.time) >= GAP_ETA_LEADER_CRAWL_MPS;
 }
 
 /** One car of a pair on the road, as {@link readRoadGap} reads it. */
