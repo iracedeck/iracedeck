@@ -266,6 +266,14 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
     description: "Rear anti-roll bar, as the car shows it",
   },
   "car.powerSteering": { kind: "setting", unit: null, decimals: 0, description: "Power steering, as the car shows it" },
+  "car.steeringMaxForce": {
+    kind: "setting",
+    unit: "Nm",
+    decimals: 1,
+    description: "The force your wheel's feedback tops out at",
+  },
+  "car.dashPage1": { kind: "setting", unit: null, decimals: 0, description: "The page of your first dash display" },
+  "car.dashPage2": { kind: "setting", unit: null, decimals: 0, description: "The page of your second dash display" },
   "car.leftWeightJacker": {
     kind: "signed-share",
     description: "How far the left weight jacker is moved, negative the other way",

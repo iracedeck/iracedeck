@@ -12,6 +12,10 @@
  * The `pit` ones are about the next stop. `pit.requestRefuel` asks for the
  * amount already set, and `pit.cancelRefuel` keeps it; `pit.setRefuelAmount`
  * asks for it too, but for 0, which leaves none set and none asked for.
+ *
+ * `session.enterOrLeaveCar` is the sim's one control for getting in, getting
+ * out, going back to the pits and calling a tow: which of them it does follows
+ * from where the car is.
  */
 export const SIM_INTENTS = [
   "tractionControl.toggle",
@@ -147,6 +151,84 @@ export const SIM_INTENTS = [
   "camera.mostExciting",
   "camera.position",
   "camera.carNumber",
+  "view.lookLeft",
+  "view.lookRight",
+  "view.lookUp",
+  "view.lookDown",
+  "view.fieldOfView.increase",
+  "view.fieldOfView.decrease",
+  "view.horizon.increase",
+  "view.horizon.decrease",
+  "view.driverHeight.increase",
+  "view.driverHeight.decrease",
+  "view.interfaceSize.increase",
+  "view.interfaceSize.decrease",
+  "view.recenter",
+  "controls.startEngine",
+  "controls.ignition",
+  "controls.togglePitLimiter",
+  "controls.pushToPass",
+  "controls.drs",
+  "controls.flashHeadlights",
+  "controls.tearOffVisor",
+  "controls.toggleWipers",
+  "controls.triggerWipers",
+  "controls.handbrake",
+  "controls.clutch",
+  "controls.shiftUp",
+  "controls.shiftDown",
+  "controls.toggleInLapMode",
+  "controls.dashPage1.increase",
+  "controls.dashPage1.decrease",
+  "controls.dashPage2.increase",
+  "controls.dashPage2.decrease",
+  "forceFeedback.strength.increase",
+  "forceFeedback.strength.decrease",
+  "forceFeedback.autoCompute",
+  "forceFeedback.wheelEffects.increase",
+  "forceFeedback.wheelEffects.decrease",
+  "forceFeedback.bassShakerEffects.increase",
+  "forceFeedback.bassShakerEffects.decrease",
+  "session.enterOrLeaveCar",
+  "session.togglePause",
+  "session.reportLatency",
+  "sound.master.increase",
+  "sound.master.decrease",
+  "voiceChat.volume.increase",
+  "voiceChat.volume.decrease",
+  "voiceChat.pushToTalk",
+  "voiceChat.toggleMute",
+  "voiceChat.toggleDriverMute",
+  "spotter.reportDamage",
+  "spotter.reportWeather",
+  "spotter.toggleLapReports",
+  "spotter.reportLeader",
+  "spotter.volume.increase",
+  "spotter.volume.decrease",
+  "spotter.skipCall",
+  "timing.nextDelta",
+  "timing.previousDelta",
+  "timing.toggleReferenceCar",
+  "timing.startCustomSector",
+  "timing.endCustomSector",
+  "practice.setResetPoint",
+  "practice.returnToResetPoint",
+  "interface.toggleDashBox",
+  "interface.toggleInputs",
+  "interface.toggleRadio",
+  "interface.toggleSystemMeters",
+  "interface.toggleWeatherRadar",
+  "interface.toggleVirtualMirror",
+  "interface.toggleEditMode",
+  "interface.toggleDrivingLine",
+  "interface.toggleMinimal",
+  "interface.toggleReplayControls",
+  "media.toggleVideo",
+  "media.toggleVideoTimer",
+  "media.takeScreenshot",
+  "media.takeGiantScreenshot",
+  "media.reloadAllTextures",
+  "media.reloadCarTextures",
 ] as const;
 
 export type SimIntent = (typeof SIM_INTENTS)[number];
@@ -179,4 +261,4 @@ export type SteppedIntent =
   | "replay.slowMotion"
   | "replay.slowMotionRewind"
   | Extract<SimIntent, `${"replay.frame" | "replay.next" | "replay.previous"}${string}`>
-  | Extract<SimIntent, `camera.${"next" | "previous"}${string}`>;
+  | Extract<SimIntent, `${"camera" | "timing"}.${"next" | "previous"}${string}`>;

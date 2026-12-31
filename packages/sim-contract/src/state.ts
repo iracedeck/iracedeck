@@ -85,6 +85,15 @@ export interface CarState {
   readonly rearAntiRollBar: number | null;
   /** The power steering setting, as the car shows it, or `null` when the car has none. */
   readonly powerSteering: number | null;
+  /**
+   * The force the wheel's feedback tops out at, in newton metres: a lower one is
+   * a stronger wheel, since the feedback reaches its full strength sooner.
+   */
+  readonly steeringMaxForce: number | null;
+  /** The page the car's first dash display is on. */
+  readonly dashPage1: number | null;
+  /** The page the car's second dash display is on. */
+  readonly dashPage2: number | null;
   /** How far the left weight jacker is moved from its middle, -1 to 1, or `null` when the car has none. */
   readonly leftWeightJacker: number | null;
   /** How far the right weight jacker is moved from its middle, -1 to 1, or `null` when the car has none. */
