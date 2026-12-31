@@ -70,11 +70,12 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
   const trace = createPausedFrameTrace();
   /** Where the replay was when it was last asked for, until it is known to be elsewhere. */
   let last: { readonly place: ReplayPlace; readonly at: ReplayMoment } | null = null;
-  /** How often it was kept or forgotten: a state read late must not put back what has gone since. */
-  let changes = 0;
-  const keep = (next: typeof last): void => {
-    last = next;
-    changes += 1;
+  /** How many states were taken, and up to which of them `last` speaks: one read late must not put back what has gone since. */
+  let captures = 0;
+  let spokenFor = 0;
+  const forget = (): void => {
+    last = null;
+    spokenFor = captures;
   };
   /** How many listen, and what looks again soon for them. */
   let checks: readonly (() => void)[] = [];
@@ -94,7 +95,7 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
   const moment = (): ReplayMoment => {
     const latest = read();
 
-    if (!latest.isOnScreen) keep(null);
+    if (!latest.isOnScreen) forget();
 
     if (isPausedReplay(latest) || isMoving(latest) || getReplayGateRecord().waiting !== null) checkSoon();
 
@@ -102,14 +103,17 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
   };
 
   /** Where the replay was at `at`, `before` standing in for what a reading mid-seek can't say. */
-  const placeOf = (at: ReplayMoment, before: typeof last, changesBefore: number): Partial<ReplayPlace> => {
+  const placeOf = (at: ReplayMoment, before: typeof last, order: number): Partial<ReplayPlace> => {
     if (!at.isOnScreen) return {};
 
     if (at.position === null) return before?.place ?? {};
 
     const place = replayPlaceAt(at, at.position, recordStepSource(at.telemetry), before?.place);
 
-    if (changes === changesBefore) keep({ place, at });
+    if (order > spokenFor) {
+      last = { place, at };
+      spokenFor = order;
+    }
 
     return place;
   };
@@ -128,7 +132,7 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
           told = latest;
 
           // It has arrived somewhere nobody asked for yet, so what was said before is no longer near.
-          if (last !== null && last.at !== latest && !isMidSeek(latest) && !isMoving(latest)) keep(null);
+          if (last !== null && last.at !== latest && !isMidSeek(latest) && !isMoving(latest)) forget();
 
           if (isNews) listener();
         };
@@ -164,7 +168,7 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
             clearTimeout(follow);
             follow = undefined;
             // Nobody looks from now on, so the replay may be left and another opened unseen.
-            keep(null);
+            forget();
           },
         ];
 
@@ -176,11 +180,11 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
     capture: () => {
       const at = moment();
       const before = last;
-      const changesBefore = changes;
+      const order = ++captures;
 
       return (): ReplayState => ({
         ...structuredClone(UNKNOWN_REPLAY),
-        ...placeOf(at, before, changesBefore),
+        ...placeOf(at, before, order),
         isOnScreen: at.isOnScreen,
         speed: at.speed,
         hasRace: at.hasRace,

@@ -397,6 +397,25 @@ describe("where the replay is", () => {
     expect(provider.capture()()).toMatchObject({ isOnScreen: true, time: null });
   });
 
+  it("is the later of two states', whichever is read first", () => {
+    const provider = group();
+    const seen = vi.spyOn(sim, "telemetry");
+    const at = (ReplaySessionTime: number): ReturnType<typeof provider.capture> => {
+      seen.mockReturnValue({ ...telemetry, ReplaySessionTime });
+
+      return provider.capture();
+    };
+    const telemetry = sim.telemetry();
+    const first = at(83.5);
+    const second = at(90);
+
+    first();
+    second();
+    seen.mockReturnValue({ ...telemetry, IsReplayPlaying: false, ReplayFrameNum: 0, ReplaySessionTime: 0 });
+
+    expect(provider.capture()().time).toBe(90);
+  });
+
   it("is not taken from a state of the replay before, first read once that one is left", () => {
     const provider = group();
     const midSeek = { ...sim.telemetry(), IsReplayPlaying: false, ReplayFrameNum: 0, ReplaySessionTime: 0 };
