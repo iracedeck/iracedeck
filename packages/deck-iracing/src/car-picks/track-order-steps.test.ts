@@ -263,6 +263,21 @@ describe("a turn while a step is being made (#1911)", () => {
     expect(taps()).toEqual(["next"]);
   });
 
+  it("sends the key still queued for the dial that turned last, when the one it was for has left", async () => {
+    const leaving = steppedIo();
+    const staying = steppedIo();
+
+    void turn(leaving.io, 1);
+    const isStillWanted = leaving.io.tapCarStep.mock.calls[0]![1];
+
+    void turn(staying.io, 2);
+    leaving.io.stillValid.mockReturnValue(false);
+    expect(isStillWanted()).toBe(true);
+
+    staying.io.stillValid.mockReturnValue(false);
+    expect(isStillWanted()).toBe(false);
+  });
+
   it("a turn back cancels steps not yet made and taps nothing, for one whose own binding is unset (#1911)", async () => {
     const { io, land, taps } = steppedIo();
 

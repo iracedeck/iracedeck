@@ -720,6 +720,19 @@ describe("the dial", () => {
       expect(markOn(await screen(ctx))).toBeNull();
     });
 
+    it("is not there for a speed on a dial that turned laps before", async () => {
+      const ctx = await appear(dialContext(), { mode: "lap" });
+
+      await turn(ctx, { mode: "lap" }, 1);
+      await turn(ctx, { mode: "track-order" }, 1);
+      sim.tell("dial-1", working);
+      expect(markOn(await screen(ctx))).toBe("working");
+
+      await turn(ctx, { mode: "speed" }, 1);
+      sim.tell("dial-1", working);
+      expect(markOn(await screen(ctx))).toBeNull();
+    });
+
     it("follows the last input that moved the replay, before the sim says a word", async () => {
       const dial = { pressAction: "play-pause", longPressAction: "jump-to-live" };
       const ctx = await appear(dialContext(), dial);

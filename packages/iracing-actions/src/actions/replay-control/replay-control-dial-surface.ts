@@ -140,7 +140,8 @@ export class ReplayControlDialSurface extends ReleaseDialSurfaceBase<ReplayDialC
       return;
     }
 
-    if (mode.turnIsJump) this.noteInput(ctx, true);
+    // One that only moves the camera leaves the work of the one before it on the screen.
+    if (!mode.worksLive) this.noteInput(ctx, mode.turnIsJump);
 
     this.host.logger.info("Replay control dial rotated");
     this.host.logger.debug(`${ctx.dial.mode}, ticks=${ticks}`);
