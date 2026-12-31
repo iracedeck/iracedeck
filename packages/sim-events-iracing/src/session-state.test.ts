@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { readSessionState } from "./session-state.js";
 import type { RaceReadings } from "./translator.js";
 
-function read(tick: Partial<TelemetryData>, { type = "Race", isInReplay = false } = {}) {
+function read(tick: Partial<TelemetryData>, { type = "Race", isInReplay = false, session = {} } = {}) {
   const readings: RaceReadings = {
     telemetry: { SessionNum: 0, SessionState: 4, ...tick } as TelemetryData,
-    sessionInfo: { SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: type }] } },
+    sessionInfo: { SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: type }] }, ...session },
     order: [1],
     raceFinish: null,
     gaps: null,
@@ -40,6 +40,28 @@ describe("readSessionState", () => {
     ["", null],
   ])("knows a %j session as %s", (type, expected) => {
     expect(read({}, { type }).kind).toBe(expected);
+  });
+
+  it("lists the cars entered by number, without the pace car and those who only watch", () => {
+    const session = {
+      DriverInfo: {
+        Drivers: [
+          { CarIdx: 0, CarNumber: "0", CarNumberRaw: 0, UserName: "Pace Car", CarIsPaceCar: 1 },
+          { CarIdx: 4, CarNumber: "24", CarNumberRaw: 24, UserName: "John van der Berg", IsSpectator: 0 },
+          { CarIdx: 7, CarNumber: "007", CarNumberRaw: 3007, UserName: "Lando" },
+          { CarIdx: 9, CarNumber: "3", CarNumberRaw: 3, UserName: "Only Watching", IsSpectator: 1 },
+        ],
+      },
+    };
+
+    expect(read({}, { session }).entries).toEqual([
+      { id: 7, number: "007", lastName: "" },
+      { id: 4, number: "24", lastName: "van der Berg" },
+    ]);
+  });
+
+  it("has no entries where the session info lists no drivers", () => {
+    expect(read({}).entries).toBeNull();
   });
 
   it("has started from the green flag on, and is unknown where iRacing gives no phase", () => {

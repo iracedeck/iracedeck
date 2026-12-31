@@ -62,6 +62,7 @@ export type {
   SimState,
   SimStateGroup,
   StepsEitherWay,
+  SessionEntry,
   SessionKind,
   TireChangeGranularity,
   TireTreadTemperatures,

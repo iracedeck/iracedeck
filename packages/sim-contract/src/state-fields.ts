@@ -126,6 +126,7 @@ const TRACK_WETNESS_LEVELS: Readonly<Record<TrackWetnessLevel, true>> = {
 export const STRUCTURED_FIELDS: Readonly<Record<StructuredFieldPath, true>> = {
   "race.gapAhead": true,
   "race.gapBehind": true,
+  "session.entries": true,
   "fuel.usedPerLap": true,
   "pit.lastStopTireTemperatures": true,
   "pit.tireCompounds": true,

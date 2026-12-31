@@ -208,6 +208,7 @@ export function sessionState(values: Partial<SessionState> = {}): SessionState {
   return Object.freeze({
     kind: null,
     hasStarted: null,
+    entries: null,
     lap: null,
     currentLapTime: null,
     lastLapTime: null,

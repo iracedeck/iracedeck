@@ -1,14 +1,16 @@
 /** The neutral state's `session` group (#2142): the laps and the clock, the flag, the incidents and the weather. */
 import { TrackWetness } from "@iracedeck/event-bus";
 import {
+  getAllCarNumbers,
   SessionState as IRacingSessionState,
   IRSDK_UNLIMITED_LAPS,
   resolveActiveFlag,
   resolveLapsRemaining,
   resolveShownTimeRemainingS,
+  splitDriverName,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
-import type { SessionKind, SessionState, TrackWetnessLevel } from "@iracedeck/sim-contract";
+import type { SessionEntry, SessionKind, SessionState, TrackWetnessLevel } from "@iracedeck/sim-contract";
 
 import { resolveReportedTrackWetness } from "./diff/track-wetness.js";
 import { numberOrNull } from "./number-or-null.js";
@@ -28,6 +30,7 @@ const WETNESS_LEVELS: Readonly<Record<Exclude<TrackWetness, TrackWetness.Unknown
 const NONE: SessionState = {
   kind: null,
   hasStarted: null,
+  entries: null,
   lap: null,
   currentLapTime: null,
   lastLapTime: null,
@@ -80,6 +83,30 @@ function sessionKind(sessionType: string): SessionKind | null {
   return session?.testing ? "test" : (session?.category ?? null);
 }
 
+/** iRacing sends a new session info, as a new object, whenever it changes, and every tick asks for it. */
+const entriesOf = new WeakMap<object, readonly SessionEntry[] | null>();
+
+function sessionEntries(sessionInfo: unknown): readonly SessionEntry[] | null {
+  if (typeof sessionInfo !== "object" || sessionInfo === null) return null;
+
+  const known = entriesOf.get(sessionInfo);
+
+  if (known !== undefined) return known;
+
+  const { DriverInfo } = sessionInfo as { DriverInfo?: { Drivers?: unknown } };
+  const entries = Array.isArray(DriverInfo?.Drivers)
+    ? getAllCarNumbers(sessionInfo, true, true).map(({ carIdx, carNumber, userName }) => ({
+        id: carIdx,
+        number: carNumber,
+        lastName: splitDriverName(userName).lastName,
+      }))
+    : null;
+
+  entriesOf.set(sessionInfo, entries);
+
+  return entries;
+}
+
 /**
  * Which limit ends the session first. A race answers as its distance calls do
  * (`raceBindingLimit`), and by its laps until the leader has a racing lap to
@@ -122,6 +149,7 @@ export function readSessionState(readings: RaceReadings | null): SessionState {
 
   return {
     kind: sessionKind(sessionType),
+    entries: sessionEntries(sessionInfo),
     hasStarted: phase === null ? null : phase >= IRacingSessionState.Racing,
     lap: lapCountOrNull(telemetry.Lap),
     currentLapTime: telemetry.IsOnTrack === true && !isInReplay ? lapTimeOrNull(telemetry.LapCurrentLapTime) : null,

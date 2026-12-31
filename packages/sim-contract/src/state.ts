@@ -196,12 +196,24 @@ export type TrackWetnessLevel =
 /** What a session is for. One of a sort the sim has no name for here counts as a race. */
 export type SessionKind = "test" | "practice" | "qualifying" | "warmup" | "race";
 
+/** One car entered in the session. */
+export interface SessionEntry {
+  /** What the sim tells its cars apart by, the same for as long as the session lasts. */
+  readonly id: number;
+  /** Its number as it is written. */
+  readonly number: string;
+  /** Its driver's last name, empty when the sim gives none. */
+  readonly lastName: string;
+}
+
 /** The session the driver is in. */
 export interface SessionState {
   /** `null` when the sim doesn't say. */
   readonly kind: SessionKind | null;
   /** Whether it has gone green: `false` while the cars get in, line up and follow the pace car. */
   readonly hasStarted: boolean | null;
+  /** Every car entered, by number, without the pace car and those who only watch; `null` when the sim gives no list. */
+  readonly entries: readonly SessionEntry[] | null;
   /** The lap the driver is on, or `null` when the sim has no count for them. */
   readonly lap: number | null;
   /** Seconds the lap under way has taken, or `null` while the driver isn't out in the car. */
