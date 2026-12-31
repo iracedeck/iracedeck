@@ -173,6 +173,22 @@ describe("the camera group", () => {
     stop();
   });
 
+  it("keeps no place from a state that is first read after a change", () => {
+    const group = createGroup();
+    const stop = group.signal.onChange(() => {});
+
+    see({ isOnScreen: true, isSavedReplay: true, position: at() });
+    const readLate = group.capture();
+
+    see({ isOnScreen: true, isSavedReplay: true, position: at() }, { CarIdxPosition: [0, 3, 2, 1] });
+    replayChanged();
+    expect(readLate().position).toBe(2);
+    see({ isOnScreen: true, isSavedReplay: true, position: at(true) }, { CarIdxPosition: [0, 3, 2, 1] });
+    replayChanged();
+    expect(group.capture()().position).toBeNull();
+    stop();
+  });
+
   it("holds what it was captured from", () => {
     const read = createGroup().capture();
 

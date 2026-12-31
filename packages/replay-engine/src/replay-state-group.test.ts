@@ -377,4 +377,19 @@ describe("where the replay is", () => {
     // Captured before the end, so it says what was so then.
     expect(midSeekRead()).toMatchObject({ isOnScreen: true, time: 83.5, sessionName: "Race" });
   });
+
+  it("is not taken from a state of the replay before, first read once that one is left", () => {
+    const provider = group();
+    const midSeek = { ...sim.telemetry(), IsReplayPlaying: false, ReplayFrameNum: 0, ReplaySessionTime: 0 };
+    const seen = vi.spyOn(sim, "telemetry").mockReturnValue({ ...sim.telemetry(), ReplaySessionTime: 83.5 });
+    const readLate = provider.capture();
+
+    isOnScreen = false;
+    provider.capture()();
+    expect(readLate().time).toBe(83.5);
+
+    isOnScreen = true;
+    seen.mockReturnValue(midSeek);
+    expect(provider.capture()()).toMatchObject({ isOnScreen: true, time: null });
+  });
 });

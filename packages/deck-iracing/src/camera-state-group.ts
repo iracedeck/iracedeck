@@ -164,12 +164,18 @@ export function createCameraStateGroup({
   racePositions,
 }: CameraStateReads): StateGroupProvider<"camera"> {
   let last: CameraReading | null = null;
+  /** How often it was kept or forgotten: a state read late must not put back what has gone since. */
+  let changes = 0;
+  const keep = (reading: CameraReading | null): void => {
+    last = reading;
+    changes += 1;
+  };
 
   /** Whoever reads it puts it back, so what is kept through a move is from just before it. */
   const forgetOnceArrived = (): void => {
     const moment = signal.moment();
 
-    if (!isMidSeek(moment) && !isMoving(moment)) last = null;
+    if (!isMidSeek(moment) && !isMoving(moment)) keep(null);
   };
 
   return {
@@ -196,11 +202,12 @@ export function createCameraStateGroup({
       const reading: RaceOrderReading = { moment: signal.moment(), racePositions: racePositions() };
       // What it stands on is of its own moment too, whatever is read before it is.
       const before = last;
+      const changesBefore = changes;
 
       return () => {
         const read = readCamera(reading, before);
 
-        if (last === before) last = read;
+        if (changes === changesBefore) keep(read);
 
         return structuredClone(read.state);
       };
