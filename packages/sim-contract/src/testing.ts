@@ -230,7 +230,7 @@ export function fuelState(values: Partial<FuelState> = {}): FuelState {
 
 /** Pits the sim says nothing about, with no stop made, but what `values` names. */
 export function pitState(values: Partial<PitState> = {}): PitState {
-  return Object.freeze({
+  return frozen({
     lastStopTireTemperatures: null,
     leftRearSpring: null,
     rightRearSpring: null,
@@ -245,7 +245,7 @@ export function pitState(values: Partial<PitState> = {}): PitState {
     rightRearTireRequested: null,
     tireChangeGranularity: null,
     tireCompound: null,
-    tireCompounds: Object.freeze([]),
+    tireCompounds: [],
     tearoffRequested: null,
     fastRepairRequested: null,
     fastRepairsLeft: null,

@@ -24,6 +24,13 @@ const REFLECTION_MS = 50;
 const TICK_MS = 1000 / 60;
 const RACE_MOMENT = 300;
 
+/** The macro's names for several tires at once. */
+const TIRE_GROUPS: Readonly<Record<string, readonly string[]>> = {
+  "!t": ["lf", "rf", "lr", "rr"],
+  "!l": ["lf", "lr"],
+  "!r": ["rf", "rr"],
+};
+
 const TIRE_FLAGS = {
   lf: PitSvFlags.LFTireChange,
   rf: PitSvFlags.RFTireChange,
@@ -163,7 +170,7 @@ export class PitService implements SimMemory {
       macro
         .replace(/^#/, "")
         .split(" ")
-        .flatMap((part) => ({ "!t": ["lf", "rf", "lr", "rr"], "!l": ["lf", "lr"], "!r": ["rf", "rr"] })[part] ?? part)
+        .flatMap((part) => TIRE_GROUPS[part] ?? part)
         .map((part) => part.replace("!", "")),
     );
 
