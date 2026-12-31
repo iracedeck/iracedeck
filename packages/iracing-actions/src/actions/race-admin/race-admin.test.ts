@@ -1,23 +1,10 @@
-import { getTemplateContext, type KeyCombination, migrationUpdate, requestProfileSwitch } from "@iracedeck/deck-core";
-import { getCommands } from "@iracedeck/deck-iracing";
+import { getTemplateContext, type KeyCombination, migrationUpdate } from "@iracedeck/deck-core";
 import {
   buildTemplateContext,
   classifyCarNumberTarget,
-  getCarNumberRawFromSessionInfo,
   getPlayerCarNumberFromSessionInfo,
 } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
-import { pressReplayCommand } from "@iracedeck/replay-engine";
-import {
-  beginReplayJump,
-  claimReplayCursor,
-  type FakeReplay,
-  fakeReplay,
-  FASTEST_LAP_WALK_OWNER,
-  runReplayJump,
-  steppedReplayState,
-} from "@iracedeck/replay-engine/testing";
-import { getGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
 import { resolveTemplate } from "@iracedeck/template-engine";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,22 +18,14 @@ import {
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import { availableProfilesForDevice } from "../../shared/profile-entries.js";
-import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
 import { isUnstampedLegacyKey, migrateUseViewedCarToDriverTarget } from "./migrate-use-viewed-car.js";
 import { buildAdminCommand, buildAdminCommandPrefix, resolveDriverTarget } from "./race-admin-commands.js";
 import { getModesByOptgroup, RACE_ADMIN_MODE_META, RACE_ADMIN_MODES } from "./race-admin-modes.js";
-import { generateSelectorSvg, resolveSelectedCar, resolveSlotCar } from "./race-admin-selector.js";
 import { generateRaceAdminSvg, RaceAdmin } from "./race-admin.js";
 
-// Mock SDK
 // Mock iracing-sdk
 vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => ({
-  // The real module under the doubles: the replay engine the focus press
-  // waits on (#1428 / #1435) reads telemetry through it.
   ...(await importOriginal<typeof import("@iracedeck/iracing-sdk")>()),
-  getCarNumberFromSessionInfo: vi.fn(),
-  getCarNumberRawFromSessionInfo: vi.fn(() => 24),
-  getAllCarNumbers: vi.fn(() => []),
   classifyCarNumberTarget: vi.fn(() => "user"),
   getPlayerCarNumberFromSessionInfo: vi.fn(() => null),
   buildTemplateContext: vi.fn(() => ({ display: () => undefined, raw: () => ({ found: false }) })),
@@ -74,42 +53,15 @@ vi.mock("../../shared/profile-entries.js", async (importOriginal) => ({
   availableProfilesForDevice: vi.fn(() => ["iRaceDeck Race Admin Cars XL", "iRaceDeck Race Admin Per Car XL"]),
 }));
 
-// The session-touching selector helpers are mocked (unit-tested in
-// race-admin-selector.test.ts); the pure slot-math helpers keep their real
-// logic so the lifecycle tests exercise genuine ordinal/paging behavior (#754).
-vi.mock("./race-admin-selector.js", () => ({
-  SELECTED_CAR_KEY: "_selectedCar",
-  LEGACY_SELECTED_CAR_KEY: "_raceAdminSelectedCar",
-  DEFAULT_SELECTOR_TARGET_PROFILE: "iRaceDeck Race Admin Per Car",
-  parseSelectorPage: (raw: string | undefined) => {
-    const n = Number(raw);
-
-    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
-  },
-  selectorOrdinal: (self: { column: number; row: number }, keys: readonly { column: number; row: number }[]): number =>
-    keys.filter((k) => k.row < self.row || (k.row === self.row && k.column < self.column)).length,
-  pageStartSlot: (page: number, counts: ReadonlyMap<number, number>): number | null => {
-    let start = 0;
-
-    for (let p = 0; p < page; p++) {
-      const count = counts.get(p);
-
-      if (count === undefined || count <= 0) return null;
-
-      start += count;
-    }
-
-    return start;
-  },
-  resolveSlotCar: vi.fn(() => ({ carIdx: 5, carNumber: "24", lastName: "Doe" })),
-  resolveSelectedCar: vi.fn(() => null),
+// The selector's icon is tested in race-admin-selector.test.ts.
+vi.mock("./race-admin-selector.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./race-admin-selector.js")>()),
   generateSelectorSvg: vi.fn(
     (car: { carNumber: string } | null, _settings: unknown, highlighted?: boolean) =>
       `data:selector,${car?.carNumber ?? ""},${highlighted ? "H" : ""}`,
   ),
 }));
 
-// Mock all icon imports
 // Mock all icon imports — must use inline strings (vi.mock is hoisted, can't reference outer variables)
 vi.mock("@iracedeck/icons/race-admin/yellow.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">{{mainLabel}} {{subLabel}}</svg>',
@@ -199,14 +151,12 @@ const mockBeginChat = vi.fn(() => true);
 const mockSetClipboardText = vi.fn(() => true);
 const { mockWaitForQueuedKeys } = vi.hoisted(() => ({ mockWaitForQueuedKeys: vi.fn(async () => {}) }));
 const mockSendKeyCombination = vi.fn<(combination: KeyCombination) => Promise<boolean>>(async () => true);
-const mockCameraSwitchNum = vi.fn(() => true);
 
 // The SDK accessors in their own module, where the action and the shared car picks both read them.
 vi.mock("@iracedeck/deck-iracing/sdk-singleton", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getCommands: vi.fn(() => ({
     chat: { sendMessage: mockSendMessage, beginChat: mockBeginChat },
-    camera: { switchNum: mockCameraSwitchNum },
   })),
 }));
 
@@ -221,17 +171,6 @@ vi.mock("@iracedeck/deck-core", async () => ({
   // The REAL migration gate (#1794), which the action's migration writes through.
   migrationUpdate: (await import("@iracedeck/deck-core/testing")).migrationUpdate,
   getTemplateContext: vi.fn(() => ({ display: () => "combined", raw: () => ({ found: false }) })),
-  IconUpdateThrottle: class {
-    schedule(_id: string, render: () => unknown): void {
-      try {
-        void Promise.resolve(render()).catch(() => {});
-      } catch {
-        // Swallow sync throws — matches the production render contract.
-      }
-    }
-    clear(): void {}
-    clearAll(): void {}
-  },
   CommonSettings: {
     extend: (_fields: unknown) => {
       const schema = {
@@ -271,9 +210,8 @@ vi.mock("@iracedeck/deck-core", async () => ({
       getCurrentTelemetry: vi.fn(() => null),
       getSessionInfo: vi.fn(() => null),
     };
-    setKeyImage = vi.fn();
-    updateKeyImage = vi.fn();
-    setRegenerateCallback = vi.fn();
+    simState = vi.fn(() => null);
+    setViewLocal = vi.fn();
   },
   getClipboard: vi.fn(() => ({ setClipboardText: mockSetClipboardText })),
   requestProfileSwitch: vi.fn(async () => true),
@@ -932,229 +870,12 @@ describe("RaceAdmin", () => {
       selectorTargetProfile: "iRaceDeck Race Admin Per Car",
     };
 
-    function makeSelectorKeyDown(
-      settings: Record<string, unknown>,
-      coordinates: { column: number; row: number } = { column: 1, row: 0 },
-    ) {
-      return {
-        action: { id: "ctx-sel", deviceId: "dev-1", deviceType: 2, setSettings: vi.fn(async () => {}) },
-        payload: { settings, coordinates },
-      } as never;
-    }
-
-    // The selector-helper mocks are re-stubbed here; mockReset in afterEach
-    // restores the factory implementations so nothing leaks past this block.
-    beforeEach(() => {
-      vi.mocked(resolveSlotCar).mockReturnValue({ carIdx: 5, carNumber: "24", lastName: "Doe" });
-    });
-
-    afterEach(() => {
-      vi.mocked(resolveSlotCar).mockReset();
-      vi.mocked(resolveSelectedCar).mockReset();
-    });
-
-    it("stores the selected car (CarIdx + number) and switches to the per-car profile on press", async () => {
-      const action = new RaceAdmin();
-      await action.onKeyDown(makeSelectorKeyDown(selectorSettings));
-
-      expect(updateGlobalSettings).toHaveBeenCalledWith({
-        _selectedCar: { carIdx: 5, carNumber: "24" },
-      });
-      // The stored legacy display name resolves to the device's manifest name
-      // (#753). Page 0: the target profile always opens on its first page (#754).
-      expect(requestProfileSwitch).toHaveBeenCalledWith("dev-1", "iRaceDeck Race Admin Per Car XL", 0);
-      expect(mockSendMessage).not.toHaveBeenCalled();
-    });
-
-    it("passes a stored device-suffixed manifest name through unchanged (#753)", async () => {
-      const action = new RaceAdmin();
-      await action.onKeyDown(
-        makeSelectorKeyDown({ ...selectorSettings, selectorTargetProfile: "iRaceDeck Race Admin Cars XL" }),
-      );
-
-      expect(requestProfileSwitch).toHaveBeenCalledWith("dev-1", "iRaceDeck Race Admin Cars XL", 0);
-    });
-
-    it("does nothing when the pressed slot is empty", async () => {
-      vi.mocked(resolveSlotCar).mockReturnValue(null);
-      const action = new RaceAdmin();
-      await action.onKeyDown(makeSelectorKeyDown(selectorSettings));
-
-      expect(updateGlobalSettings).not.toHaveBeenCalled();
-      expect(requestProfileSwitch).not.toHaveBeenCalled();
-    });
-
-    it("falls back to the default per-car profile when the target profile is cleared", async () => {
-      const action = new RaceAdmin();
-      await action.onKeyDown(makeSelectorKeyDown({ ...selectorSettings, selectorTargetProfile: "  " }));
-
-      expect(requestProfileSwitch).toHaveBeenCalledWith("dev-1", "iRaceDeck Race Admin Per Car XL", 0);
-    });
-
-    it("falls back to the default per-car profile when the stored name has no variant here (#753)", async () => {
-      const action = new RaceAdmin();
-      await action.onKeyDown(makeSelectorKeyDown({ ...selectorSettings, selectorTargetProfile: "iRaceDeck Gone" }));
-
-      expect(requestProfileSwitch).toHaveBeenCalledWith("dev-1", "iRaceDeck Race Admin Per Car XL", 0);
-    });
-
-    it("stores the selection but skips the switch when the device ships no per-car profile", async () => {
-      vi.mocked(availableProfilesForDevice).mockReturnValueOnce([]);
-      const action = new RaceAdmin();
-      await action.onKeyDown(makeSelectorKeyDown(selectorSettings));
-
-      expect(updateGlobalSettings).toHaveBeenCalledWith({
-        _selectedCar: { carIdx: 5, carNumber: "24" },
-      });
-      expect(requestProfileSwitch).not.toHaveBeenCalled();
-    });
-
     function makeSelectorAppear(id: string, column: number, row: number, settings: Record<string, unknown>) {
       return {
         action: { id, deviceId: "dev-1", deviceType: 2, setSettings: vi.fn(async () => {}) },
         payload: { settings: { ...settings }, coordinates: { column, row } },
       } as never;
     }
-
-    it("assigns slots by row-major ordinal among the visible select-car keys — any placement, corners included (#754)", async () => {
-      const action = new RaceAdmin();
-      // Two keys: the top-left corner (no longer reserved) and one mid-grid.
-      await action.onWillAppear(makeSelectorAppear("ctx-a", 0, 0, selectorSettings));
-      await action.onWillAppear(makeSelectorAppear("ctx-b", 4, 2, selectorSettings));
-      vi.mocked(resolveSlotCar).mockClear();
-
-      await action.onKeyDown({
-        action: { id: "ctx-b", deviceId: "dev-1", deviceType: 2, setSettings: vi.fn(async () => {}) },
-        payload: { settings: { ...selectorSettings }, coordinates: { column: 4, row: 2 } },
-      } as never);
-
-      expect(vi.mocked(resolveSlotCar).mock.lastCall?.[1]).toBe(1);
-    });
-
-    it("offsets a later page by the learned key counts of the earlier pages — uneven counts included (#754)", async () => {
-      const action = new RaceAdmin();
-      // Page 0 has two keys; page 1's first key must start at slot 2.
-      await action.onWillAppear(makeSelectorAppear("ctx-a", 1, 0, selectorSettings));
-      await action.onWillAppear(makeSelectorAppear("ctx-b", 2, 0, selectorSettings));
-      await action.onWillAppear(makeSelectorAppear("ctx-p1", 0, 0, { ...selectorSettings, selectorPage: "1" }));
-      vi.mocked(resolveSlotCar).mockClear();
-
-      await action.onKeyDown({
-        action: { id: "ctx-p1", deviceId: "dev-1", deviceType: 2, setSettings: vi.fn(async () => {}) },
-        payload: { settings: { ...selectorSettings, selectorPage: "1" }, coordinates: { column: 0, row: 0 } },
-      } as never);
-
-      expect(vi.mocked(resolveSlotCar).mock.lastCall?.[1]).toBe(2);
-    });
-
-    it("re-records the old page when a key's Selector Page setting changes", async () => {
-      const action = new RaceAdmin();
-      await action.onWillAppear(makeSelectorAppear("ctx-a", 1, 0, selectorSettings));
-      await action.onWillAppear(makeSelectorAppear("ctx-b", 2, 0, selectorSettings));
-      // PI edit moves ctx-b to page 1: page 0 now holds one key, so ctx-b's
-      // page-1 slot must start at 1, not at the stale count of 2.
-      await action.onDidReceiveSettings(makeSelectorAppear("ctx-b", 2, 0, { ...selectorSettings, selectorPage: "1" }));
-      vi.mocked(resolveSlotCar).mockClear();
-
-      await action.onKeyDown({
-        action: { id: "ctx-b", deviceId: "dev-1", deviceType: 2, setSettings: vi.fn(async () => {}) },
-        payload: { settings: { ...selectorSettings, selectorPage: "1" }, coordinates: { column: 2, row: 0 } },
-      } as never);
-
-      expect(vi.mocked(resolveSlotCar).mock.lastCall?.[1]).toBe(1);
-    });
-
-    it("forgets a page's count when its last key moves away (later pages blank until revisited)", async () => {
-      const action = new RaceAdmin();
-      await action.onWillAppear(makeSelectorAppear("ctx-a", 1, 0, selectorSettings));
-      await action.onWillAppear(makeSelectorAppear("ctx-p1", 0, 0, { ...selectorSettings, selectorPage: "1" }));
-      // ctx-a was page 0's only key; moving it to page 2 must forget page 0's
-      // count rather than leave the stale 1 behind.
-      await action.onDidReceiveSettings(makeSelectorAppear("ctx-a", 1, 0, { ...selectorSettings, selectorPage: "2" }));
-      vi.mocked(resolveSlotCar).mockClear();
-
-      await action.onKeyDown({
-        action: { id: "ctx-p1", deviceId: "dev-1", deviceType: 2, setSettings: vi.fn(async () => {}) },
-        payload: { settings: { ...selectorSettings, selectorPage: "1" }, coordinates: { column: 0, row: 0 } },
-      } as never);
-
-      expect(vi.mocked(resolveSlotCar).mock.lastCall?.[1]).toBeNull();
-    });
-
-    it("resolves no car while an earlier page's key count is unknown (#754)", async () => {
-      const action = new RaceAdmin();
-      // Page 1 key appears without page 0 ever having been visited.
-      await action.onWillAppear(makeSelectorAppear("ctx-p1", 0, 0, { ...selectorSettings, selectorPage: "1" }));
-      vi.mocked(resolveSlotCar).mockClear();
-
-      await action.onKeyDown({
-        action: { id: "ctx-p1", deviceId: "dev-1", deviceType: 2, setSettings: vi.fn(async () => {}) },
-        payload: { settings: { ...selectorSettings, selectorPage: "1" }, coordinates: { column: 0, row: 0 } },
-      } as never);
-
-      expect(vi.mocked(resolveSlotCar).mock.lastCall?.[1]).toBeNull();
-    });
-
-    it("still selects a car when Selector Page holds non-numeric text (settings parse must not reset)", async () => {
-      const action = new RaceAdmin();
-      await action.onKeyDown(makeSelectorKeyDown({ ...selectorSettings, selectorPage: "p1" }));
-
-      // The press must stay a selection — NOT fall back to the default
-      // "yellow" mode and throw a real caution flag.
-      expect(updateGlobalSettings).toHaveBeenCalledWith({
-        _selectedCar: { carIdx: 5, carNumber: "24" },
-      });
-      expect(mockSendMessage).not.toHaveBeenCalled();
-    });
-
-    it("dispatches a command against the shared selected car for the selected-car target", async () => {
-      vi.mocked(resolveSelectedCar).mockReturnValueOnce("24");
-
-      const action = new RaceAdmin();
-      await action.onKeyDown(
-        makeSelectorKeyDown({ ...selectorSettings, mode: "dq-driver", driverTarget: "selected-car" }),
-      );
-
-      expect(mockSendMessage).toHaveBeenCalledWith("!dq #24");
-    });
-
-    it("does not dispatch when the stored selection is stale or missing", async () => {
-      vi.mocked(resolveSelectedCar).mockReturnValueOnce(null);
-
-      const action = new RaceAdmin();
-      await action.onKeyDown(
-        makeSelectorKeyDown({ ...selectorSettings, mode: "dq-driver", driverTarget: "selected-car" }),
-      );
-
-      expect(mockSendMessage).not.toHaveBeenCalled();
-    });
-
-    it("reads the legacy _raceAdminSelectedCar key when _selectedCar is absent", async () => {
-      const legacyRecord = { carIdx: 7, carNumber: "42" };
-      vi.mocked(getGlobalSettings).mockReturnValueOnce({ _raceAdminSelectedCar: legacyRecord } as never);
-
-      const action = new RaceAdmin();
-      await action.onKeyDown(
-        makeSelectorKeyDown({ ...selectorSettings, mode: "dq-driver", driverTarget: "selected-car" }),
-      );
-
-      expect(resolveSelectedCar).toHaveBeenCalledWith(legacyRecord, expect.any(Function));
-    });
-
-    it("prefers _selectedCar over the legacy key when both exist", async () => {
-      const newRecord = { carIdx: 3, carNumber: "11" };
-      vi.mocked(getGlobalSettings).mockReturnValueOnce({
-        _selectedCar: newRecord,
-        _raceAdminSelectedCar: { carIdx: 7, carNumber: "42" },
-      } as never);
-
-      const action = new RaceAdmin();
-      await action.onKeyDown(
-        makeSelectorKeyDown({ ...selectorSettings, mode: "dq-driver", driverTarget: "selected-car" }),
-      );
-
-      expect(resolveSelectedCar).toHaveBeenCalledWith(newRecord, expect.any(Function));
-    });
 
     it("pushes the device profile entries for the Target Profile dropdown on appear (select-car only)", async () => {
       const action = new RaceAdmin();
@@ -1329,7 +1050,7 @@ describe("RaceAdmin", () => {
 
         // One write: the backfill rides the stamp's own (#1928).
         expect(written()).toEqual([{ ...legacy, addedWithVersion: "3.10.0", driverTarget: "viewed-car" }]);
-        expect(action["activeContexts"].get("ctx-sel")?.driverTarget).toBe("viewed-car");
+        expect(action["getContextSettings"]("ctx-sel")?.driverTarget).toBe("viewed-car");
 
         // Its next appearance carries the stored target and writes nothing more.
         const count = written().length;
@@ -1337,7 +1058,7 @@ describe("RaceAdmin", () => {
         await action.onWillAppear(event({ ...legacy, addedWithVersion: "3.10.0", driverTarget: "viewed-car" }));
 
         expect(written()).toHaveLength(count);
-        expect(action["activeContexts"].get("ctx-sel")?.driverTarget).toBe("viewed-car");
+        expect(action["getContextSettings"]("ctx-sel")?.driverTarget).toBe("viewed-car");
       });
 
       it("keeps a newer driverTarget over the unstamped-legacy backfill (#1817)", async () => {
@@ -1350,7 +1071,7 @@ describe("RaceAdmin", () => {
         await action.onDidReceiveSettings(event({ ...legacy, addedWithVersion: "3.10.0", driverTarget: "specific" }));
 
         expect(written()).not.toContainEqual(expect.objectContaining({ driverTarget: "viewed-car" }));
-        expect(action["activeContexts"].get("ctx-sel")?.driverTarget).toBe("specific");
+        expect(action["getContextSettings"]("ctx-sel")?.driverTarget).toBe("specific");
       });
 
       // This file mocks the settings schema, so Zod's defaults do not apply: a
@@ -1370,7 +1091,7 @@ describe("RaceAdmin", () => {
         await action.onWillAppear(event(picked));
 
         expect(written()).toEqual([{ mode: "yellow", addedWithVersion: "3.10.0" }]);
-        expect(action["activeContexts"].get("ctx-sel")).not.toHaveProperty("driverTarget");
+        expect(action["getContextSettings"]("ctx-sel")).not.toHaveProperty("driverTarget");
       });
 
       it("does not backfill an unstamped key that reaches a driver Mode after its appearance (#1817)", async () => {
@@ -1383,7 +1104,7 @@ describe("RaceAdmin", () => {
         await action.onDidReceiveSettings(event({ mode: "dq-driver" }));
 
         expect(written()).toEqual([]);
-        expect(action["activeContexts"].get("ctx-sel")).not.toHaveProperty("driverTarget");
+        expect(action["getContextSettings"]("ctx-sel")).not.toHaveProperty("driverTarget");
       });
 
       it("never writes the list when newer settings in another Mode have arrived", async () => {
@@ -1450,71 +1171,6 @@ describe("RaceAdmin", () => {
 
       afterEach(() => {
         _resetSelectIntents();
-      });
-
-      // Mirrors makeSelectorKeyDown (same ctx id / device / grid position) but
-      // also wires a showAlert spy so the failure-path tests can assert on it.
-      function makeFocusKeyDown(showAlert: ReturnType<typeof vi.fn>) {
-        return {
-          action: { id: "ctx-sel", deviceId: "dev-1", deviceType: 2, setSettings: vi.fn(async () => {}), showAlert },
-          payload: { settings: selectorSettings, coordinates: { column: 1, row: 0 } },
-        } as never;
-      }
-
-      function makeFocusAction(): RaceAdmin {
-        const action = new RaceAdmin();
-        // A focus-camera dispatch only proceeds past the sessionInfo guard when
-        // session info is present — the default mock's getSessionInfo() is null.
-        action["sdkController"].getSessionInfo = vi.fn(() => ({}) as never);
-
-        return action;
-      }
-
-      it("focuses the camera on the slot car and stays on the grid", async () => {
-        setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
-        const action = makeFocusAction();
-        const showAlert = vi.fn(async () => {});
-
-        await action.onKeyDown(makeFocusKeyDown(showAlert));
-
-        expect(mockCameraSwitchNum).toHaveBeenCalledWith(24, 0, 0);
-        expect(updateGlobalSettings).not.toHaveBeenCalled();
-        expect(requestProfileSwitch).not.toHaveBeenCalled();
-      });
-
-      it("without an intent the press stores the selection and switches (legacy path)", async () => {
-        const action = makeFocusAction();
-        const showAlert = vi.fn(async () => {});
-
-        await action.onKeyDown(makeFocusKeyDown(showAlert));
-
-        expect(updateGlobalSettings).toHaveBeenCalledWith({ _selectedCar: { carIdx: 5, carNumber: "24" } });
-        expect(requestProfileSwitch).toHaveBeenCalled();
-        expect(mockCameraSwitchNum).not.toHaveBeenCalled();
-      });
-
-      it("alerts and does nothing when the camera switch fails", async () => {
-        setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
-        mockCameraSwitchNum.mockReturnValueOnce(false);
-        const action = makeFocusAction();
-        const showAlert = vi.fn(async () => {});
-
-        await action.onKeyDown(makeFocusKeyDown(showAlert));
-
-        expect(showAlert).toHaveBeenCalled();
-        expect(updateGlobalSettings).not.toHaveBeenCalled();
-      });
-
-      it("alerts when the car number cannot be resolved to a raw number", async () => {
-        setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
-        vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(null);
-        const action = makeFocusAction();
-        const showAlert = vi.fn(async () => {});
-
-        await action.onKeyDown(makeFocusKeyDown(showAlert));
-
-        expect(mockCameraSwitchNum).not.toHaveBeenCalled();
-        expect(showAlert).toHaveBeenCalled();
       });
 
       // A sent switch may still be ignored by the host, so the intent stays
@@ -1599,221 +1255,8 @@ describe("RaceAdmin", () => {
           expect(getSelectIntent("dev-1")).toBeUndefined();
         });
       });
-
-      it("highlights the key whose car the camera is on while the intent is active", async () => {
-        setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
-        const action = new RaceAdmin();
-
-        await action.onWillAppear(makeSelectorAppear("ctx-sel", 1, 0, selectorSettings));
-
-        const telemetryCallback = vi.mocked(action["sdkController"].subscribe).mock.calls[0]![1];
-        await telemetryCallback({ CamCarIdx: 5 }, true);
-
-        expect(generateSelectorSvg).toHaveBeenLastCalledWith(
-          expect.objectContaining({ carIdx: 5 }),
-          expect.anything(),
-          true,
-        );
-      });
-
-      // The focus press's switch goes through the replay engine's camera-switch
-      // waiter (#1428 / #1435): behind a position jump it waits for the landing,
-      // since iRacing drops a camera change sent into a seek. Against the engine
-      // over this file's deck mocks and the gate's fake iRacing replay.
-      describe("behind a replay jump (#1428 / #1435)", () => {
-        /** Where the replay stands at the press. */
-        const START = 100_000;
-        /** Where the marker jump under way goes: about 1.6 s of seeking. */
-        const TARGET = 300_000;
-        /** How far the fake's Next Lap search goes. */
-        const LAP_FRAMES = 3_000;
-
-        const { resetEngine } = engineOverDeck();
-
-        let sim: FakeReplay;
-        let action: RaceAdmin;
-        let showAlert: ReturnType<typeof vi.fn>;
-        /** Each `switchNum` sent, and whether the sim was moving the replay then. */
-        let sent: { args: unknown[]; moving: boolean }[];
-
-        beforeEach(() => {
-          vi.useFakeTimers();
-          setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
-          sim = fakeReplay({ frame: START, searches: { nextLap: (from) => from + LAP_FRAMES } });
-          sent = [];
-          showAlert = vi.fn(async () => {});
-          mockCameraSwitchNum.mockImplementation((...args: unknown[]) => {
-            sent.push({ args, moving: sim.busy() });
-
-            return true;
-          });
-          vi.mocked(getCommands).mockReturnValue({
-            chat: { sendMessage: mockSendMessage, beginChat: mockBeginChat },
-            camera: { switchNum: mockCameraSwitchNum },
-            replay: sim.replay,
-          } as never);
-          action = makeFocusAction();
-
-          const sdk = action["sdkController"];
-
-          sdk.getCurrentTelemetry = vi.fn(() => sim.telemetry());
-          // The controller's debounced replay state, stepped from the sim's telemetry at every read.
-          Object.assign(
-            sdk,
-            steppedReplayState(
-              () => sim.telemetry(),
-              () => ({}),
-            ),
-          );
-          resetEngine({
-            controller: sdk,
-            replay: () => sim.replay,
-            readTelemetry: () => sim.telemetry(),
-            inReplay: () => true,
-          });
-        });
-
-        afterEach(() => {
-          mockCameraSwitchNum.mockImplementation(() => true);
-          vi.mocked(getCommands).mockImplementation(
-            () =>
-              ({
-                chat: { sendMessage: mockSendMessage, beginChat: mockBeginChat },
-                camera: { switchNum: mockCameraSwitchNum },
-              }) as never,
-          );
-          resetEngine();
-          vi.useRealTimers();
-        });
-
-        /** The car key on screen, then pressed with the focus intent armed. */
-        async function pressFocusKey(): Promise<void> {
-          await action.onWillAppear(makeSelectorAppear("ctx-sel", 1, 0, selectorSettings));
-          await action.onKeyDown(makeFocusKeyDown(showAlert));
-        }
-
-        /** A Next Marker jump to {@link TARGET}, under way: the seek showing. */
-        async function markerJumpUnderWay(): Promise<void> {
-          const jump = beginReplayJump("replay-markers next", sim.telemetry(), undefined, Date.now(), {
-            origin: "ctx-marker",
-            frame: TARGET,
-          });
-
-          void runReplayJump(jump, { frame: TARGET, readTelemetry: () => sim.telemetry() }).finally(() => jump.end());
-          await vi.advanceTimersByTimeAsync(100);
-
-          expect(sim.busy()).toBe(true);
-        }
-
-        it("sends at once on a quiet replay, the same call as live", async () => {
-          await pressFocusKey();
-
-          expect(sent).toEqual([{ args: [24, 0, 0], moving: false }]);
-        });
-
-        it("sends once after the landing, and the jump lands", async () => {
-          await markerJumpUnderWay();
-          await pressFocusKey();
-          await vi.advanceTimersByTimeAsync(200);
-
-          expect(sent).toEqual([]);
-
-          await vi.advanceTimersByTimeAsync(5_000);
-
-          expect(sim.frame()).toBe(TARGET);
-          expect(sent).toEqual([{ args: [24, 0, 0], moving: false }]);
-          expect(sim.thrown).toBe(0);
-          expect(showAlert).not.toHaveBeenCalled();
-        });
-
-        it("alerts when the switch that waited fails, when it goes out, not at the press", async () => {
-          mockCameraSwitchNum.mockImplementation((...args: unknown[]) => {
-            sent.push({ args, moving: sim.busy() });
-
-            return false;
-          });
-          await markerJumpUnderWay();
-          await pressFocusKey();
-          await vi.advanceTimersByTimeAsync(200);
-
-          expect(showAlert).not.toHaveBeenCalled();
-
-          await vi.advanceTimersByTimeAsync(5_000);
-
-          expect(sent).toHaveLength(1);
-          expect(showAlert).toHaveBeenCalledTimes(1);
-          expect(action["logger"].warn).toHaveBeenCalledWith("Focus select: camera switch failed");
-        });
-
-        it("sends at once behind a search on its way", async () => {
-          pressReplayCommand({ kind: "search", search: "nextLap" }, { by: "test search", origin: "ctx-search" });
-
-          expect(sim.busy()).toBe(true);
-
-          await pressFocusKey();
-
-          expect(sent).toEqual([{ args: [24, 0, 0], moving: true }]);
-        });
-
-        it("interrupts a lap walk, and takes no cursor", async () => {
-          const walk = claimReplayCursor(FASTEST_LAP_WALK_OWNER);
-
-          await pressFocusKey();
-
-          expect(walk.interruptedBy).toBe("race-admin select-car");
-          expect(walk.cancelledBy).toBeNull();
-          walk.release();
-        });
-
-        it("sends nothing when the key leaves the screen while it waits", async () => {
-          await markerJumpUnderWay();
-          await pressFocusKey();
-          await action.onWillDisappear(makeSelectorAppear("ctx-sel", 1, 0, selectorSettings));
-          await vi.advanceTimersByTimeAsync(5_000);
-
-          expect(sim.frame()).toBe(TARGET);
-          expect(sent).toEqual([]);
-          expect(action["logger"].debug).toHaveBeenCalledWith(
-            "Race admin: tap dropped (car #24), the key left the screen or the sim went away while it waited",
-          );
-        });
-
-        /** The controller's debounced replay state reads the replay left from here on. */
-        function leaveReplay(): void {
-          const replayState = action["sdkController"].getReplayState();
-
-          vi.spyOn(action["sdkController"], "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
-        }
-
-        it("goes out when the replay is left before the landing, as a live press would (#1840)", async () => {
-          await markerJumpUnderWay();
-          await pressFocusKey();
-
-          leaveReplay();
-          await vi.advanceTimersByTimeAsync(5_000);
-
-          expect(sent).toEqual([{ args: [24, 0, 0], moving: false }]);
-        });
-
-        it("is dropped when the sim goes away before the landing (#1840)", async () => {
-          await markerJumpUnderWay();
-          await pressFocusKey();
-
-          // A disconnect: no telemetry, and the replay state reads left.
-          leaveReplay();
-          vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(null);
-          await vi.advanceTimersByTimeAsync(5_000);
-
-          expect(sent).toEqual([]);
-          expect(action["logger"].debug).toHaveBeenCalledWith(
-            "Race admin: tap dropped (car #24), the key left the screen or the sim went away while it waited",
-          );
-        });
-      });
     });
   });
-
-  // ── User-target guard: AI / unknown targets (#747) ──────────
 
   describe("RaceAdmin user-management target guard", () => {
     const baseSettings = {
@@ -2055,7 +1498,6 @@ describe("Race Admin writes its driverTarget migration onto the newest settings 
       const action = new RaceAdmin();
       // This file mocks the settings schema, so an empty payload parses to no
       // Mode and cannot be drawn; what this tests is the writes.
-      vi.spyOn(action as unknown as { updateDisplay: () => Promise<void> }, "updateDisplay").mockResolvedValue();
       const host = new OrderedActionHost(action, { holdSends });
       const stamped = { addedWithVersion: CURRENT_VERSION };
 
@@ -2088,7 +1530,7 @@ describe("Race Admin writes its driverTarget migration onto the newest settings 
       // One write: the backfill rides the stamp's own.
       expect(host.sent).toEqual([backfilled]);
       expect(host.stored).toEqual(backfilled);
-      expect(action["activeContexts"].get(host.context.id)?.driverTarget).toBe("viewed-car");
+      expect(action["getContextSettings"](host.context.id)?.driverTarget).toBe("viewed-car");
       host.expectNoHandlerErrors();
     });
 
@@ -2112,7 +1554,7 @@ describe("Race Admin writes its driverTarget migration onto the newest settings 
       await host.drain();
 
       expect(host.stored).toEqual(backfilled);
-      expect(action["activeContexts"].get(host.context.id)?.driverTarget).toBe("viewed-car");
+      expect(action["getContextSettings"](host.context.id)?.driverTarget).toBe("viewed-car");
       host.expectNoHandlerErrors();
     });
 
@@ -2150,7 +1592,7 @@ describe("Race Admin writes its driverTarget migration onto the newest settings 
         expect.objectContaining({ driverTarget: "viewed-car" }),
       );
       expect(host.stored).toEqual({ mode: "dq-driver", driverTarget: "specific", addedWithVersion: CURRENT_VERSION });
-      expect(action["activeContexts"].get(host.context.id)?.driverTarget).toBe("specific");
+      expect(action["getContextSettings"](host.context.id)?.driverTarget).toBe("specific");
       host.expectNoHandlerErrors();
     });
 

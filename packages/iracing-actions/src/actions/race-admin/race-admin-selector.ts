@@ -5,16 +5,15 @@
  * car button: it shows the car occupying its slot and on press stores that
  * car's `CarIdx` as the shared admin target (read back by the `selected-car`
  * driver target). These are the pure, side-effect-free pieces (slot math,
- * session→car resolution, icon rendering) so they can be unit-tested without
+ * slot→car resolution, icon rendering) so they can be unit-tested without
  * the action lifecycle.
  *
  * Slot assignment (issue #754): a key's slot is its row-major ORDINAL among
  * the select-car keys visible on the same device + page — any number of keys,
  * placed anywhere, no reserved cells — offset by the learned key counts of all
- * earlier pages (`pageStartSlot`). The action learns each page's count as the
- * user visits it (entry always lands on page 0; Stream Deck page nav is ±1,
- * so by the time page N shows, pages 0..N−1 are known). The field is sorted by
- * car number (pace car and spectators excluded). See
+ * earlier pages (`pageStartSlot`), which `selector-slots.ts` keeps. The field is
+ * the neutral state's `session.entries`: by car number, without the pace car
+ * and spectators. See
  * `.claude/rules/profiles-and-devices.md`.
  */
 import {
@@ -29,8 +28,8 @@ import {
   resolveTitleSettings,
   svgToDataUri,
 } from "@iracedeck/deck-core";
-import { getAllCarNumbers, splitDriverName } from "@iracedeck/iracing-sdk";
 import { getGlobalColors } from "@iracedeck/settings";
+import type { SessionEntry } from "@iracedeck/sim-contract";
 
 import selectorTemplate from "../../../icons/race-admin-car-selector.svg";
 
@@ -61,16 +60,10 @@ export const LEGACY_SELECTED_CAR_KEY = "_raceAdminSelectedCar" as const;
  */
 export const DEFAULT_SELECTOR_TARGET_PROFILE = "iRaceDeck Race Admin Per Car" as const;
 
-/** The shared admin target persisted under `SELECTED_CAR_KEY`. */
+/** The shared admin target persisted under `SELECTED_CAR_KEY`. `carIdx` holds the state's `id` of the car. */
 export interface SelectedCar {
   carIdx: number;
   carNumber: string;
-}
-
-/** A car occupying a selector slot: the persisted target plus display fields. */
-export interface SlotCar extends SelectedCar {
-  /** Driver's last name (empty when the session has no name for the entry). */
-  lastName: string;
 }
 
 /** What the selector key renders: the car number plus an optional driver name. */
@@ -148,22 +141,16 @@ export function pageStartSlot(page: number, pageCounts: ReadonlyMap<number, numb
 }
 
 /**
- * Resolve the car occupying a given field slot from live session info. The
- * field is the car-number-sorted list (pace car and spectators excluded), so
- * slot `0` is the lowest car number. Returns `null` when the slot is empty
- * (fewer cars than slots) or the index is invalid.
+ * The car in a given slot of the field, or `null` when there are fewer cars
+ * than slots or the slot is not known.
  *
  * @internal Exported for testing
  */
-export function resolveSlotCar(sessionInfo: unknown, slotIndex: number | null): SlotCar | null {
-  if (slotIndex === null || slotIndex < 0) return null;
-
-  const cars = getAllCarNumbers(sessionInfo, true, true);
-  const car = cars[slotIndex];
-
-  if (!car) return null;
-
-  return { carIdx: car.carIdx, carNumber: car.carNumber, lastName: splitDriverName(car.userName).lastName };
+export function resolveSlotCar(
+  entries: readonly SessionEntry[] | null | undefined,
+  slot: number | null,
+): SessionEntry | null {
+  return slot === null ? null : (entries?.[slot] ?? null);
 }
 
 /**
@@ -177,13 +164,15 @@ export function resolveSlotCar(sessionInfo: unknown, slotIndex: number | null): 
  */
 export function resolveSelectedCar(
   raw: unknown,
-  currentNumberForIdx: (carIdx: number) => string | null,
+  entries: readonly Pick<SessionEntry, "id" | "number">[] | null | undefined,
 ): string | null {
   const selected = parseSelectedCar(raw);
 
   if (!selected) return null;
 
-  return currentNumberForIdx(selected.carIdx) === selected.carNumber ? selected.carNumber : null;
+  const entry = entries?.find(({ id }) => id === selected.carIdx);
+
+  return entry?.number === selected.carNumber ? selected.carNumber : null;
 }
 
 /** Settings subset the selector icon needs (derived to avoid a cycle with the action). */
