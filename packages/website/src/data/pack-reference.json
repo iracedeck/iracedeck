@@ -2418,7 +2418,7 @@
       "weightBand": null,
       "queueable": true,
       "interrupt": true,
-      "speakGate": "The car has no pit limiter.",
+      "speakGate": "The car has no pit limiter and is not in its pit stall.",
       "endsOn": null,
       "base": "pit-crew",
       "comment": "Pit entry on a car with no limiter: a reminder to mind the limit, then the limit itself — intro, number, unit — as one optional clause. The number is the whole point of the clause and a fragment of its sentence, so a limit the voice has no clip for drops the clause entirely rather than speaking the intro into silence; the reminder still stands alone as a complete sentence.",
