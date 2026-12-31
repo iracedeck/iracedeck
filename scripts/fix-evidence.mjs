@@ -17,9 +17,13 @@
  * Every finished run is recorded, with findings too. A run that did not finish
  * or missed a file records nothing. Either way the older results of its kind at
  * this head are struck out, before the run and again after it for one that ran
- * beside it, so that none counts again should a newer one be deleted. A comment and not a commit status, which a cloud thread may not
- * write (#2220). Anyone who can write to the repository can forge either; it is
- * there to stop a mistake.
+ * beside it, so that none counts again should a newer one be deleted. A comment
+ * and not a commit status, which a cloud thread may not write (#2220). Anyone
+ * who can write to the repository can forge either; it is there to stop a mistake.
+ *
+ * Both but a `not-simple` stop first at the review threads where CodeRabbit has
+ * the last word (#2237), and list them, until each reply's number follows as read. The judge's record
+ * names those numbers, and the gate refuses a reply that is not among them.
  *
  * Spec: `docs/superpowers/specs/2026-12-29-issue-2213-skip-second-review.md`.
  */
@@ -27,12 +31,18 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { gh, git, run } from "./claude-hooks/lib.mjs";
-import { evidenceComments, ghReader, readPr } from "./claude-hooks/merge-gate-rest.mjs";
-import { coderabbitReviews, evidenceComment, FIX_JUDGE, LOCAL_REVIEW } from "./claude-hooks/merge-gate.mjs";
+import { evidenceComments, ghReader, openReplies, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import {
+  coderabbitReviews,
+  evidenceComment,
+  FIX_JUDGE,
+  LOCAL_REVIEW,
+  readReplies,
+} from "./claude-hooks/merge-gate.mjs";
 import { HOME_REPO } from "./claude-hooks/rules-post.mjs";
 
 const USAGE =
-  'Usage: node scripts/fix-evidence.mjs <pr number>\n       node scripts/fix-evidence.mjs judge <pr number> simple|not-simple "<reason>"';
+  'Usage: node scripts/fix-evidence.mjs <pr number> [<reply number>...]\n       node scripts/fix-evidence.mjs judge <pr number> simple|not-simple "<reason>" [<reply number>...]';
 const NUMBER = /^[1-9]\d{0,8}$/;
 /** The CLI takes up to 15 minutes. */
 const TIMEOUT_MS = 20 * 60_000;
@@ -62,10 +72,12 @@ export function readRun({ ok, out }, files) {
 /** Runs the command line and returns the exit code: 0 for no findings or `simple`, 1 for the opposite, 2 for no result. `deps` holds every read and write. */
 export async function fixEvidence(argv, deps) {
   const judging = argv[0] === "judge";
-  const [number, answer, reason, ...rest] = judging ? argv.slice(1) : argv;
-  const judged = /^(?:not-)?simple$/.test(answer ?? "") && reason?.trim() && !rest.length;
+  const [number, ...given] = judging ? argv.slice(1) : argv;
+  const [answer, reason] = judging ? given.splice(0, 2) : [];
+  const judged = /^(?:not-)?simple$/.test(answer ?? "") && reason?.trim();
   const stop = (why) => (deps.log(why), 2);
-  if (!NUMBER.test(number ?? "") || (judging ? !judged : argv.length !== 1)) return stop(USAGE);
+  if (!NUMBER.test(number ?? "") || (judging && !judged) || !given.every((id) => /^\d+(?:-\d+)?$/.test(id)))
+    return stop(USAGE);
   const pr = await deps.readPr(Number(number));
   if (pr?.state !== "OPEN") return stop(`PR #${number} could not be read, or is not open.`);
   const head = pr.headRefOid;
@@ -102,9 +114,22 @@ export async function fixEvidence(argv, deps) {
   const atHead = () => deps.git(["rev-parse", "HEAD"]).out.trim() === head;
   if (!atHead()) return stop(`This tree is not at the head of PR #${pr.number}, ${head}: push or check it out first.`);
   if (lines(["status", "--porcelain", "-z"]).length) return stop("This tree has uncommitted changes.");
+  const open = deps.openReplies(pr.number);
+  if (!open && answer !== "not-simple") return stop("CodeRabbit's replies in the review threads could not be read.");
+  const unread = (open ?? []).filter(({ id }) => !given.includes(id));
+  // A `not-simple` is always recorded, or an older `simple` would go on counting.
+  if (unread.length && answer !== "not-simple")
+    return stop(
+      `CodeRabbit has the last word in these review threads. Fix what is still open, or have the fix judge read the reply and add its number to the command:\n${unread.map(({ id, url }) => `${id}  ${url}`).join("\n")}`,
+    );
   const unstruck = strikeOut(judging ? FIX_JUDGE : LOCAL_REVIEW);
   if (unstruck) return unstruck;
-  if (judging) return record(FIX_JUDGE, `${answer}: ${reason.trim()}`, answer === "simple" ? 0 : 1);
+  if (judging)
+    return record(
+      FIX_JUDGE,
+      `${answer}: ${reason.trim()}${readReplies((open ?? []).filter((r) => !unread.includes(r)).map(({ id }) => id))}`,
+      answer === "simple" ? 0 : 1,
+    );
   const said = coderabbitReviews(pr.reviews).filter((r) => (r.body ?? "").trim());
   const reviewed = said.reduce((a, b) => ((b.submittedAt ?? "") >= (a?.submittedAt ?? "") ? b : a), undefined)?.commit
     .oid;
@@ -141,6 +166,7 @@ function realDeps() {
       console.log(res.out);
       return res;
     },
+    openReplies: (number) => openReplies(ghReader(cwd), HOME_REPO, number),
     recorded: (...args) => evidenceComments(ghReader(cwd), HOME_REPO, ...args),
     edit: (id, body) =>
       gh(["api", "-X", "PATCH", `repos/${HOME_REPO}/issues/comments/${id}`, "--input", "-"], cwd, {
