@@ -7,6 +7,7 @@
  * voice records it, while `gap.hasCarNumber` asks the session alone, as its
  * description tells pack authors.
  */
+import { isGenericDriverName } from "@iracedeck/app-constants";
 import { resolveOtherDriverNameSlug } from "@iracedeck/callout-script";
 
 import type { ScenarioContext } from "../../dsl.js";
@@ -40,7 +41,12 @@ export function firstNameSlug(firstName: string | null): string | null {
   return /^[a-z]+$/.test(slug) ? slug : null;
 }
 
-/** The clips of another driver's first name: their spelling, one that sounds the same, or a close one. Null when the voice records none. */
+/**
+ * The clips of another driver's first name: their spelling, one that sounds the
+ * same, or a close one. Null when the voice records none. A driver called Máté
+ * has none either: the names group's `mate` is what the user is called, and
+ * would sound as if the line spoke to them.
+ */
 export function otherDriverNameRef(
   engine: Pick<IScenarioEngine, "recordedBases">,
   firstName: string | null,
@@ -48,7 +54,7 @@ export function otherDriverNameRef(
   const slug = firstNameSlug(firstName);
   const recorded = slug && resolveOtherDriverNameSlug(slug, engine.recordedBases("names"));
 
-  return recorded ? driverNameRef(engine, "names", recorded) : null;
+  return recorded && !isGenericDriverName(recorded) ? driverNameRef(engine, "names", recorded) : null;
 }
 
 /**

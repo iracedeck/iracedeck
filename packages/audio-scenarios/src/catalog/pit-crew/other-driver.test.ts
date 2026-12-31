@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { firstNameSlug } from "./other-driver.js";
+import { firstNameSlug, otherDriverNameRef } from "./other-driver.js";
 
 describe("firstNameSlug", () => {
   it.each([
@@ -16,5 +16,15 @@ describe("firstNameSlug", () => {
     [null, null],
   ])("files %j as %j", (name, slug) => {
     expect(firstNameSlug(name)).toBe(slug);
+  });
+});
+
+describe("otherDriverNameRef", () => {
+  const engine = { recordedBases: () => new Set(["mate", "matt"]) };
+
+  it("never calls a driver by a word the user is addressed with", () => {
+    expect(otherDriverNameRef(engine, "Matt")).toBe("pool:names/matt");
+    expect(otherDriverNameRef(engine, "Máté")).toBeNull();
+    expect(otherDriverNameRef(engine, "Mate")).toBeNull();
   });
 });

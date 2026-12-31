@@ -667,7 +667,7 @@ What the shape tells you:
 | `race-model` | nothing |
 | `track-data` | nothing |
 | **Audio** | |
-| `audio-scenarios` | `audio-service`, `callout-script`, `callout-settings`, `event-bus`, `iracing-sdk`, `race-model`, `sim-events-iracing` |
+| `audio-scenarios` | `app-constants`, `audio-service`, `callout-script`, `callout-settings`, `event-bus`, `iracing-sdk`, `race-model`, `sim-events-iracing` |
 | `voice-packs` | `app-constants`, `callout-script`, `fetch-utils`, `persisted-file` |
 | `audio-assets` | `callout-script` |
 | `audio-service` | `audio-native` |
