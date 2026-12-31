@@ -119,6 +119,9 @@ describe("post rules", () => {
       "packages/iracing-actions/src/actions/fuel-service/fuel-service-commands.ts",
       "packages/iracing-actions/src/actions/setup-aero/setup-aero-modes.ts",
       "packages/deck-iracing/src/intent-routes.ts",
+      "packages/deck-iracing/src/car-cycle-bindings.ts",
+      "packages/iracing-actions/src/shared/black-box.ts",
+      "packages/iracing-actions/src/shared/setup-modes.ts",
     ])
       expect(
         generatorsFor(source).map((g) => g.args),

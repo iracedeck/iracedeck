@@ -71,7 +71,9 @@ export const GENERATORS = [
     match: (rel) =>
       /^packages\/iracing-actions\/src\/actions\/(?:(?:action|describe)-commands|[^/]+\/[^/]+-(?:commands|modes))\.ts$/.test(
         rel,
-      ) || rel === "packages/deck-iracing/src/intent-routes.ts",
+      ) ||
+      /^packages\/deck-iracing\/src\/(?:intent-routes|car-cycle-bindings)\.ts$/.test(rel) ||
+      /^packages\/iracing-actions\/src\/shared\/(?:black-box|setup-modes)\.ts$/.test(rel),
     cmd: "pnpm",
     args: ["generate:action-comms"],
   },
