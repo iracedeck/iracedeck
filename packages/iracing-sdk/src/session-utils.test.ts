@@ -415,6 +415,14 @@ describe("getAllCarNumbers", () => {
     },
   };
 
+  it("should read past an empty entry, and give a name made of digits as text", () => {
+    const Drivers = [null, { CarIdx: 1, CarNumber: 42, CarNumberRaw: 42, UserName: 12345 }];
+
+    expect(getAllCarNumbers({ DriverInfo: { Drivers } }, true, true)).toEqual([
+      { carIdx: 1, carNumber: "42", carNumberRaw: 42, userName: "12345" },
+    ]);
+  });
+
   it("should skip entries whose CarNumber is null (blank in YAML, #869)", () => {
     const info = {
       DriverInfo: {

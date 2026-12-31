@@ -60,6 +60,14 @@ describe("readSessionState", () => {
     ]);
   });
 
+  it("reads the entries around an empty one and a driver named with digits", () => {
+    const session = {
+      DriverInfo: { Drivers: [null, { CarIdx: 4, CarNumber: "24", CarNumberRaw: 24, UserName: 12345 }] },
+    };
+
+    expect(read({}, { session }).entries).toEqual([{ id: 4, number: "24", lastName: "" }]);
+  });
+
   it("has no entries where the session info lists no drivers", () => {
     expect(read({}).entries).toBeNull();
   });

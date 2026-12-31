@@ -12,7 +12,8 @@ interface DriverEntry {
   CarNumberRaw: number;
   CarIsPaceCar?: number;
   IsSpectator?: number;
-  UserName?: string;
+  /** A name made of digits comes as a number. */
+  UserName?: string | number | null;
   CarIsAI?: number;
 }
 
@@ -193,9 +194,9 @@ function findDriverByCarNumber(sessionInfo: unknown, carNumber: string): DriverE
   if (!target) return undefined;
 
   const driverInfo = (sessionInfo as Record<string, unknown>)?.DriverInfo as Record<string, unknown> | undefined;
-  const drivers = driverInfo?.Drivers as DriverEntry[] | undefined;
+  const drivers = driverInfo?.Drivers as (DriverEntry | null)[] | undefined;
 
-  return drivers?.find((d) => cleanCarNumber(d.CarNumber) === target);
+  return drivers?.find((d): d is DriverEntry => d !== null && cleanCarNumber(d.CarNumber) === target);
 }
 
 /**
@@ -262,13 +263,15 @@ export function getAllCarNumbers(
   excludeSpectators = false,
 ): Array<{ carIdx: number; carNumber: string; carNumberRaw: number; userName: string }> {
   const driverInfo = (sessionInfo as Record<string, unknown>)?.DriverInfo as Record<string, unknown> | undefined;
-  const drivers = driverInfo?.Drivers as DriverEntry[] | undefined;
+  const drivers = driverInfo?.Drivers as (DriverEntry | null)[] | undefined;
 
   if (!drivers) return [];
 
   const result: Array<{ carIdx: number; carNumber: string; carNumberRaw: number; userName: string }> = [];
 
   for (const driver of drivers) {
+    if (!driver) continue;
+
     if (excludePaceCar && driver.CarIsPaceCar === 1) continue;
 
     if (excludeSpectators && driver.IsSpectator === 1) continue;
@@ -281,7 +284,7 @@ export function getAllCarNumbers(
       carIdx: driver.CarIdx,
       carNumber: cleaned,
       carNumberRaw: driver.CarNumberRaw,
-      userName: driver.UserName ?? "",
+      userName: String(driver.UserName ?? ""),
     });
   }
 
