@@ -157,6 +157,22 @@ describe("the camera group", () => {
     expect(group.capture()()).toMatchObject({ carNumber: "12", position: null, beside: { byPosition: null } });
   });
 
+  it("keeps no place from before a change that nobody read", () => {
+    const group = createGroup();
+    const stop = group.signal.onChange(() => {});
+
+    see({ isOnScreen: true, isSavedReplay: true, position: at() });
+    expect(group.capture()().position).toBe(2);
+
+    // Another page is up: the car loses a place, and then a jump begins.
+    see({ isOnScreen: true, isSavedReplay: true, position: at() }, { CarIdxPosition: [0, 3, 2, 1] });
+    replayChanged();
+    see({ isOnScreen: true, isSavedReplay: true, position: at(true) }, { CarIdxPosition: [0, 3, 2, 1] });
+    replayChanged();
+    expect(group.capture()().position).toBeNull();
+    stop();
+  });
+
   it("holds what it was captured from", () => {
     const read = createGroup().capture();
 

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { pressReplayCommand } from "./replay-command-gate.js";
 import { fakeReplay, type FakeReplay } from "./replay-command-gate.test-support.js";
+import { engineLogger } from "./replay-engine-env.js";
 import { resetEngine } from "./replay-engine-reset.test-support.js";
 import { pressReplayKey, pressReplaySpeed } from "./replay-key-presses.js";
 import { queueReplaySearch } from "./replay-search-queue.js";
@@ -269,7 +270,57 @@ describe("the replay group's change signal", () => {
     expect(provider.capture()()).toMatchObject({ speed: 0, resumeSpeed: -1 });
   });
 
-  it("follows a jump on a paused replay to its landing with no tick, and then stops looking", () => {
+  it("tells of a dial's frame step on a paused replay, with no tick and nobody reading", () => {
+    sim.replay.pause();
+
+    const provider = group();
+
+    listenTo(provider);
+
+    const { frame } = provider.signal.moment().position!;
+    const seen: (number | undefined)[] = [];
+
+    provider.signal.onChange(() => seen.push(provider.signal.moment().position?.frame));
+    vi.advanceTimersByTime(5_000);
+    seen.length = 0;
+    // As a turn does, with no origin that the gate would tell.
+    pressReplayCommand({ kind: "step", direction: 1 }, { by: "dial-frame" });
+    vi.advanceTimersByTime(100);
+
+    expect(seen).toContain(frame + 1);
+  });
+
+  it("tells of another car on camera in a paused replay, with no tick", () => {
+    sim.replay.pause();
+
+    const listener = listenTo(group());
+    const telemetry = { ...sim.telemetry(), CamCarIdx: 9 };
+
+    vi.advanceTimersByTime(1_000);
+    listener.mockClear();
+    vi.spyOn(sim, "telemetry").mockReturnValue(telemetry);
+    vi.advanceTimersByTime(100);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("logs a paused replay's move once however many listen", () => {
+    sim.replay.pause();
+
+    const provider = group();
+
+    listenTo(provider);
+    listenTo(provider);
+    tick();
+
+    const debug = vi.spyOn(engineLogger("ReplayTrace"), "debug");
+    const before = debug.mock.calls.length;
+
+    vi.spyOn(sim, "telemetry").mockReturnValue({ ...sim.telemetry(), ReplayFrameNum: 123 });
+    tick();
+    expect(debug.mock.calls.length - before).toBe(1);
+  });
+
+  it("follows a jump on a paused replay to its landing with no tick, and stops looking once it plays", () => {
     sim.replay.pause();
 
     const provider = group();
@@ -284,7 +335,10 @@ describe("the replay group's change signal", () => {
     expect(sim.frame()).toBe(900_000);
     expect(listener).toHaveBeenCalled();
     expect(provider.signal.moment().position).toMatchObject({ frame: 900_000, seeking: false });
+    sim.replay.setPlaySpeed(1, false);
+    vi.advanceTimersByTime(1_000);
     listener.mockClear();
+    // Its ticks tell from here on.
     vi.advanceTimersByTime(10_000);
     expect(listener).not.toHaveBeenCalled();
   });

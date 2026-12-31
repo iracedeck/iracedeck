@@ -165,15 +165,26 @@ export function createCameraStateGroup({
 }: CameraStateReads): StateGroupProvider<"camera"> {
   let last: CameraReading | null = null;
 
+  /** Whoever reads it puts it back, so what is kept through a move is from just before it. */
+  const forgetOnceArrived = (): void => {
+    const moment = signal.moment();
+
+    if (!isMidSeek(moment) && !isMoving(moment)) last = null;
+  };
+
   return {
     signal: {
       moment: () => signal.moment(),
       onChange: (listener) => {
+        const tell = (): void => {
+          forgetOnceArrived();
+          listener();
+        };
         const ends = [
-          signal.onChange(listener),
+          signal.onChange(tell),
           // Live, the replay has nothing to tell and the camera may move all the same. In a replay it may
           // have told of a tick before the plugin ranked it, and a paused one sends no other.
-          onTick(listener),
+          onTick(tell),
         ];
 
         return () => {

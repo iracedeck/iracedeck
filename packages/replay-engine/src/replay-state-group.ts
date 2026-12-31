@@ -8,7 +8,7 @@ import { type ReplayState, type StateGroupProvider, type StateSignal, UNKNOWN_RE
 
 import { getReplayGateRecord, subscribeReplayGate } from "./replay-command-gate.js";
 import { recordStepSource } from "./replay-key-presses.js";
-import { createReplayMomentReader, type ReplayMoment } from "./replay-moment.js";
+import { createReplayMomentReader, isMidSeek, isMoving, isPausedReplay, type ReplayMoment } from "./replay-moment.js";
 import { type ReplayPlace, replayPlaceAt } from "./replay-place.js";
 import { onReplaySearchChange } from "./replay-search-queue.js";
 import { onReplaySpeedChanged, REPLAY_SPEED_HOLD_MS } from "./replay-speed-state.js";
@@ -33,7 +33,7 @@ export interface ReplayStateGroup extends StateGroupProvider<"replay"> {
 /** How long after a send its hold has surely lapsed. */
 const HOLD_LAPSED_MS = REPLAY_SPEED_HOLD_MS + 10;
 
-/** How often a move on its way is looked at (ms): the replay it lands in may be paused, and then no tick tells. */
+/** How often a paused replay and a move on its way are looked at (ms): no tick tells of either. */
 const FOLLOW_MS = 50;
 
 /** Whether what a button shows can differ between the two. Live, a tick changes nothing of the replay. */
@@ -54,20 +54,22 @@ function hasNews(before: ReplayMoment, after: ReplayMoment): boolean {
  * only when a value in it differs, and it tells of a change only when there is
  * one to show: outside a replay the translator's own update brings the rest.
  *
- * A paused replay delivers no tick but the one that shows the pause, so nothing
- * is read from the last one: every reading takes the telemetry as it is now,
- * which costs nothing while iRacing has written none since. It also follows
- * what the engine sends. It looks again once iRacing has had its time to show
- * a speed (`REPLAY_SPEED_HOLD_MS`), since one it ignored goes away then, and
- * every {@link FOLLOW_MS} while a move is on its way or a press waits for one.
+ * A paused replay delivers no tick but the one that shows the pause, and still
+ * its frame moves with a step and its camera with a switch, so nothing is read
+ * from the last tick: every reading takes the telemetry as it is now, which
+ * costs nothing while iRacing has written none since. It looks every
+ * {@link FOLLOW_MS} while the replay is paused, a move is on its way or a press
+ * waits for one, and once iRacing has had its time to show a speed
+ * (`REPLAY_SPEED_HOLD_MS`), since one it ignored goes away then.
  *
  * Where the replay is stays as it was through a tick read mid-seek, which can't
  * say: a dial turned fast would blink otherwise.
  */
 export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStateGroup {
   const read = createReplayMomentReader();
-  /** Where the replay was last seen to be, until it is left. */
-  let lastPlace: ReplayPlace | null = null;
+  const trace = createPausedFrameTrace();
+  /** Where the replay was when it was last asked for, until it is known to be elsewhere. */
+  let last: { readonly place: ReplayPlace; readonly at: ReplayMoment } | null = null;
   /** How many listen, and what looks again soon for them. */
   let checks: readonly (() => void)[] = [];
   let follow: NodeJS.Timeout | undefined;
@@ -86,9 +88,9 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
   const moment = (): ReplayMoment => {
     const latest = read();
 
-    if (!latest.isOnScreen) lastPlace = null;
+    if (!latest.isOnScreen) last = null;
 
-    if (latest.position?.seeking || getReplayGateRecord().waiting !== null) checkSoon();
+    if (isPausedReplay(latest) || isMoving(latest) || getReplayGateRecord().waiting !== null) checkSoon();
 
     return latest;
   };
@@ -96,16 +98,17 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
   const placeOf = (at: ReplayMoment): Partial<ReplayPlace> => {
     if (!at.isOnScreen) return {};
 
-    if (at.position !== null) lastPlace = replayPlaceAt(at, at.position, recordStepSource(at.telemetry), lastPlace);
+    if (at.position !== null) {
+      last = { place: replayPlaceAt(at, at.position, recordStepSource(at.telemetry), last?.place), at };
+    }
 
-    return lastPlace ?? {};
+    return last?.place ?? {};
   };
 
   return {
     signal: {
       moment,
       onChange: (listener) => {
-        const trace = createPausedFrameTrace();
         let told = moment();
         let lapse: NodeJS.Timeout | undefined;
 
@@ -114,6 +117,9 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
           const isNews = latest !== told && hasNews(told, latest);
 
           told = latest;
+
+          // It has arrived somewhere nobody asked for yet, so what was said before is no longer near.
+          if (last !== null && last.at !== latest && !isMidSeek(latest) && !isMoving(latest)) last = null;
 
           if (isNews) listener();
         };

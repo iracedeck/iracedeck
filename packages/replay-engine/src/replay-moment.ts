@@ -49,6 +49,11 @@ export function isMoving({ isOnScreen, position }: Pick<ReplayMoment, "isOnScree
   return isOnScreen && position?.seeking === true;
 }
 
+/** Whether the reading is of a replay that stands still. iRacing ticks no more then, whatever moves in it. */
+export function isPausedReplay({ isOnScreen, speed }: Pick<ReplayMoment, "isOnScreen" | "speed">): boolean {
+  return isOnScreen && speed === 0;
+}
+
 const isSamePosition = (a: ReplayPosition | null, b: ReplayPosition | null): boolean =>
   a === b ||
   (a !== null &&
