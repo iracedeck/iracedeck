@@ -89,7 +89,7 @@ describe("Setup Chassis's dial", () => {
   describe("the units of a spring (#953)", () => {
     const shown = (units: string, unitSystem: "metric" | "imperial") =>
       setupDialView<DialSettings>(SETUP_CHASSIS_DIAL).view(
-        simState({ pit: { leftRearSpringChange: 0.003175 }, display: { unitSystem } }),
+        simState({ pit: { leftRearSpring: 0.003175 }, display: { unitSystem } }),
         DialSettings.parse({ setting: "lr-spring", units }),
         null,
       ).value;
@@ -354,7 +354,7 @@ describe("Setup Chassis's dial", () => {
     it("draws the pending side when the hold passes the threshold, and not before", async () => {
       const ctx = dialContext("hp1");
       const settings = held();
-      deck.state({ pit: { leftRearSpringChange: 0.00254 } });
+      deck.state({ pit: { leftRearSpring: 0.00254 } });
       await appear(ctx, settings);
       ctx.setDialCanvas.mockClear();
 

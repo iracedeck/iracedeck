@@ -147,7 +147,6 @@ it("tries once more as the key leaves the screen, for a release that failed", as
   await handler.onKeyDown!(event());
   await handler.onKeyUp!(event());
   await handler.onWillDisappear!(event());
-  await handler.onWillDisappear!(event());
 
   expect(release).toHaveBeenCalledTimes(2);
 });
@@ -161,6 +160,17 @@ it("releases again when the sim goes away, for a release that failed as the key 
   vi.advanceTimersByTime(ABSENT_AFTER_MS);
 
   expect(release.mock.calls).toEqual([[KEY], [KEY]]);
+});
+
+it("releases again when the sim goes away, for a release that failed as the key left the screen", async () => {
+  const handler = holder();
+
+  await handler.onKeyDown!(event());
+  await handler.onWillDisappear!(event());
+  connected(false);
+  vi.advanceTimersByTime(ABSENT_AFTER_MS);
+
+  expect(calls).toEqual(["send", `release ${KEY}`, `release ${KEY}`]);
 });
 
 it("releases again when the key is let go, for a release that failed as the sim went away", async () => {

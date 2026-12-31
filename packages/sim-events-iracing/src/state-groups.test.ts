@@ -220,14 +220,14 @@ describe("readPitState", () => {
 
   it("has what the next stop changes on each rear spring, in metres, 0 included", () => {
     const telemetry = { dpWeightJackerLeft: 3.175, dpWeightJackerRight: 0 } as TelemetryData;
-    const { leftRearSpringChange, rightRearSpringChange } = readPitState(telemetry, null);
+    const { leftRearSpring, rightRearSpring } = readPitState(telemetry, null);
 
-    expect(leftRearSpringChange).toBeCloseTo(0.003175, 9);
-    expect(rightRearSpringChange).toBe(0);
+    expect(leftRearSpring).toBeCloseTo(0.003175, 9);
+    expect(rightRearSpring).toBe(0);
   });
 
   it("has no spring change on a car without that spring", () => {
-    expect(readPitState({ dpWeightJackerRight: 2.5 } as TelemetryData, null).leftRearSpringChange).toBeNull();
-    expect(readPitState(null, null).rightRearSpringChange).toBeNull();
+    expect(readPitState({ dpWeightJackerRight: 2.5 } as TelemetryData, null).leftRearSpring).toBeNull();
+    expect(readPitState(null, null).rightRearSpring).toBeNull();
   });
 });

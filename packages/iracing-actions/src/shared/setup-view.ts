@@ -128,11 +128,11 @@ export function formatInteger(value: unknown): string {
 }
 
 /**
- * Format a pending pit-stop spring change, given in metres, the way iRacing's F7
+ * Format a pending pit-stop spring setting, given in metres, the way iRacing's F7
  * box shows it (#953): whole millimetres ("3 mm" for 2.54 mm), or inches to three
  * decimals (`0.125"` for 3.175 mm).
  */
-export function formatSpringChange(value: unknown, unitSystem: UnitSystem = "metric"): string {
+export function formatSpringSetting(value: unknown, unitSystem: UnitSystem = "metric"): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return VIEW_NULL_VALUE;
 
   const shown = smallLengthToUnitSystem(value, unitSystem);
@@ -345,12 +345,12 @@ export const VIEW_DEFS: Record<ViewSettingId, ViewDef> = {
   // absent per car (the SRX exposes only the Right one) → `---`.
   "view-lr-spring-offset": {
     label: "LR SPRING",
-    format: formatSpringChange,
+    format: formatSpringSetting,
     adjustmentMode: "lr-spring",
   },
   "view-rr-spring-offset": {
     label: "RR SPRING",
-    format: formatSpringChange,
+    format: formatSpringSetting,
     adjustmentMode: "rr-spring",
   },
   // setup-hybrid — `view-mguk-deploy-fixed` maps to the existing `mguk-fixed-deploy`

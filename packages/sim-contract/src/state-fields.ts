@@ -164,13 +164,13 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "display.unitSystem": choice<UnitSystem>("The units you have the sim show", { metric: true, imperial: true }),
   "fuel.level": { kind: "volume", description: "Fuel in the tank" },
   "fuel.levelShare": { kind: "share", description: "How full the tank is" },
-  "pit.leftRearSpringChange": {
+  "pit.leftRearSpring": {
     kind: "small-length",
-    description: "What the next stop changes on the left rear spring",
+    description: "Left rear spring setting for the next stop",
   },
-  "pit.rightRearSpringChange": {
+  "pit.rightRearSpring": {
     kind: "small-length",
-    description: "What the next stop changes on the right rear spring",
+    description: "Right rear spring setting for the next stop",
   },
   "car.speed": { kind: "speed", description: "How fast your car goes" },
   "car.gear": { kind: "gear", description: "The gear your car is in" },

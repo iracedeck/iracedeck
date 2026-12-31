@@ -12,7 +12,7 @@ describe("stateValueText", () => {
     ["car.speed", 53.44, "192", "120"],
     ["session.trackTemperature", 31.4, "31", "89"],
     ["fuel.level", 40, "40.0", "10.6"],
-    ["pit.leftRearSpringChange", 0.00254, "3", "0.100"],
+    ["pit.leftRearSpring", 0.00254, "3", "0.100"],
   ] as const)("shows %s in the driver's units", (path, value, metric, imperial) => {
     expect(text(path, value)).toBe(metric);
     expect(text(path, value, "imperial")).toBe(imperial);

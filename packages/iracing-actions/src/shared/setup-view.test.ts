@@ -6,7 +6,7 @@ import {
   formatPercent,
   formatPercentRaw,
   formatSignedPercent,
-  formatSpringChange,
+  formatSpringSetting,
   formatViewValue,
   generateSetupViewSvg,
   getAdjustmentModeForView,
@@ -222,25 +222,25 @@ describe("generateSetupViewSvg — title-aware value centering (#810)", () => {
   });
 });
 
-describe("formatSpringChange (#953)", () => {
+describe("formatSpringSetting (#953)", () => {
   it("renders whole millimeters in metric display units, matching iRacing's F7 rounding", () => {
-    expect(formatSpringChange(0.00254, "metric")).toBe("3 mm");
-    expect(formatSpringChange(-0.003175, "metric")).toBe("-3 mm");
-    expect(formatSpringChange(0, "metric")).toBe("0 mm");
+    expect(formatSpringSetting(0.00254, "metric")).toBe("3 mm");
+    expect(formatSpringSetting(-0.003175, "metric")).toBe("-3 mm");
+    expect(formatSpringSetting(0, "metric")).toBe("0 mm");
   });
 
   it("renders three-decimal inches in english display units", () => {
-    expect(formatSpringChange(0.003175, "imperial")).toBe('0.125"');
-    expect(formatSpringChange(-0.004445, "imperial")).toBe('-0.175"');
+    expect(formatSpringSetting(0.003175, "imperial")).toBe('0.125"');
+    expect(formatSpringSetting(-0.004445, "imperial")).toBe('-0.175"');
   });
 
   it("defaults to metric without a unit system", () => {
-    expect(formatSpringChange(0.156675)).toBe("157 mm");
+    expect(formatSpringSetting(0.156675)).toBe("157 mm");
   });
 
   it("returns the null placeholder for non-numeric values", () => {
-    expect(formatSpringChange(undefined, "metric")).toBe(VIEW_NULL_VALUE);
-    expect(formatSpringChange(NaN, "metric")).toBe(VIEW_NULL_VALUE);
+    expect(formatSpringSetting(undefined, "metric")).toBe(VIEW_NULL_VALUE);
+    expect(formatSpringSetting(NaN, "metric")).toBe(VIEW_NULL_VALUE);
   });
 });
 

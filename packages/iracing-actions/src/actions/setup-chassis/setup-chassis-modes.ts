@@ -19,9 +19,9 @@ export const SETUP_CHASSIS_ADJUSTMENTS = {
   "differential-exit": adjustment("chassis.differentialExit", "view-diff-exit", (ird) => ird.car.differentialExit),
   "front-arb": adjustment("chassis.frontAntiRollBar", "view-anti-roll-front", (ird) => ird.car.frontAntiRollBar),
   "rear-arb": adjustment("chassis.rearAntiRollBar", "view-anti-roll-rear", (ird) => ird.car.rearAntiRollBar),
-  // What the next stop changes, not where the spring is now (#953).
-  "lr-spring": adjustment("chassis.leftRearSpring", "view-lr-spring-offset", (ird) => ird.pit.leftRearSpringChange),
-  "rr-spring": adjustment("chassis.rightRearSpring", "view-rr-spring-offset", (ird) => ird.pit.rightRearSpringChange),
+  // What is set for the next stop, not where the spring is now (#953).
+  "lr-spring": adjustment("chassis.leftRearSpring", "view-lr-spring-offset", (ird) => ird.pit.leftRearSpring),
+  "rr-spring": adjustment("chassis.rightRearSpring", "view-rr-spring-offset", (ird) => ird.pit.rightRearSpring),
   // No sim reports the shocks.
   "lf-shock": adjustment("chassis.leftFrontShock"),
   "rf-shock": adjustment("chassis.rightFrontShock"),

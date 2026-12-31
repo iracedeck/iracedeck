@@ -223,8 +223,8 @@ export function fuelState(values: Partial<FuelState> = {}): FuelState {
 export function pitState(values: Partial<PitState> = {}): PitState {
   return Object.freeze({
     lastStopTireTemperatures: null,
-    leftRearSpringChange: null,
-    rightRearSpringChange: null,
+    leftRearSpring: null,
+    rightRearSpring: null,
     ...values,
   });
 }

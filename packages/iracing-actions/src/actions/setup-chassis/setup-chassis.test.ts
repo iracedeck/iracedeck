@@ -139,7 +139,7 @@ describe("the units of a spring (#953)", () => {
   const keys = setupKeyView(SETUP_CHASSIS.key);
   const shown = (units: string | undefined, unitSystem: "metric" | "imperial", more: Record<string, unknown> = {}) =>
     keys.view(
-      simState({ pit: { leftRearSpringChange: 0.003175 }, display: { unitSystem } }),
+      simState({ pit: { leftRearSpring: 0.003175 }, display: { unitSystem } }),
       SETUP_CHASSIS.parse({ setting: "view-lr-spring-offset", units, ...more }),
       undefined,
     ).value;

@@ -232,12 +232,13 @@ export interface PitState {
     readonly rightRear: TireTreadTemperatures;
   } | null;
   /**
-   * Metres the left rear spring is to be raised by at the next stop, negative
-   * to lower it, or `null` when that can't be asked for on the car.
+   * The left rear spring setting asked for at the next stop, in metres, as the
+   * sim's own pit screen gives it: from the spring's zero on one car, a change
+   * from what is fitted on another. `null` when the car has no such setting.
    */
-  readonly leftRearSpringChange: number | null;
+  readonly leftRearSpring: number | null;
   /** The same for the right rear spring. */
-  readonly rightRearSpringChange: number | null;
+  readonly rightRearSpring: number | null;
 }
 
 /** Whether a step to either side leads anywhere. */
