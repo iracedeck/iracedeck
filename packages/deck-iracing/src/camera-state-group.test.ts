@@ -180,6 +180,21 @@ describe("the camera group", () => {
     expect(read().carNumber).toBe("7");
   });
 
+  it("holds the place it kept through a move, whatever is read after", () => {
+    const group = createGroup();
+    const inReplay = { isOnScreen: true, isSavedReplay: true };
+
+    see({ ...inReplay, position: at() });
+    group.capture()();
+    see({ ...inReplay, position: at(true) });
+
+    const onItsWay = group.capture();
+
+    see({ ...inReplay, position: at() }, { CarIdxPosition: [0, 3, 2, 1] });
+    expect(group.capture()().position).toBe(3);
+    expect(onItsWay().position).toBe(2);
+  });
+
   it("follows the order the plugin ranks after the replay has told of the tick", () => {
     let ranked = [0, 3, 2, 1];
     const group = createGroup(() => ranked);

@@ -261,6 +261,8 @@ describe("what letting go would lead to (#1120)", () => {
     expect(outcome("set-1x-play", inReplay({ speed: 4 }))).toBe("► 1x");
     expect(outcome("reverse", inReplay({ speed: 4 }))).toBe("◄ 4x");
     expect(outcome("reverse", inReplay({ speed: 0, resumeSpeed: -2 }))).toBe("► 2x");
+    expect(outcome("play-pause", inReplay({ speed: null }))).toBeNull();
+    expect(outcome("reverse", inReplay({ speed: null }))).toBeNull();
     expect(outcome("jump-to-live", inReplay())).toBe("LIVE");
     expect(outcome("jump-to-race-start", inReplay({ hasRace: true }))).toBe("START");
     expect(outcome("jump-to-my-car", inReplay())).toBe("MY CAR");

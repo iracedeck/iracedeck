@@ -194,11 +194,15 @@ export function createCameraStateGroup({
     },
     capture: () => {
       const reading: RaceOrderReading = { moment: signal.moment(), racePositions: racePositions() };
+      // What it stands on is of its own moment too, whatever is read before it is.
+      const before = last;
 
       return () => {
-        last = readCamera(reading, last);
+        const read = readCamera(reading, before);
 
-        return structuredClone(last.state);
+        if (last === before) last = read;
+
+        return structuredClone(read.state);
       };
     },
   };

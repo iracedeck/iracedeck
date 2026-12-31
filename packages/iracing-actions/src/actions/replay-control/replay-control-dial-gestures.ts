@@ -44,13 +44,19 @@ const focusOn = (label: string, intent: "camera.leader" | "camera.incident" | "c
   request: () => ({ intent }),
 });
 
+/** An outcome that follows from the speed, which has none while that isn't known. */
+const fromSpeed =
+  (outcome: (speed: number, resumeSpeed: number) => string): NonNullable<DialGesture["outcome"]> =>
+  (ird) =>
+    ird.replay.speed === null ? null : outcome(ird.replay.speed, resumeSpeedOf(ird));
+
 export const GESTURES: Readonly<Record<ActiveGesture, DialGesture>> = {
   "play-pause": {
     label: "Play/Pause",
     worksLive: false,
     request: (ird) =>
       speedOf(ird) !== 0 ? { intent: "replay.stop" } : { intent: "replay.setSpeed", value: resumeSpeedOf(ird) },
-    outcome: (ird) => (speedOf(ird) !== 0 ? "PAUSE" : formatPlayCaption(resumeSpeedOf(ird))),
+    outcome: fromSpeed((speed, resumeSpeed) => (speed !== 0 ? "PAUSE" : formatPlayCaption(resumeSpeed))),
   },
   // The way back from any speed, either way.
   "set-1x-play": {
@@ -64,7 +70,7 @@ export const GESTURES: Readonly<Record<ActiveGesture, DialGesture>> = {
     label: "Reverse direction",
     worksLive: false,
     request: () => ({ intent: "replay.reverse" }),
-    outcome: (ird) => formatPlayCaption(-(speedOf(ird) || resumeSpeedOf(ird))),
+    outcome: fromSpeed((speed, resumeSpeed) => formatPlayCaption(-(speed || resumeSpeed))),
   },
   "jump-to-live": {
     label: "Jump to Live",

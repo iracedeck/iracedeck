@@ -95,14 +95,17 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
     return latest;
   };
 
-  const placeOf = (at: ReplayMoment): Partial<ReplayPlace> => {
+  /** Where the replay was at `at`, `before` standing in for what a reading mid-seek can't say. */
+  const placeOf = (at: ReplayMoment, before: typeof last): Partial<ReplayPlace> => {
     if (!at.isOnScreen) return {};
 
-    if (at.position !== null) {
-      last = { place: replayPlaceAt(at, at.position, recordStepSource(at.telemetry), last?.place), at };
-    }
+    if (at.position === null) return before?.place ?? {};
 
-    return last?.place ?? {};
+    const place = replayPlaceAt(at, at.position, recordStepSource(at.telemetry), before?.place);
+
+    if (last === before) last = { place, at };
+
+    return place;
   };
 
   return {
@@ -164,10 +167,11 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
     },
     capture: () => {
       const at = moment();
+      const before = last;
 
       return (): ReplayState => ({
         ...structuredClone(UNKNOWN_REPLAY),
-        ...placeOf(at),
+        ...placeOf(at, before),
         isOnScreen: at.isOnScreen,
         speed: at.speed,
         hasRace: at.hasRace,

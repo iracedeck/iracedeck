@@ -370,7 +370,11 @@ describe("where the replay is", () => {
     seen.mockReturnValue(midSeek);
     expect(provider.capture()()).toMatchObject({ isOnScreen: true, time: 83.5, sessionName: "Race" });
 
+    const midSeekRead = provider.capture();
+
     isOnScreen = false;
     expect(provider.capture()()).toMatchObject({ isOnScreen: false, time: null, sessionName: null });
+    // Captured before the end, so it says what was so then.
+    expect(midSeekRead()).toMatchObject({ isOnScreen: true, time: 83.5, sessionName: "Race" });
   });
 });
