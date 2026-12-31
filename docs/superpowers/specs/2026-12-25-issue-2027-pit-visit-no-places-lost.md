@@ -4,6 +4,19 @@
 
 # Say when a pit stop cost no places
 
+## Amended 2026-12-31, before the work starts
+
+Where this section and the text below differ, this one holds.
+
+1. **The order of work is settled.** #1990, #1728, #2079 and #2227 are on master, so this can start. It ships together with #1950, in the same pack version.
+2. **The comparison moves to `race-model`.** Which cars got past during a visit is the same question in every sim, and this change rewrites that part anyway. A pure function there, `comparePitVisitPlaces`, takes the player's place now, the player's class then and now, whether the race is multi-class, and one plain record for each competitor from the entry: whether it was behind, its class then and now, its place now, whether the slot still holds the same entrant (yes, no or can't tell), and whether it could be followed through a replay. It returns `placesLost` and the two new counts, by the rules in decision 3. `placesLost` keeps its own class rule, where any number is a class, -1 included. Only the two new counts treat a negative class as unreadable. A pace car or a spectator is no competitor and is never handed over.
+3. **`diff/pit-stop-position.ts` keeps the visit itself:** when it opens and closes, the replay handling, and reading the roster, the classes and the order. Its value of `placesLost` doesn't change.
+4. **The words after the line** are #1950's take of "We're currently", made to follow a sentence. The new clip opens its call, so it is recorded with nothing before or after it named.
+
+## Sim boundary
+
+Neutral: the count and its rules (`race-model`), the event's two fields (`event-bus`), and when to speak (`audio-scenarios`). iRacing only: following the visit, and reading who is in which slot, class and place (`sim-events-iracing`). The visit itself stays there: it is existing code that this issue doesn't change, and a second sim's translator is the time to move it.
+
 ## The problem
 
 About ten seconds after the player rejoins from a visit to pit road in a race, `pit-crew.position-pit-visit` says what the visit did to his place (#1756). A visit that changed nothing is silent, so good news sounds the same as a call that never came.

@@ -6,6 +6,10 @@
 
 The report after a pit stop (#1108) reads four figures however many of them are the same. This makes tires with the same figure share one, and makes the opening say that the figure is tread left. It changes decision 1 of the #1108 spec ("one fixed shape") and its opening line; the rest of that spec stands.
 
+## Sim boundary
+
+Neutral, all of it: the pattern is worked out in `audio-scenarios` from the tread percentages the event already carries, and the words are the voices' own. Reading the tread from the car stays where it is, in `sim-events-iracing`, and does not change. (Section added 2026-12-31. The decisions were checked against master the same day and stand as they are.)
+
 ## Decisions
 
 ### 1. Equal means the same spoken whole percent

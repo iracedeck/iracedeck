@@ -4,6 +4,20 @@
 
 # Drop the pit-entry callout when the driver doesn't pit
 
+## Amended 2026-12-31, before the work starts
+
+Where this section and the text below differ, this one holds.
+
+1. **What has shipped since.** #1728, #2066 and #2227 are on master. Where the racing line is known to run through the zone, a stop is now called at the pit-road line or when the driver brakes for the pits, and distance in the zone calls nothing there. So the false call this issue is about is left where a track isn't known yet, and where a driver calls the stop off. Nothing in the decisions depends on which sign announced the entry.
+2. **The rule moves to `race-model`.** Whether an announced entry is off is the same question in every sim, so it is a step there, `pit-entry-abandoned.ts`, with its state as a slice. Each step gets four plain values: whether an entry was announced on it, where the car is (on the track, in the entry zone, off the track, or in the pits or gone), its speed in m/s or none, and the session time in seconds. It answers whether the entry was abandoned on this step. The two constants live there. Without a speed only the 2 s rule counts. When the session time jumps back, the entry closes without an event. Decision 3's fallback to `SessionTick` stays: the translator turns ticks into seconds before the step sees them.
+3. **`diff/pit-entry-abandoned.ts` in `sim-events-iracing` only translates:** it reads the car's surface, its pit-road flag, its stall, its speed and the clock, calls the step and publishes the event. Decision 3 on where it runs in the tick stands.
+4. **Three contracts end on the event, not two.** #2157 is built first and makes the limiter reminder a call of its own, `pit-crew.limiter-entry`, which gets the same `endsOn` and the `pit-entry` frame. When the reminder is cut while the readback waits, there is still one dismissal.
+5. **Pack version.** This change needs no newer plugin by itself, but #2157 has raised both packs to 3.14.0 by then, and that stays.
+
+## Sim boundary
+
+Neutral: the event, the rule and its constants (`race-model`), the contracts and the words. iRacing only: reading where the car is, how fast it goes and what time it is (`sim-events-iracing`). The step works on times and never counts readings, and is tested at 60 and at 5 readings a second.
+
 ## The problem
 
 `pitLane.approaching` is published as the player reaches the pit entry zone, so that the readback's limiter reminder comes in time. A driver who then stays out still hears the whole plan. #1728 holds the call back once a track is known to be clipped, but its spec accepts one false call before that, and a stop called off late on a long pit entry is called too.
