@@ -18,6 +18,11 @@ import type { RaceFlag, UnitSystem } from "@iracedeck/app-constants";
  * is `null` while the driver isn't out in it, a replay on screen included.
  */
 export interface CarState {
+  /**
+   * The sim's own name for the model of the car, the same in every session: to
+   * keep something under, not to show. `null` when the sim doesn't say.
+   */
+  readonly id: string | null;
   /** m/s. */
   readonly speed: number | null;
   /** -1 in reverse, 0 in neutral, then the gear's number. */
@@ -90,6 +95,8 @@ export interface CarState {
   readonly hybridRegenGain: number | null;
   /** The hybrid system's fixed deploy setting, as the car shows it, or `null` when the car has none. */
   readonly hybridFixedDeploy: number | null;
+  /** The kind of tires on the car, as the sim names it, or `null` when it doesn't say. */
+  readonly tireCompound: string | null;
   /** The bearing the car's nose points, 0 to 360. */
   readonly heading: number | null;
 }
@@ -204,6 +211,10 @@ export interface FuelState {
   readonly level: number | null;
   /** How full the tank is, 0 to 1, or `null` when the car doesn't say. */
   readonly levelShare: number | null;
+  /** The litres the tank may hold in this session, or `null` when the sim doesn't say. */
+  readonly capacity: number | null;
+  /** What a litre of the car's fuel weighs, in kg, or `null` when the sim doesn't say. */
+  readonly density: number | null;
   /**
    * Litres used on each of the latest laps that count, oldest first: laps with
    * a stop, a tow or a caution are left out. Average them with `track-data`'s
@@ -219,7 +230,10 @@ export interface TireTreadTemperatures {
   readonly inside: number;
 }
 
-/** The pits and the driver's own stops. */
+/** What the pit crew can change on its own: one tire, the two of a side, or only all four. */
+export type TireChangeGranularity = "corner" | "side" | "all";
+
+/** The pits and the driver's own stops. What is asked for is what the crew does at the next one. */
 export interface PitState {
   /**
    * The tires as they came in from the last run, never a live reading, or
@@ -239,6 +253,36 @@ export interface PitState {
   readonly leftRearSpring: number | null;
   /** The same for the right rear spring. */
   readonly rightRearSpring: number | null;
+  /** Whether the crew is at work on the car now, or `null` when the sim doesn't say. */
+  readonly isServicing: boolean | null;
+  /** Whether fuel is asked for, or `null` when the sim doesn't say, as with all that is asked for below. */
+  readonly refuelRequested: boolean | null;
+  /** The litres to add. It stays when {@link refuelRequested} goes off, and the stop then adds none. */
+  readonly refuelAmount: number | null;
+  /** Whether the sim works out the fuel to add by itself. */
+  readonly autofuelOn: boolean | null;
+  /** Whether it can on this car and in this session. */
+  readonly autofuelAvailable: boolean | null;
+  /** Whether a new left front tire is asked for. */
+  readonly leftFrontTireRequested: boolean | null;
+  /** Whether a new right front tire is asked for. */
+  readonly rightFrontTireRequested: boolean | null;
+  /** Whether a new left rear tire is asked for. */
+  readonly leftRearTireRequested: boolean | null;
+  /** Whether a new right rear tire is asked for. */
+  readonly rightRearTireRequested: boolean | null;
+  /** What the crew can change on its own, or `null` when the sim doesn't say. */
+  readonly tireChangeGranularity: TireChangeGranularity | null;
+  /** The kind of tires a change puts on, one of {@link tireCompounds}. */
+  readonly tireCompound: string | null;
+  /** The kinds of tires there are for the car, as the sim names them. Empty when it doesn't say. */
+  readonly tireCompounds: readonly string[];
+  /** Whether a tearoff from the windshield is asked for. */
+  readonly tearoffRequested: boolean | null;
+  /** Whether a fast repair is asked for. */
+  readonly fastRepairRequested: boolean | null;
+  /** How many fast repairs are left, or `null` with no limit on them, and when the sim doesn't say. */
+  readonly fastRepairsLeft: number | null;
 }
 
 /** Whether a step to either side leads anywhere. */

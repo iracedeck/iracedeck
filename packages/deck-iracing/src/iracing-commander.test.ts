@@ -24,7 +24,7 @@ describe("iRacing's commander", () => {
     expect(routeTableProblems(IRACING_ROUTES, () => true)).toEqual([]);
   });
 
-  // `replay-senders.test.ts` and `camera-senders.test.ts` have the rest.
+  // `pit-senders.test.ts`, `replay-senders.test.ts` and `camera-senders.test.ts` have the rest.
   it.each(SIM_INTENTS.filter((intent) => routeOf(intent).method === "binding"))(
     "sends %s by its route",
     async (intent) => {

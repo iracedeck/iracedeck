@@ -107,6 +107,7 @@ export interface FakeStateSource extends SimStateSource {
 /** A car with nothing on it but what `values` names. */
 export function carState(values: Partial<CarState> = {}): CarState {
   return Object.freeze({
+    id: null,
     speed: null,
     gear: null,
     engineSpeed: null,
@@ -143,6 +144,7 @@ export function carState(values: Partial<CarState> = {}): CarState {
     hybridDeployMode: null,
     hybridRegenGain: null,
     hybridFixedDeploy: null,
+    tireCompound: null,
     heading: null,
     ...values,
   });
@@ -216,15 +218,37 @@ export function displayState(values: Partial<DisplayState> = {}): DisplayState {
 
 /** A tank the sim says nothing about, with no lap driven, but what `values` names. */
 export function fuelState(values: Partial<FuelState> = {}): FuelState {
-  return Object.freeze({ level: null, levelShare: null, usedPerLap: Object.freeze([]), ...values });
+  return Object.freeze({
+    level: null,
+    levelShare: null,
+    capacity: null,
+    density: null,
+    usedPerLap: Object.freeze([]),
+    ...values,
+  });
 }
 
-/** Pits with no stop made but what `values` names. */
+/** Pits the sim says nothing about, with no stop made, but what `values` names. */
 export function pitState(values: Partial<PitState> = {}): PitState {
   return Object.freeze({
     lastStopTireTemperatures: null,
     leftRearSpring: null,
     rightRearSpring: null,
+    isServicing: null,
+    refuelRequested: null,
+    refuelAmount: null,
+    autofuelOn: null,
+    autofuelAvailable: null,
+    leftFrontTireRequested: null,
+    rightFrontTireRequested: null,
+    leftRearTireRequested: null,
+    rightRearTireRequested: null,
+    tireChangeGranularity: null,
+    tireCompound: null,
+    tireCompounds: Object.freeze([]),
+    tearoffRequested: null,
+    fastRepairRequested: null,
+    fastRepairsLeft: null,
     ...values,
   });
 }
