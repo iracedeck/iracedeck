@@ -1565,7 +1565,7 @@ describe("the cadence", () => {
       spokenPictures: {},
       lastCallLap: null,
       lastLeaderAt: null,
-      unasked: [],
+      unheard: [],
       pendingSelections: 0,
     });
 
@@ -1789,11 +1789,40 @@ describe("the pace lines through the engine (#2251)", () => {
     lapDone(5, c(5));
     lapDone(6, c(6));
     expect(line()).toEqual([]);
-    expect(readSectorComparisonDebugState().unasked).toEqual(["pace-ahead", "pace-behind"]);
+    expect(readSectorComparisonDebugState().unheard).toEqual(["pace-ahead", "pace-behind"]);
 
     lapDone(7, c(7));
     expect(sectorLine()).toEqual(["sector-comparison/leader-slower"]);
-    expect(readSectorComparisonDebugState().unasked).toEqual([]);
+    expect(readSectorComparisonDebugState().unheard).toEqual([]);
+  });
+
+  it("lines tried and not heard take turns, so one the voice can say again is heard", () => {
+    const eleven = Array.from({ length: 11 }, () => 20);
+    const at = (k: number, by: number) => eleven.map((t, i) => (i === k ? t + by : t));
+    const c = (lap: number, behindSector: number) => ({
+      sectorCount: 11,
+      classPosition: 1,
+      player: player(lap, eleven),
+      ahead: car(12, at(10, 0.5), { gap: 20, lastLap: lap }),
+      behind: car(7, at(behindSector, -0.5), { gap: 20, lastLap: lap }),
+    });
+
+    lapDone(5, c(5, 10));
+    lapDone(6, c(6, 10));
+    lapDone(7, c(7, 2));
+    expect(line()).toEqual([]);
+
+    lapDone(8, c(8, 2));
+    expect(sectorLine()[0]).toBe("car-number/7");
+  });
+
+  it("begins anew when the laps count from an earlier one: a race started again from the pits", () => {
+    const leader = { classPosition: 8, leader: LEADER_MOST };
+
+    lapDone(8, { classPosition: 8, leader: car(20, [29.5, 40, 50], { gap: null, lastLap: 8 }) });
+    expect(sectorLine()).toHaveLength(1);
+    lapDone(5, leader);
+    expect(sectorLine()).toHaveLength(2);
   });
 
   it("a leader line cut before its end is due again; heard whole, it waits its 15 minutes", () => {
@@ -1820,14 +1849,15 @@ describe("the pace lines through the engine (#2251)", () => {
     flush();
     expect(readSectorComparisonDebugState()).toMatchObject({
       spokenPictures: {},
-      lastCallLap: null,
+      lastCallLap: 5,
       lastLeaderAt: null,
+      unheard: ["leader-short"],
     });
 
     audio._played.length = 0;
-    lapDone(6, leader);
+    lapDone(7, leader);
     expect(sectorLine()).toEqual(["sector-comparison/leader-slower"]);
-    lapDone(8, leader);
+    lapDone(9, leader);
     expect(sectorLine()).toHaveLength(1);
   });
 

@@ -46,8 +46,8 @@
  * behind whichever of them waits.
  *
  * Module state: the spoken pictures, the lap of the last call, the time of the
- * last leader line, what the last claim replaced, the lines the voice could
- * not say and the per-envelope selections;
+ * last leader line, what the last claim replaced, the lines tried and not
+ * heard and the per-envelope selections;
  * {@link readSectorComparisonDebugState} reads them and a `session.changed`
  * or a race started again clears them (`registerPitCrew`).
  */
@@ -560,7 +560,7 @@ export type SectorSelectionContext = {
   now: number;
   /** Whether nothing the driver has just heard speaks against the line. */
   holds: (picture: SectorPicture) => boolean;
-  /** Lines that go last, because the voice could not say them ({@link unasked}). */
+  /** Lines that go last, the one tried longest ago first ({@link unheard}). */
   last?: ReadonlySet<SectorLine>;
   /** The laps between two calls; given only by a test that removes the spacing. */
   minLaps?: number;
@@ -591,7 +591,10 @@ export function selectSectorCall(
     (p) => p !== null && isSelectable(p.line) && pictureDue(p, now, memory) && holds(p),
   ) as SectorPicture[];
 
-  return due.find((p) => !last?.has(p.line)) ?? due[0] ?? null;
+  const triedOrder = [...(last ?? [])];
+
+  // The sort is stable, so lines not tried (-1) keep their order and come first.
+  return due.sort((a, b) => triedOrder.indexOf(a.line) - triedOrder.indexOf(b.line))[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -614,15 +617,19 @@ let lastLeaderAt: number | null = null;
  * What the last claim replaced, by the event of its line: put back when that
  * line was cut before the driver heard it whole.
  */
-let lastClaim: { event: SimEventOf<SimEventName>; before: SectorCallMemory } | null = null;
+let lastClaim: {
+  event: SimEventOf<SimEventName>;
+  line: SectorLine;
+  before: Pick<SectorCallMemory, "spoken" | "lastLeaderAt">;
+} | null = null;
 
 /**
- * The lines selected since the last call that their gate was never asked
- * about: a line whose sector or car the voice has no clip for is dropped
- * before the gate, so it stays due. It lets the others go first, or it would
- * be selected and dropped lap after lap and nothing else would be heard.
+ * The lines tried since the last call and not heard, oldest first: one whose
+ * sector or car the voice has no clip for is dropped before its gate is
+ * asked, and one that was cut is released. Each stays due, so it lets the
+ * others go first, or it would win lap after lap and nothing else be heard.
  */
-let unasked = new Set<SectorLine>();
+let unheard = new Set<SectorLine>();
 
 /**
  * The selection per `lap.completed` envelope (#1138: a stash the gate reads
@@ -636,7 +643,7 @@ let selections = new Map<SimEventOf<SimEventName>, EnvelopeSelection>();
 /**
  * What the family remembers, for the Telemetry Snapshot (#1387): the picture
  * last spoken per line, the lap of the last call, the time of the last leader
- * line, the lines the voice could not say and how many envelopes' selections
+ * line, the lines tried and not heard and how many envelopes' selections
  * are held. A pure read; the pictures are copied into a plain
  * object so the section stays JSON as it is.
  */
@@ -644,14 +651,14 @@ export function readSectorComparisonDebugState(): {
   spokenPictures: Partial<Record<SectorLine, SpokenSectorPicture>>;
   lastCallLap: number | null;
   lastLeaderAt: number | null;
-  unasked: SectorLine[];
+  unheard: SectorLine[];
   pendingSelections: number;
 } {
   return {
     spokenPictures: Object.fromEntries(spokenPictures),
     lastCallLap,
     lastLeaderAt,
-    unasked: [...unasked],
+    unheard: [...unheard],
     pendingSelections: selections.size,
   };
 }
@@ -664,12 +671,23 @@ export function readSectorComparisonDebugState(): {
  * call it between cases.
  */
 export function resetSectorComparison(): void {
+  forgetSpoken();
+  selections = new Map();
+}
+
+/** Puts a line last among those tried and not heard. */
+function markUnheard(line: SectorLine): void {
+  unheard.delete(line);
+  unheard.add(line);
+}
+
+/** Forgets what was said, not what is selected now. */
+function forgetSpoken(): void {
   spokenPictures = new Map();
   lastCallLap = null;
   lastLeaderAt = null;
   lastClaim = null;
-  unasked = new Set();
-  selections = new Map();
+  unheard = new Set();
 }
 
 /** The stashed selection of the fire being expanded, or `null` (an imperative fire, an unknown envelope). */
@@ -849,6 +867,10 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
       if (entry.lap < lap) selections.delete(key);
     }
 
+    // Laps that count from an earlier one belong to a race started again, which
+    // `position.startSettled` does not tell of when the player starts from the pits.
+    if (lastCallLap !== null && lap < lastCallLap) forgetSpoken();
+
     const input = deps.getSectorComparison();
     const now = Date.now();
     const picture =
@@ -858,11 +880,11 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
             memory: { spoken: spokenPictures, lastCallLap, lastLeaderAt },
             now,
             holds: (p) => paceLineHolds(p, now, deps.getRacingClassNeighbors),
-            last: unasked,
+            last: unheard,
           })
         : null;
 
-    if (picture !== null) unasked.add(picture.line);
+    if (picture !== null) markUnheard(picture.line);
 
     selections.set(ev, { lap, picture });
 
@@ -980,7 +1002,7 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
 
         if (!stashed?.picture || !isLineOf(id, stashed.picture)) return false;
 
-        unasked.delete(stashed.picture.line);
+        unheard.delete(stashed.picture.line);
 
         if (!lapStillCurrent(stashed.lap, deps.getLapCompletedSnapshot())) return false;
 
@@ -1003,9 +1025,10 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
         // its picture, so a refused one leaves its line due.
         lastClaim = {
           event: ctx.event,
-          before: { spoken: new Map(spokenPictures), lastCallLap, lastLeaderAt },
+          line: stashed.picture.line,
+          before: { spoken: new Map(spokenPictures), lastLeaderAt },
         };
-        unasked = new Set();
+        unheard = new Set();
         spokenPictures.set(stashed.picture.line, { picture: stashed.picture, lap: stashed.lap });
         lastCallLap = stashed.lap;
 
@@ -1014,12 +1037,13 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
         return true;
       },
       // Cut before it was heard whole: the line is due again, the 15 minutes
-      // of the leader included.
+      // of the leader included, after the others and with the same spacing.
       release: (event) => {
         if (lastClaim === null || lastClaim.event !== event) return;
 
-        ({ lastCallLap, lastLeaderAt } = lastClaim.before);
+        lastLeaderAt = lastClaim.before.lastLeaderAt;
         spokenPictures = new Map(lastClaim.before.spoken);
+        markUnheard(lastClaim.line);
         lastClaim = null;
       },
     },

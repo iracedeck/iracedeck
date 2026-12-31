@@ -178,7 +178,7 @@ const UNTOUCHED_FAMILIES = {
   },
   rollingStart: { lastNamed: null },
   saidAboutCar: { registered: false, said: [] },
-  sectorComparison: { spokenPictures: {}, lastCallLap: null, lastLeaderAt: null, unasked: [], pendingSelections: 0 },
+  sectorComparison: { spokenPictures: {}, lastCallLap: null, lastLeaderAt: null, unheard: [], pendingSelections: 0 },
   spotter: {
     registered: false,
     state: "clear",
@@ -796,7 +796,7 @@ describe("the family readers", () => {
       spokenPictures: {},
       lastCallLap: null,
       lastLeaderAt: null,
-      unasked: [],
+      unheard: [],
       pendingSelections: 0,
     });
     expect(ahead.when?.where?.(envelope)).toBe(true);
@@ -804,7 +804,7 @@ describe("the family readers", () => {
       spokenPictures: {},
       lastCallLap: null,
       lastLeaderAt: null,
-      unasked: ["ahead"],
+      unheard: ["ahead"],
       pendingSelections: 1,
     });
     expect(ahead.speakGate?.admit({ event: envelope, now: 0 } as unknown as ScenarioContext)).toBe(true);
