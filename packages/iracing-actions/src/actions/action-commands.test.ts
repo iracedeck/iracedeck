@@ -4,9 +4,13 @@ import { routeTableProblems } from "@iracedeck/sim-contract/testing";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+import { ACTION_COMMANDS } from "./action-commands.js";
 import { DIAL_CATEGORIES, DIAL_PRESS_ACTIONS } from "./audio-controls/audio-controls-settings.js";
-import { type ActionCommMeta, COMMS_CATALOG } from "./comms-catalog.js";
+import { type ActionCommMeta, describeActions } from "./describe-commands.js";
 import { REPLAY_DIAL_GESTURES, REPLAY_DIAL_MODES } from "./replay-control/replay-control-dial-settings.js";
+
+/** What the generator writes: every action joined with iRacing's routes. */
+const COMMS = describeActions(ACTION_COMMANDS, IRACING_ROUTES);
 
 const JSON_PATH = new URL("./data/action-comms.json", import.meta.url);
 const KEY_BINDINGS_PATH = new URL("./data/key-bindings.json", import.meta.url);
@@ -25,7 +29,7 @@ function isDescriptor(value: CommDescriptor | ActionCommMeta): value is CommDesc
 function catalogBindingKeys(): Set<string> {
   const keys = new Set<string>();
 
-  for (const map of Object.values(COMMS_CATALOG)) {
+  for (const map of Object.values(COMMS)) {
     for (const [mode, descriptor] of Object.entries(map)) {
       if (mode === "_meta") continue;
 
@@ -54,11 +58,11 @@ function keyBindingSettings(): Set<string> {
   return settings;
 }
 
-describe("action-comms catalog", () => {
-  it("committed action-comms.json matches the TS catalog (run `pnpm generate:action-comms`)", () => {
+describe("ACTION_COMMANDS joined with iRacing's routes", () => {
+  it("committed action-comms.json matches what the actions declare (run `pnpm generate:action-comms`)", () => {
     // The bytes, as the generator writes them: an entry that moves to an action's
     // own declarations (#714) must leave the file exactly as it was.
-    expect(`${JSON.stringify(COMMS_CATALOG, null, 2)}\n`).toBe(readFileSync(JSON_PATH, "utf-8"));
+    expect(`${JSON.stringify(COMMS, null, 2)}\n`).toBe(readFileSync(JSON_PATH, "utf-8"));
   });
 
   it("iRacing answers for every intent, each binding one the settings page offers", () => {
@@ -68,13 +72,13 @@ describe("action-comms catalog", () => {
   });
 
   it("every entry has a string modeSetting in _meta", () => {
-    for (const [action, map] of Object.entries(COMMS_CATALOG)) {
+    for (const [action, map] of Object.entries(COMMS)) {
       expect(typeof map._meta?.modeSetting, `${action}._meta.modeSetting`).toBe("string");
     }
   });
 
   it("every mode descriptor is well-formed", () => {
-    for (const [action, map] of Object.entries(COMMS_CATALOG)) {
+    for (const [action, map] of Object.entries(COMMS)) {
       for (const [mode, descriptor] of Object.entries(map)) {
         if (mode === "_meta") continue;
 
@@ -114,7 +118,7 @@ describe("action-comms catalog", () => {
 
   it("lets Car Control's Wipers and Visor work with any one of its three bindings (#1463)", () => {
     // A visor-only or wiper-only driver binds one side; the PI must warn only when none is bound.
-    expect(COMMS_CATALOG["car-control"]["wipers-and-visor"]).toEqual({
+    expect(COMMS["car-control"]["wipers-and-visor"]).toEqual({
       method: "keybind",
       binding: {
         scope: "global",
@@ -128,13 +132,13 @@ describe("action-comms catalog", () => {
     // The descriptors themselves are derived from the settings tables, but a
     // category could still be added to DIAL_CATEGORIES (and to the PI) without
     // an entry here — which renders no status line at all for that mode.
-    const dial = COMMS_CATALOG["audio-controls-dial"];
+    const dial = COMMS["audio-controls-dial"];
 
     for (const category of DIAL_CATEGORIES) expect(dial[category], category).toBeDefined();
   });
 
   it("describes every Audio Controls dial press but none (#863, #1015)", () => {
-    const dial = COMMS_CATALOG["audio-controls-dial"];
+    const dial = COMMS["audio-controls-dial"];
 
     for (const press of DIAL_PRESS_ACTIONS) {
       if (press === "none") expect(dial[press]).toBeUndefined();
@@ -143,7 +147,7 @@ describe("action-comms catalog", () => {
   });
 
   it("offers Skip Spotter Call for spotter only and Mute / Unmute no longer for spotter (#1015)", () => {
-    const dial = COMMS_CATALOG["audio-controls-dial"];
+    const dial = COMMS["audio-controls-dial"];
     const keyByMap = (mode: string) =>
       (dial[mode] as { binding?: { keyBy?: { setting: string; map: Record<string, string> } } }).binding?.keyBy;
 
@@ -156,7 +160,7 @@ describe("action-comms catalog", () => {
     // renders no status line for it. Every mode but Track Order sends broadcasts only,
     // so a keybind descriptor there would warn about a binding the dial never
     // taps; Track Order taps Next / Previous Car, and either one unset warns.
-    const dial = COMMS_CATALOG["replay-control-dial"];
+    const dial = COMMS["replay-control-dial"];
 
     expect(dial._meta.modeSetting).toBe("dial.mode");
 

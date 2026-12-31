@@ -15,6 +15,8 @@ import {
 } from "@iracedeck/deck-core";
 import type { ModeCommands, SimIntent, SimRouteTable } from "@iracedeck/sim-contract";
 
+import type { ActionCommands } from "./action-commands.js";
+
 function intentsOf(commands: ModeCommands): readonly SimIntent[] {
   switch (commands.kind) {
     case "one":
@@ -88,5 +90,34 @@ export function describeModes(modes: Readonly<Record<string, ModeNeeds>>, routes
 
       return descriptor ? [[mode, descriptor]] : [];
     }),
+  );
+}
+
+/** What an entry says about itself, beside its modes. */
+export interface ActionCommMeta {
+  /** The setting whose value selects the mode. */
+  modeSetting: string;
+}
+
+/**
+ * One action's entry in the file. `_meta` is a key beside the modes, because
+ * the page reads `__comms._meta.modeSetting` so, which is why the index
+ * signature admits it (#1078).
+ */
+export type ActionCommEntry = {
+  [mode: string]: CommDescriptor | ActionCommMeta;
+  _meta: ActionCommMeta;
+};
+
+/** The whole of `data/action-comms.json` for the sim whose routes these are. */
+export function describeActions(
+  actions: Readonly<Record<string, ActionCommands>>,
+  routes: SimRouteTable,
+): Record<string, ActionCommEntry> {
+  return Object.fromEntries(
+    Object.entries(actions).map(([key, { modeSetting, modes }]) => [
+      key,
+      { _meta: { modeSetting }, ...describeModes(modes, routes) },
+    ]),
   );
 }

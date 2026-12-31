@@ -15,14 +15,14 @@
  * the legacy Camera Cycle UUID is its own key, `camera-cycle`, and builds
  * Camera Controls, so it carries Camera Controls' descriptor.
  *
- * **Mode paths come from the comms catalog** wherever it names the same field
- * (`COMMS_CATALOG[<key>]._meta.modeSetting`, and `<key>-dial` for a dial), so
+ * **Mode paths come from the action commands** wherever it names the same field
+ * (`ACTION_COMMANDS[<key>].modeSetting`, and `<key>-dial` for a dial), so
  * the PI's status line and usage data read one record. Three paths are written
- * here because the comms catalog has none for them: Pit Crew's and Session
- * Info's `mode` (neither issues an iRacing command, so neither has a comms
- * entry) and Fuel Service's `dial.mode` (its comms entry is shared by both
+ * here because the action commands have none for them: Pit Crew's and Session
+ * Info's `mode` (neither issues an iRacing command, so neither has a
+ * commands entry) and Fuel Service's `dial.mode` (its commands entry is shared by both
  * surfaces and records the keypad's `mode`). Two dial entries of
- * the comms catalog name a control-less slot (`dial.rotation` on Replay
+ * the action commands name a control-less slot (`dial.rotation` on Replay
  * Markers and Splits & Reference, whose dial schemas have no such field), so
  * those descriptors carry `dialMode: null`: their dials report `-`, never the
  * key's mode.
@@ -43,6 +43,7 @@
  */
 import type { UsageActionDescriptor } from "@iracedeck/usage-data";
 
+import { ACTION_COMMANDS } from "./action-commands.js";
 import { AiSpotterControlsSettings } from "./ai-spotter-controls/ai-spotter-controls.js";
 import { AudioControlsSettings } from "./audio-controls/audio-controls-settings.js";
 import { BlackBoxSelectorSettings } from "./black-box-selector/black-box-selector.js";
@@ -54,7 +55,6 @@ import { CameraEditorControlsSettings } from "./camera-editor-controls/camera-ed
 import { CarControlSettings } from "./car-control/car-control.js";
 import { ChatSettings } from "./chat/chat.js";
 import { CockpitMiscSettings } from "./cockpit-misc/cockpit-misc.js";
-import { COMMS_CATALOG } from "./comms-catalog.js";
 import { ForceFeedbackSettings } from "./force-feedback/force-feedback.js";
 import { FuelServiceSettings } from "./fuel-service/fuel-service-settings.js";
 import { LookDirectionSettings } from "./look-direction/look-direction.js";
@@ -85,27 +85,27 @@ import { ToggleUiElementsSettings } from "./toggle-ui-elements/toggle-ui-element
 import { ViewAdjustmentSettings } from "./view-adjustment/view-adjustment.js";
 
 /**
- * The mode setting the comms catalog records for `commsKey`, or `undefined`
+ * The mode setting the action commands record for `commandsKey`, or `undefined`
  * when it has no such entry (the catalog test then fails on the descriptor,
  * rather than the plugin failing to load).
  */
-function commsMode(commsKey: string): string | undefined {
-  return Object.hasOwn(COMMS_CATALOG, commsKey) ? COMMS_CATALOG[commsKey]._meta.modeSetting : undefined;
+function modeSettingOf(commandsKey: string): string | undefined {
+  return Object.hasOwn(ACTION_COMMANDS, commandsKey) ? ACTION_COMMANDS[commandsKey].modeSetting : undefined;
 }
 
-/** A key-only action's descriptor, its mode path from the comms catalog. */
+/** A key-only action's descriptor, its mode path from the action commands. */
 function keyed(settings: UsageActionDescriptor["settings"], key: string): UsageActionDescriptor {
-  return Object.freeze({ settings, mode: commsMode(key) });
+  return Object.freeze({ settings, mode: modeSettingOf(key) });
 }
 
-/** A key and dial action's descriptor, both mode paths from the comms catalog. */
+/** A key and dial action's descriptor, both mode paths from the action commands. */
 function keyedWithDial(settings: UsageActionDescriptor["settings"], key: string): UsageActionDescriptor {
-  return Object.freeze({ settings, mode: commsMode(key), dialMode: commsMode(`${key}-dial`) });
+  return Object.freeze({ settings, mode: modeSettingOf(key), dialMode: modeSettingOf(`${key}-dial`) });
 }
 
-/** A key and dial action whose dial only rotates: its comms entry names a control-less `dial.rotation`. */
+/** A key and dial action whose dial only rotates: its commands entry names a control-less `dial.rotation`. */
 function keyedWithModelessDial(settings: UsageActionDescriptor["settings"], key: string): UsageActionDescriptor {
-  return Object.freeze({ settings, mode: commsMode(key), dialMode: null });
+  return Object.freeze({ settings, mode: modeSettingOf(key), dialMode: null });
 }
 
 /** An action's own stored-settings migration, as a descriptor carries it. */
@@ -150,25 +150,25 @@ const CATALOG = {
   chat: keyed(ChatSettings, "chat"),
   "cockpit-misc": keyedWithDial(CockpitMiscSettings, "cockpit-misc"),
   "force-feedback": keyedWithDial(ForceFeedbackSettings, "force-feedback"),
-  // One comms entry serves both surfaces (#759), so the dial's own mode field is named here.
+  // One commands entry serves both surfaces (#759), so the dial's own mode field is named here.
   "fuel-service": Object.freeze({
     settings: FuelServiceSettings,
-    mode: commsMode("fuel-service"),
+    mode: modeSettingOf("fuel-service"),
     dialMode: "dial.mode",
   }),
   "look-direction": keyed(LookDirectionSettings, "look-direction"),
   "media-capture": keyed(MediaCaptureSettings, "media-capture"),
-  // No comms entry: Pit Crew drives the plugin's own audio, never iRacing.
+  // No commands entry: Pit Crew drives the plugin's own audio, never iRacing.
   "pit-crew": Object.freeze({ settings: PitCrewSettings, mode: "mode" }),
   "pit-quick-actions": keyed(PitQuickActionsSettings, "pit-quick-actions"),
   "race-admin": Object.freeze({ ...keyed(RaceAdminSettings, "race-admin"), migrate: migrateRaceAdmin }),
   "replay-control": keyedWithDial(ReplayControlSettings, "replay-control"),
-  // The dial's comms entry names a control-less `dial.rotation`: the dial has no mode field.
+  // The dial's commands entry names a control-less `dial.rotation`: the dial has no mode field.
   "replay-markers": keyedWithModelessDial(ReplayMarkersSettings, "replay-markers"),
   "replay-navigation": keyed(ReplayNavigationSettings, "replay-navigation"),
   "replay-speed": keyed(ReplaySpeedSettings, "replay-speed"),
   "replay-transport": keyed(ReplayTransportSettings, "replay-transport"),
-  // No comms entry: a display-only action.
+  // No commands entry: a display-only action.
   "session-info": Object.freeze({ settings: SessionInfoSettings, mode: "mode" }),
   "setup-aero": keyedWithDial(SetupAeroSettings, "setup-aero"),
   "setup-brakes": keyedWithDial(SetupBrakesSettings, "setup-brakes"),
@@ -177,7 +177,7 @@ const CATALOG = {
   "setup-fuel": keyedWithDial(SetupFuelSettings, "setup-fuel"),
   "setup-hybrid": keyedWithDial(SetupHybridSettings, "setup-hybrid"),
   "setup-traction": keyedWithDial(SetupTractionSettings, "setup-traction"),
-  // The dial's comms entry names a control-less `dial.rotation`: the dial has no mode field.
+  // The dial's commands entry names a control-less `dial.rotation`: the dial has no mode field.
   "splits-delta-cycle": keyedWithModelessDial(SplitsDeltaCycleSettings, "splits-delta-cycle"),
   // No mode: a key holds one profile name, which is free text and never reported.
   "switch-profile": Object.freeze({ settings: SwitchProfileSettings }),
