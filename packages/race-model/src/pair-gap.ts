@@ -82,7 +82,7 @@ export function readPairGap(
 export type GapReadingInput = {
   /** The leading car's progress→time trace (undefined = none recorded). */
   leaderTrace: ReadonlyProgressTrace | undefined;
-  /** The leading car's progress now, on its own trace's scale (for its recent rate). */
+  /** The leading car's progress now, on its own trace's scale: the end of its trace, and for its recent rate. */
   leaderProgress: number;
   /** The chasing car's progress→time trace (undefined = none recorded). */
   chaserTrace: ReadonlyProgressTrace | undefined;
@@ -106,7 +106,8 @@ export type GapReadingInput = {
  * scale).
  *
  * Normally the crossing time (issue #933): how long ago the leader crossed
- * the lookup point, read from the leader's trace. When the leader is
+ * the lookup point, read from the leader's trace and, past its last sample,
+ * from where the leader is now (#2133). When the leader is
  * dramatically slower than the chaser AND crawling in absolute terms
  * (stopped, wrecked, limping — the ETA regime, issues #933 and #1285), the
  * crossing time overstates the distance and stops tracking it (both `now`
@@ -118,8 +119,8 @@ export type GapReadingInput = {
  * its own trace at its own progress.
  *
  * Pure: reads the traces, never mutates them. `gapSeconds` is `null` when
- * the leader's trace does not cover the lookup point and the regime does not
- * engage.
+ * neither the leader's trace nor the stretch from it to the leader covers the
+ * lookup point, and the regime does not engage.
  */
 export function readGapAt(input: GapReadingInput): PairGapReading {
   const {
@@ -132,7 +133,9 @@ export function readGapAt(input: GapReadingInput): PairGapReading {
     sessionTime,
     trackLengthMeters,
   } = input;
-  const crossed = leaderTrace ? crossingTimeAt(leaderTrace, lookupProgress) : null;
+  const crossed = leaderTrace
+    ? crossingTimeAt(leaderTrace, lookupProgress, { progress: leaderProgress, time: sessionTime })
+    : null;
   const crossingGap = crossed !== null ? Math.max(0, sessionTime - crossed) : null;
   const trackLength =
     typeof trackLengthMeters === "number" && Number.isFinite(trackLengthMeters) && trackLengthMeters > 0
