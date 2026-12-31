@@ -107,7 +107,7 @@ export type GapReadingInput = {
  *
  * Normally the crossing time (issue #933): how long ago the leader crossed
  * the lookup point, read from the leader's trace and, past its last sample,
- * from where the leader is now (#2133). When the leader is
+ * from where the leader is now (#2133), unless the leader crawls. When the leader is
  * dramatically slower than the chaser AND crawling in absolute terms
  * (stopped, wrecked, limping — the ETA regime, issues #933 and #1285), the
  * crossing time overstates the distance and stops tracking it (both `now`
@@ -133,29 +133,30 @@ export function readGapAt(input: GapReadingInput): PairGapReading {
     sessionTime,
     trackLengthMeters,
   } = input;
-  const crossed = leaderTrace
-    ? crossingTimeAt(leaderTrace, lookupProgress, { progress: leaderProgress, time: sessionTime })
-    : null;
-  const crossingGap = crossed !== null ? Math.max(0, sessionTime - crossed) : null;
   const trackLength =
     typeof trackLengthMeters === "number" && Number.isFinite(trackLengthMeters) && trackLengthMeters > 0
       ? trackLengthMeters
       : null;
   const chaserRate = recentProgressRate(chaserTrace, chaserProgress, sessionTime, GAP_RATE_WINDOW_S);
   const leaderRate = recentProgressRate(leaderTrace, leaderProgress, sessionTime, GAP_RATE_WINDOW_S);
+  const leaderCrawls =
+    leaderRate !== null && trackLength !== null && leaderRate * trackLength < GAP_ETA_LEADER_CRAWL_MPS;
 
   if (
+    leaderCrawls &&
     chaserRate !== null &&
     chaserRate > GAP_ETA_CHASER_MIN_RATE &&
-    leaderRate !== null &&
-    leaderRate < chaserRate * GAP_ETA_LEADER_SLOW_FACTOR &&
-    trackLength !== null &&
-    leaderRate * trackLength < GAP_ETA_LEADER_CRAWL_MPS
+    leaderRate < chaserRate * GAP_ETA_LEADER_SLOW_FACTOR
   ) {
     return { gapSeconds: Math.max(0, separationLaps) / chaserRate, etaReading: true };
   }
 
-  return { gapSeconds: crossingGap, etaReading: false };
+  // Past its last sample the leader is taken to have driven evenly to where it
+  // is now. One that stood there did not: its stop would count as gap.
+  const leaderNow = leaderCrawls ? undefined : { progress: leaderProgress, time: sessionTime };
+  const crossed = leaderTrace ? crossingTimeAt(leaderTrace, lookupProgress, leaderNow) : null;
+
+  return { gapSeconds: crossed !== null ? Math.max(0, sessionTime - crossed) : null, etaReading: false };
 }
 
 /** One car of a pair on the road, as {@link readRoadGap} reads it. */

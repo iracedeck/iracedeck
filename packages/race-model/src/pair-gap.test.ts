@@ -156,4 +156,43 @@ describe("a car closer than one step of the trace (issue #2133)", () => {
       expect(held).toEqual({ race: true, road: true });
     }
   });
+
+  it.each([5, 60])("does not count a stop of both cars as gap, at %d readings a second", (perSecond) => {
+    const trackM = 7004;
+    const apartM = 5;
+    let blank = 0;
+
+    // How far past its last sample the leader stops depends on the speed it came with.
+    for (const pace of [17, 18, 19, 20, 21, 22, 23]) {
+      const traces: ProgressTrace[] = [[], []];
+      let chaserM = 35_000;
+      let speed = pace;
+
+      for (let i = 0; i <= 45 * perSecond; i++) {
+        const t = i / perSecond;
+
+        // Braking from 10 s, standing until 29 s.
+        if (t > 10 && t <= 29) speed = Math.max(0, speed - 5 / perSecond);
+        else if (t > 29) speed = Math.min(pace, speed + 5 / perSecond);
+
+        chaserM += speed / perSecond;
+
+        const chaser = chaserM / trackM;
+        const leader = (chaserM + apartM) / trackM;
+
+        appendProgressSample(traces[0]!, chaser, t);
+        appendProgressSample(traces[1]!, leader, t);
+
+        const lastSample = traces[1]!.at(-1)!.progress;
+        const { gapSeconds } = readPairGap(traces, 1, leader, 0, chaser, t, trackM);
+
+        if (t > 19 && t <= 29 && chaser > lastSample) {
+          expect(gapSeconds).toBeNull();
+          blank++;
+        }
+      }
+    }
+
+    expect(blank).toBeGreaterThan(0);
+  });
 });
