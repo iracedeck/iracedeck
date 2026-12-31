@@ -246,6 +246,18 @@ describe("matchSessionGroup (#1653)", () => {
     expect(matchSessionGroup([], "Nose")).toEqual({ kind: "absent" });
   });
 
+  it("finds the group a name stored with its accented letters lost names (#1916)", () => {
+    const session = [
+      { groupNum: 7, groupName: "Caméra" },
+      { groupNum: 8, groupName: "Gründe" },
+      { groupNum: 9, groupName: "Grande" },
+    ];
+
+    expect(matchSessionGroup(session, "Cam\ufffdra")).toEqual({ kind: "found", group: session[0] });
+    expect(matchSessionGroup(session, "Gr\ufffdnde")).toEqual({ kind: "ambiguous", candidates: session.slice(1) });
+    expect(matchSessionGroup(session, "Cam\ufffdras")).toEqual({ kind: "absent" });
+  });
+
   it("lets the exact match decide between groups that differ only in case", () => {
     const session = [
       { groupNum: 7, groupName: "Static" },

@@ -214,6 +214,14 @@ describe("trackFileMismatch", () => {
     expect(mismatch?.reason).toContain(field);
   });
 
+  it("takes a name stored with its accented letters lost for the sim's own (#1916)", () => {
+    const track = { ...TRACK, trackConfigName: "Pista Árabe" };
+
+    expect(trackFileMismatch(parsed({ trackConfigName: "Pista \ufffdrabe" }), track)).toBeNull();
+    expect(trackFileMismatch(parsed({ trackConfigName: "Pista \ufffdrab" }), track)?.kind).toBe("renamed");
+    expect(trackFileMismatch(parsed({ trackConfigName: "Pasta \ufffdrabe" }), track)?.kind).toBe("renamed");
+  });
+
   it("calls a file foreign when its key fields differ as well as its names", () => {
     expect(trackFileMismatch(parsed({ trackId: 102, trackName: "monza" }), TRACK)?.kind).toBe("foreign");
     expect(trackFileMismatch(parsed({ sim: "othersim", trackConfigName: "Oval" }), TRACK)?.kind).toBe("foreign");

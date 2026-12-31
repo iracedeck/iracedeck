@@ -183,6 +183,17 @@ export function resolveTrackDataDirectory({ env }: ResolveTrackDataDirectoryOpti
 export type TrackFileMismatch = FileMismatch;
 
 /**
+ * Whether a stored name is the sim's. Builds before #1916 could store U+FFFD in
+ * place of an accented letter, so that character stands for any one letter: the
+ * track was not renamed, and what was learned about it still holds.
+ */
+function isSameName(stored: string, current: string): boolean {
+  return (
+    stored.length === current.length && [...stored].every((letter, i) => letter === "\ufffd" || letter === current[i])
+  );
+}
+
+/**
  * Why a file must not be merged with the session's track
  * ({@link TrackFileMismatch}), or `null` when it may. An envelope with no
  * `sim` (read as `""`) is judged by the rest: the folder already names the
@@ -198,11 +209,11 @@ export function trackFileMismatch(file: TrackFileHead, track: PitLaneTrackIdenti
     return { kind: "foreign", reason: `sim "${file.sim}" is not "${track.sim}"` };
   }
 
-  if (file.trackName !== track.trackName) {
+  if (!isSameName(file.trackName, track.trackName)) {
     return { kind: "renamed", reason: `trackName "${file.trackName}" is not "${track.trackName}"` };
   }
 
-  if (file.trackConfigName !== track.trackConfigName) {
+  if (!isSameName(file.trackConfigName, track.trackConfigName)) {
     return {
       kind: "renamed",
       reason: `trackConfigName "${file.trackConfigName}" is not "${track.trackConfigName}"`,
