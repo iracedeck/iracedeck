@@ -69,6 +69,8 @@ export interface FuelDialRequestHost {
 export class FuelDialRequest {
   /** Dialed litres: the amount to ADD in Add Amount, the TOTAL after the stop in Target Amount. */
   private dialValueLtr = 0;
+  /** Whether the dialed value is a user's or came from the sim's request, and not only a stand-in until the sim tells one. */
+  private isValueKnown = false;
   /** When the dial was last turned. */
   private lastUserActivity = 0;
   /** Open while the turns after a request are gathered. */
@@ -137,12 +139,19 @@ export class FuelDialRequest {
     this.seed();
   }
 
-  /** Starts from what the sim has asked for of the next stop. */
+  /**
+   * Starts from what the sim has asked for of the next stop. Where it doesn't
+   * say, from no fuel to add, until it does ({@link review}): the value of
+   * another mode would be a wrong total, or a wrong add.
+   */
   seed(): void {
-    this.dialValueLtr = seedDialValue(this.currentMode, this.host.read()) ?? this.dialValueLtr;
+    const reading = this.host.read();
+
+    this.isValueKnown = reading.bankLtr !== undefined;
+    this.dialValueLtr = seedDialValue(this.currentMode, { ...reading, bankLtr: reading.bankLtr ?? 0 }) ?? 0;
   }
 
-  /** Ends the gathering of turns: the dial is gone. */
+  /** Ends the gathering of turns, without asking for them. */
   dispose(): void {
     if (this.sendWindow !== null) clearTimeout(this.sendWindow);
 
@@ -165,7 +174,13 @@ export class FuelDialRequest {
       this.currentMode === "fill-to" ? roundToWholeDisplayLtr(nextLtr, reading.units) : nextLtr,
       reading.capacityLtr,
     );
+    this.isValueKnown = true;
     this.lastUserActivity = Date.now();
+
+    // Turned off from elsewhere since: a turn turns fueling on, also where it ends on the amount asked for last.
+    // Not while turns are gathered, when the sim may not have taken the last request yet.
+    if (this.sendWindow === null && reading.refuelRequested === false) this.lastSentLtr = null;
+
     this.host.logger.debug(
       `Dial=${this.dialValueLtr.toFixed(2)}L (${this.currentMode}), ticks=${ticks}, step=${stepLtr.toFixed(2)}L`,
     );
@@ -178,6 +193,8 @@ export class FuelDialRequest {
     this.followBank(reading);
 
     if (reading.refuelRequested === true) {
+      // Turns gathered before the press would turn it on again.
+      this.dispose();
       this.host.pipeline.clearFuel(this.host.contextId);
       this.record(null, reading.units);
       this.host.logger.debug("Toggle: cleared fueling");
@@ -232,6 +249,11 @@ export class FuelDialRequest {
    * the request, so neither runs.
    */
   review(reading: FuelReading): void {
+    if (!this.isValueKnown && reading.bankLtr !== undefined) {
+      this.seed();
+      this.host.onChange();
+    }
+
     this.followBank(reading);
 
     if (this.currentMode === "fill-to" && !isAutofuel(reading)) this.monitorTarget(reading);

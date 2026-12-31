@@ -809,10 +809,12 @@
       "asked": "15.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
     },
     "units 1, two tires and some fuel, unarmed asked for, 1": {
-      "sent": [],
-      "soon": "REFUEL: OFF | → 100 L | 30 | +70 #ae030b39f31d",
-      "atRest": "REFUEL: OFF | → 100 L | 30 | +70 #ae030b39f31d",
-      "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      "sent": [
+        "pit.fuel 70"
+      ],
+      "soon": "REFUEL: ON | → 100 L | 30 | +70 #1a62551fb5a1",
+      "atRest": "REFUEL: ON | → 100 L | 30 | +70 #1a62551fb5a1",
+      "asked": "70.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
     },
     "units 1, two tires and some fuel, unarmed asked for, -1": {
       "sent": [
@@ -859,10 +861,12 @@
       "asked": "70.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
     },
     "units 0, nothing asked for, 1": {
-      "sent": [],
-      "soon": "REFUEL: OFF | → 100 L | 30 | +70 #ae030b39f31d",
-      "atRest": "REFUEL: OFF | → 100 L | 30 | +70 #ae030b39f31d",
-      "asked": "0.00 L, compound 0"
+      "sent": [
+        "pit.fuel 70"
+      ],
+      "soon": "REFUEL: ON | → 100 L | 30 | +70 #1a62551fb5a1",
+      "atRest": "REFUEL: ON | → 100 L | 30 | +70 #1a62551fb5a1",
+      "asked": "70.00 L, FuelFill, compound 0"
     },
     "units 0, nothing asked for, -1": {
       "sent": [
@@ -2910,10 +2914,12 @@
       "asked": "15.14 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
     },
     "units 1, two tires and some fuel, unarmed asked for, 1": {
-      "sent": [],
-      "soon": "REFUEL: OFF | → 45 L | 30 | +15 #aa6ca8368feb",
-      "atRest": "REFUEL: OFF | → 45 L | 30 | +15 #aa6ca8368feb",
-      "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      "sent": [
+        "pit.fuel 15"
+      ],
+      "soon": "REFUEL: ON | → 45 L | 30 | +15 #6760b08e8c08",
+      "atRest": "REFUEL: ON | → 45 L | 30 | +15 #6760b08e8c08",
+      "asked": "15.14 L, LFTireChange, LRTireChange, FuelFill, compound 0"
     },
     "units 1, two tires and some fuel, unarmed asked for, -1": {
       "sent": [
@@ -3115,10 +3121,12 @@
       "asked": "15.14 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
     },
     "units 1, two tires and some fuel, unarmed asked for, 1": {
-      "sent": [],
-      "soon": "REFUEL: OFF | → 45 L | 30 | +15 #aa6ca8368feb",
-      "atRest": "REFUEL: OFF | → 45 L | 30 | +15 #aa6ca8368feb",
-      "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      "sent": [
+        "pit.fuel 15"
+      ],
+      "soon": "REFUEL: ON | → 45 L | 30 | +15 #6760b08e8c08",
+      "atRest": "REFUEL: ON | → 45 L | 30 | +15 #6760b08e8c08",
+      "asked": "15.14 L, LFTireChange, LRTireChange, FuelFill, compound 0"
     },
     "units 1, two tires and some fuel, unarmed asked for, -1": {
       "sent": [
@@ -3165,10 +3173,12 @@
       "asked": "15.14 L, LFTireChange, LRTireChange, FuelFill, compound 0"
     },
     "units 0, nothing asked for, 1": {
-      "sent": [],
-      "soon": "REFUEL: OFF | → 45 L | 30 | +15 #aa6ca8368feb",
-      "atRest": "REFUEL: OFF | → 45 L | 30 | +15 #aa6ca8368feb",
-      "asked": "0.00 L, compound 0"
+      "sent": [
+        "pit.fuel 15"
+      ],
+      "soon": "REFUEL: ON | → 45 L | 30 | +15 #6760b08e8c08",
+      "atRest": "REFUEL: ON | → 45 L | 30 | +15 #6760b08e8c08",
+      "asked": "15.14 L, FuelFill, compound 0"
     },
     "units 0, nothing asked for, -1": {
       "sent": [
@@ -5364,10 +5374,12 @@
       "asked": "39.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
     },
     "units 1, two tires and some fuel, unarmed asked for, 1": {
-      "sent": [],
-      "soon": "REFUEL: OFF | → 68.1 L | 30 | +39 #4bd51ed32173",
-      "atRest": "REFUEL: OFF | → 68.1 L | 30 | +39 #4bd51ed32173",
-      "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      "sent": [
+        "pit.fuel 39"
+      ],
+      "soon": "REFUEL: ON | → 68.1 L | 30 | +39 #f4d0c424850d",
+      "atRest": "REFUEL: ON | → 68.1 L | 30 | +39 #f4d0c424850d",
+      "asked": "39.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
     },
     "units 1, two tires and some fuel, unarmed asked for, -1": {
       "sent": [
@@ -5414,10 +5426,12 @@
       "asked": "39.00 L, LFTireChange, LRTireChange, FuelFill, compound 0"
     },
     "units 0, nothing asked for, 1": {
-      "sent": [],
-      "soon": "REFUEL: OFF | → 68.1 L | 30 | +39 #4bd51ed32173",
-      "atRest": "REFUEL: OFF | → 68.1 L | 30 | +39 #4bd51ed32173",
-      "asked": "0.00 L, compound 0"
+      "sent": [
+        "pit.fuel 39"
+      ],
+      "soon": "REFUEL: ON | → 68.1 L | 30 | +39 #f4d0c424850d",
+      "atRest": "REFUEL: ON | → 68.1 L | 30 | +39 #f4d0c424850d",
+      "asked": "39.00 L, FuelFill, compound 0"
     },
     "units 0, nothing asked for, -1": {
       "sent": [

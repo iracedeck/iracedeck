@@ -3,6 +3,7 @@
  * half of the dial. What it asks the sim for is `fuel-dial-surface.test.ts`'s,
  * and that its images are the recorded ones is `fuel-dial.replay.test.ts`'s.
  */
+import { all } from "@iracedeck/sim-contract";
 import { simState } from "@iracedeck/sim-contract/testing";
 import { describe, expect, it } from "vitest";
 
@@ -11,6 +12,8 @@ import {
   clampTargetLtr,
   computeAddLtr,
   computeTotalLtr,
+  type FuelDialShown,
+  fuelDialView,
   type FuelReading,
   type HoldPreviewInputs,
   isAtMaxRequest,
@@ -21,7 +24,7 @@ import {
   resolveHoldPreview,
   roundToWholeDisplayLtr,
 } from "./fuel-dial-view.js";
-import { resolveUnitSystem } from "./fuel-service-settings.js";
+import { FuelServiceSettings, resolveUnitSystem } from "./fuel-service-settings.js";
 
 /** What a dial knows while the sim tells nothing. */
 const UNKNOWN: FuelReading = {
@@ -298,6 +301,22 @@ describe("resolveAutofuelAddLtr", () => {
   it("is 0 without a sim or a requested add", () => {
     expect(resolveAutofuelAddLtr(UNKNOWN)).toBe(0);
     expect(resolveAutofuelAddLtr({ ...UNKNOWN, refuelRequested: true })).toBe(0);
+  });
+});
+
+describe("the bindings a dial needs", () => {
+  const needs = (dial: Record<string, unknown>, mode: "manual" | "autofuel") =>
+    fuelDialView.needs(FuelServiceSettings.parse({ dial }), { mode } as FuelDialShown);
+
+  it("are none for asking for an amount", () => {
+    expect(needs({ longPressAction: "none" }, "manual")).toBeNull();
+  });
+
+  it("are the lap margin's while a turn sets that, and the autofuel gesture's", () => {
+    expect(needs({ longPressAction: "none" }, "autofuel")).toEqual(
+      all("pit.fuelMargin.increase", "pit.fuelMargin.decrease"),
+    );
+    expect(needs({ longPressAction: "toggle-autofuel-mode" }, "manual")).toEqual(all("pit.toggleAutofuel"));
   });
 });
 

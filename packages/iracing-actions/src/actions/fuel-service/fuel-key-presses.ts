@@ -94,13 +94,16 @@ export class FuelKeyPresses {
    * Whether fueling is off and is to stay off, although asking for an amount
    * or a margin turns it on: "Turn fueling on when a value changes" is off.
    * For keys only (#759): a dial always turns fueling on, and what it shows
-   * depends on that.
+   * depends on that. Fueling the last press turned off counts as off, also
+   * while the sim still tells it as on.
    */
   private isKeptOff(): boolean {
     if (this.isRunningKeptOff !== null) return this.isRunningKeptOff;
 
     // The settings store "false" as text, which the schema makes a boolean (#1376); only that turns it off.
-    return getGlobalSettings().enableFuelingOnChange === false && !this.isFuelingOn();
+    return (
+      getGlobalSettings().enableFuelingOnChange === false && (this.pipeline.lastPitWasClear || !this.isFuelingOn())
+    );
   }
 
   private isFuelingOn(): boolean {
@@ -235,9 +238,12 @@ export class FuelKeyPresses {
 
   /** A changed margin turns fueling on, so it is turned off again where it is to stay off. */
   private async changeMargin(intent: PlainIntent, contextId: string): Promise<void> {
+    // Before the margin is sent, which turns fueling on.
+    const isKeptOff = this.isKeptOff();
+
     await this.host.send(intent, contextId);
 
-    if (!this.isKeptOff()) return;
+    if (!isKeptOff) return;
 
     this.host.logger.debug("Leaving fueling off after the lap margin change");
 

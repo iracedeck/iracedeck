@@ -472,6 +472,41 @@ describe("FuelService dial surface", () => {
     });
   });
 
+  describe("a press or the sim between two turns", () => {
+    const settings = { stepSize: 1, unitMode: "liters", pressAction: "toggle-fueling" };
+
+    it("turns fueling on again when a turn ends on the amount asked for before it was turned off elsewhere", async () => {
+      sim.banks(Math.trunc);
+      sim.set({ bank: 109, level: 0, refuel: true });
+      const ctx = dialContext("ext-off");
+      await appear(ctx, settings);
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+      await vi.advanceTimersByTimeAsync(4_000);
+      sim.setAmount.mockClear();
+
+      sim.change({ refuel: false });
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+
+      expect(sim.setAmount).toHaveBeenCalledExactlyOnceWith(110);
+    });
+
+    it("leaves fueling off after a press that turned it off right after a turn", async () => {
+      sim.banks(Math.trunc);
+      sim.set({ bank: 10, level: 0, refuel: true });
+      const ctx = dialContext("off-in-window");
+      await appear(ctx, settings);
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+      sim.setAmount.mockClear();
+
+      await pressDial(ctx, settings);
+      await vi.advanceTimersByTimeAsync(4_000);
+
+      expect(sim.cancel).toHaveBeenCalledOnce();
+      expect(sim.setAmount).not.toHaveBeenCalled();
+    });
+  });
+
   describe("no two clears in a row", () => {
     it("never takes fueling off twice in a row", async () => {
       const ctx = dialContext("dg1");
@@ -1765,6 +1800,20 @@ describe("FuelService dial surface", () => {
 
       expect(sim.cancel).not.toHaveBeenCalled();
       expect(sim.setAmount.mock.calls[0]?.[0]).toBe(5);
+    });
+
+    it("without a sim, a Mode change keeps no value of the other mode, and starts from the tank once a sim tells it", async () => {
+      sim.set({ units: "metric", bank: 8, level: 30, refuel: false });
+      const ctx = dialContext("sm-no-sim");
+      const settings = { dialMode: "add-amount", stepSize: 1, unitMode: "liters" };
+      await appear(ctx, settings);
+
+      sim.set(null);
+      await action.onDidReceiveSettings(basicEvent(ctx, { ...settings, dialMode: "fill-to" }) as never);
+      expect(dialValue("sm-no-sim")).toBe(0);
+
+      sim.set({ units: "metric", bank: 4, level: 30, refuel: false });
+      expect(dialValue("sm-no-sim")).toBe(34);
     });
 
     it("a settings change that keeps the Mode leaves the dialed target alone", async () => {

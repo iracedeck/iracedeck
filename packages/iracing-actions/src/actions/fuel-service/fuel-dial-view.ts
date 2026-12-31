@@ -6,13 +6,12 @@
  */
 import { fuelFromUnitSystem, fuelToUnitSystem, type UnitSystem } from "@iracedeck/app-constants";
 import { type DeckTriggerDescription, type SimDialView, svgToDataUri } from "@iracedeck/deck-core";
-import type { SimState } from "@iracedeck/sim-contract";
+import { all, type SimIntent, type SimState } from "@iracedeck/sim-contract";
 
 import { borderColorForState, toggleStateOf } from "../../icons/status-bar.js";
 import type { DialPendingPreview } from "../../shared/dial-preview.js";
 import { gestureSlots } from "../../shared/dial-surface-base.js";
 import { type DialDisplayMode, type FuelFillState, renderFuelCanvasFor, WHITE } from "./fuel-dial-render.js";
-import { FUEL_DIAL_GESTURE_COMMANDS } from "./fuel-service-commands.js";
 import {
   type DialGestureSlot,
   type DialSettings,
@@ -267,11 +266,14 @@ function shownAddLtr(dialMode: DialSettings["mode"], dialValueLtr: number, readi
 export const fuelDialView: Required<
   Pick<SimDialView<FuelServiceSettings, FuelDialShown, FuelDialLocal>, "needs" | "view" | "draw">
 > = {
-  // Turning and pressing need no binding of their own; only the autofuel gesture does (#612).
-  needs: ({ dial }) =>
-    Object.values(gestureSlots(dial)).includes("toggle-autofuel-mode")
-      ? FUEL_DIAL_GESTURE_COMMANDS["toggle-autofuel-mode"]
-      : null,
+  // Asking for an amount needs no binding; turning autofuel's lap margin and the autofuel gesture do (#612).
+  needs: ({ dial }, { mode }) => {
+    const needed: SimIntent[] = mode === "autofuel" ? ["pit.fuelMargin.increase", "pit.fuelMargin.decrease"] : [];
+
+    if (Object.values(gestureSlots(dial)).includes("toggle-autofuel-mode")) needed.push("pit.toggleAutofuel");
+
+    return needed.length === 0 ? null : all(...needed);
+  },
 
   view: (ird, { dial, unit }, local) => {
     const reading = readFuel(ird, unit);

@@ -231,6 +231,21 @@ describe('with "Turn fueling on when a value changes" off', () => {
 
     expect(asked()).toEqual(["pit.fuelMargin.increase", "off", "pit.fuelMargin.increase", "off"]);
   });
+
+  it("goes by whether fueling was on before the margin was sent, however fast the sim turns it on", async () => {
+    sim.ask.mockImplementation(() => sim.change({ refuel: true }));
+    await tap(action, { mode: "lap-margin-increase" });
+
+    expect(asked()).toEqual(["pit.fuelMargin.increase", "off"]);
+  });
+
+  it("takes fueling off again after a quick second press, while the sim still tells the first one's as on", async () => {
+    sim.setAmount.mockImplementation((litres) => sim.change({ bank: litres, refuel: true }));
+    await tap(action, { mode: "add-fuel", amount: 5, unit: "l" });
+    await tap(action, { mode: "add-fuel", amount: 5, unit: "l" });
+
+    expect(asked()).toEqual([15, "off", 20, "off"]);
+  });
 });
 
 describe("Add and Reduce step past the car's fuel step (#1314)", () => {
