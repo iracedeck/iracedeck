@@ -29,21 +29,17 @@
  * Car, the keys Replay Control's car modes tap, so the sim picks the car ahead /
  * behind on track and gets it right inside a replay (issue #1277).
  */
-import {
-  type ActionCommMap,
-  type CommDescriptor,
-  keybind,
-  keybindBy,
-  keybindFixed,
-  keybindKeys,
-} from "@iracedeck/deck-core";
-import { CAR_CYCLE_BINDING_KEYS } from "@iracedeck/deck-iracing/car-cycle-bindings";
+import { type ActionCommMap, type CommDescriptor, keybind, keybindFixed, keybindKeys } from "@iracedeck/deck-core";
 import { IRACING_ROUTES } from "@iracedeck/deck-iracing/intent-routes";
 
 import { AI_SPOTTER_COMMANDS } from "./ai-spotter-controls/ai-spotter-controls-commands.js";
 import { AUDIO_CONTROLS_COMMANDS, AUDIO_CONTROLS_DIAL_COMMANDS } from "./audio-controls/audio-controls-commands.js";
 import { BLACK_BOX_COMMANDS, BLACK_BOX_DIAL_COMMANDS } from "./black-box-selector/black-box-selector-commands.js";
-import { SUB_CAMERA_BINDING_KEYS } from "./camera-controls/sub-camera-bindings.js";
+import {
+  CAMERA_CONTROLS_COMMANDS,
+  CAMERA_DIAL_GESTURE_COMMANDS,
+  CAMERA_DIAL_TURN_COMMANDS,
+} from "./camera-controls/camera-controls-commands.js";
 import {
   CAMERA_EDITOR_ADJUSTMENT_COMMANDS,
   CAMERA_EDITOR_ADJUSTMENT_DIAL_COMMANDS,
@@ -113,14 +109,6 @@ function entry(modeSetting: string, modes: ActionCommMap): ActionCommEntry {
   return { _meta: { modeSetting }, ...modes };
 }
 
-/**
- * Setup `view-*` mode: nudges-and-reads via the adjustment's increase AND
- * decrease keys (both required — warn if either is unset).
- */
-function pair(increase: string, decrease: string): CommDescriptor {
-  return keybindKeys([increase, decrease]);
-}
-
 export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
   // One entry for BOTH Fuel Service surfaces (#759): the keypad modes (keyed by
   // the `mode` setting) and the dial gesture-slot values (the dial PI passes its
@@ -161,66 +149,12 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
 
   "camera-editor-controls": entry("control", describeModes(CAMERA_EDITOR_CONTROL_COMMANDS, IRACING_ROUTES)),
 
-  // Camera Controls' KEYPAD surface. Every mode is an SDK camera broadcast
-  // (`getCommands().camera.*`) except Cycle Sub-Camera, which taps iRacing's
-  // own Next / Previous Sub Camera bindings (#852), and Cycle by Track Order,
-  // which taps its Next / Previous Car bindings (#1277) — see the header note.
-  // `focus-select-car` opens a Stream Deck profile rather than talking to
-  // iRacing, so it is deliberately absent (nothing to report).
-  "camera-focus": entry("target", {
-    "change-camera": api,
-    "cycle-camera": api,
-    "cycle-sub-camera": keybindBy("direction", {
-      next: SUB_CAMERA_BINDING_KEYS.next,
-      previous: SUB_CAMERA_BINDING_KEYS.previous,
-    }),
-    "cycle-car": api,
-    "cycle-track-order": keybindBy("direction", {
-      next: CAR_CYCLE_BINDING_KEYS.next,
-      previous: CAR_CYCLE_BINDING_KEYS.previous,
-    }),
-    "cycle-driving": api,
-    "focus-your-car": api,
-    "focus-on-leader": api,
-    "focus-on-incident": api,
-    "focus-on-most-exciting": api,
-    "switch-by-position": api,
-    "switch-by-car-number": api,
-    "set-camera-state": api,
-    // Auto Group on Car Change (#1656): switches the camera's group through SDK
-    // camera broadcasts only, so it needs no binding.
-    "auto-group": api,
-  }),
+  "camera-focus": entry("target", describeModes(CAMERA_CONTROLS_COMMANDS, IRACING_ROUTES)),
 
-  // The dial surface of Camera Controls (#803). Rotation cycles the camera or
-  // the focused car and the press gestures center on the player's car / switch
-  // camera — all iRacing SDK camera commands (`getCommands().camera.*`) except
-  // Sub-Camera rotation, which taps iRacing's sub-camera bindings (#852), and
-  // Track Order rotation, which taps its Next / Previous Car bindings (#1277). The
-  // dial reuses the keypad's own cycle/focus dispatch, so both surfaces share
-  // one mechanism per mode. _meta.modeSetting = "dial.mode".
-  "camera-focus-dial": entry("dial.mode", {
-    camera: api,
-    // Rotation taps BOTH sub-camera bindings depending on direction (#852), so
-    // either one unset warns — the `pair` form the other cycle dials use.
-    "sub-camera": pair(SUB_CAMERA_BINDING_KEYS.next, SUB_CAMERA_BINDING_KEYS.previous),
-    "car-number": api,
-    "race-position": api,
-    // Clockwise taps Next Car, counter-clockwise Previous Car (#1277) — either
-    // one unset warns, as for Sub-Camera.
-    "track-order": pair(CAR_CYCLE_BINDING_KEYS.next, CAR_CYCLE_BINDING_KEYS.previous),
-    driving: api,
-    // Gesture-slot values (dial.pressAction / .longPressAction / .tapAction /
-    // .longTouchAction) — each an SDK camera command. "none" is omitted (it
-    // issues no command). Kept complete so the catalog documents every gesture.
-    "focus-my-car": api,
-    "change-camera": api,
-    "focus-on-leader": api,
-    "focus-on-incident": api,
-    "focus-on-most-exciting": api,
-    // Auto Group on/off (#1656): the dial's own list, SDK camera broadcasts only.
-    "auto-group": api,
-  }),
+  "camera-focus-dial": entry(
+    "dial.mode",
+    describeModes({ ...CAMERA_DIAL_TURN_COMMANDS, ...CAMERA_DIAL_GESTURE_COMMANDS }, IRACING_ROUTES),
+  ),
 
   "cockpit-misc": entry("control", describeModes(COCKPIT_MISC_COMMANDS, IRACING_ROUTES)),
 

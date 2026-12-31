@@ -11,7 +11,8 @@ import { AudioControlsSettings } from "./audio-controls/audio-controls-settings.
 import { AudioControls } from "./audio-controls/audio-controls.js";
 import { BINDING_SETTING_KEYS } from "./binding-setting-keys.js";
 import { BlackBoxSelector, BlackBoxSelectorSettings } from "./black-box-selector/black-box-selector.js";
-import { CameraControls, CameraControlsSettings } from "./camera-controls/camera-controls.js";
+import { CameraControlsSettings } from "./camera-controls/camera-controls-settings.js";
+import { CameraControls } from "./camera-controls/camera-controls.js";
 import {
   CameraEditorAdjustments,
   CameraEditorAdjustmentsSettings,
@@ -147,6 +148,20 @@ function moved(
 
 const telemetry = (values: Partial<TelemetryData> & Record<string, unknown>): Partial<TelemetryData> =>
   values as Partial<TelemetryData>;
+
+/** The cameras of a track, some of the settings' groups not among them. */
+function withCameras(session: Record<string, Record<string, unknown>>): void {
+  const groups = { Nose: ["CamNose"], Cockpit: ["CamCockpit"], TV1: ["CamTV1_00"], TV3: ["CamA", "CamB", "CamC"] };
+  const others = { Chopper: ["CamChopper"], Chase: ["CamChase"], Scenic: ["Scenic_01", "Scenic_02"] };
+
+  session.CameraInfo = {
+    Groups: Object.entries({ ...groups, ...others }).map(([GroupName, cameras], at) => ({
+      GroupNum: at + 1,
+      GroupName,
+      Cameras: cameras.map((CameraName, index) => ({ CameraNum: index + 1, CameraName })),
+    })),
+  };
+}
 
 /** A stopped replay, seen from the car of the leader. */
 const IN_A_REPLAY: Scene = {
@@ -335,8 +350,18 @@ export const MOVED_ACTIONS: readonly MovedAction[] = [
     bindings: bindingsOf("camera-focus", "camera-focus-dial"),
     scenes: {
       "in the race": {},
-      "from another car": { telemetry: telemetry({ CamCarIdx: 5, CamGroupNumber: 3, CamCameraNumber: 2 }) },
-      "in a replay": IN_A_REPLAY,
+      "from another car": {
+        telemetry: telemetry({ CamCarIdx: 5, CamGroupNumber: 4, CamCameraNumber: 2 }),
+        session: withCameras,
+      },
+      "from a group none of its settings name": {
+        telemetry: telemetry({ CamCarIdx: 5, CamGroupNumber: 7, CamCameraNumber: 1 }),
+        session: withCameras,
+      },
+      "in a replay": {
+        telemetry: { ...IN_A_REPLAY.telemetry, CamCarIdx: 5, CamGroupNumber: 2, CamCameraNumber: 1 },
+        session: withCameras,
+      },
     },
   }),
 ];

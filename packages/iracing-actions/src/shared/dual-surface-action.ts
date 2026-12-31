@@ -18,7 +18,7 @@ import {
   type SettingsMigration,
 } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
-import type { SteppedIntent } from "@iracedeck/sim-contract";
+import type { PlainSteppedIntent } from "@iracedeck/sim-contract";
 
 import type { CommandDialHost, CommandDialSettings, CommandDialSurface } from "./command-dial-surface.js";
 import { debugDroppedFields } from "./keep-valid-settings.js";
@@ -74,7 +74,7 @@ export abstract class DualSurfaceAction<
       if (seed) await this.seedSettings(ev, seed);
     }
 
-    await this.dialSurface.willAppear(ev.action, this.recordSettings(ev).dial);
+    await this.dialSurface.willAppear(ev.action, this.recordDialSettings(ev));
   }
 
   override async onWillDisappear(ev: IDeckWillDisappearEvent<S>): Promise<void> {
@@ -86,17 +86,17 @@ export abstract class DualSurfaceAction<
     await super.onDidReceiveSettings(ev);
 
     // The record, after `super` re-ran any parked write and re-offered the held seeds (#1794, #1929).
-    if (ev.action.isDial()) await this.dialSurface.didReceiveSettings(ev.action, this.recordSettings(ev).dial);
+    if (ev.action.isDial()) await this.dialSurface.didReceiveSettings(ev.action, this.recordDialSettings(ev));
   }
 
   override async onDialRotate(ev: IDeckDialRotateEvent<S>): Promise<void> {
-    const { dial } = this.parseSettings(ev.payload.settings);
+    const dial = this.parseDialSettings(ev.payload.settings, ev.action.id);
 
     await this.dialSurface.rotate(ev.action, dial, ev.payload.ticks, ev.payload.pressed === true);
   }
 
   override async onDialDown(ev: IDeckDialDownEvent<S>): Promise<void> {
-    this.dialSurface.down(ev.action, this.parseSettings(ev.payload.settings).dial);
+    this.dialSurface.down(ev.action, this.parseDialSettings(ev.payload.settings, ev.action.id));
   }
 
   override async onDialUp(ev: IDeckDialUpEvent<S>): Promise<void> {
@@ -104,7 +104,7 @@ export abstract class DualSurfaceAction<
   }
 
   override async onTouchTap(ev: IDeckTouchTapEvent<S>): Promise<void> {
-    const { dial } = this.parseSettings(ev.payload.settings);
+    const dial = this.parseDialSettings(ev.payload.settings, ev.action.id);
 
     await this.dialSurface.touchTap(ev.action, dial, ev.payload.hold === true, (update) =>
       this.updateSettings(ev, update),
@@ -113,12 +113,12 @@ export abstract class DualSurfaceAction<
 
   /** The press shape of a dial press (#269), from the dial surface, which classifies the release. */
   dialPressShape(ev: IDeckDialDownEvent<S>): PressShape {
-    return this.dialSurface.pressShape(ev.action, this.parseSettings(ev.payload.settings).dial);
+    return this.dialSurface.pressShape(ev.action, this.parseDialSettings(ev.payload.settings, ev.action.id));
   }
 
   /** The press shape of a touch on the strip (#269), from the dial surface. */
   touchPressShape(ev: IDeckTouchTapEvent<S>): PressShape {
-    const { dial } = this.parseSettings(ev.payload.settings);
+    const dial = this.parseDialSettings(ev.payload.settings, ev.action.id);
 
     return this.dialSurface.touchShape(ev.action, dial, ev.payload.hold === true);
   }
@@ -153,7 +153,7 @@ export abstract class DualSurfaceAction<
     if (steps === 1) return (await this.sendIntent(press.intent, { origin })) === "sent";
 
     // Only a turn takes several steps, and the commands of a turn are steps.
-    return (await this.sendIntent(press.intent as SteppedIntent, { origin, steps })) === "sent";
+    return (await this.sendIntent(press.intent as PlainSteppedIntent, { origin, steps })) === "sent";
   }
 
   /** Rewrites what an older version stored, onto the newest settings. */
@@ -168,13 +168,22 @@ export abstract class DualSurfaceAction<
     return this.stored.parse(settings, debugDroppedFields(this.logger));
   }
 
+  /** A dial's own settings. An action whose dials remember something its settings may lack puts it in here. */
+  protected parseDialSettings(settings: unknown, _contextId: string): S["dial"] {
+    return this.parseSettings(settings).dial;
+  }
+
   /**
    * The context's settings after the lifecycle writes (#1794): the newest
    * settings the plugin holds, the delivered ones with the stamp, a migration
    * and the seeds written onto them, never the event's own payload, which lacks
    * those writes; the payload only for a context with no record.
    */
-  private recordSettings(ev: SettingsEvent<S>): S {
-    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
+  protected recordSettings(ev: SettingsEvent<S>): unknown {
+    return this.getContextSettings(ev.action.id) ?? ev.payload.settings;
+  }
+
+  private recordDialSettings(ev: SettingsEvent<S>): S["dial"] {
+    return this.parseDialSettings(this.recordSettings(ev), ev.action.id);
   }
 }

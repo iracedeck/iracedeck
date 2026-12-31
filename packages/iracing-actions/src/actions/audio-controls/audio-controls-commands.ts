@@ -4,7 +4,7 @@
  * Imports no icon, so the generator of `action-comms.json` reads it too.
  */
 import { keybindFixed, type ModeNeeds } from "@iracedeck/deck-core";
-import { all, bySetting, one, type PlainIntent, type SteppedIntent } from "@iracedeck/sim-contract";
+import { all, bySetting, one, type PlainIntent, type PlainSteppedIntent } from "@iracedeck/sim-contract";
 
 import {
   type AudioControlsSettings,
@@ -44,7 +44,10 @@ const SIM_VOLUMES = {
   "voice-chat": ["voiceChat.volume.increase", "voiceChat.volume.decrease"],
   master: ["sound.master.increase", "sound.master.decrease"],
   spotter: ["spotter.volume.increase", "spotter.volume.decrease"],
-} as const satisfies Record<Exclude<DialCategory, InternalAudioCategory>, readonly [SteppedIntent, SteppedIntent]>;
+} as const satisfies Record<
+  Exclude<DialCategory, InternalAudioCategory>,
+  readonly [PlainSteppedIntent, PlainSteppedIntent]
+>;
 
 /**
  * What a dial's press asks for, by `dial.category`: a table per press, since a
@@ -103,7 +106,7 @@ export function isVolumeStep(action: AudioKey["action"]): action is "volume-up" 
 }
 
 /** What one step of the dial asks the sim for; `null` for one of iRaceDeck's own sounds. */
-export function turnIntent(category: DialCategory, isClockwise: boolean): SteppedIntent | null {
+export function turnIntent(category: DialCategory, isClockwise: boolean): PlainSteppedIntent | null {
   if (isInternalAudioCategory(category)) return null;
 
   return SIM_VOLUMES[category][isClockwise ? 0 : 1];

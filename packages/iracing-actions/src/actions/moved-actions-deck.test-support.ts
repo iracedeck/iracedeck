@@ -15,6 +15,8 @@ import {
 } from "@iracedeck/deck-core";
 import type { SDKBundle, TelemetryData } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
+import { configureReplayEngine } from "@iracedeck/replay-engine";
+import { resetEngine } from "@iracedeck/replay-engine/testing";
 import { raceSessionInfo, raceTicks } from "@iracedeck/sim-events-iracing/testing";
 import path from "node:path";
 import { vi } from "vitest";
@@ -114,6 +116,7 @@ export class SpyDeck {
 
   async stop(): Promise<void> {
     await this.live.stop();
+    resetEngine();
     _resetVolumeTicks();
     _resetKeyboard();
     _resetClipboard();
@@ -210,7 +213,7 @@ export class SpyDeck {
     return `${texts.join(" | ")} #${hash(image)}`;
   }
 
-  private listen({ commands }: SDKBundle): void {
+  private listen({ commands, controller }: SDKBundle): void {
     const note = (what: string): true => {
       this.sent.push(what);
 
@@ -231,6 +234,14 @@ export class SpyDeck {
       }
     }
 
+    configureReplayEngine({
+      controller,
+      replay: () => commands.replay,
+      camera: () => commands.camera,
+      now: () => Date.now(),
+      logger: silentLogger,
+      settings: { replayJumpPlayback: () => undefined, fastestLapSearchDelayMs: () => undefined },
+    });
     initializeClipboard(silentLogger, (text) => note(`copy ${text}`));
     initializeAudio(
       silentLogger,

@@ -42,6 +42,8 @@ export const IRACING_PACKAGES = [
  * @type {Record<string, string>}
  */
 export const ADDED = {
+  "packages/iracing-actions/src/actions/camera-controls/set-camera-state.ts":
+    "split out of camera-controls.ts: the flags of iRacing's own camera tool, which only iRacing has, so no intent names them",
   "packages/iracing-actions/src/actions/comms-catalog.ts":
     "joins the commands of the actions that have moved with iRacing's routes; it goes when the last action has moved (#714)",
   "packages/iracing-actions/src/actions/telemetry-control/telemetry-snapshot.ts":
@@ -75,11 +77,7 @@ export const EXISTING = [
   "packages/audio-scenarios/src/catalog/pit-crew/spotter-engine.ts",
   "packages/audio-scenarios/src/catalog/pit-crew/start-lights.ts",
   "packages/audio-scenarios/src/catalog/pit-crew/traffic.ts",
-  "packages/iracing-actions/src/actions/camera-controls/auto-group-pick.ts",
   "packages/iracing-actions/src/actions/camera-controls/auto-group.ts",
-  "packages/iracing-actions/src/actions/camera-controls/camera-controls.ts",
-  "packages/iracing-actions/src/actions/camera-controls/camera-dial-surface.ts",
-  "packages/iracing-actions/src/actions/camera-controls/camera-groups.ts",
   "packages/iracing-actions/src/actions/chat/chat.ts",
   "packages/iracing-actions/src/actions/pit-crew/pit-crew.ts",
   "packages/iracing-actions/src/actions/race-admin/race-admin-commands.ts",
@@ -101,6 +99,10 @@ export const EXISTING = [
  * @type {string[]}
  */
 export const LEFT = [
+  "packages/iracing-actions/src/actions/camera-controls/auto-group-pick.ts",
+  "packages/iracing-actions/src/actions/camera-controls/camera-controls.ts",
+  "packages/iracing-actions/src/actions/camera-controls/camera-dial-surface.ts",
+  "packages/iracing-actions/src/actions/camera-controls/camera-groups.ts",
   "packages/iracing-actions/src/actions/camera-editor-adjustments/camera-editor-adjustments-dial-surface.ts",
   "packages/iracing-actions/src/actions/camera-editor-adjustments/camera-editor-adjustments.ts",
   "packages/iracing-actions/src/actions/car-control/car-control.ts",

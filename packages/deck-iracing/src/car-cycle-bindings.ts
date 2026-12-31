@@ -15,7 +15,7 @@
  * cannot drift apart. The key names keep their original `replayControl`
  * prefix because they are persisted user settings. This module is the single
  * home for them and is dependency-free on purpose, so neither action imports
- * the other (the `sub-camera-bindings.ts` pattern).
+ * the other.
  * The user-facing defaults live in `actions/data/key-bindings.json`, listed
  * under both `replayControl` and `cameraControls` with the same `setting`; a
  * test cross-checks both sections against the keys and the defaults below.
@@ -45,8 +45,7 @@ export function carCycleBindingKey(direction: "next" | "previous"): string {
  * stored, and their CAR AHEAD / CAR BEHIND keys would otherwise show the #612
  * warning and do nothing.
  *
- * Literals rather than a read of `key-bindings.json`, as `sub-camera-bindings.ts`
- * does: importing the JSON would bundle the whole file into every plugin for
+ * Literals rather than a read of `key-bindings.json`: importing the JSON would bundle the whole file into every plugin for
  * two strings. A test cross-checks them against both of its sections.
  */
 export const CAR_CYCLE_BINDING_DEFAULTS: Readonly<Record<string, string>> = Object.freeze({

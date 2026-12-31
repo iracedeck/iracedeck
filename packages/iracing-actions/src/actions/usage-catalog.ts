@@ -46,7 +46,7 @@ import type { UsageActionDescriptor } from "@iracedeck/usage-data";
 import { AiSpotterControlsSettings } from "./ai-spotter-controls/ai-spotter-controls.js";
 import { AudioControlsSettings } from "./audio-controls/audio-controls-settings.js";
 import { BlackBoxSelectorSettings } from "./black-box-selector/black-box-selector.js";
-import { CameraControlsSettings } from "./camera-controls/camera-controls.js";
+import { CameraControlsSettings } from "./camera-controls/camera-controls-settings.js";
 import { resolvedDialMode, withDialMode } from "./camera-controls/camera-dial-default.js";
 import { migrateFocusOnExitingToMostExciting } from "./camera-controls/migrate-focus-on-exiting.js";
 import { CameraEditorAdjustmentsSettings } from "./camera-editor-adjustments/camera-editor-adjustments.js";

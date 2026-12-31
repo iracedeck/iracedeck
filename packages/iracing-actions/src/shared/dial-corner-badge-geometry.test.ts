@@ -51,7 +51,7 @@ import {
   renderRacePositionCarousel,
   renderSubCameraCarousel,
 } from "../actions/camera-controls/camera-dial-render.js";
-import { MODE_TITLE } from "../actions/camera-controls/camera-dial-surface.js";
+import { MODE_TITLE } from "../actions/camera-controls/camera-dial-view.js";
 import {
   CAMERA_EDITOR_BOX,
   DialSettings as CameraEditorDial,

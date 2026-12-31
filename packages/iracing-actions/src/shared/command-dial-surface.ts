@@ -160,7 +160,7 @@ export class CommandDialSurface<D extends CommandDialSettings, Preview = never> 
 
     if (!press) return;
 
-    const steps = Math.min(Math.abs(ticks), this.its.maxStepsPerTurn);
+    const steps = Math.min(Math.abs(ticks), this.maxStepsPerTurn(ctx.dial));
 
     this.host.logger.info(`${this.its.name} dial rotated`);
     this.host.logger.debug(`${this.its.turned(ctx.dial)} ${ticks > 0 ? "up" : "down"} x${steps}`);
@@ -206,6 +206,11 @@ export class CommandDialSurface<D extends CommandDialSettings, Preview = never> 
 
     if (hold) await this.startGesture(ctx, longTouch, "long touch", write);
     else await this.startGesture(ctx, tap, "tap", write);
+  }
+
+  /** The most steps one event takes; a subclass whose modes differ says so here. */
+  protected maxStepsPerTurn(_dial: D): number {
+    return this.its.maxStepsPerTurn;
   }
 
   /** What one step of a turn sends. */
