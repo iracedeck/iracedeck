@@ -87,6 +87,15 @@ describe("recordCameraGroups (#1653)", () => {
     expect(later.groups["Caméra"]?.firstSeen).toBe(T0.toISOString());
   });
 
+  it("keeps a damaged name that fits two groups, and dates neither by it (#1916)", () => {
+    const first = record(emptyCameraCatalog(), { ...spa, groups: ["Cam\ufffdra"] }, T0);
+    const second = record(first, { ...spa, groups: ["Caméra", "Camèra"] }, at(HOUR));
+
+    expect(Object.keys(second.groups).sort()).toEqual(["Caméra", "Camèra", "Cam\ufffdra"].sort());
+    expect(second.groups["Caméra"]?.firstSeen).toBe(at(HOUR).toISOString());
+    expect(second.groups["Camèra"]?.firstSeen).toBe(at(HOUR).toISOString());
+  });
+
   it("treats a reordered list as a change, since the order is the sim's", () => {
     const first = record(emptyCameraCatalog(), spa, T0);
 

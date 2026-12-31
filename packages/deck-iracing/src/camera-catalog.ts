@@ -235,8 +235,17 @@ export function recordCameraGroups(
     (remembered) => remembered.includes("\ufffd") && !names.includes(remembered),
   );
 
+  // A damaged name that fits two groups says nothing about either, so it stays
+  const replaced = new Map<string, string>();
+
+  for (const remembered of damaged) {
+    const matches = names.filter((name) => isNameWithLostLetters(remembered, name));
+
+    if (matches.length === 1) replaced.set(matches[0], remembered);
+  }
+
   for (const name of names) {
-    const lost = damaged.find((remembered) => isNameWithLostLetters(remembered, name));
+    const lost = replaced.get(name);
     const seen = own(catalog.groups, name)?.firstSeen ?? "";
     const lostSeen = lost === undefined ? "" : (own(catalog.groups, lost)?.firstSeen ?? "");
 
