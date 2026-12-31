@@ -1000,7 +1000,7 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
     contracts: [
       buildContract(
         SECTOR_COMPARISON_CONTRACT_IDS.leader,
-        "You cross the line in a race on a clean lap and you and the class leader differ in pace: with the sectors when you are second or third and within a second a lap, each time it has moved clearly; the pace alone otherwise, at most every 15 minutes.",
+        "You cross the line in a race on a clean lap and you and the class leader differ in pace, at most every 15 minutes unless you are fighting for the lead.",
       ),
       buildContract(
         SECTOR_COMPARISON_CONTRACT_IDS.ahead,
@@ -1012,11 +1012,11 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
       ),
       buildContract(
         SECTOR_COMPARISON_CONTRACT_IDS["pace-ahead"],
-        "You cross the line in a race on a clean lap and the car ahead in your class, at any distance, is slower or quicker than you over a lap: a new car ahead, or a pace difference that has moved clearly since it was last said.",
+        "You cross the line in a race on a clean lap and your pace against the car ahead in your class, at any distance, is new or has moved clearly.",
       ),
       buildContract(
         SECTOR_COMPARISON_CONTRACT_IDS["pace-behind"],
-        "You cross the line in a race on a clean lap and the car behind in your class, at any distance, is quicker or slower than you over a lap: a new car behind, or a pace difference that has moved clearly since it was last said.",
+        "You cross the line in a race on a clean lap and your pace against the car behind in your class, at any distance, is new or has moved clearly.",
       ),
     ],
   };
