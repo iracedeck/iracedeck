@@ -431,15 +431,22 @@ describe("IRacingSDK", () => {
       expect(logger.error).toHaveBeenCalledTimes(1);
       expect(sdk.getSessionInfoHealth()).toEqual({
         repairedKeys: [],
-        failed: expect.stringMatching(/^[^\n]+$/),
+        failed: expect.stringMatching(/^[A-Z_]+$/),
         legacyMode: true,
       });
-      expect(sdk.getSessionInfoHealth().failed).not.toMatch(/line \d/);
       expect(sdk.getUnparsedSessionInfo()).toBe(`Extra: 1\n${UNPARSEABLE_YAML}`);
 
       sdk.disconnect();
       expect(sdk.getSessionInfoHealth()).toBe(HEALTHY_SESSION_INFO);
       expect(sdk.getUnparsedSessionInfo()).toBeNull();
+    });
+
+    it("names a failure without the session's text when the parser's message quotes it (#1916)", () => {
+      vi.mocked(mockNative.getVarHeaderEntry).mockReturnValue(null);
+      sdk.connect();
+
+      expect(publish("Drivers:\n - *Lampén\n", 1)).toBeNull();
+      expect(sdk.getSessionInfoHealth().failed).toBe("ReferenceError");
     });
 
     it("parses a failed update once and logs it once, until the next update", () => {

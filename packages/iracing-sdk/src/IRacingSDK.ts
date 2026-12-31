@@ -363,11 +363,12 @@ function takeUnreported(entries: readonly string[], reported: Set<string>): stri
 }
 
 /**
- * The parser's message without its position and the excerpt under it: both
- * differ from one update to the next, and the excerpt quotes the session's text.
+ * The parser's code for what is wrong, such as `BLOCK_AS_IMPLICIT_KEY`, or the
+ * error's name where it has none. Never the message, which can quote the
+ * session's text and carries a position that moves with every update.
  */
 function describeParseFailure(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
+  if (!(error instanceof Error)) return "unknown";
 
-  return message.split("\n")[0].replace(/ at line \d+, column \d+:?$/, "");
+  return "code" in error && typeof error.code === "string" ? error.code : error.name;
 }
