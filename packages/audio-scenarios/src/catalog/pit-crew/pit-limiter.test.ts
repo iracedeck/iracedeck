@@ -425,6 +425,14 @@ describe("limiter-entry reads the readback snapshot (issue #2157)", () => {
     expect(fires(LIMITER_ENTRY, envelope("pitLane.approaching", {}, DISENGAGED_OFF_PIT_ROAD))).toBe(due);
     expect(admits(LIMITER_ENTRY, DISENGAGED_OFF_PIT_ROAD)).toBe(due);
   });
+
+  it("is not said to a car standing in its pit stall", () => {
+    limiterSnapshot = { hasPitLimiter: true, limiterEngaged: false };
+    mockPlayerInPitStall.mockReturnValue(true);
+
+    expect(admits(LIMITER_ENTRY, DISENGAGED_OFF_PIT_ROAD)).toBe(false);
+    mockPlayerInPitStall.mockReturnValue(null);
+  });
 });
 
 describe("limiter-dropped is asked again when it speaks (issue #2157)", () => {

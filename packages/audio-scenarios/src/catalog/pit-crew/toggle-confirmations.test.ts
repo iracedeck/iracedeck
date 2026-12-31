@@ -334,7 +334,7 @@ describe("AUTO_FUEL_CONTRACTS (issue #474)", () => {
       expect(c.weight).toBeUndefined();
       expect(c.interrupt).toBeUndefined();
       expect(c.queueable).toBe(true);
-      expect(c.dropWhenCut).toBe(true);
+      expect(c.dropWhenCut).toBeUndefined();
       expect(c.frame).toBeUndefined();
       expect("sequence" in c).toBe(false);
     }

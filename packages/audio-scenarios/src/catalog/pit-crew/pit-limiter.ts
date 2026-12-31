@@ -67,13 +67,28 @@ export const LIMITER_MISSING_DELAY_MS = 2500;
  *
  * `passes` lets it through every hold: the pit-exit call's (issue #1999), and
  * the spotter's while a car is alongside, which is common at a pit entry. A
- * flag passes that one by its weight.
+ * flag passes that one by its weight. The spotter's "Still there" leaves
+ * these lines alone ({@link isUrgentLimiterLine}).
  */
 export const URGENT_LIMITER_LINE = {
   weight: WEIGHT.SAFETY - 1,
   interrupt: true,
   passes: ["focus", ...HOLDS_FOR_A_COMING_CALL] satisfies readonly HoldKind[],
 } as const satisfies Partial<ScenarioContract>;
+
+const URGENT_LIMITER_IDS: ReadonlySet<string> = new Set([
+  "pit-crew.limiter-entry",
+  "pit-crew.limiter-missing",
+  "pit-crew.limiter-dropped",
+  "pit-crew.limiter-speeding",
+  "pit-crew.no-limiter-entry",
+  "pit-crew.no-limiter-speeding",
+]);
+
+/** Whether a contract is one of the {@link URGENT_LIMITER_LINE} lines; `null` is no contract. */
+export function isUrgentLimiterLine(id: string | null): boolean {
+  return id !== null && URGENT_LIMITER_IDS.has(id);
+}
 
 /**
  * A gate that asks the same again of a line that was cut and comes back
@@ -167,12 +182,13 @@ function limiterStillMissingOnPitRoad(deps: PitLimiterDeps): boolean {
 /**
  * Whether the entry reminder is due (issue #2157): the car has a limiter and
  * it is off. Read from the neutral readback snapshot rather than telemetry, so
- * another sim only has to fill the snapshot.
+ * another sim only has to fill the snapshot. Never in the pit stall: behind a
+ * flag the line can wait until the car stands in its box.
  */
 function limiterOffAtEntry(deps: PitLimiterDeps): boolean {
   const snapshot = deps.getReadbackSnapshot();
 
-  return snapshot !== null && snapshot.hasPitLimiter && !snapshot.limiterEngaged;
+  return snapshot !== null && snapshot.hasPitLimiter && !snapshot.limiterEngaged && deps.getPlayerInPitStall() !== true;
 }
 
 /**
@@ -225,7 +241,7 @@ const limiterEntry = (offAtEntry: () => boolean): ScenarioContract => ({
   // Once the later warning is due, only that one is worth saying.
   supersedeGroup: LIMITER_OFF_GROUP,
   speakGate: stillTrueGate(
-    "The pit limiter is still off when the reminder comes to speak, in a car that has one.",
+    "The pit limiter is still off when the reminder comes to speak, in a car that has one and is not in its pit stall.",
     offAtEntry,
   ),
 });

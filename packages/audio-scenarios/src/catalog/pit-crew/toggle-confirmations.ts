@@ -49,13 +49,17 @@
  * All registered contracts use the default weight (`WEIGHT.NORMAL`) so
  * higher-weight pit-lane callouts still take precedence. The confirmations,
  * which answer what the driver just did, pass the hold before a pit-exit call
- * (issue #1999); the autofuel lines wait for it like any other news.
+ * (issue #1999); the autofuel lines wait for it like any other news. A press
+ * during a heavier line gets no confirmation. During a limiter line at the pit
+ * entry (issue #2157) the readback after it is the answer: it reads the plan
+ * as it is when it starts.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { PitReadbackSnapshot, SimEventOf } from "@iracedeck/event-bus";
 
 import { HOLDS_FOR_A_COMING_CALL } from "../../bus-holds.js";
 import type { ScenarioContract, SpeakGate } from "../../dsl.js";
+import { stillTrueGate } from "./pit-limiter.js";
 import { READBACK_MAX_QUEUE_WAIT_MS } from "./readback.js";
 
 // ── Fuel toggle (registered) ────────────────────────────────────────────
@@ -129,15 +133,14 @@ export type AutoFuelContractDeps = {
  * so nothing is said.
  */
 function planStillStands(deps: AutoFuelContractDeps, on: boolean, refuel: boolean): SpeakGate {
-  return {
-    description:
-      "Dropped if autofuel or the fuel request changed again, or the car reached its pit stall, while the line waited for the radio.",
-    admit: () => {
+  return stillTrueGate(
+    "Dropped if autofuel or the fuel request changed again, or the car reached its pit stall, while the line waited for the radio.",
+    () => {
       const fuel = deps.getReadbackSnapshot()?.fuel;
 
       return fuel !== undefined && fuel.auto === on && fuel.queued === refuel && deps.getPlayerInPitStall() !== true;
     },
-  };
+  );
 }
 
 /**
@@ -164,8 +167,9 @@ function planStillStands(deps: AutoFuelContractDeps, on: boolean, refuel: boolea
  * It waits for the readback, exactly as long as the readback itself may wait
  * ({@link READBACK_MAX_QUEUE_WAIT_MS}): the longest recap runs past the 8 s
  * default. It is `queueable` because the limiter reminder, a heavier line, is
- * often on the air at that very moment (issue #2157) and would drop it. Once
- * cut it is not said again, as before.
+ * often on the air at that very moment (issue #2157) and would drop it. The
+ * later limiter warnings cut it, so it comes back after them while the plan
+ * still stands, unless it was heard to its end.
  */
 function autoFuelContract(deps: AutoFuelContractDeps, on: boolean, refuel: boolean): ScenarioContract {
   const key: AutoFuelCase = `${on ? "on" : "off"}-${refuel ? "refuel" : "no-refuel"}`;
@@ -187,7 +191,6 @@ function autoFuelContract(deps: AutoFuelContractDeps, on: boolean, refuel: boole
     base: "voice/{voice}",
     family: "pit-service.fuel",
     queueable: true,
-    dropWhenCut: true,
     maxQueueWaitMs: READBACK_MAX_QUEUE_WAIT_MS,
   };
 }

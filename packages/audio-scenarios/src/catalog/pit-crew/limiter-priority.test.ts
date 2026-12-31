@@ -21,7 +21,7 @@ import { _resetCallHoldEngine } from "./call-hold-engine.js";
 import { registerPitCrew, stopRaceEngineerScenarios } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
-import { LIMITER_MISSING_DELAY_MS } from "./pit-limiter.js";
+import { isUrgentLimiterLine, LIMITER_MISSING_DELAY_MS, URGENT_LIMITER_LINE } from "./pit-limiter.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
 import { _resetRadarEngine } from "./radar-engine.js";
 import { _resetSpotterEngine } from "./spotter-engine.js";
@@ -258,7 +258,35 @@ describe.each(Object.keys(SCRIPTS))("the limiter lines in the %s voice (issue #2
 
       pitEntry();
       expect(started).toEqual(["pit-crew.spotter-call", ENTRY]);
+
+      // "Still there" is due every three seconds, the first time mid-reminder.
+      wait(12_000);
+      expect(started.filter((id) => id === ENTRY)).toHaveLength(1);
+      expect(started).toContain("pit-crew.spotter-info");
     });
+
+    it("an autofuel line the later warning cuts comes back after it", () => {
+      pitEntry();
+      snapshot = { ...snapshot, fuel: { queued: false, auto: true } };
+      bus.send("limiter.missing", {}, WITH_LIMITER);
+      wait(300);
+      bus.send("pitService.autoFuelSwitched", { on: true, refuel: false });
+      wait(ALL_SAID_MS);
+
+      const autoFuel = "pit-crew.auto-fuel-on-no-refuel";
+
+      expect(started).toEqual([ENTRY, autoFuel, MISSING, autoFuel, READBACK]);
+    });
+  });
+
+  it("no other line has their weight, so none makes them wait at an equal one", () => {
+    const sameWeight = getScenarioEngine()
+      .contracts()
+      .filter(({ weight }) => weight === URGENT_LIMITER_LINE.weight)
+      .map(({ id }) => id);
+
+    expect(sameWeight.sort()).toEqual(URGENT.map(({ id }) => id).sort());
+    expect(sameWeight.every(isUrgentLimiterLine)).toBe(true);
   });
 
   it("with the limiter on, nothing is cut and there is no reminder", () => {
