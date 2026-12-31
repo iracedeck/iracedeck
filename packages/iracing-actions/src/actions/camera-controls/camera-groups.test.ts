@@ -254,7 +254,7 @@ describe("matchSessionGroup (#1653)", () => {
     ];
 
     expect(matchSessionGroup(session, "Cam\ufffdra")).toEqual({ kind: "found", group: session[0] });
-    expect(matchSessionGroup(session, "Gr\ufffdnde")).toEqual({ kind: "ambiguous", candidates: session.slice(1) });
+    expect(matchSessionGroup(session, "Gr\ufffdnde")).toEqual({ kind: "found", group: session[1] });
     expect(matchSessionGroup(session, "Cam\ufffdras")).toEqual({ kind: "absent" });
   });
 

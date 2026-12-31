@@ -72,6 +72,14 @@ describe("recordCameraGroups (#1653)", () => {
     expect(second.tracks["13"].lastSeen).toBe(at(HOUR).toISOString());
   });
 
+  it("replaces a name remembered with its accented letters lost, keeping when it was first seen (#1916)", () => {
+    const first = record(emptyCameraCatalog(), { ...spa, groups: ["Nose", "Cam\ufffdra"] }, T0);
+    const second = record(first, { ...spa, groups: ["Nose", "Caméra"] }, at(HOUR));
+
+    expect(Object.keys(second.groups).sort()).toEqual(["Caméra", "Nose"]);
+    expect(second.groups["Caméra"]).toEqual({ firstSeen: T0.toISOString(), lastSeen: at(HOUR).toISOString() });
+  });
+
   it("treats a reordered list as a change, since the order is the sim's", () => {
     const first = record(emptyCameraCatalog(), spa, T0);
 

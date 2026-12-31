@@ -21,7 +21,7 @@ import {
   type CameraCatalogViewCurrent,
   isCameraGroupUnseenSince,
 } from "@iracedeck/app-constants";
-import { normalizeCameraGroupName } from "@iracedeck/iracing-sdk";
+import { isNameWithLostLetters, normalizeCameraGroupName } from "@iracedeck/iracing-sdk";
 
 /** The file format's version. A file with any other is not read (see {@link parseCameraCatalog}). */
 export const CAMERA_CATALOG_VERSION = 1;
@@ -181,7 +181,8 @@ function isLastSeenStale(lastSeen: string, now: Date): boolean {
  * Record one observation. Never mutates `catalog`.
  *
  * The track's list is REPLACED by the observation's, so a group dropped from a
- * camera file stops counting as on that track; `groups` only grows. An
+ * camera file stops counting as on that track; `groups` only grows, except that
+ * a name remembered with its accented letters lost (#1916) gives way to the real one. An
  * observation with an unusable track id or no recordable group name changes
  * nothing (the recorder only observes sessions that carry both).
  *
@@ -230,8 +231,13 @@ export function recordCameraGroups(
 
   tracks[key] = { name: trackName, config: trackConfig, groups: names, lastSeen: iso };
 
+  const damaged = Object.keys(groups).filter((remembered) => remembered.includes("\ufffd"));
+
   for (const name of names) {
-    const previous = own(catalog.groups, name);
+    const lost = damaged.find((remembered) => isNameWithLostLetters(remembered, name));
+    const previous = own(catalog.groups, name) ?? (lost === undefined ? undefined : own(catalog.groups, lost));
+
+    if (lost !== undefined) delete groups[lost];
 
     groups[name] = { firstSeen: previous?.firstSeen || iso, lastSeen: iso };
   }

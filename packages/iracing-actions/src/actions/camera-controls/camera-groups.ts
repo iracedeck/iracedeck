@@ -17,6 +17,7 @@ import {
   type CameraGroup,
   type CameraInGroup,
   foldCameraGroupName,
+  isNameWithLostLetters,
   normalizeCameraGroupName,
 } from "@iracedeck/iracing-sdk";
 
@@ -139,21 +140,6 @@ export function foldGroupName(name: string): string {
   return foldCameraGroupName(name);
 }
 
-/** What a build before #1916 stored in place of each accented letter of a legacy-mode session's names. */
-const LOST_LETTER = "\ufffd";
-
-function matchLostLetters(sessionGroups: CameraGroup[], stored: string): SessionGroupMatch {
-  const candidates = sessionGroups.filter(
-    ({ groupName }) =>
-      groupName.length === stored.length &&
-      [...stored].every((letter, i) => letter === LOST_LETTER || letter === groupName[i]),
-  );
-
-  if (candidates.length === 1) return { kind: "found", group: candidates[0] };
-
-  return candidates.length === 0 ? { kind: "absent" } : { kind: "ambiguous", candidates };
-}
-
 /**
  * What looking a camera group name up in the session found (#1653, spec
  * decision 6): the one group it names, no group at all, or several groups that
@@ -165,13 +151,12 @@ export type SessionGroupMatch =
 /**
  * @internal Exported for testing
  *
- * The session's camera group a stored or typed name names. A name stored before
- * #1916 with its accented letters lost matches the group that differs from it
- * only there. Any other name is matched after
+ * The session's camera group a stored or typed name names. Matched after
  * `normalizeGroupName`, exactly first, then case-insensitively: a typed
  * `dynamictv` finds `DynamicTV` rather than being a dead press. When two groups
  * of one file differ only in case, the exact match decides; a case-insensitive
- * pass that finds more than one is `ambiguous`, and the caller skips it.
+ * pass that finds more than one is `ambiguous`, and the caller skips it. A name
+ * stored with its accented letters lost (#1916) is tried last.
  *
  * The caller must never fall back to a plugin-side number on `absent` or
  * `ambiguous`: the sim numbers its groups per content, so ours would pick an
@@ -184,11 +169,11 @@ export function matchSessionGroup(sessionGroups: CameraGroup[], name: string): S
   if (exact) return { kind: "found", group: exact };
 
   const folded = foldGroupName(target);
-  const candidates = sessionGroups.filter((g) => foldGroupName(g.groupName) === folded);
+  const sameFold = sessionGroups.filter((g) => foldGroupName(g.groupName) === folded);
+  const candidates =
+    sameFold.length > 0 ? sameFold : sessionGroups.filter((g) => isNameWithLostLetters(target, g.groupName));
 
   if (candidates.length === 1) return { kind: "found", group: candidates[0] };
-
-  if (candidates.length === 0 && target.includes(LOST_LETTER)) return matchLostLetters(sessionGroups, target);
 
   return candidates.length === 0 ? { kind: "absent" } : { kind: "ambiguous", candidates };
 }

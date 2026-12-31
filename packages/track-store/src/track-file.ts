@@ -184,12 +184,13 @@ export type TrackFileMismatch = FileMismatch;
 
 /**
  * Whether a stored name is the sim's. Builds before #1916 could store U+FFFD in
- * place of an accented letter, so that character stands for any one letter: the
+ * place of a letter outside ASCII, so it stands for any one such letter: the
  * track was not renamed, and what was learned about it still holds.
  */
 function isSameName(stored: string, current: string): boolean {
   return (
-    stored.length === current.length && [...stored].every((letter, i) => letter === "\ufffd" || letter === current[i])
+    stored.length === current.length &&
+    stored.split("").every((letter, i) => letter === current[i] || (letter === "\ufffd" && current[i] > "\x7f"))
   );
 }
 
@@ -213,7 +214,11 @@ export function trackFileMismatch(file: TrackFileHead, track: PitLaneTrackIdenti
     return { kind: "renamed", reason: `trackName "${file.trackName}" is not "${track.trackName}"` };
   }
 
-  if (!isSameName(file.trackConfigName, track.trackConfigName)) {
+  // The same builds could store no name for a configuration named by a number
+  // alone (`300`); the TrackID above already names the configuration.
+  const lostNumber = file.trackConfigName === "" && /^\d+$/.test(track.trackConfigName);
+
+  if (!lostNumber && !isSameName(file.trackConfigName, track.trackConfigName)) {
     return {
       kind: "renamed",
       reason: `trackConfigName "${file.trackConfigName}" is not "${track.trackConfigName}"`,

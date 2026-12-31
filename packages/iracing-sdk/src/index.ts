@@ -243,6 +243,7 @@ export {
   getAllCarNumbers,
   isReplayOnlySession,
   foldCameraGroupName,
+  isNameWithLostLetters,
   normalizeCameraGroupName,
   readCameraGroupNames,
   readSubSessionId,
