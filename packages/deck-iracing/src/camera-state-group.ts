@@ -273,10 +273,11 @@ export function createCameraStateGroup({
       const reading: RaceOrderReading = { moment: signal.moment(), racePositions: racePositions() };
       // What it stands on is of its own moment too, whatever is read before it is.
       const before = last;
+      const named = lastNamed;
       const order = ++captures;
 
       return () => {
-        const read = readCamera(reading, before, lastNamed);
+        const read = readCamera(reading, before, named);
 
         if (order > spokenFor) {
           last = read;
