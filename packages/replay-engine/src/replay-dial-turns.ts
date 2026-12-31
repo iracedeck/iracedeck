@@ -80,7 +80,8 @@ function addToSearch(target: ReplaySearchTarget, ticks: number, { origin }: Repl
 
 /**
  * As many frames as the dial turned. A playing replay is paused first: a step
- * is meant for the frame it is seen on. One frame on a replay that stands is a
+ * is meant for the frame it is seen on. Where the pause has to wait for a jump
+ * or a search to land, it is all the turn asks for. One frame on a replay that stands is a
  * step; the rest is a jump from where it is headed, since a step sent into a
  * jump on its way ends it thousands of frames off.
  */
@@ -106,6 +107,9 @@ function turnFrames(ticks: number, by: ReplayKeyPress): ReplayPressResult {
 
       return paused;
     }
+
+    // The gate keeps one press waiting, and a frame would take the pause's place: the replay would play on.
+    if (paused.kind === "held") return paused;
   }
 
   if (move.kind === "none") return { kind: "not-sent", reason: move.reason };

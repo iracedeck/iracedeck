@@ -99,6 +99,18 @@ describe("a dial turned through frames", () => {
     expect(rememberedSpeed()).toEqual(speed(4));
   });
 
+  it("leaves a pause that has to wait for a search in its place, so the replay ends paused", async () => {
+    playing({ speed: speed(1), searches: { nextLap: (from) => from + 5_000 } });
+    pressReplayCommand({ kind: "search", search: "nextLap" }, { by: "lap" });
+    vi.advanceTimersByTime(50);
+
+    expect(await pressReplay("frame-forward", turn())).toEqual({ kind: "held" });
+    expect(await pressReplay("frame-forward", turn())).toEqual({ kind: "held" });
+
+    vi.advanceTimersByTime(5_000);
+    expect(sim.calls).toEqual(["nextLap", "pause"]);
+  });
+
   it("moves nothing when the pause is refused", async () => {
     playing({ speed: speed(1) });
     vi.mocked(sim.replay.pause).mockReturnValue(false);

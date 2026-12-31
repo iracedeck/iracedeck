@@ -3535,10 +3535,10 @@
     "frame-jog": {
       "sent": [
         "nextLap",
-        "nextFrame"
+        "pause"
       ],
       "soon": "FRAME | 27:50.67 | 1x #9dcfb68bd948",
-      "atRest": "FRAME | 29:17.90 | 1x #f5130f1d4b67"
+      "atRest": "FRAME | 29:14.12 | PAUSED #2cadd66fe3c1"
     },
     "lap": {
       "sent": [
