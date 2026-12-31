@@ -723,13 +723,13 @@
     "gone 0ef3a00e30f7",
     "361 c3177029fa04"
   ],
-  "dial {\"dial\":{\"setting\":\"fuel-mixture\",\"colors\":{\"background\":\"#123456\"}}}": [
-    "appeared f346370d39cf",
-    "301 69f40239aad3",
-    "304 579b6efe195e",
-    "308 ecad98853825",
-    "312 6fbf2c936461",
-    "gone f346370d39cf",
-    "361 6fbf2c936461"
+  "dial {\"dial\":{\"setting\":\"fuel-mixture\",\"colors\":{\"backgroundColor\":\"#123456\"}}}": [
+    "appeared 77338145aac7",
+    "301 7ff24ba78baf",
+    "304 54ed4b2369bc",
+    "308 19041569fef7",
+    "312 64b38e0b19db",
+    "gone 77338145aac7",
+    "361 64b38e0b19db"
   ]
 }

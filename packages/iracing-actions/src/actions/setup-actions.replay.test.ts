@@ -161,7 +161,7 @@ function slotsOf({ modes, rotations, create, extraKeys = [], extraDials = [] }: 
   ];
   const dials: Settings[] = [
     ...rotations.map((setting) => ({ setting })),
-    { setting: rotations[0], colors: { background: "#123456" } },
+    { setting: rotations[0], colors: { backgroundColor: "#123456" } },
     ...extraDials,
   ].map((dial) => ({ dial }));
   const named = (settings: Settings, surface: "key" | "dial"): DeckSlot => ({

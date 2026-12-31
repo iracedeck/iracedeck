@@ -2255,16 +2255,16 @@
     "gone 13dd6e98af62",
     "361 b721144f6c59"
   ],
-  "dial {\"dial\":{\"setting\":\"differential-preload\",\"colors\":{\"background\":\"#123456\"}}}": [
-    "appeared bde49ceb83e4",
-    "301 439040254350",
-    "303 616ac644be67",
-    "306 21fe76370d8b",
-    "309 6b8db788f7d0",
-    "312 063a03a7bd0e",
-    "315 58d1ccacc357",
-    "gone bde49ceb83e4",
-    "361 21fe76370d8b"
+  "dial {\"dial\":{\"setting\":\"differential-preload\",\"colors\":{\"backgroundColor\":\"#123456\"}}}": [
+    "appeared 224aa98d57fd",
+    "301 af0fddcd3181",
+    "303 9eee43bdb03e",
+    "306 06e654640601",
+    "309 4942ec6e30f4",
+    "312 cb72c852bfb3",
+    "315 6bb0e6f40fb9",
+    "gone 224aa98d57fd",
+    "361 06e654640601"
   ],
   "dial {\"dial\":{\"setting\":\"rr-spring\",\"units\":\"metric\"}}": [
     "appeared 70ce7a2444b1",

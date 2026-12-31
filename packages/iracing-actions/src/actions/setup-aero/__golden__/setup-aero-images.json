@@ -655,13 +655,13 @@
   "dial {\"dial\":{\"setting\":\"qualifying-tape\"}}": [
     "appeared ca6c78d7a218"
   ],
-  "dial {\"dial\":{\"setting\":\"front-wing\",\"colors\":{\"background\":\"#123456\"}}}": [
-    "appeared fd2db95f9691",
-    "301 3b8855149bdb",
-    "305 794fdd71dfa6",
-    "310 cd4479c4636f",
-    "315 44410f0df321",
-    "gone fd2db95f9691",
-    "361 3b8855149bdb"
+  "dial {\"dial\":{\"setting\":\"front-wing\",\"colors\":{\"backgroundColor\":\"#123456\"}}}": [
+    "appeared 60531b7ebd94",
+    "301 e4d5859681dd",
+    "305 7e62b84230e1",
+    "310 6f202a115088",
+    "315 c6be5e2bf15d",
+    "gone 60531b7ebd94",
+    "361 e4d5859681dd"
   ]
 }
