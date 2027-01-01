@@ -153,7 +153,7 @@ describe("SCENARIO_SHORTCUTS", () => {
   it("gives every shortcut something to drive — a bus event, a telemetry sequence or a quiet window", () => {
     for (const shortcut of SCENARIO_SHORTCUTS) {
       expect(
-        shortcut.event ?? shortcut.telemetrySequence ?? shortcut.quietWindow,
+        shortcut.event ?? shortcut.telemetrySequence ?? ("quietWindow" in shortcut ? shortcut.quietWindow : undefined),
         `shortcut "${shortcut.id}" drives nothing`,
       ).toBeDefined();
     }

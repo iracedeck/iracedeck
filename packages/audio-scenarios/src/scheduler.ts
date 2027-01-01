@@ -689,9 +689,10 @@ export class Scheduler implements PlaybackListener {
     if (running?.raw.passes?.includes(QUIET_WINDOW_HOLD.kind) === true) return;
 
     this.logger.debug(`"${active.id}" cut for a quiet window of ${ms} ms on bus ${bus}`);
-    // A line heard in full, in its frame's close, has nothing left to wait with.
-    const waits = !wasHeard(active) && this.waitsFor(QUIET_WINDOW_HOLD, active.weight);
-    this.stashOrRelease(state, running, waits);
+
+    // A line heard in full, in its frame's close, has nothing left to come back for.
+    if (!wasHeard(active)) this.stashOrRelease(state, running, this.waitsFor(QUIET_WINDOW_HOLD, active.weight));
+
     this.deps.playback.cancelActiveFire(bus);
 
     // A line that passes the window may have waited behind the one just cut.

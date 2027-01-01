@@ -153,6 +153,7 @@ type FlagGates = {
   rollingFormationOnly: LiveRaceCarGate;
   sessionCategory: () => SessionCategory | null;
   yellowStillClear: () => boolean;
+  whiteStillAhead: (ctx: ScenarioContext) => boolean;
   furledStillUp: () => boolean;
   furledWithdrawnUnspoken: () => boolean;
   furledStillShown: () => boolean;
@@ -186,6 +187,13 @@ function createFlagGates(deps: FlagAlertsDeps): FlagGates {
     // disagree on what counts as a yellow. Missing telemetry reads as clear, so
     // the gate never suppresses on missing data (the #574 precedent).
     yellowStillClear: () => !isYellowFlagActive(deps.getLatestTelemetry()),
+    // Missing telemetry reads as not crossed (the #574 precedent).
+    whiteStillAhead: (ctx) => {
+      const raisedOn = (ctx.telemetry as TelemetryData | null)?.Lap;
+      const lap = deps.getLatestTelemetry()?.Lap;
+
+      return !isRaceSession(deps.getSessionClass()) || raisedOn === undefined || lap === undefined || lap <= raisedOn;
+    },
     furledStillUp: () => furledStillUp(deps),
     furledWithdrawnUnspoken: () => furledWithdrawnUnspoken(deps),
     furledStillShown: () => furledStillShown(deps),
@@ -241,6 +249,9 @@ export function flagContract(id: string): ScenarioContract {
  */
 const TRACK_STATE_GROUP = "track-state";
 
+/** The supersede group of the white flag's two calls to the player (issue #1996): their last lap replaces the heads-up for it. */
+const WHITE_GROUP = "white";
+
 /** A build's {@link stillShownGate}, over its telemetry read. */
 type ShownGate = (flag: string, isUp: (telemetry: TelemetryData | null) => boolean) => SpeakGate;
 
@@ -248,6 +259,15 @@ const flagUp =
   (flag: number) =>
   (telemetry: TelemetryData | null): boolean =>
     hasFlag(telemetry?.SessionFlags ?? 0, flag);
+
+/**
+ * A local yellow with no full-course caution out: one a caution has overtaken
+ * is no longer worth saying, and the caution's own call waits beside it.
+ */
+const localYellowUp = (telemetry: TelemetryData | null): boolean =>
+  (flagUp(Flags.Yellow)(telemetry) || flagUp(Flags.YellowWaving)(telemetry)) &&
+  !flagUp(Flags.Caution)(telemetry) &&
+  !flagUp(Flags.CautionWaving)(telemetry);
 
 /**
  * The speak-time gate of a flag that can come down while its call waits
@@ -303,7 +323,7 @@ const yellowLocal = (shown: ShownGate): ScenarioContract => ({
     event: "flag.yellow.raised",
     where: (e) => (e as SimEventOf<"flag.yellow.raised">).data.scope === "local",
   },
-  speakGate: shown("A yellow or caution flag", isYellowFlagActive),
+  speakGate: shown("A local yellow, with no full-course caution in its place,", localYellowUp),
 });
 
 const yellowFull = (shown: ShownGate): ScenarioContract => ({
@@ -377,12 +397,20 @@ const blue = (shown: ShownGate): ScenarioContract => {
   };
 };
 
-const WHITE: ScenarioContract = {
+const white = (g: FlagGates): ScenarioContract => ({
   ...flagContract("white"),
+  supersedeGroup: WHITE_GROUP,
   description:
     "iRacing raises the white flag: in a race while the leader is still approaching the line for the final lap, in practice or qualifying as you begin your own last lap.",
   when: { event: "flag.white.raised" },
-};
+  // In a race the line says the last lap is about to start, so a call that had
+  // to wait past the driver's own crossing (issue #1996) is no longer true.
+  speakGate: {
+    description: "In a race, you have not crossed the line to start that lap since the flag came out.",
+    admit: g.whiteStillAhead,
+    readmit: g.whiteStillAhead,
+  },
+});
 
 // Stage 2 of the two-stage white (issue #772): the player crosses S/F while
 // the white flag flies — the start of THEIR last lap. Race-only BOTH in the
@@ -404,6 +432,7 @@ const WHITE: ScenarioContract = {
 const whiteLastLap = (g: FlagGates): ScenarioContract => ({
   ...flagContract("white-last-lap"),
   queueable: true,
+  supersedeGroup: WHITE_GROUP,
   description:
     "You cross the start/finish line with the white flag flying in a race and begin your own final lap, once per white flag; a crossing that lands while the heads-up is still playing is skipped.",
   when: { event: "flag.white-last-lap.raised", where: () => g.raceOnly() },
@@ -790,7 +819,7 @@ const yellowWaving = (shown: ShownGate): ScenarioContract => ({
   description:
     "You enter the zone of a fresh incident and iRacing shows you the waving local yellow, in any session; a later pass through the same zone re-raises it, at most once per thirty seconds.",
   when: { event: "flag.yellow-waving.raised" },
-  speakGate: shown("A yellow or caution flag", isYellowFlagActive),
+  speakGate: shown("A local yellow, with no full-course caution in its place,", localYellowUp),
 });
 
 // `queueable: true` (issue #1127) — measured, not inferred. In the first
@@ -834,7 +863,7 @@ export function buildFlagAlerts(deps: FlagAlertsDeps): FlagAlertsFamily {
       yellowCleared(g),
       GREEN,
       blue(shown),
-      WHITE,
+      white(g),
       whiteLastLap(g),
       whiteLeader(g),
       red(shown),

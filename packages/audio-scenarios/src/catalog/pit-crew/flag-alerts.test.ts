@@ -1778,6 +1778,42 @@ describe("flags that waited (issue #1996)", () => {
     expect(spoken()).toHaveLength(1);
   });
 
+  it("a local yellow gives way to the caution that overtook it", () => {
+    openQuiet();
+    bus.publishEvent("flag.yellow-waving.raised", {}, inCar(Flags.YellowWaving));
+    bus.publishEvent("flag.caution-waving.raised", {}, inCar(Flags.CautionWaving));
+    mockLatestTelemetry.mockReturnValue(inCar(Flags.YellowWaving | Flags.CautionWaving));
+    quietOver();
+    flush(audio);
+
+    expect(spoken()).toEqual([expect.stringContaining("caution-waving")]);
+  });
+
+  it.each([
+    ["Race", 11, 0],
+    ["Race", 10, 1],
+    ["Practice", 11, 1],
+  ])("in a %s the white raised on lap 10 and due on lap %i speaks %i times", (session, lap, lines) => {
+    mockSessionType.mockReturnValue(session);
+    openQuiet();
+    bus.publishEvent("flag.white.raised", {}, { ...IN_CAR, Lap: 10 });
+    mockLatestTelemetry.mockReturnValue({ ...IN_CAR, Lap: lap });
+    quietOver();
+    flush(audio);
+
+    expect(spoken()).toHaveLength(lines);
+  });
+
+  it("the last lap replaces a waiting heads-up for it", () => {
+    openQuiet();
+    bus.publishEvent("flag.white.raised", {});
+    bus.publishEvent("flag.white-last-lap.raised", {});
+    quietOver();
+    flush(audio);
+
+    expect(spoken()).toEqual([expect.stringContaining("white-last-lap")]);
+  });
+
   it("a blue flag said again counts from when it is said again", () => {
     bus.publishEvent("flag.blue.raised", {});
     openQuiet();

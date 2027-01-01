@@ -841,11 +841,11 @@ describe("the quiet window (issue #1996)", () => {
     }
   });
 
-  it("a flag heard in full, cut in its frame's close, does not come back", () => {
+  it.each([FLAG, ROUTINE])("$id heard in full, cut in its frame's close, does not come back", (line) => {
     const h = harness();
-    h.define(FLAG);
-    h.opsFor.set("flag", [play("one.mp3"), sfx("tick-close.mp3", "close")]);
-    h.fire("flag");
+    h.define(line);
+    h.opsFor.set(line.id, [play("one.mp3"), sfx("tick-close.mp3", "close")]);
+    h.fire(line.id);
     Object.assign(h.active()!, { index: 2 });
 
     open(h);
