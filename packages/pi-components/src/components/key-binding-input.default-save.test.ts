@@ -76,12 +76,12 @@ describe("ird-key-binding — the default it saves on mount is the seeded value,
     expect(save).toHaveBeenCalledWith(expected);
   });
 
-  it("saves an empty string for a default that names no key — which the seed deliberately never stores", () => {
+  it("saves nothing for a default that names no key, as the seed stores nothing: an empty string is a cleared binding (#967)", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
 
     mountOverNothing("someBinding", "Hyper+Q1");
 
     expect(defaultBindingStoredValue("Hyper+Q1")).toBeUndefined();
-    expect(save).toHaveBeenCalledWith("");
+    expect(save).not.toHaveBeenCalled();
   });
 });

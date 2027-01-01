@@ -74,8 +74,9 @@ describe("ird-key-binding: Default and Clear (#967)", () => {
   describe("what is stored on mount", () => {
     it("saves the default over a binding that was never stored, once", () => {
       mount("F1", undefined);
-      deliver(undefined);
+      expect(save.mock.calls).toEqual([[DEFAULT_F1]]);
 
+      deliver(undefined);
       expect(save.mock.calls).toEqual([[DEFAULT_F1]]);
       expect(display().value).toBe("F1");
     });
@@ -217,6 +218,36 @@ describe("ird-key-binding: Default and Clear (#967)", () => {
       expect(display().value).toBe("F1");
     });
 
+    it("restores the default when a saved role was deleted by typing", () => {
+      mount("F1", KEY_A);
+      chooseMode("SimHub");
+      enterRole("P");
+      enterRole("");
+      chooseMode("Keyboard");
+
+      expect(save.mock.calls.at(-1)).toEqual([DEFAULT_F1]);
+      expect(display().value).toBe("F1");
+    });
+
+    it("leaves the binding cleared when the role was cleared with the button", () => {
+      mount("F1", ROLE);
+      clearButton().click();
+      chooseMode("Keyboard");
+
+      expect(save.mock.calls).toEqual([[""]]);
+      expect(display().value).toBe("Not set");
+    });
+
+    it("does not overwrite the key when only spaces are typed as a role", () => {
+      mount("F1", KEY_A);
+      chooseMode("SimHub");
+      enterRole(" ");
+      chooseMode("Keyboard");
+
+      expect(save).not.toHaveBeenCalled();
+      expect(field.value).toBe(KEY_A);
+    });
+
     it("can clear the key still stored behind a switch to SimHub", () => {
       mount("F1", KEY_A);
       chooseMode("SimHub");
@@ -294,12 +325,34 @@ describe("ird-key-binding: Default and Clear (#967)", () => {
     });
 
     // The writer of a save gets no echo of it, so the last value it was HANDED is still the old one.
+    // The page cannot tell that from a push that crossed the save, so it reads again and is handed it twice.
     it("shows a key restored elsewhere after Clear was pressed here", () => {
       mount("F1", DEFAULT_F1);
       clearButton().click();
       deliver(DEFAULT_F1);
+      deliver(DEFAULT_F1);
 
       expect(display().value).toBe("F1");
+    });
+
+    it("shows it at once when another push came in between", () => {
+      mount("F1", DEFAULT_F1);
+      clearButton().click();
+      deliver("");
+      deliver(DEFAULT_F1);
+
+      expect(display().value).toBe("F1");
+    });
+
+    it("keeps the role field open when a push from before the typed role arrives", () => {
+      mount("F1", KEY_A);
+      chooseMode("SimHub");
+      enterRole("P");
+      enterRole("Pi");
+      deliver(KEY_A);
+
+      expect(isSimHubShown()).toBe(true);
+      expect(roleField().value).toBe("Pi");
     });
 
     it("leaves a switch to SimHub alone when an unrelated setting is pushed", () => {

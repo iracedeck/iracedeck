@@ -297,6 +297,10 @@ class KeyBindingInput extends HTMLElement {
    * chosen yet, which saves nothing.
    */
   private stored: string | undefined = undefined;
+  /** The values this field's own saves replaced since the last delivery. */
+  private readonly replaced = new Set<string | undefined>();
+  /** A saved role was emptied by typing, not with Clear, so Keyboard restores the default. */
+  private roleTypedAway = false;
   private isSimHubMode = false;
   private saveToStreamDeck: ((value: string) => void) | null = null;
   private layoutMap: KeyboardLayoutMapLike | null = null;
@@ -491,9 +495,7 @@ class KeyBindingInput extends HTMLElement {
     this.displayInput.addEventListener("focus", closeOpenDropdown);
     this.simhubAutocomplete.addEventListener("focus", closeOpenDropdown, true);
     this.simhubAutocomplete.addEventListener("change", () => {
-      const role = this.simhubAutocomplete!.value.trim();
-      this.currentValue = role ? { type: "simhub", role } : null;
-      this.notifyChange();
+      this.handleRoleChange(this.simhubAutocomplete!.value.trim());
     });
 
     // Close dropdown on outside click
@@ -528,6 +530,12 @@ class KeyBindingInput extends HTMLElement {
    * SAVED as well as what it was last handed: the writer of a save gets no echo
    * of it, so after Clear here and a restored key elsewhere the arriving value
    * equals the last one delivered, and yet is news.
+   *
+   * The first value after a save may instead be a push that was under way when
+   * the save was made, still holding what the save replaced. Showing it would
+   * put the old key back, or take the role field away while the user types in
+   * it, so it is ignored. Nothing is lost when it was news after all: the page
+   * reads the settings again after every such push (`settings-channel/rebase.ts`).
    */
   private createSettingHandler(): (value: string | undefined) => void {
     let delivered = false;
@@ -535,26 +543,34 @@ class KeyBindingInput extends HTMLElement {
 
     return (value) => {
       const isRepeat = value === undefined ? neverStored : delivered && value === this.stored;
+      const isOutdated = this.replaced.has(value);
 
-      if (isRepeat) return;
+      this.replaced.clear();
+
+      if (isRepeat || isOutdated) return;
 
       delivered = true;
       neverStored = value === undefined;
       this.stored = value;
+      this.roleTypedAway = false;
 
       if (value) {
         this.value = value;
-      } else if (value === undefined && this.getAttribute("default")) {
-        this.currentValue = this.defaultBinding();
-        this.isSimHubMode = false;
-        this.updateDisplay();
-        this.notifyChange();
-      } else {
-        // Cleared, or never stored with no default. The mode stays, so a role
-        // being cleared does not move the user out of SimHub.
-        this.currentValue = null;
-        this.updateDisplay();
+
+        return;
       }
+
+      const fallback = value === undefined ? this.defaultBinding() : null;
+
+      // With nothing to fall back to, or cleared, the mode stays: a role being
+      // cleared elsewhere does not move the user out of SimHub. And nothing is
+      // saved, since "" would read as the user having cleared it.
+      if (fallback) this.isSimHubMode = false;
+
+      this.currentValue = fallback;
+      this.updateDisplay();
+
+      if (fallback) this.notifyChange();
     };
   }
 
@@ -649,7 +665,7 @@ class KeyBindingInput extends HTMLElement {
 
       const stored = parseBindingValue(this.stored ?? null);
 
-      if (isSimHubBinding(stored)) {
+      if (isSimHubBinding(stored) || this.roleTypedAway) {
         // The key from before the role is not stored anywhere, so the default.
         this.currentValue = this.defaultBinding();
         this.notifyChange();
@@ -807,6 +823,18 @@ class KeyBindingInput extends HTMLElement {
 
   // --- SimHub input ---
 
+  private handleRoleChange(role: string): void {
+    const hadRole = isSimHubBinding(parseBindingValue(this.stored ?? null));
+
+    this.currentValue = role ? { type: "simhub", role } : null;
+
+    // No role was stored, so there is none to empty: the stored key stands.
+    if (!role && !hadRole) return;
+
+    this.notifyChange();
+    this.roleTypedAway = !role;
+  }
+
   /**
    * Update the SimHub autocomplete component with current roles and reachability.
    */
@@ -849,7 +877,10 @@ class KeyBindingInput extends HTMLElement {
   }
 
   private notifyChange(): void {
+    this.replaced.add(this.stored);
     this.stored = this.value;
+    this.replaced.delete(this.stored);
+    this.roleTypedAway = false;
     this.saveToStreamDeck?.(this.value);
     this.updateButtons();
   }
@@ -867,7 +898,9 @@ class KeyBindingInput extends HTMLElement {
       this.currentValue = parseSimpleDefault(newValue);
       this.isSimHubMode = false;
       this.updateDisplay();
-      this.notifyChange();
+
+      // Before the field is on the page this is only the placeholder shown until the setting arrives.
+      if (this.saveToStreamDeck) this.notifyChange();
     }
   }
 }
