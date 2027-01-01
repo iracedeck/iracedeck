@@ -12,6 +12,7 @@ import {
   gallonsToLiters,
   LITERS_TO_GALLONS,
   litersToGallons,
+  smallLengthToUnitSystem,
 } from "./display-units.js";
 
 describe("celsiusToFahrenheit (issue #466)", () => {
@@ -130,6 +131,14 @@ describe("display-units", () => {
     it("converts US gallons to liters for imperial", () => {
       expect(fuelFromUnitSystem(1, "imperial")).toBeCloseTo(3.78541, 4);
       expect(fuelFromUnitSystem(2.64172, "imperial")).toBeCloseTo(10, 3);
+    });
+  });
+
+  describe("smallLengthToUnitSystem", () => {
+    it("gives millimeters for metric and inches for imperial", () => {
+      expect(smallLengthToUnitSystem(0.00254, "metric")).toBeCloseTo(2.54, 9);
+      expect(smallLengthToUnitSystem(0.003175, "imperial")).toBeCloseTo(0.125, 9);
+      expect(smallLengthToUnitSystem(-0.0254, "imperial")).toBeCloseTo(-1, 9);
     });
   });
 

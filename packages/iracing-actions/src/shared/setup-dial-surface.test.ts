@@ -4,17 +4,18 @@ import type { CarState, SimState } from "@iracedeck/sim-contract";
 import { simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
-import { describePressThreshold } from "../../shared/dial-press-threshold.test-support.js";
-import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
-import { actionPressShapes, describePressShapes } from "../../shared/press-shape.test-support.js";
-import {
-  buildTriggerDescription,
-  DialSettings,
-  pendingGesturePreview,
-  showDial,
-} from "./setup-traction-dial-surface.js";
-import { SetupTraction } from "./setup-traction.js";
+import { DialSettings, SETUP_TRACTION_DIAL } from "../actions/setup-traction/setup-traction-dial.js";
+import { SetupTraction } from "../actions/setup-traction/setup-traction.js";
+import { describeLateInput } from "./dial-late-input.test-support.js";
+import { describePressThreshold } from "./dial-press-threshold.test-support.js";
+import { NeutralDeck } from "./neutral-deck.test-support.js";
+import { actionPressShapes, describePressShapes } from "./press-shape.test-support.js";
+import { buildTriggerDescription, seedDialFromLegacySetting, setupDialView } from "./setup-dial-surface.js";
+
+/**
+ * What every setup action's dial does, seen through Setup Traction's. What each
+ * action's own tables say is in `actions/setup-actions.test.ts`.
+ */
 
 let deck: NeutralDeck;
 
@@ -57,9 +58,10 @@ function dialSettings(dial: Record<string, unknown>) {
   return { dial };
 }
 
-describe("setup-traction dial-surface pure helpers", () => {
-  describe("showDial", () => {
-    const shown = (setting: string, ird: SimState | null) => showDial(ird, DialSettings.parse({ setting }), null).value;
+describe("what a dial shows and says", () => {
+  describe("the value", () => {
+    const shown = (setting: string, ird: SimState | null) =>
+      setupDialView(SETUP_TRACTION_DIAL).view(ird, DialSettings.parse({ setting }), null).value;
 
     it("shows the level of the slot the dial turns, as a plain integer", () => {
       expect(shown("tc-slot-1", carWith({ tractionControlOn: true, tractionControl1: 3 }))).toBe("3");
@@ -75,6 +77,7 @@ describe("setup-traction dial-surface pure helpers", () => {
   describe("buildTriggerDescription", () => {
     it("names the bound setting on rotate and rides the long-press on push", () => {
       const desc = buildTriggerDescription(
+        SETUP_TRACTION_DIAL,
         DialSettings.parse({
           setting: "tc-slot-1",
           pressAction: "toggle-tc",
@@ -92,6 +95,7 @@ describe("setup-traction dial-surface pure helpers", () => {
 
     it("maps the touch slots and omits none slots", () => {
       const desc = buildTriggerDescription(
+        SETUP_TRACTION_DIAL,
         DialSettings.parse({
           setting: "tc-slot-2",
           pressAction: "none",
@@ -108,45 +112,44 @@ describe("setup-traction dial-surface pure helpers", () => {
     });
   });
 
-  describe("pendingGesturePreview (#1120)", () => {
-    it("previews the flip of the live TC state", () => {
-      expect(
-        pendingGesturePreview("toggle-tc", carWith({ tractionControlOn: true, tractionControl1: 3 }), "#3498db"),
-      ).toEqual({
-        text: "TC OFF",
-        color: "#3498db",
-      });
-      expect(
-        pendingGesturePreview("toggle-tc", carWith({ tractionControlOn: false, tractionControl1: 0 }), "#3498db"),
-      ).toEqual({
-        text: "TC ON",
-        color: "#3498db",
+  describe("the outcome a toggle promises (#1120)", () => {
+    const outcome = (ird: SimState | null) => SETUP_TRACTION_DIAL.gestures["toggle-tc"].outcome?.(ird, "tc-slot-1");
+
+    it("is the flip of the state now, whichever slot the dial turns", () => {
+      expect(outcome(carWith({ tractionControlOn: true }))).toEqual({ text: "TC OFF" });
+      expect(outcome(carWith({ tractionControlOn: false, tractionControl2: 5 }))).toEqual({ text: "TC ON" });
+    });
+
+    it("is none while the state isn't known", () => {
+      expect(outcome(null)).toBeNull();
+      expect(outcome(carWith({ tractionControl2: 5 }))).toBeNull();
+    });
+  });
+
+  describe("seedDialFromLegacySetting", () => {
+    const turned = ["tc-slot-1", "tc-slot-2"];
+
+    it("carries over the setting of a dial placed before dials had their own", () => {
+      expect(seedDialFromLegacySetting({ setting: "tc-slot-2", flagsOverlay: true }, turned)).toEqual({
+        setting: "tc-slot-2",
+        flagsOverlay: true,
+        dial: { setting: "tc-slot-2" },
       });
     });
 
-    it("reads the canonical TC slot, not the slot the dial rotates", () => {
-      // The toggle this gesture asks for acts on slot 1, so the preview must too.
-      expect(pendingGesturePreview("toggle-tc", carWith({ tractionControl2: 5 }), "#3498db")).toBeNull();
-      expect(
-        pendingGesturePreview(
-          "toggle-tc",
-          carWith({ tractionControlOn: false, tractionControl1: 0, tractionControl2: 5 }),
-          "#3498db",
-        ),
-      ).toEqual({ text: "TC ON", color: "#3498db" });
-    });
-
-    it("previews nothing without a TC reading, and nothing for a none slot", () => {
-      expect(pendingGesturePreview("toggle-tc", null, "#3498db")).toBeNull();
-      expect(pendingGesturePreview("toggle-tc", carWith({}), "#3498db")).toBeNull();
-      expect(
-        pendingGesturePreview("none", carWith({ tractionControlOn: true, tractionControl1: 3 }), "#3498db"),
-      ).toBeNull();
+    it.each([
+      ["a dial with settings of its own", { setting: "tc-slot-2", dial: {} }],
+      ["a setting a dial can't turn", { setting: "tc-toggle" }],
+      ["no setting", {}],
+      ["something else than settings", ["tc-slot-2"]],
+      ["nothing", null],
+    ])("leaves %s alone", (_case, raw) => {
+      expect(seedDialFromLegacySetting(raw, turned)).toBeNull();
     });
   });
 });
 
-describe("SetupTraction dial surface", () => {
+describe("a setup action's dial", () => {
   let action: SetupTraction;
 
   beforeEach(async () => {

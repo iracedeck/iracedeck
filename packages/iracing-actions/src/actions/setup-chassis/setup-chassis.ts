@@ -1,33 +1,4 @@
-import {
-  assembleIcon,
-  CommonSettings,
-  DualPressTracker,
-  type FirstAppearanceFields,
-  getDualPressDirections,
-  getDualPressThresholdMs,
-  getGlobalBorderSettings,
-  getGlobalGraphicSettings,
-  getGlobalTitleSettings,
-  IconUpdateThrottle,
-  type IDeckDialDownEvent,
-  type IDeckDialRotateEvent,
-  type IDeckDialUpEvent,
-  type IDeckDidReceiveSettingsEvent,
-  type IDeckKeyDownEvent,
-  type IDeckKeyUpEvent,
-  type IDeckTouchTapEvent,
-  type IDeckWillAppearEvent,
-  type IDeckWillDisappearEvent,
-  isSimHubReachable,
-  migrationUpdate,
-  type PressShape,
-  resolveBorderSettings,
-  resolveGraphicSettings,
-  resolveIconColors,
-  resolveTitleSettings,
-  type SettingsMigration,
-} from "@iracedeck/deck-core";
-import { SimIRacingAction } from "@iracedeck/deck-iracing";
+import { CommonSettings, isSimHubReachable, type SettingsMigration } from "@iracedeck/deck-core";
 import differentialEntryDecreaseIconSvg from "@iracedeck/icons/setup-chassis/differential-entry-decrease.svg";
 import differentialEntryIncreaseIconSvg from "@iracedeck/icons/setup-chassis/differential-entry-increase.svg";
 import differentialExitDecreaseIconSvg from "@iracedeck/icons/setup-chassis/differential-exit-decrease.svg";
@@ -54,35 +25,16 @@ import rrShockDecreaseIconSvg from "@iracedeck/icons/setup-chassis/rr-shock-decr
 import rrShockIncreaseIconSvg from "@iracedeck/icons/setup-chassis/rr-shock-increase.svg";
 import rrSpringDecreaseIconSvg from "@iracedeck/icons/setup-chassis/rr-spring-decrease.svg";
 import rrSpringIncreaseIconSvg from "@iracedeck/icons/setup-chassis/rr-spring-increase.svg";
-import type { TelemetryData } from "@iracedeck/iracing-sdk";
-import { getGlobalColors, onGlobalSettingsChange } from "@iracedeck/settings";
+import type { ILogger } from "@iracedeck/logger";
 import z from "zod";
 
-import {
-  ADJUST_REPEAT_INTERVAL_MS,
-  ADJUST_REPEAT_SAFETY_MS,
-  adjustStyleSettingsFields,
-  freshKeyStyleFields,
-  hasPairedValueSource,
-  pairedKeyShowsValue,
-  renderPairedIconOrNull,
-  shownValueOf,
-} from "../../shared/adjust-styles.js";
 import { type BlackBoxId, showBlackBox } from "../../shared/black-box.js";
-import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
-import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
-import { RepeatController } from "../../shared/repeat-controller.js";
-import { readingOf } from "../../shared/setup-view-telemetry.js";
-import {
-  generateSetupViewSvg,
-  getAdjustmentModeForView,
-  isViewSetting,
-  setupKeyPressShape,
-  type ViewReading,
-} from "../../shared/setup-view.js";
-import { DialSettings, seedDialFromLegacySetting, SetupChassisDialSurface } from "./setup-chassis-dial-surface.js";
-
-type DirectionType = "increase" | "decrease";
+import { parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+import { SetupAction, type SetupActionDefinition } from "../../shared/setup-action.js";
+import type { SetupDialDefinition, SetupDialHost } from "../../shared/setup-dial-surface.js";
+import { setupKeySettingsFields } from "../../shared/setup-key-view.js";
+import { DialSettings, SETUP_CHASSIS_DIAL, SetupChassisDialSurface } from "./setup-chassis-dial.js";
+import { SETUP_CHASSIS_ADJUSTMENTS, SETUP_CHASSIS_COMMANDS, SETUP_CHASSIS_MODES } from "./setup-chassis-modes.js";
 
 /**
  * Flat icon lookup record keyed by "{setting}-{direction}".
@@ -149,49 +101,6 @@ const SETUP_CHASSIS_TITLES: Record<string, string> = {
 };
 
 /**
- * @internal Exported for testing
- *
- * Mapping from setting + direction to global settings keys.
- * All chassis adjustment settings are directional, using composite keys (e.g., "differential-preload-increase").
- */
-export const SETUP_CHASSIS_GLOBAL_KEYS: Record<string, string> = {
-  "differential-preload-increase": "setupChassisDifferentialPreloadIncrease",
-  "differential-preload-decrease": "setupChassisDifferentialPreloadDecrease",
-  "differential-entry-increase": "setupChassisDifferentialEntryIncrease",
-  "differential-entry-decrease": "setupChassisDifferentialEntryDecrease",
-  "differential-middle-increase": "setupChassisDifferentialMiddleIncrease",
-  "differential-middle-decrease": "setupChassisDifferentialMiddleDecrease",
-  "differential-exit-increase": "setupChassisDifferentialExitIncrease",
-  "differential-exit-decrease": "setupChassisDifferentialExitDecrease",
-  "front-arb-increase": "setupChassisFrontArbIncrease",
-  "front-arb-decrease": "setupChassisFrontArbDecrease",
-  "rear-arb-increase": "setupChassisRearArbIncrease",
-  "rear-arb-decrease": "setupChassisRearArbDecrease",
-  "lr-spring-increase": "setupChassisLrSpringIncrease",
-  "lr-spring-decrease": "setupChassisLrSpringDecrease",
-  "rr-spring-increase": "setupChassisRrSpringIncrease",
-  "rr-spring-decrease": "setupChassisRrSpringDecrease",
-  "lf-shock-increase": "setupChassisLfShockIncrease",
-  "lf-shock-decrease": "setupChassisLfShockDecrease",
-  "rf-shock-increase": "setupChassisRfShockIncrease",
-  "rf-shock-decrease": "setupChassisRfShockDecrease",
-  "lr-shock-increase": "setupChassisLrShockIncrease",
-  "lr-shock-decrease": "setupChassisLrShockDecrease",
-  "rr-shock-increase": "setupChassisRrShockIncrease",
-  "rr-shock-decrease": "setupChassisRrShockDecrease",
-  "power-steering-increase": "setupChassisPowerSteeringIncrease",
-  "power-steering-decrease": "setupChassisPowerSteeringDecrease",
-  // Weight jacker entries are dual-press dispatch targets only — they don't
-  // appear as user-selectable adjustment modes (issue #540). Drivers can
-  // configure these keys in the PI and trigger them via the corresponding
-  // view-weight-jacker-{left,right} View sub-mode.
-  "weight-jacker-left-increase": "setupChassisWeightJackerLeftIncrease",
-  "weight-jacker-left-decrease": "setupChassisWeightJackerLeftDecrease",
-  "weight-jacker-right-increase": "setupChassisWeightJackerRightIncrease",
-  "weight-jacker-right-decrease": "setupChassisWeightJackerRightDecrease",
-};
-
-/**
  * Pre-#953 → current global binding key renames. Every plugin passes this to
  * `migrateGlobalSettingsKeys` at startup so existing users' spring bindings
  * survive the Left/Right → LR/RR rename without reconfiguration.
@@ -210,50 +119,8 @@ export const SETUP_CHASSIS_BINDING_KEY_RENAMES: Record<string, string> = {
  * hands it to usage data, which reports its leaves by the type rule.
  */
 export const SetupChassisSettings = CommonSettings.extend({
-  setting: z
-    .enum([
-      // View sub-modes (read-only telemetry display).
-      "view-diff-preload",
-      "view-diff-entry",
-      "view-diff-middle",
-      "view-diff-exit",
-      "view-anti-roll-front",
-      "view-anti-roll-rear",
-      "view-power-steering",
-      "view-weight-jacker-left",
-      "view-weight-jacker-right",
-      "view-lr-spring-offset",
-      "view-rr-spring-offset",
-      // Adjustment sub-modes.
-      "differential-preload",
-      "differential-entry",
-      "differential-middle",
-      "differential-exit",
-      "front-arb",
-      "rear-arb",
-      "lr-spring",
-      "rr-spring",
-      "lf-shock",
-      "rf-shock",
-      "lr-shock",
-      "rr-shock",
-      "power-steering",
-    ])
-    .default("differential-preload"),
-  direction: z.enum(["increase", "decrease"]).default("increase"),
-  ...adjustStyleSettingsFields,
-  /**
-   * Dual-press opt-in for View sub-modes (issue #540). When `true` (default),
-   * a View key fires the global tap direction on a short press and the
-   * opposite on a long press (held ≥ `dualPressThresholdMs`). When `false`,
-   * the View stays purely read-only. Ignored for adjustment / toggle
-   * sub-modes. The tap direction itself is the plugin-wide
-   * `dualPressDirections` global setting.
-   */
-  dualPressEnabled: z
-    .union([z.boolean(), z.string()])
-    .transform((v) => v === true || v === "true")
-    .default(true),
+  setting: z.enum(SETUP_CHASSIS_MODES).default("differential-preload"),
+  ...setupKeySettingsFields,
   /**
    * Show the black box the adjusted value lives in when the key is pressed
    * (#953, the Fuel Service #818 pattern) — In-Car Adjustments for the `dc*`
@@ -278,7 +145,7 @@ export const SetupChassisSettings = CommonSettings.extend({
   dial: DialSettings.catch(() => DialSettings.parse({})),
 });
 
-type SetupChassisSettings = z.infer<typeof SetupChassisSettings>;
+export type SetupChassisSettings = z.infer<typeof SetupChassisSettings>;
 
 /** Pre-#953 spring sub-mode ids, persisted by older builds. */
 const LEGACY_SPRING_IDS: Record<string, string> = {
@@ -366,457 +233,52 @@ export function blackBoxForSetting(setting: string): BlackBoxId {
   return PIT_STOP_BOX_SETTINGS.has(setting) ? "pit-stop" : "in-car";
 }
 
-/**
- * @internal Exported for testing
- *
- * Parses raw settings, keeping every valid field when one is invalid (#1863).
- * Legacy spring ids are mapped first so pre-#953 settings keep their sub-mode.
- */
-export function parseSetupChassisSettings(
-  raw: unknown,
-  onDropped?: (paths: readonly string[]) => void,
-): SetupChassisSettings {
-  const effective = migrateLegacySpringIds(raw) ?? raw;
+/** @internal Exported for testing */
+export const SETUP_CHASSIS: SetupActionDefinition<SetupChassisSettings> = {
+  // Legacy spring ids are mapped first, so pre-#953 settings keep their mode.
+  parse: (raw, onDropped) =>
+    parseKeepingValidFields(SetupChassisSettings, migrateLegacySpringIds(raw) ?? raw, onDropped),
+  key: {
+    adjustments: SETUP_CHASSIS_ADJUSTMENTS,
+    commands: SETUP_CHASSIS_COMMANDS,
+    icons: SETUP_CHASSIS_ICONS,
+    titles: SETUP_CHASSIS_TITLES,
+    colorSource: differentialPreloadIncreaseIconSvg,
+  },
+  dial: SETUP_CHASSIS_DIAL,
+  migrate: migrateLegacySpringIdsUpdate,
+};
 
-  return parseKeepingValidFields(SetupChassisSettings, effective, onDropped);
-}
-
-/**
- * @internal Exported for testing
- *
- * Generates an SVG data URI icon for the setup chassis action's adjustment sub-modes.
- * View sub-modes use the shared `generateSetupViewSvg` render path.
- */
-export function generateSetupChassisSvg(settings: SetupChassisSettings, bindingMissing = false): string {
-  if (isViewSetting(settings.setting)) {
-    return generateSetupViewSvg({
-      viewId: settings.setting,
-      value: null,
-      colorSourceSvg: differentialPreloadIncreaseIconSvg,
-      colorOverrides: settings.colorOverrides,
-      titleOverrides: settings.titleOverrides,
-      borderOverrides: settings.borderOverrides,
-      bindingMissing,
-    });
-  }
-
-  const { setting, direction } = settings;
-  const key = `${setting}-${direction}`;
-
-  const iconSvg = SETUP_CHASSIS_ICONS[key] || SETUP_CHASSIS_ICONS["differential-preload-increase"];
-  const defaultTitle = SETUP_CHASSIS_TITLES[key] || "SETUP\nCHASSIS";
-
-  const colors = resolveIconColors(iconSvg, getGlobalColors(), settings.colorOverrides);
-  const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, defaultTitle);
-
-  const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
-
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
-
-  return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic, bindingMissing });
-}
+export const SETUP_CHASSIS_UUID = "com.iracedeck.sd.core.setup-chassis" as const;
 
 /**
  * Setup Chassis Action
  * Provides chassis-related in-car adjustments (differentials, anti-roll bars,
- * springs, shocks, power steering) via keyboard shortcuts.
+ * springs, shocks, power steering), and can show the black box the adjusted
+ * value lives in. The black boxes are iRacing's own, so they stay keybindings.
  */
-export const SETUP_CHASSIS_UUID = "com.iracedeck.sd.core.setup-chassis" as const;
-
-export class SetupChassis extends SimIRacingAction<SetupChassisSettings> {
-  /** Current settings per action context, used by the telemetry-tick callback for View sub-modes. */
-  private readonly activeContexts = new Map<string, SetupChassisSettings>();
-
-  /** Last rendered View value per context — memoizes the icon so we only re-emit on actual change. */
-  private readonly lastRenderedValue = new Map<string, string>();
-
-  /** Per-context key-down timestamps for dual-press dispatch on View sub-modes (#540). */
-  private readonly dualPress = new DualPressTracker();
-
-  /** Hold-to-repeat for paired-style directional keys (always on, spec 2026-07-07). */
-  private readonly repeat = new RepeatController(this.logger);
-
-  /** Coalesces telemetry-driven re-renders to ≤ 10/s per key (issue #493 pattern). */
-  private readonly iconThrottle = new IconUpdateThrottle();
-
-  /**
-   * The dial half of the action; all IDeck dial events route here (#800).
-   */
-  private readonly dialSurface = new SetupChassisDialSurface({
-    logger: this.logger,
-    setDialImage: (action, image) => this.setDialImage(action, image),
-    setDialNameCard: (action, image) => this.setDialNameCard(action, image),
-    getTelemetry: () => this.sdkController.getCurrentTelemetry(),
-    tapBinding: (settingKey) => this.tapBinding(settingKey),
-    tapBindingSequence: (settingKeys, holdMs) => this.tapBindingSequence(settingKeys, holdMs),
-    isBindingMissing: (keys) => this.isBindingMissing(keys),
-    isBindingKeyboardBound: (key) => this.isBindingKeyboardBound(key),
-  });
-
-  /** Keeps the dial strips' #612 missing-binding warning live while iRacing is offline (#800). */
-  private readonly unsubscribeGlobalSettings = onGlobalSettingsChange(() => this.dialSurface.refreshAll());
-
-  /**
-   * A fresh key's Split style, in the `addedWithVersion` stamp's own write
-   * (#1928): written apart, it is lost when the appearance ends while the
-   * stamp's send is awaited, and the key stays Legacy for good
-   * (see `freshKeyStyleSeed`). A dial gets none.
-   */
-  protected override firstAppearanceUpdate(
-    ev: IDeckWillAppearEvent<SetupChassisSettings>,
-  ): FirstAppearanceFields | undefined {
-    return ev.action.isDial() ? undefined : freshKeyStyleFields(ev.payload.settings);
+export class SetupChassis extends SetupAction<SetupChassisSettings> {
+  constructor(logger?: ILogger) {
+    super(SETUP_CHASSIS, logger);
   }
 
-  override async onWillAppear(ev: IDeckWillAppearEvent<SetupChassisSettings>): Promise<void> {
-    await super.onWillAppear(ev);
-    // #953 rename migration first, so the PI sees the current ids; written back
-    // onto the newest settings so the stored settings converge (#1794).
-    const migration = migrationUpdate(ev.payload.settings, migrateLegacySpringIdsUpdate);
-
-    if (migration) await this.updateSettings(ev, migration);
-
-    if (ev.action.isDial()) {
-      // #800 dial migration: a pre-dial-surface encoder placement drove the flat
-      // keypad `setting` — carry a valid rotation value over to `dial.setting`,
-      // as a seed onto the newest settings (#1794). It reads the delivered
-      // settings with the #953 rename applied, so it seeds a current id.
-      const delivered = migrateLegacySpringIds(ev.payload.settings) ?? ev.payload.settings;
-      const seed = legacyDialSettingSeed(seedDialFromLegacySetting(delivered));
-
-      if (seed) await this.seedSettings(ev, seed);
-
-      await this.dialSurface.willAppear(ev.action, this.recordSettings(ev).dial);
-      this.sdkController.subscribe(ev.action.id, (telemetry) => {
-        this.dialSurface.onTelemetry(ev.action.id, telemetry);
-      });
-
-      return;
-    }
-
-    // A fresh key's Split style went in the stamp's write (firstAppearanceUpdate).
-
-    const settings = this.recordSettings(ev);
-
-    this.activeContexts.set(ev.action.id, settings);
-    await this.updateDisplay(ev, settings);
-
-    this.sdkController.subscribe(ev.action.id, (telemetry) => {
-      const stored = this.activeContexts.get(ev.action.id);
-
-      if (stored && (isViewSetting(stored.setting) || pairedKeyShowsValue(stored))) {
-        void this.updateDisplayFromTelemetry(ev.action.id, telemetry, stored);
-      }
-    });
+  /** Shows the box the value lives in BEFORE it changes, so the driver watches it tick (#953). */
+  protected override async beforePress({ setting, showBlackBox: shows }: SetupChassisSettings): Promise<void> {
+    if (shows) await this.showBox(blackBoxForSetting(setting));
   }
 
-  override async onWillDisappear(ev: IDeckWillDisappearEvent<SetupChassisSettings>): Promise<void> {
-    this.sdkController.unsubscribe(ev.action.id);
-    this.dialSurface.willDisappear(ev.action.id);
-    this.activeContexts.delete(ev.action.id);
-    this.lastRenderedValue.delete(ev.action.id);
-    this.dualPress.clear(ev.action.id);
-    this.repeat.clear(ev.action.id);
-    this.iconThrottle.clear(ev.action.id);
-    await super.onWillDisappear(ev);
+  protected override createDialSurface(its: SetupDialDefinition, host: SetupDialHost): SetupChassisDialSurface {
+    return new SetupChassisDialSurface(its, { ...host, showPitStopBox: () => this.showBox("pit-stop") });
   }
 
-  override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<SetupChassisSettings>): Promise<void> {
-    await super.onDidReceiveSettings(ev);
-    // The record, after `super` re-ran any parked write and re-offered the held seeds (#1794).
-    const settings = this.recordSettings(ev);
-
-    if (ev.action.isDial()) {
-      // The surface takes the record, not the payload: a gesture's write
-      // parked behind this event has just re-run onto it (#1929).
-      const stored = this.getContextSettings(ev.action.id) ?? ev.payload.settings;
-      await this.dialSurface.didReceiveSettings(ev.action, this.parseSettings(stored).dial);
-
-      return;
-    }
-
-    this.activeContexts.set(ev.action.id, settings);
-    this.lastRenderedValue.delete(ev.action.id);
-    this.repeat.clear(ev.action.id);
-    await this.updateDisplay(ev, settings);
-  }
-
-  override async onKeyDown(ev: IDeckKeyDownEvent<SetupChassisSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
-
-    if (isViewSetting(settings.setting)) {
-      if (settings.dualPressEnabled) {
-        this.dualPress.recordKeyDown(ev.action.id);
-      } else {
-        this.logger.debug("View sub-mode is read-only (dual-press off), ignoring key press");
-      }
-
-      return;
-    }
-
-    this.logger.info("Key down received");
-
-    // Hold-to-repeat for paired-style keys: arm SYNCHRONOUSLY before the first
-    // execute so a racing keyUp always finds timers to clear (fuel-service pattern).
-    if (settings.keyStyle !== "legacy" && hasPairedValueSource(settings.setting)) {
-      const { setting, direction } = settings;
-      this.repeat.onKeyDown(ev.action.id, {
-        holdMs: getDualPressThresholdMs(),
-        intervalMs: ADJUST_REPEAT_INTERVAL_MS,
-        safetyMs: ADJUST_REPEAT_SAFETY_MS,
-        execute: async () => {
-          await this.executeSetting(setting, direction);
-
-          return true;
-        },
-      });
-    }
-
-    // Show the box the value lives in BEFORE it changes, so the driver watches
-    // it tick. In onKeyDown rather than executeSetting so the hold-to-repeat
-    // loop never re-shows it, and after repeat.onKeyDown so the timers are
-    // armed before the first await (the Fuel Service #818 position). The show
-    // and the first execute are the first press, so the first repeat waits for
-    // both however slow they are (#1693).
-    await this.repeat.runFirstPress(ev.action.id, async () => {
-      if (settings.showBlackBox) {
-        await this.showValueBlackBox(settings.setting);
-      }
-
-      await this.executeSetting(settings.setting, settings.direction);
-    });
-  }
-
-  override async onKeyUp(ev: IDeckKeyUpEvent<SetupChassisSettings>): Promise<void> {
-    this.repeat.onKeyUp(ev.action.id);
-    const settings = this.parseSettings(ev.payload.settings);
-
-    if (!isViewSetting(settings.setting) || !settings.dualPressEnabled) {
-      this.dualPress.clear(ev.action.id);
-
-      return;
-    }
-
-    const adjustMode = getAdjustmentModeForView(settings.setting);
-
-    if (!adjustMode) {
-      this.dualPress.clear(ev.action.id);
-
-      return;
-    }
-
-    const tapDir: DirectionType = getDualPressDirections() === "tap-increases" ? "increase" : "decrease";
-    const longDir: DirectionType = tapDir === "increase" ? "decrease" : "increase";
-    const direction = this.dualPress.computeOutcome(ev.action.id, tapDir, longDir);
-
-    if (direction === undefined) return;
-
-    this.logger.info("Dual-press dispatch");
-    this.logger.debug(`Dual-press: ${adjustMode} ${direction}`);
-    const settingKey = SETUP_CHASSIS_GLOBAL_KEYS[`${adjustMode}-${direction}`];
-
-    if (!settingKey) {
-      this.logger.warn(`No global key mapping for dual-press ${adjustMode} ${direction}`);
-
-      return;
-    }
-
-    // A dual-press dispatch is a value change too — same show-before-change
-    // semantics as the adjust modes (#953).
-    if (settings.showBlackBox) {
-      await this.showValueBlackBox(settings.setting);
-    }
-
-    await this.tapBinding(settingKey);
-  }
-
-  /** Show the black box `setting`'s value lives in (Fuel Service #818 pattern). */
-  private async showValueBlackBox(setting: string): Promise<void> {
-    await showBlackBox(blackBoxForSetting(setting), {
+  private async showBox(box: BlackBoxId): Promise<void> {
+    await showBlackBox(box, {
       isConfigured: (key) => !this.isBindingMissing(key),
       isKeyboardBound: (key) => this.isBindingKeyboardBound(key),
       tapSequence: (keys, holdMs) => this.tapBindingSequence(keys, holdMs),
       tap: (key) => this.tapBinding(key),
       isSimHubReachable,
       logger: this.logger,
-    });
-  }
-
-  override async onDialRotate(ev: IDeckDialRotateEvent<SetupChassisSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.dialSurface.rotate(ev.action, settings.dial, ev.payload.ticks, ev.payload.pressed === true);
-  }
-
-  /**
-   * The press shape of a key press (#269): a View key's from its dual-press
-   * state (`setupKeyPressShape`, from the settings `onKeyDown` reads), every
-   * other key a tap.
-   */
-  keyPressShape(ev: IDeckKeyDownEvent<SetupChassisSettings>): PressShape {
-    return setupKeyPressShape(this.parseSettings(ev.payload.settings));
-  }
-
-  /**
-   * The press shape of a dial press (#269), from the dial surface, which
-   * classifies the release.
-   */
-  dialPressShape(ev: IDeckDialDownEvent<SetupChassisSettings>): PressShape {
-    return this.dialSurface.pressShape(ev.action, this.parseSettings(ev.payload.settings).dial);
-  }
-
-  /** The press shape of a touch on the strip (#269), from the dial surface. */
-  touchPressShape(ev: IDeckTouchTapEvent<SetupChassisSettings>): PressShape {
-    return this.dialSurface.touchShape(
-      ev.action,
-      this.parseSettings(ev.payload.settings).dial,
-      ev.payload.hold === true,
-    );
-  }
-
-  override async onDialDown(ev: IDeckDialDownEvent<SetupChassisSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
-    this.dialSurface.down(ev.action, settings.dial);
-  }
-
-  override async onDialUp(ev: IDeckDialUpEvent<SetupChassisSettings>): Promise<void> {
-    // A persisting gesture writes through this event's writer onto the newest
-    // settings, never over this event's payload (#1929).
-    await this.dialSurface.up(ev.action.id, (update) => this.updateSettings(ev, update));
-  }
-
-  override async onTouchTap(ev: IDeckTouchTapEvent<SetupChassisSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.dialSurface.touchTap(ev.action, settings.dial, ev.payload.hold === true, (update) =>
-      this.updateSettings(ev, update),
-    );
-  }
-
-  private parseSettings(settings: unknown): SetupChassisSettings {
-    return parseSetupChassisSettings(settings, debugDroppedFields(this.logger));
-  }
-
-  /**
-   * The context's settings after the lifecycle writes (#1794): the newest
-   * settings the plugin holds, the delivered ones with the stamp, the #953
-   * rename and the seeds written onto them, never the event's own payload,
-   * which lacks those writes; the payload only for a context with no record.
-   */
-  private recordSettings(
-    ev: IDeckWillAppearEvent<SetupChassisSettings> | IDeckDidReceiveSettingsEvent<SetupChassisSettings>,
-  ): SetupChassisSettings {
-    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
-  }
-
-  private async executeSetting(setting: string, direction: DirectionType): Promise<void> {
-    const settingKey = SETUP_CHASSIS_GLOBAL_KEYS[`${setting}-${direction}`];
-
-    if (!settingKey) {
-      this.logger.warn(`No global key mapping for ${setting} ${direction}`);
-
-      return;
-    }
-
-    await this.tapBinding(settingKey);
-  }
-
-  /**
-   * Per-button missing-binding check for the icon warning overlay (#612).
-   * Computed from THIS button's settings (not the shared `activeBindingKeys`).
-   * - View sub-modes require both the adjustment's increase + decrease bindings
-   *   (weight-jacker Views map to dispatch-only keys), but only while dual-press
-   *   is enabled (read-only Views need no binding).
-   * - Adjust modes (all directional here) require the single setting+direction binding.
-   */
-  private computeBindingMissing(settings: SetupChassisSettings): boolean {
-    if (isViewSetting(settings.setting)) {
-      if (!settings.dualPressEnabled) return false;
-
-      const adjustMode = getAdjustmentModeForView(settings.setting);
-
-      if (!adjustMode) return false;
-
-      return this.isBindingMissing([
-        SETUP_CHASSIS_GLOBAL_KEYS[`${adjustMode}-increase`],
-        SETUP_CHASSIS_GLOBAL_KEYS[`${adjustMode}-decrease`],
-      ]);
-    }
-
-    return this.isBindingMissing(SETUP_CHASSIS_GLOBAL_KEYS[`${settings.setting}-${settings.direction}`]);
-  }
-
-  private async updateDisplay(
-    ev: IDeckWillAppearEvent<SetupChassisSettings> | IDeckDidReceiveSettingsEvent<SetupChassisSettings>,
-    settings: SetupChassisSettings,
-  ): Promise<void> {
-    // One reading for both the icon and the memo, so they can't straddle a
-    // telemetry tick.
-    const reading = readingOf(settings.setting, this.sdkController.getCurrentTelemetry(), settings.units);
-    const svgDataUri = this.renderIcon(settings, reading);
-
-    const memo = shownValueOf(settings, reading);
-
-    if (memo !== null) {
-      this.lastRenderedValue.set(ev.action.id, memo);
-    }
-
-    await ev.action.setTitle("");
-    await this.setKeyImage(ev, svgDataUri);
-    this.setRegenerateCallback(ev.action.id, () => this.renderIcon(settings));
-  }
-
-  /** Renders the key icon, of what the car reports now unless `reading` is given. */
-  private renderIcon(
-    settings: SetupChassisSettings,
-    reading: ViewReading = readingOf(settings.setting, this.sdkController.getCurrentTelemetry(), settings.units),
-  ): string {
-    const bindingMissing = this.computeBindingMissing(settings);
-
-    const paired = renderPairedIconOrNull({
-      setting: settings.setting,
-      direction: settings.direction,
-      keyStyle: settings.keyStyle,
-      pairPosition: settings.pairPosition,
-      value: shownValueOf(settings, reading),
-      colorSourceSvg: differentialPreloadIncreaseIconSvg,
-      colorOverrides: settings.colorOverrides,
-      titleOverrides: settings.titleOverrides,
-      borderOverrides: settings.borderOverrides,
-      bindingMissing,
-    });
-
-    if (paired) return paired;
-
-    if (isViewSetting(settings.setting)) {
-      return generateSetupViewSvg({
-        viewId: settings.setting,
-        value: shownValueOf(settings, reading),
-        colorSourceSvg: differentialPreloadIncreaseIconSvg,
-        colorOverrides: settings.colorOverrides,
-        titleOverrides: settings.titleOverrides,
-        borderOverrides: settings.borderOverrides,
-        bindingMissing,
-      });
-    }
-
-    return generateSetupChassisSvg(settings, bindingMissing);
-  }
-
-  private async updateDisplayFromTelemetry(
-    contextId: string,
-    telemetry: TelemetryData | null,
-    settings: SetupChassisSettings,
-  ): Promise<void> {
-    const memo = shownValueOf(settings, readingOf(settings.setting, telemetry, settings.units));
-
-    if (memo === null) return;
-
-    if (this.lastRenderedValue.get(contextId) === memo) return;
-
-    this.lastRenderedValue.set(contextId, memo);
-    this.iconThrottle.schedule(contextId, async () => {
-      const stored = this.activeContexts.get(contextId);
-
-      if (stored) await this.updateKeyImage(contextId, this.renderIcon(stored));
     });
   }
 }

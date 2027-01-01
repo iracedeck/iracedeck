@@ -328,12 +328,19 @@ describe("startPlugin (#1349)", () => {
   it("installs the press sound player once, before the first action, and registers every handler wrapped (#269, #1654)", () => {
     const players: { play: unknown; logger: unknown }[] = [];
     const stateWrapped: { stateWraps: unknown }[] = [];
+    const holdsWrapped: { holdsWraps: unknown }[] = [];
     const wrapped: { wraps: unknown }[] = [];
     const focusWrapped: { focusWraps: unknown }[] = [];
     implement("initPressSounds", (deps) => players.push(deps as (typeof players)[number]));
     implement("withSimState", (handler) => {
       const wrapper = { stateWraps: handler };
       stateWrapped.push(wrapper);
+
+      return wrapper;
+    });
+    implement("withHoldsEnded", (handler) => {
+      const wrapper = { holdsWraps: handler };
+      holdsWrapped.push(wrapper);
 
       return wrapper;
     });
@@ -393,7 +400,8 @@ describe("startPlugin (#1349)", () => {
       expect(entry.handler).toBe(counted[i]);
       expect(counted[i].countWraps).toBe(focusWrapped[i]);
       expect(focusWrapped[i].focusWraps).toBe(wrapped[i]);
-      expect(wrapped[i].wraps).toBe(stateWrapped[i]);
+      expect(wrapped[i].wraps).toBe(holdsWrapped[i]);
+      expect(holdsWrapped[i].holdsWraps).toBe(stateWrapped[i]);
       expect(counted[i].descriptor).toEqual({ key: `key-of:${entry.uuid}`, ...fakeUsageDescriptor(entry.uuid) });
       expect(counted[i].recorder).toBe(usageRecorder);
     });
