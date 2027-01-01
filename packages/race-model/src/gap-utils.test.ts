@@ -3,7 +3,8 @@
  *
  * Pins:
  *   - appendProgressSample: min-step skipping, backwards-jump reset, span pruning
- *   - crossingTimeAt: linear interpolation, exact sample hits, no extrapolation
+ *   - crossingTimeAt: linear interpolation, exact sample hits, no extrapolation,
+ *     the stretch from the last sample to the car
  *   - resolveClassNeighbors: class filtering, missing neighbors, pace-car
  *     exclusion, unclassified/missing-class guards
  *   - classifyGapTrend: sign/deadband classification, null/non-finite guard
@@ -135,6 +136,27 @@ describe("crossingTimeAt", () => {
     expect(crossingTimeAt(trace, 1.99)).toBeNull();
     expect(crossingTimeAt(trace, 2.21)).toBeNull();
     expect(crossingTimeAt([], 2.0)).toBeNull();
+  });
+
+  describe("past the last sample, up to where the car is now (issue #2133)", () => {
+    const current = { progress: 2.202, time: 198.18 };
+
+    it("interpolates between the last sample and the car", () => {
+      expect(crossingTimeAt(trace, 2.201, current)).toBeCloseTo(198.09, 6);
+      expect(crossingTimeAt(trace, 2.202, current)).toBeCloseTo(198.18, 6);
+    });
+
+    it("reads the trace as before where it reaches", () => {
+      expect(crossingTimeAt(trace, 2.15, current)).toBeCloseTo(193.5, 6);
+      expect(crossingTimeAt(trace, 2.2, current)).toBeCloseTo(198, 6);
+      expect(crossingTimeAt(trace, 1.99, current)).toBeNull();
+    });
+
+    it("returns null in front of the car, and for one that did not drive there from its last sample", () => {
+      expect(crossingTimeAt(trace, 2.203, current)).toBeNull();
+      expect(crossingTimeAt(trace, 2.201, { progress: 2.2 + GAP_TRACE_MAX_STEP + 0.001, time: 230 })).toBeNull();
+      expect(crossingTimeAt([], 2.0, current)).toBeNull();
+    });
   });
 });
 
