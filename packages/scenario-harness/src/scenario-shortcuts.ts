@@ -2797,7 +2797,7 @@ function stayOutShortcut(
 const STAY_OUT_SHORTCUT = stayOutShortcut(
   "pit-entry-abandoned",
   "Drive through the pit entry and stay out",
-  'Drives the TRANSLATOR: into the approach zone for three seconds, which calls the pit entry, and back onto the track gaining speed. Expect the limiter reminder and the start of the pit readback, then the readback cut off mid-way and a few words that take it back, such as "Oh, you didn\'t pit. My bad.", and nothing more of the plan after them.',
+  "Drives the TRANSLATOR: into the approach zone for three seconds, which calls the pit entry, and back onto the track gaining speed. Expect the limiter reminder and the start of the pit readback, then the readback cut off mid-way and a few words that take it back, such as \"Oh, you didn't pit. My bad.\", and nothing more of the plan after them. After 'Racing line clips the pit entry (silent)' nothing is heard, as the entry is no longer called early, until the mock SDK is disconnected.",
   [
     { surface: TrkLoc.AproachingPits, speed: 50, seconds: 3 },
     { surface: TrkLoc.OnTrack, speed: 50, seconds: 0.5 },
@@ -2809,7 +2809,7 @@ const STAY_OUT_SHORTCUT = stayOutShortcut(
 const WAVER_SHORTCUT = stayOutShortcut(
   "pit-entry-waver",
   "Waver at the pit entry, then pit",
-  "Drives the TRANSLATOR: into the approach zone, back onto the track for a third of a second, into the zone again and over the pit-road line. Expect the limiter reminder and the whole pit readback, and nothing taken back: a car wide of the pit entry for a moment is still on its way in.",
+  "Drives the TRANSLATOR: into the approach zone, back onto the track for a third of a second, into the zone again and over the pit-road line. Expect the limiter reminder and the whole pit readback, and nothing taken back: a car wide of the pit entry for a moment is still on its way in. After 'Racing line clips the pit entry (silent)' the readback comes at the line and without the reminder, until the mock SDK is disconnected.",
   [
     { surface: TrkLoc.AproachingPits, speed: 50, seconds: 0.5 },
     { surface: TrkLoc.OnTrack, speed: 50, seconds: 0.35 },
