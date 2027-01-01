@@ -825,7 +825,7 @@ export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): Scena
   return {
     id: POSITION_PIT_VISIT_ID,
     description:
-      "About ten seconds after you rejoin from pit road in a race, stop or drive-through: the places gained or lost, or none when that is sure; never after a tow or a full-course caution.",
+      "About ten seconds after you are back on track in a race, stop or drive-through: the places gained or lost, or none when that is sure; never after a tow or a full-course caution.",
     when: {
       event: "position.pitVisitSettled",
       where: (ev) => {
