@@ -2992,7 +2992,7 @@ function leaderApproachShortcut(
     id,
     category: "Opponent Pit",
     label,
-    description: `${description} Needs the Race or Race (oval) session preset.`,
+    description: `${description} Needs the Race or Race (oval) session preset, and the mock SDK CONNECTED.`,
     requires: ["race-preset-roster", "race-session", "sdk-connected"],
     telemetrySequence: [
       {
@@ -3080,7 +3080,7 @@ function carAheadPitsShortcut(id: string, label: string, expects: string, gapS: 
     id,
     category: "Opponent Pit",
     label,
-    description: `Drives the TRANSLATOR: you follow the car ahead at racing speed, ${gapS} seconds behind it, and it drives into the pits. ${expects} Needs the Race or Race (oval) session preset.`,
+    description: `Drives the TRANSLATOR: you follow the car ahead at racing speed, ${gapS} seconds behind it, and it drives into the pits. ${expects} Needs the Race or Race (oval) session preset, and the mock SDK CONNECTED.`,
     requires: ["race-preset-roster", "race-session", "sdk-connected"],
     telemetrySequence: [
       {
