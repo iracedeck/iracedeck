@@ -5,6 +5,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 
+import type { CarRunner } from "./car-runner.js";
 import {
   createOpponentPitState,
   type OpponentPitCall,
@@ -64,24 +65,32 @@ describe("stepOpponentPit", () => {
     confirmed: number[] = [],
     change: Partial<OpponentPitInput> = {},
     approaching: number[] = [],
+    runCar?: CarRunner,
   ): OpponentPitCall[] => {
     const positions = change.positions ?? POSITIONS;
     const place = POSITIONS.map((_, idx) => (confirmed.includes(idx) ? ("pitLane" as const) : ("circuit" as const)));
 
-    return stepOpponentPit(slice, {
-      sessionTime,
-      places: { current: place, previous: POSITIONS.map(() => "circuit"), approaching, confirmed },
-      playerCarIdx: PLAYER,
-      excluded: new Set(),
-      isOpen: true,
-      justPassedS: 10,
-      positions,
-      standingOf: (idx) => ({ position: positions[idx] ?? 0, placesAhead: positions[PLAYER]! - (positions[idx] ?? 0) }),
-      roadPlaceOf: () => null,
-      trackLengthMeters: TRACK_M,
-      isCallEnabled: () => true,
-      ...change,
-    });
+    return stepOpponentPit(
+      slice,
+      {
+        sessionTime,
+        places: { current: place, previous: POSITIONS.map(() => "circuit"), approaching, confirmed },
+        playerCarIdx: PLAYER,
+        excluded: new Set(),
+        isOpen: true,
+        justPassedS: 10,
+        positions,
+        standingOf: (idx) => ({
+          position: positions[idx] ?? 0,
+          placesAhead: positions[PLAYER]! - (positions[idx] ?? 0),
+        }),
+        roadPlaceOf: () => null,
+        trackLengthMeters: TRACK_M,
+        isCallEnabled: () => true,
+        ...change,
+      },
+      runCar,
+    );
   };
   /**
    * One step, and what comes of its entries with nobody going in after them:
@@ -264,6 +273,28 @@ describe("stepOpponentPit", () => {
         expect(tick(102, [], { places: inLane, positions: [3, 1, 2, 4, 8, 5] })).toEqual([
           { relation: "leader", carIdx: 0, position: 3 },
           { relation: "behind", carIdx: 4, position: 8 },
+        ]);
+      });
+
+      it("leaves out a car that can't be judged, and keeps the others", () => {
+        const standingOf = (idx: number) => {
+          if (idx === 2) throw new Error("bad car");
+
+          return { position: POSITIONS[idx]!, placesAhead: -1 };
+        };
+        const runCar = (unit: () => void): boolean => {
+          try {
+            unit();
+
+            return true;
+          } catch {
+            return false;
+          }
+        };
+
+        tick(100, [2, 4]);
+        expect(tick(102, [], { places: inLane, standingOf }, [], runCar)).toEqual([
+          expect.objectContaining({ relation: "behind", carIdx: 4 }),
         ]);
       });
 

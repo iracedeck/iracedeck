@@ -39,7 +39,8 @@
  *
  * **One car's fault costs that car.** Each car is judged as a unit
  * ({@link CarRunner}); one that throws is judged again on the next step
- * (`OpponentPitState.pendingEdges`).
+ * (`OpponentPitState.pendingEdges`), and one that throws as its wave closes is
+ * left out of it.
  */
 import { type CarRunner, runCarDirectly } from "./car-runner.js";
 import { GAP_TRACE_MIN_STEP, type ReadonlyProgressTrace } from "./gap-utils.js";
@@ -335,14 +336,14 @@ function settleWave(judge: Judge, cars: readonly OpponentPitCarCall[], runCar: C
 
       let call: OpponentPitCarCall | null = entered;
 
-      runCar(() => {
+      const isJudged = runCar(() => {
         const position = standingOf(entered.carIdx)?.position ?? 0;
 
         if (isJustPassed(judge, entered.carIdx)) call = null;
         else if (position > 0) call = { ...entered, position };
       });
 
-      return call === null ? [] : [call];
+      return call === null || !isJudged ? [] : [call];
     })
     .sort((a, b) => CALL_ORDER.indexOf(a.relation) - CALL_ORDER.indexOf(b.relation));
 }
