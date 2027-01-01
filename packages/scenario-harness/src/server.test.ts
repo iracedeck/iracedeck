@@ -63,6 +63,16 @@ describe("POST /api/bus/publish", () => {
     expect(getReadNeighbors()).toBeUndefined();
   });
 
+  it.each([
+    ["/api/session/preset", { name: "race" }],
+    ["/api/session", { snapshot: null }],
+    ["/api/connection", { connected: true }],
+  ])("clears the car ahead when %s changes what it was read from (issue #2239)", async (url, payload) => {
+    setCarAheadReading({ carIdx: 1, gapSeconds: 1.6 });
+    expect((await app.inject({ method: "POST", url, payload })).statusCode).toBe(200);
+    expect(getReadNeighbors()).toBeUndefined();
+  });
+
   it("stamps every entry of one batch with one timestamp, as the translator stamps one tick's emits (issue #1211)", async () => {
     // The incident line's yield to the qualifying lap-invalidation line
     // matches `incident.scored` and `incident.occurred` by an EQUAL
