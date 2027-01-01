@@ -2795,7 +2795,7 @@ describe("sim-events-iracing translator", () => {
       };
 
       /** A green race, car1 just ahead of the player and car2 just behind, with the flag reading false. */
-      function fieldTick(k: number, o: { car1Flags?: number; car1Surface?: TrkLoc } = {}): TelemetryData {
+      function fieldTick(k: number, o: { car1Flags?: number; car2Surface?: TrkLoc } = {}): TelemetryData {
         const player = 0.3 + 0.01 * k;
 
         return liveTick({
@@ -2803,19 +2803,19 @@ describe("sim-events-iracing translator", () => {
           SessionTime: 100 + k,
           CarIdxLapCompleted: [5, 5, 5],
           CarIdxLapDistPct: [player, player + 0.015, player - 0.005],
-          CarIdxTrackSurface: [TrkLoc.OnTrack, o.car1Surface ?? TrkLoc.OnTrack, TrkLoc.OnTrack],
-          CarIdxOnPitRoad: [false, o.car1Surface === TrkLoc.AproachingPits, false],
+          CarIdxTrackSurface: [TrkLoc.OnTrack, TrkLoc.OnTrack, o.car2Surface ?? TrkLoc.OnTrack],
+          CarIdxOnPitRoad: [false, false, o.car2Surface === TrkLoc.AproachingPits],
           CarIdxClass: [0, 0, 0],
           CarIdxSessionFlags: [0, o.car1Flags ?? 0, 0],
         });
       }
 
-      /** Six green ticks, then car1 takes the meatball, then turns into the pits with it. */
+      /** Six green ticks, then car1 takes the meatball and car2 turns into the pits: a car right in front is not called (#1994). */
       function driveThenFlagAndPit(tick: (t: TelemetryData, times?: number) => void): void {
         for (let k = 0; k < 6; k++) tick(fieldTick(k));
 
         tick(fieldTick(6, { car1Flags: Flags.Repair }));
-        tick(fieldTick(7, { car1Flags: Flags.Repair, car1Surface: TrkLoc.AproachingPits }));
+        tick(fieldTick(7, { car1Flags: Flags.Repair, car2Surface: TrkLoc.AproachingPits }));
       }
 
       it("publishes nothing for an opponent's flag or pit entry scrubbed through in a saved replay", () => {
@@ -3081,7 +3081,7 @@ describe("sim-events-iracing translator", () => {
       expect(heard).toEqual([
         "pitLane.approaching",
         "pitService.readbackRequested",
-        "opponentPit.entered",
+        // The car behind; the one right in front is seen going in (#1994).
         "opponentPit.entered",
       ]);
     });
