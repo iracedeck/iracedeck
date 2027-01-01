@@ -15,10 +15,11 @@
  * per tick. Spec: docs/superpowers/specs/2026-11-02-issue-1599-disconnected-key-look.md
  */
 import { getGlobalSettings } from "@iracedeck/settings";
-import type { SendOptionsFor, SendOutcome, SimIntent } from "@iracedeck/sim-contract";
+import type { PlainIntent, SendOptionsFor, SendOutcome, SimIntent } from "@iracedeck/sim-contract";
 
 import { BaseAction } from "./base-action.js";
 import { getBindingDispatcher } from "./binding-dispatcher.js";
+import { holdIntent, toggleTimedHold } from "./intent-holds.js";
 import { getSimCommander } from "./sim-commander.js";
 import { getSimConnection, isSimAbsent, onSimPresenceChange } from "./sim-connection.js";
 import type { IDeckWillAppearEvent, IDeckWillDisappearEvent } from "./types.js";
@@ -52,7 +53,7 @@ export abstract class ConnectionStateAwareAction<T = Record<string, unknown>> ex
     this.liveContexts.add(ev.action.id);
 
     if (!this.presenceUnsubscribe) {
-      this.presenceUnsubscribe = onSimPresenceChange(() => this.onSimPresenceChanged());
+      this.presenceUnsubscribe = onSimPresenceChange((isAbsent) => this.onSimPresenceChanged(isAbsent));
     }
 
     await super.onWillAppear(ev);
@@ -104,12 +105,20 @@ export abstract class ConnectionStateAwareAction<T = Record<string, unknown>> ex
   }
 
   /**
+   * The sim is gone for good, and every intent held for a key or dial has been
+   * let go (#714, decision 12). An action that draws one of its holds stops here.
+   */
+  protected onSimGone(): void {}
+
+  /**
    * The sim's presence changed: push again only the keys whose image can
    * change with it. With the setting off no key shows the look either way,
    * and a key whose mode needs no sim never shows it, so both are skipped
    * rather than re-sent (and, on Mirabox and Ulanzi, re-rasterised).
    */
-  private onSimPresenceChanged(): void {
+  private onSimPresenceChanged(isAbsent: boolean): void {
+    if (isAbsent) this.onSimGone();
+
     if (getGlobalSettings().showDisconnectedState !== true) return;
 
     this.refreshAllImages((contextId) => this.needsSim(this.getContextSettings(contextId)));
@@ -162,13 +171,26 @@ export abstract class ConnectionStateAwareAction<T = Record<string, unknown>> ex
 
   /**
    * Asks the sim for one thing (#714). How it is sent, a binding or a command
-   * of the sim's own, is the sim's business. Never rejects.
+   * of the sim's own, is the sim's business. Never rejects. A `hold` ends by
+   * itself (`intent-holds.ts`): there is nothing to release.
    */
   protected sendIntent<Intent extends SimIntent>(
     intent: Intent,
     options: SendOptionsFor<Intent>,
   ): Promise<SendOutcome> {
-    return getSimCommander().send(intent, options);
+    const send = (): Promise<SendOutcome> => getSimCommander().send(intent, options);
+
+    return options.press === "hold" ? holdIntent(options.origin.contextId, send) : send();
+  }
+
+  /**
+   * Asks for something that lasts `holdMs`, whether or not the key is let go
+   * before. Asked again while it lasts, it ends at once instead.
+   */
+  protected toggleTimedHold(intent: PlainIntent, holdMs: number, contextId: string): Promise<SendOutcome> {
+    return toggleTimedHold(contextId, holdMs, () =>
+      getSimCommander().send(intent, { origin: { contextId }, press: "hold" }),
+    );
   }
 
   // --- Binding dispatch delegates ---

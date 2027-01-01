@@ -73,7 +73,7 @@ export interface LocalHandle<Local> {
  */
 export interface SimView<Settings, Shown, Local, Look> {
   /** The context's stored settings, parsed. Called again only when they change. */
-  readSettings(stored: unknown): Settings;
+  readSettings(stored: unknown, contextId: string): Settings;
   /**
    * What is remembered from the first image on, for a key that has just
    * appeared or has new settings: something that goes on without the key, such
@@ -165,6 +165,8 @@ interface OpenView {
   resolved: NotedState<SimState> | null;
   /** What was drawn last; `null` until something was, and while whatever comes next has to be. */
   drawn: Drawn | null;
+  /** What the newest image was drawn from, whatever comes next; `undefined` before the first. */
+  shown: unknown;
   /** Whether the device refused the last image, so that the next change of the state sends one again. */
   isUnsent: boolean;
   /** While `true` a drawing is coming anyway, so a change in `local` asks for none of its own. */
@@ -212,6 +214,7 @@ export class SimViews {
       watchedState: null,
       resolved: null,
       drawn: null,
+      shown: undefined,
       isUnsent: false,
       isSettling: false,
       failed: new Set(),
@@ -291,7 +294,16 @@ export class SimViews {
     return this.views.get(contextId)?.local;
   }
 
-  /** Changes what the action remembers for the context, and draws at once if that shows. */
+  /** What the context's newest image was drawn from; `undefined` before the first. */
+  shown(contextId: string): unknown {
+    return this.views.get(contextId)?.shown;
+  }
+
+  /**
+   * Changes what the action remembers for the context, and draws if that shows:
+   * a key at once, a dial within the limit on drawing, since a fast spin
+   * changes it more often than a dial's screen may be sent an image.
+   */
   setLocal(contextId: string, next: unknown): void {
     const view = this.views.get(contextId);
 
@@ -299,7 +311,10 @@ export class SimViews {
 
     view.local = next;
 
-    if (!view.isSettling) this.showIfChanged(view);
+    if (view.isSettling) return;
+
+    if (view.surface.kind === "dial") this.schedule(view);
+    else this.showIfChanged(view);
   }
 
   private takeSettings(view: OpenView, stored: unknown): string | null {
@@ -309,7 +324,7 @@ export class SimViews {
     try {
       const definition = view.surface.view;
 
-      view.settings = definition.readSettings(stored);
+      view.settings = definition.readSettings(stored, view.contextId);
       view.local = definition.startingLocal?.(view.contextId, view.settings);
       view.failed.delete("settings");
 
@@ -449,6 +464,7 @@ export class SimViews {
       const isSame = view.drawn?.image === image;
 
       view.drawn = { from, image };
+      view.shown = shown;
       view.failed.delete("drawing");
 
       return isSame ? null : image;

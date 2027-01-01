@@ -67,8 +67,13 @@ export const GENERATORS = [
     args: ["scripts/generate-icon-defaults.mjs"],
   },
   {
-    label: "action comms catalog",
-    match: (rel) => rel === "packages/iracing-actions/src/actions/comms-catalog.ts",
+    label: "action comms (from what the actions declare)",
+    match: (rel) =>
+      /^packages\/iracing-actions\/src\/actions\/(?:(?:action|describe)-commands|[^/]+\/[^/]+-(?:commands|modes))\.ts$/.test(
+        rel,
+      ) ||
+      /^packages\/deck-iracing\/src\/(?:intent-routes|car-cycle-bindings)\.ts$/.test(rel) ||
+      /^packages\/iracing-actions\/src\/shared\/(?:black-box|setup-modes)\.ts$/.test(rel),
     cmd: "pnpm",
     args: ["generate:action-comms"],
   },

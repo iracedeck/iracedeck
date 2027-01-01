@@ -1,11 +1,7 @@
 import {
-  assembleIcon,
   CAR_SELECTOR_PROFILE,
   CommonSettings,
   ConnectionStateAwareAction,
-  getGlobalBorderSettings,
-  getGlobalGraphicSettings,
-  getGlobalTitleSettings,
   type IDeckDidReceiveSettingsEvent,
   type IDeckKeyDownEvent,
   type IDeckWillAppearEvent,
@@ -14,11 +10,7 @@ import {
   profileDisplayName,
   requestProfileSwitch,
   requestProfileSwitchBack,
-  resolveBorderSettings,
-  resolveGraphicSettings,
-  resolveIconColors,
   resolveProfileNameForDevice,
-  resolveTitleSettings,
 } from "@iracedeck/deck-core";
 import carSelectorIconSvg from "@iracedeck/icons/switch-profile/car-selector.svg";
 import chatIconSvg from "@iracedeck/icons/switch-profile/chat.svg";
@@ -30,12 +22,12 @@ import raceAdminPerCarIconSvg from "@iracedeck/icons/switch-profile/race-admin-p
 import raceIconSvg from "@iracedeck/icons/switch-profile/race.svg";
 import replayIconSvg from "@iracedeck/icons/switch-profile/replay.svg";
 import testIconSvg from "@iracedeck/icons/switch-profile/test.svg";
-import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
 import { clearSelectIntent } from "../../shared/car-select-intent.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { availableProfilesForDevice, deviceProfilesUpdate } from "../../shared/profile-entries.js";
+import { type KeyFace, staticKeyView } from "../../shared/static-key.js";
 
 /**
  * Sentinel `profile` value for the "Back to previous" mode: instead of a named
@@ -146,18 +138,9 @@ export function defaultProfileForDevice(deviceType: number | undefined): string 
   return resolveProfileNameForDevice(PROFILE_NAMES.default, deviceType, availableProfilesForDevice(deviceType));
 }
 
-/**
- * @internal Exported for testing.
- */
-export function generateSwitchProfileSvg(settings: SwitchProfileSettings): string {
-  const profile = settings.profile ?? "";
-  const iconSvg = PROFILE_ICONS[profileDisplayName(profile)] ?? defaultIconSvg;
-  const colors = resolveIconColors(iconSvg, getGlobalColors(), settings.colorOverrides);
-  const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, profileTitle(profile));
-  const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
-
-  return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic });
+/** @internal Exported for testing. The icon and the title of the profile a key switches to. */
+export function switchProfileFace({ profile }: Pick<SwitchProfileSettings, "profile">): KeyFace {
+  return { iconSvg: PROFILE_ICONS[profileDisplayName(profile)] ?? defaultIconSvg, title: profileTitle(profile) };
 }
 
 /**
@@ -170,6 +153,13 @@ export function generateSwitchProfileSvg(settings: SwitchProfileSettings): strin
 export const SWITCH_PROFILE_UUID = "com.iracedeck.sd.core.switch-profile" as const;
 
 export class SwitchProfile extends ConnectionStateAwareAction<SwitchProfileSettings> {
+  /** A key shows the profile it switches to, whatever the sim says. */
+  protected override readonly keyView = staticKeyView<SwitchProfileSettings>({
+    readSettings: (stored) => this.parseSettings(stored),
+    needs: () => null,
+    face: switchProfileFace,
+  });
+
   /**
    * A Switch Profile key never needs the sim (#1599): it switches a deck
    * profile, which works with iRacing closed, so it never shows the
@@ -242,21 +232,20 @@ export class SwitchProfile extends ConnectionStateAwareAction<SwitchProfileSetti
   }
 
   /**
-   * Push the device-filtered profile list to the PI, report the host-profile
-   * marker to the profile history (#762), and refresh the icon.
+   * Push the device-filtered profile list to the PI and report the host-profile
+   * marker to the profile history (#762).
    *
    * The list is written through `updateSettings` (#1761): merged onto the
    * context's newest settings, never the event's, so a PI change that arrived
    * after this event is never reverted, and nothing is written when the list
    * is already stored. A failed write is warned there and never thrown, so the
-   * marker and the icon below still follow. They read the event's own
-   * settings: the write only adds `_deviceProfiles`, which neither reads.
+   * marker below still follows. It is read from the event's own settings: the
+   * write only adds `_deviceProfiles`.
    *
    * A superseded event stops after the write call, which parks the write
    * itself. When a newer settings event for this key has already arrived, it
-   * runs next and its own sync reports the marker and draws the icon from the
-   * newer settings; doing either here would report a marker, or draw an icon,
-   * the user has already changed. When the key's disappear has arrived, its
+   * runs next and its own sync reports the marker from the newer settings; doing
+   * it here would report one the user has already changed. When the key's disappear has arrived, its
    * profile is already gone, and reporting it now could record it as the
    * current profile after the one that replaced it has reported.
    */
@@ -293,20 +282,9 @@ export class SwitchProfile extends ConnectionStateAwareAction<SwitchProfileSetti
         clearSelectIntent(ev.action.deviceId);
       }
     }
-
-    await this.updateDisplay(ev, settings);
   }
 
   private parseSettings(settings: unknown): SwitchProfileSettings {
     return parseKeepingValidFields(SwitchProfileSettings, settings, debugDroppedFields(this.logger));
-  }
-
-  private async updateDisplay(
-    ev: IDeckWillAppearEvent<SwitchProfileSettings> | IDeckDidReceiveSettingsEvent<SwitchProfileSettings>,
-    settings: SwitchProfileSettings,
-  ): Promise<void> {
-    await ev.action.setTitle("");
-    await this.setKeyImage(ev, generateSwitchProfileSvg(settings));
-    this.setRegenerateCallback(ev.action.id, () => generateSwitchProfileSvg(settings));
   }
 }

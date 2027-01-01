@@ -67,6 +67,27 @@ export function parseIconImports(actionSource: string): string[] {
   return [...actionSource.matchAll(ICON_IMPORT_RE)].map((m) => m[1]);
 }
 
+const ICON_BINDING_RE = /import\s+(\w+)\s+from\s+["']@iracedeck\/icons\/([^"']+)\.svg["']/g;
+const FACE_RE = /\biconSvg:\s*(\w+),\s*title:\s*"((?:[^"\\]|\\.)*)"/g;
+
+/**
+ * icon path→title from every key face a source file writes out, `{ iconSvg: nextIconSvg, title: "NEXT" }`. An icon
+ * drawn with different titles is left out: none of them is the icon's own. One file at a time, since two files may give
+ * one name to different icons.
+ */
+export function parseFaceTitles(actionSource: string): Record<string, string> {
+  const icons = new Map([...actionSource.matchAll(ICON_BINDING_RE)].map((m) => [m[1], m[2]]));
+  const titles = new Map<string, Set<string>>();
+
+  for (const [, binding, title] of actionSource.matchAll(FACE_RE)) {
+    const icon = icons.get(binding);
+
+    if (icon !== undefined) titles.set(icon, (titles.get(icon) ?? new Set()).add(title.replace(/\\n/g, "\n")));
+  }
+
+  return Object.fromEntries([...titles].filter(([, all]) => all.size === 1).map(([icon, [title]]) => [icon, title]));
+}
+
 /** Which of the four color slots appear as `{{...}}` placeholders in the SVG. */
 export function extractColorSlots(svg: string): string[] {
   return COLOR_SLOTS.filter((slot) => svg.includes(`{{${slot}}}`));

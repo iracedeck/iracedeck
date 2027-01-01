@@ -1033,6 +1033,11 @@ export function getLatestTelemetry(): TelemetryData | null {
   return instance?.latestTelemetry ?? null;
 }
 
+/** The session info as it stands, or `null` before the first tick, as for {@link getLatestTelemetry}. */
+export function getLatestSessionInfo(): Record<string, unknown> | null {
+  return instance?.latestTelemetry ? (instance.controller.getSessionInfo() as Record<string, unknown> | null) : null;
+}
+
 /**
  * What stands for what the translator knows now, compared by identity (#2142):
  * new with each tick, and new again once the tick's live steps have run. So an
@@ -2036,6 +2041,19 @@ export function getCarNumber(carIdx: number): string | null {
 }
 
 /**
+ * The first name of whoever drives a car now, for a callout that names the
+ * driver its event is about (issue #2230). `null` as for {@link getCarNumber},
+ * the pace car included.
+ */
+export function getDriverFirstName(carIdx: number): string | null {
+  if (!instance) return null;
+
+  const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
+
+  return resolvePaceCars(sessionInfo).has(carIdx) ? null : getDriverFirstNameFromSessionInfo(sessionInfo, carIdx);
+}
+
+/**
  * One car's slot in the canonical `order`, the shared body of
  * {@link getLivePosition} and {@link getLiveCarPosition}: `null` when the car
  * has no rank, the class position derived from the order with no official
@@ -2721,6 +2739,8 @@ export type SectorComparisonSnapshot = {
   /** How many sectors the track has: the count the timer measured the recorded laps against. */
   sectorCount: number;
   player: SectorCarSnapshot;
+  /** The player's class position in the canonical order, 1 for the class leader; `null` when the order does not rank them. */
+  classPosition: number | null;
   /**
    * The player's class leader; `null` when the player leads the class or no
    * leader is known. It may be the same car as {@link ahead}: whether one car
@@ -2778,9 +2798,14 @@ export function getSectorComparison(): SectorComparisonSnapshot | null {
   // A target ahead of the player in the race: the gap from it back to the player.
   const carAhead = (carIdx: number): SectorCarSnapshot => car(carIdx, liveGapBetween(self, carIdx, playerCarIdx));
 
+  const classPosition =
+    carPositionInOrder(readCanonicalOrder(self, telemetry, sessionInfo), telemetry, sessionInfo, playerCarIdx)
+      ?.classPosition ?? 0;
+
   return {
     sectorCount,
     player: car(playerCarIdx, null),
+    classPosition: classPosition > 0 ? classPosition : null,
     leader: leaderIdx < 0 || leaderIdx === playerCarIdx ? null : carAhead(leaderIdx),
     ahead: aheadIdx < 0 ? null : carAhead(aheadIdx),
     behind: behindIdx < 0 ? null : car(behindIdx, liveGapBetween(self, playerCarIdx, behindIdx)),
@@ -3359,6 +3384,8 @@ export function readSimState(): SimStateSnapshot {
     freshConnectReplaySkipLogged: self.freshConnectReplaySkipLogged,
     pitSpeedLimitMps: self.pitSpeedLimitMps,
     pitSpeedLimitKey: self.pitSpeedLimitKey,
+    // A call, but one that only hands back a field of the SDK's
+    sessionInfoRepairedKeys: self.controller.getSessionInfoHealth().repairedKeys,
   };
   // The replay recorder's state (issue #1468), which left `TranslatorState`
   // for its own subscriber. A call, but one that only hands back three fields

@@ -6,13 +6,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { resolveDialGesture } from "./replay-control-dial-gestures.js";
 import {
   REPLAY_DIAL_GESTURES,
   REPLAY_DIAL_MODES,
   ReplayControlDialSettings,
   SPEED_STOP_TOKENS,
 } from "./replay-control-dial-settings.js";
-import { resolveDialGesture } from "./replay-control-dial-surface.js";
 
 /**
  * The PI runs in a browser context and cannot import action code, so the dial

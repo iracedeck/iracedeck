@@ -1,0 +1,2645 @@
+{
+  "a paused replay, shown": {
+    "no markers": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "MARKER | DELETE #c5cc50760f86",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "MARKER | DELETE #c5cc50760f86",
+      "{\"mode\":\"add-delete\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"next\"}": "MARKER | NEXT #816ba5f1e10e",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "dial {}": "MARKERS | NONE #4955da40902d",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | NONE #4955da40902d",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | NONE #4955da40902d"
+    },
+    "one playing": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "4x | MARKER | DELETE #b2ff1bf975d4",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "4x | MARKER | DELETE #b2ff1bf975d4",
+      "{\"mode\":\"add-delete\"}": "4x | MARKER | DELETE #b2ff1bf975d4",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "4x | MARKER | DELETE #b2ff1bf975d4",
+      "{\"mode\":\"next\"}": "INC | MARKER | NEXT #f66fa02f78ea",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #65b051a86e5e",
+      "dial {}": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd"
+    },
+    "one behind": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"add-delete\"}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"next\"}": "6x | MARKER | NEXT #97b18426ecb5",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #65b051a86e5e",
+      "dial {}": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | 3 | MANUAL #1130a53684f3"
+    },
+    "one of a newer build ahead": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "MARKER | DELETE #809f687db612",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "MARKER | DELETE #809f687db612",
+      "{\"mode\":\"add-delete\"}": "MARKER | DELETE #809f687db612",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"next\"}": "MARKER | NEXT #45c51a6e9966",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "dial {}": "MARKERS | 1 #c11879a77268",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | 1 #c11879a77268",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | 1 #c11879a77268"
+    },
+    "one reached by where it was added": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"add-delete\"}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"next\"}": "MARKER | NEXT #816ba5f1e10e",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #65b051a86e5e",
+      "dial {}": "MARKERS | 1 #26a3dd56c56a",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | 1 #26a3dd56c56a",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | 1 #26a3dd56c56a"
+    }
+  },
+  "a paused replay, keys": {
+    "no markers: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-5"
+    },
+    "no markers: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "0"
+    },
+    "no markers: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETE #c5cc50760f86",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "no markers: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETE #c5cc50760f86",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "no markers: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "-5"
+    },
+    "no markers: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "0"
+    },
+    "no markers: {\"mode\":\"next\"}": {
+      "sent": [],
+      "soon": "MARKER | NEXT #816ba5f1e10e",
+      "atRest": "MARKER | NEXT #816ba5f1e10e",
+      "markers": ""
+    },
+    "no markers: {\"mode\":\"previous\"}": {
+      "sent": [],
+      "soon": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "atRest": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "markers": ""
+    },
+    "one playing: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-90, -5, -1, 30, 90"
+    },
+    "one playing: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MINE #b7a6dc7ea081",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "INC | MARKER | DELETE #90bac47a24cd",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: {\"mode\":\"next\"}": {
+      "sent": [
+        "setPlayPosition 0 101800"
+      ],
+      "soon": "MARKER | NEXT #aca1cbb0e3a2",
+      "atRest": "MARKER | NEXT #ce64868af2f4",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: {\"mode\":\"previous\"}": {
+      "sent": [
+        "setPlayPosition 0 94600"
+      ],
+      "soon": "MARKER | PREVIOUS #eb44956c5b4b",
+      "atRest": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one behind: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-40, -7, -5, 8"
+    },
+    "one behind: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "-40, -7, 0, 8"
+    },
+    "one behind: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "6x | MARKER | DELETE #10220cafa172",
+      "markers": "-40, 8"
+    },
+    "one behind: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "6x | MARKER | DELETE #10220cafa172",
+      "markers": "-40, 8"
+    },
+    "one behind: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "6x | MARKER | DELETE #10220cafa172",
+      "markers": "-40, 8"
+    },
+    "one behind: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "-40, -7, 0, 8"
+    },
+    "one behind: {\"mode\":\"next\"}": {
+      "sent": [
+        "setPlayPosition 0 100480"
+      ],
+      "soon": "MARKER | NEXT #aca1cbb0e3a2",
+      "atRest": "MARKER | NEXT #816ba5f1e10e",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: {\"mode\":\"previous\"}": {
+      "sent": [
+        "setPlayPosition 0 99580"
+      ],
+      "soon": "MARKER | PREVIOUS #eb44956c5b4b",
+      "atRest": "2x | MARKER | PREVIOUS #19fe49bb5d0d",
+      "markers": "-40, -7, 8"
+    },
+    "one of a newer build ahead: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-5, 3"
+    },
+    "one of a newer build ahead: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "0, 3"
+    },
+    "one of a newer build ahead: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "one of a newer build ahead: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "one of a newer build ahead: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": ""
+    },
+    "one of a newer build ahead: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "0, 3"
+    },
+    "one of a newer build ahead: {\"mode\":\"next\"}": {
+      "sent": [
+        "setPlayPosition 0 100180"
+      ],
+      "soon": "MARKER | NEXT #aca1cbb0e3a2",
+      "atRest": "MARKER | NEXT #816ba5f1e10e",
+      "markers": "3"
+    },
+    "one of a newer build ahead: {\"mode\":\"previous\"}": {
+      "sent": [],
+      "soon": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "atRest": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "markers": "3"
+    },
+    "one reached by where it was added: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-50, -5"
+    },
+    "one reached by where it was added: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "-50, 0"
+    },
+    "one reached by where it was added: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "one reached by where it was added: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "one reached by where it was added: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": ""
+    },
+    "one reached by where it was added: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "-50, 0"
+    },
+    "one reached by where it was added: {\"mode\":\"next\"}": {
+      "sent": [],
+      "soon": "MARKER | NEXT #816ba5f1e10e",
+      "atRest": "MARKER | NEXT #816ba5f1e10e",
+      "markers": "-50"
+    },
+    "one reached by where it was added: {\"mode\":\"previous\"}": {
+      "sent": [
+        "setPlayPosition 0 97000"
+      ],
+      "soon": "MARKER | PREVIOUS #eb44956c5b4b",
+      "atRest": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "markers": "-50"
+    }
+  },
+  "a paused replay, dials": {
+    "no markers: dial {} turned 1": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} turned -1": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} turned 3": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} turned 1, 1": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} turned 2, -1": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 1 | MANUAL #bb5b79519ba4",
+      "atRest": "MARKERS | 1 | MANUAL #f41c5276044a",
+      "markers": "-5"
+    },
+    "no markers: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} while held": "MARKERS | NONE #4955da40902d",
+    "no markers: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 1 | MANUAL #90fa5e6edc8b",
+      "atRest": "MARKERS | 1 / 1 | MANUAL #57036eac1a1b",
+      "markers": "0"
+    },
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | ADD 0 s #429012de4621",
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 1 | MANUAL #90fa5e6edc8b",
+      "atRest": "MARKERS | 1 / 1 | MANUAL #57036eac1a1b",
+      "markers": "0"
+    },
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | NONE #4955da40902d",
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one playing: dial {} turned 1": {
+      "sent": [
+        "setPlayPosition 0 101800"
+      ],
+      "soon": "MARKERS | 3 / 4 | INCIDENT #b741214adcc3",
+      "atRest": "MARKERS | 3 / 4 | INCIDENT #a105ae76aaa8",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} turned -1": {
+      "sent": [
+        "setPlayPosition 0 94600"
+      ],
+      "soon": "MARKERS | 1 / 4 | MANUAL #890b4a9e5331",
+      "atRest": "MARKERS | 1 / 4 | MANUAL #5ca9ee5e0173",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} turned 3": {
+      "sent": [
+        "setPlayPosition 0 105400"
+      ],
+      "soon": "MARKERS | 4 / 4 | MANUAL #e721d1bf4419",
+      "atRest": "MARKERS | 4 / 4 | MANUAL #44972afbc67f",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} turned 1, 1": {
+      "sent": [
+        "setPlayPosition 0 101800",
+        "setPlayPosition 0 105400"
+      ],
+      "soon": "MARKERS | 4 / 4 | MANUAL #e721d1bf4419",
+      "atRest": "MARKERS | 4 / 4 | MANUAL #44972afbc67f",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} turned 2, -1": {
+      "sent": [
+        "setPlayPosition 0 105400",
+        "setPlayPosition 0 101800"
+      ],
+      "soon": "MARKERS | 3 / 4 | INCIDENT #b741214adcc3",
+      "atRest": "MARKERS | 3 / 4 | INCIDENT #a105ae76aaa8",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 2 / 5 | INCIDENT 4x #47d49a7963a0",
+      "atRest": "MARKERS | 3 / 5 | INCIDENT 4x #c064efee5bda",
+      "markers": "-90, -5, -1, 30, 90"
+    },
+    "one playing: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #4c5bff980a3f",
+      "atRest": "MARKERS | 3 #e6e5f666769f",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: dial {} while held": "MARKERS | DELETE 2 / 4 | INCIDENT 4x #df8b42df75eb",
+    "one playing: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "atRest": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "atRest": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #4c5bff980a3f",
+      "atRest": "MARKERS | 3 #e6e5f666769f",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "atRest": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "atRest": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #4c5bff980a3f",
+      "atRest": "MARKERS | 3 #e6e5f666769f",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "atRest": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #4c5bff980a3f",
+      "atRest": "MARKERS | 3 #e6e5f666769f",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | DELETE 2 / 4 | INCIDENT 4x #df8b42df75eb",
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "atRest": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "atRest": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one behind: dial {} turned 1": {
+      "sent": [
+        "setPlayPosition 0 100480"
+      ],
+      "soon": "MARKERS | 3 / 3 | INCIDENT 6x #ede8bfcc6519",
+      "atRest": "MARKERS | 3 / 3 | INCIDENT 6x #9c069e9f1b45",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} turned -1": {
+      "sent": [
+        "setPlayPosition 0 99580"
+      ],
+      "soon": "MARKERS | 2 / 3 | MANUAL #7b169fe483bf",
+      "atRest": "MARKERS | 2 / 3 | MANUAL #c97e31bfbe83",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} turned 3": {
+      "sent": [
+        "setPlayPosition 0 100480"
+      ],
+      "soon": "MARKERS | 3 / 3 | INCIDENT 6x #ede8bfcc6519",
+      "atRest": "MARKERS | 3 / 3 | INCIDENT 6x #9c069e9f1b45",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} turned 1, 1": {
+      "sent": [
+        "setPlayPosition 0 100480"
+      ],
+      "soon": "MARKERS | 3 / 3 | INCIDENT 6x #ede8bfcc6519",
+      "atRest": "MARKERS | 3 / 3 | INCIDENT 6x #9c069e9f1b45",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} turned 2, -1": {
+      "sent": [
+        "setPlayPosition 0 100480",
+        "setPlayPosition 0 99580"
+      ],
+      "soon": "MARKERS | 2 / 3 | MANUAL #7b169fe483bf",
+      "atRest": "MARKERS | 2 / 3 | MANUAL #c97e31bfbe83",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 3 / 4 | MANUAL #9becd46cf496",
+      "atRest": "MARKERS | 4 | MANUAL #78f394c8c3af",
+      "markers": "-40, -7, -5, 8"
+    },
+    "one behind: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #4c5bff980a3f",
+      "atRest": "MARKERS | 2 #5699e0301ee2",
+      "markers": "-40, 8"
+    },
+    "one behind: dial {} while held": "MARKERS | DELETE 2 / 3 | MANUAL #c8c5e050ac55",
+    "one behind: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "atRest": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "atRest": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #4c5bff980a3f",
+      "atRest": "MARKERS | 2 #5699e0301ee2",
+      "markers": "-40, 8"
+    },
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 3 / 4 | MANUAL #9becd46cf496",
+      "atRest": "MARKERS | 3 / 4 | MANUAL #6ae3b961e782",
+      "markers": "-40, -7, 0, 8"
+    },
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | ADD 0 s | MANUAL #6005cbbbeba1",
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 3 / 4 | MANUAL #9becd46cf496",
+      "atRest": "MARKERS | 3 / 4 | MANUAL #6ae3b961e782",
+      "markers": "-40, -7, 0, 8"
+    },
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #4c5bff980a3f",
+      "atRest": "MARKERS | 2 #5699e0301ee2",
+      "markers": "-40, 8"
+    },
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "atRest": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #4c5bff980a3f",
+      "atRest": "MARKERS | 2 #5699e0301ee2",
+      "markers": "-40, 8"
+    },
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | DELETE 2 / 3 | MANUAL #c8c5e050ac55",
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "atRest": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "atRest": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "markers": "-40, -7, 8"
+    },
+    "one of a newer build ahead: dial {} turned 1": {
+      "sent": [
+        "setPlayPosition 0 100180"
+      ],
+      "soon": "MARKERS | 1 / 1 #a228e874481d",
+      "atRest": "MARKERS | 1 / 1 #e62cdbc4f839",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} turned -1": {
+      "sent": [],
+      "soon": "MARKERS | 1 #c11879a77268",
+      "atRest": "MARKERS | 1 #c11879a77268",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} turned 3": {
+      "sent": [
+        "setPlayPosition 0 100180"
+      ],
+      "soon": "MARKERS | 1 / 1 #a228e874481d",
+      "atRest": "MARKERS | 1 / 1 #e62cdbc4f839",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} turned 1, 1": {
+      "sent": [
+        "setPlayPosition 0 100180"
+      ],
+      "soon": "MARKERS | 1 / 1 #a228e874481d",
+      "atRest": "MARKERS | 1 / 1 #e62cdbc4f839",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} turned 2, -1": {
+      "sent": [
+        "setPlayPosition 0 100180"
+      ],
+      "soon": "MARKERS | 1 / 1 #a228e874481d",
+      "atRest": "MARKERS | 1 / 1 #e62cdbc4f839",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 2 | MANUAL #10880c5e42eb",
+      "atRest": "MARKERS | 2 | MANUAL #6e3e49571417",
+      "markers": "-5, 3"
+    },
+    "one of a newer build ahead: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one of a newer build ahead: dial {} while held": "MARKERS | DELETE 1 / 1 #dae7da22d25b",
+    "one of a newer build ahead: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 1 #c11879a77268",
+      "atRest": "MARKERS | 1 #c11879a77268",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 1 #c11879a77268",
+      "atRest": "MARKERS | 1 #c11879a77268",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 2 | MANUAL #c46241466ef0",
+      "atRest": "MARKERS | 1 / 2 | MANUAL #e906d02528a0",
+      "markers": "0, 3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | ADD 0 s #984f6f6b5bd6",
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 2 | MANUAL #c46241466ef0",
+      "atRest": "MARKERS | 1 / 2 | MANUAL #e906d02528a0",
+      "markers": "0, 3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | 1 #c11879a77268",
+      "atRest": "MARKERS | 1 #c11879a77268",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | DELETE 1 / 1 #dae7da22d25b",
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 1 #c11879a77268",
+      "atRest": "MARKERS | 1 #c11879a77268",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 1 #c11879a77268",
+      "atRest": "MARKERS | 1 #c11879a77268",
+      "markers": "3"
+    },
+    "one reached by where it was added: dial {} turned 1": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} turned -1": {
+      "sent": [
+        "setPlayPosition 0 97000"
+      ],
+      "soon": "MARKERS | 1 / 1 | MANUAL #b44bb8aab9ef",
+      "atRest": "MARKERS | 1 / 1 | MANUAL #57036eac1a1b",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} turned 3": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} turned 1, 1": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} turned 2, -1": {
+      "sent": [
+        "setPlayPosition 0 97000"
+      ],
+      "soon": "MARKERS | 1 / 1 | MANUAL #b44bb8aab9ef",
+      "atRest": "MARKERS | 1 / 1 | MANUAL #57036eac1a1b",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 2 / 2 | MANUAL #6833fe82c5d0",
+      "atRest": "MARKERS | 2 | MANUAL #b76472081da4",
+      "markers": "-50, -5"
+    },
+    "one reached by where it was added: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one reached by where it was added: dial {} while held": "MARKERS | DELETE 1 / 1 #8b34cd106edb",
+    "one reached by where it was added: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 2 / 2 | MANUAL #6833fe82c5d0",
+      "atRest": "MARKERS | 2 / 2 | MANUAL #723910cd8e27",
+      "markers": "-50, 0"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | ADD 0 s #c56daf7431ce",
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 2 / 2 | MANUAL #6833fe82c5d0",
+      "atRest": "MARKERS | 2 / 2 | MANUAL #723910cd8e27",
+      "markers": "-50, 0"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | DELETE 1 / 1 #8b34cd106edb",
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    }
+  },
+  "a replay playing, shown": {
+    "no markers": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "MARKER | DELETE #c5cc50760f86",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "MARKER | DELETE #c5cc50760f86",
+      "{\"mode\":\"add-delete\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"next\"}": "MARKER | NEXT #816ba5f1e10e",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "dial {}": "MARKERS | NONE #4955da40902d",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | NONE #4955da40902d",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | NONE #4955da40902d"
+    },
+    "one playing": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "4x | MARKER | DELETE #b2ff1bf975d4",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "4x | MARKER | DELETE #b2ff1bf975d4",
+      "{\"mode\":\"add-delete\"}": "4x | MARKER | DELETE #b2ff1bf975d4",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "4x | MARKER | DELETE #b2ff1bf975d4",
+      "{\"mode\":\"next\"}": "INC | MARKER | NEXT #f66fa02f78ea",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #65b051a86e5e",
+      "dial {}": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd"
+    },
+    "one behind": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "6x | MARKER | DELETE #10220cafa172",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "6x | MARKER | DELETE #10220cafa172",
+      "{\"mode\":\"add-delete\"}": "6x | MARKER | DELETE #10220cafa172",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"next\"}": "6x | MARKER | NEXT #97b18426ecb5",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #65b051a86e5e",
+      "dial {}": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | 3 | MANUAL #1130a53684f3"
+    },
+    "one of a newer build ahead": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "MARKER | DELETE #809f687db612",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "MARKER | DELETE #809f687db612",
+      "{\"mode\":\"add-delete\"}": "MARKER | DELETE #809f687db612",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"next\"}": "MARKER | NEXT #45c51a6e9966",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "dial {}": "MARKERS | 1 #c11879a77268",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | 1 #c11879a77268",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | 1 #c11879a77268"
+    },
+    "one reached by where it was added": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"add-delete\"}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"next\"}": "MARKER | NEXT #816ba5f1e10e",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #65b051a86e5e",
+      "dial {}": "MARKERS | 1 #26a3dd56c56a",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | 1 #26a3dd56c56a",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | 1 #26a3dd56c56a"
+    }
+  },
+  "a replay playing, keys": {
+    "no markers: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-4.4"
+    },
+    "no markers: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "0.6"
+    },
+    "no markers: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETE #c5cc50760f86",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "no markers: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETE #c5cc50760f86",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "no markers: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "-4.4"
+    },
+    "no markers: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "0.6"
+    },
+    "no markers: {\"mode\":\"next\"}": {
+      "sent": [],
+      "soon": "MARKER | NEXT #816ba5f1e10e",
+      "atRest": "MARKER | NEXT #816ba5f1e10e",
+      "markers": ""
+    },
+    "no markers: {\"mode\":\"previous\"}": {
+      "sent": [],
+      "soon": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "atRest": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "markers": ""
+    },
+    "one playing: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-90, -4.4, -1, 30, 90"
+    },
+    "one playing: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "-90, -1, 0.6, 30, 90"
+    },
+    "one playing: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "INC | MARKER | DELETE #90bac47a24cd",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: {\"mode\":\"next\"}": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 101800",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKER | NEXT #aca1cbb0e3a2",
+      "atRest": "MARKER | NEXT #ce64868af2f4",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: {\"mode\":\"previous\"}": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 94600",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKER | PREVIOUS #eb44956c5b4b",
+      "atRest": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one behind: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-40, -7, -4.4, 8"
+    },
+    "one behind: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "-40, -7, 0.6, 8"
+    },
+    "one behind: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "-40, -7"
+    },
+    "one behind: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "-40, -7"
+    },
+    "one behind: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "-40, -7"
+    },
+    "one behind: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "-40, -7, 0.6, 8"
+    },
+    "one behind: {\"mode\":\"next\"}": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 100480",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKER | NEXT #aca1cbb0e3a2",
+      "atRest": "MARKER | NEXT #816ba5f1e10e",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: {\"mode\":\"previous\"}": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 99580",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKER | PREVIOUS #eb44956c5b4b",
+      "atRest": "2x | MARKER | PREVIOUS #19fe49bb5d0d",
+      "markers": "-40, -7, 8"
+    },
+    "one of a newer build ahead: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-4.4, 3"
+    },
+    "one of a newer build ahead: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "0.6, 3"
+    },
+    "one of a newer build ahead: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "one of a newer build ahead: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "one of a newer build ahead: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": ""
+    },
+    "one of a newer build ahead: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #809f687db612",
+      "markers": "0.6, 3"
+    },
+    "one of a newer build ahead: {\"mode\":\"next\"}": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 100180",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKER | NEXT #aca1cbb0e3a2",
+      "atRest": "MARKER | NEXT #816ba5f1e10e",
+      "markers": "3"
+    },
+    "one of a newer build ahead: {\"mode\":\"previous\"}": {
+      "sent": [],
+      "soon": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "atRest": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "markers": "3"
+    },
+    "one reached by where it was added: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-50, -4.4"
+    },
+    "one reached by where it was added: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "-50, 0.6"
+    },
+    "one reached by where it was added: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "one reached by where it was added: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "one reached by where it was added: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": ""
+    },
+    "one reached by where it was added: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "-50, 0.6"
+    },
+    "one reached by where it was added: {\"mode\":\"next\"}": {
+      "sent": [],
+      "soon": "MARKER | NEXT #816ba5f1e10e",
+      "atRest": "MARKER | NEXT #816ba5f1e10e",
+      "markers": "-50"
+    },
+    "one reached by where it was added: {\"mode\":\"previous\"}": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 97000",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKER | PREVIOUS #eb44956c5b4b",
+      "atRest": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "markers": "-50"
+    }
+  },
+  "a replay playing, dials": {
+    "no markers: dial {} turned 1": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} turned -1": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} turned 3": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} turned 1, 1": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} turned 2, -1": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 1 | MANUAL #bb5b79519ba4",
+      "atRest": "MARKERS | 1 | MANUAL #f41c5276044a",
+      "markers": "-4.333333333333333"
+    },
+    "no markers: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} while held": "MARKERS | NONE #4955da40902d",
+    "no markers: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 1 | MANUAL #90fa5e6edc8b",
+      "atRest": "MARKERS | 1 / 1 | MANUAL #57036eac1a1b",
+      "markers": "1.5"
+    },
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | ADD 0 s #429012de4621",
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 1 | MANUAL #90fa5e6edc8b",
+      "atRest": "MARKERS | 1 / 1 | MANUAL #57036eac1a1b",
+      "markers": "0.6"
+    },
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | NONE #4955da40902d",
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one playing: dial {} turned 1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 101800",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 3 / 4 | INCIDENT #b741214adcc3",
+      "atRest": "MARKERS | 3 / 4 | INCIDENT #a105ae76aaa8",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} turned -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 94600",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 1 / 4 | MANUAL #890b4a9e5331",
+      "atRest": "MARKERS | 1 / 4 | MANUAL #5ca9ee5e0173",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} turned 3": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 105400",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 4 / 4 | MANUAL #e721d1bf4419",
+      "atRest": "MARKERS | 4 / 4 | MANUAL #44972afbc67f",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} turned 1, 1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 105400",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 4 / 4 | MANUAL #e721d1bf4419",
+      "atRest": "MARKERS | 4 / 4 | MANUAL #44972afbc67f",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} turned 2, -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 101800",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 3 / 4 | INCIDENT #b741214adcc3",
+      "atRest": "MARKERS | 3 / 4 | INCIDENT #a105ae76aaa8",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 2 / 5 | INCIDENT 4x #47d49a7963a0",
+      "atRest": "MARKERS | 5 | INCIDENT 4x #d551aaad6987",
+      "markers": "-90, -4.333333333333333, -1, 30, 90"
+    },
+    "one playing: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #4c5bff980a3f",
+      "atRest": "MARKERS | 3 #e6e5f666769f",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: dial {} while held": "MARKERS | DELETE 2 / 4 | INCIDENT 4x #df8b42df75eb",
+    "one playing: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "atRest": "MARKERS | 4 | INCIDENT 4x #bfb2f3e41f19",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "atRest": "MARKERS | 4 | INCIDENT 4x #bfb2f3e41f19",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #4c5bff980a3f",
+      "atRest": "MARKERS | 3 #e6e5f666769f",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 3 / 5 | MANUAL #dfb0da1ab48e",
+      "atRest": "MARKERS | 3 / 5 | MANUAL #8fcaa1c7e7fb",
+      "markers": "-90, -1, 1.5, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | ADD 0 s | INCIDENT 4x #038ea4e12c99",
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 3 / 5 | MANUAL #dfb0da1ab48e",
+      "atRest": "MARKERS | 3 / 5 | MANUAL #8fcaa1c7e7fb",
+      "markers": "-90, -1, 0.6, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #4c5bff980a3f",
+      "atRest": "MARKERS | 3 #e6e5f666769f",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "atRest": "MARKERS | 4 | INCIDENT 4x #bfb2f3e41f19",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #4c5bff980a3f",
+      "atRest": "MARKERS | 3 #e6e5f666769f",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | DELETE 2 / 4 | INCIDENT 4x #df8b42df75eb",
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "atRest": "MARKERS | 4 | INCIDENT 4x #bfb2f3e41f19",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 2 / 4 | INCIDENT 4x #3a12294f6bdd",
+      "atRest": "MARKERS | 4 | INCIDENT 4x #bfb2f3e41f19",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one behind: dial {} turned 1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 100480",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 3 / 3 | INCIDENT 6x #ede8bfcc6519",
+      "atRest": "MARKERS | 3 / 3 | INCIDENT 6x #9c069e9f1b45",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} turned -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 99580",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 2 / 3 | MANUAL #7b169fe483bf",
+      "atRest": "MARKERS | 2 / 3 | MANUAL #c97e31bfbe83",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} turned 3": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 100480",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 3 / 3 | INCIDENT 6x #ede8bfcc6519",
+      "atRest": "MARKERS | 3 / 3 | INCIDENT 6x #9c069e9f1b45",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} turned 1, 1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 100480",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 3 / 3 | INCIDENT 6x #ede8bfcc6519",
+      "atRest": "MARKERS | 3 / 3 | INCIDENT 6x #9c069e9f1b45",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} turned 2, -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 99580",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 2 / 3 | MANUAL #7b169fe483bf",
+      "atRest": "MARKERS | 2 / 3 | MANUAL #c97e31bfbe83",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 3 / 4 | MANUAL #9becd46cf496",
+      "atRest": "MARKERS | 4 | MANUAL #78f394c8c3af",
+      "markers": "-40, -7, -4.333333333333333, 8"
+    },
+    "one behind: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED | MANUAL #5fd0a39c410f",
+      "atRest": "MARKERS | 2 #8f5bb34643bd",
+      "markers": "-40, -7"
+    },
+    "one behind: dial {} while held": "MARKERS | DELETE 3 / 3 | MANUAL #8855b3385e24",
+    "one behind: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "atRest": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "atRest": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | DELETED | MANUAL #5fd0a39c410f",
+      "atRest": "MARKERS | 2 | MANUAL #b76472081da4",
+      "markers": "-40, -7"
+    },
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 3 / 4 | MANUAL #9becd46cf496",
+      "atRest": "MARKERS | 3 / 4 | MANUAL #6ae3b961e782",
+      "markers": "-40, -7, 1.5, 8"
+    },
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | ADD 0 s | MANUAL #6005cbbbeba1",
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 3 / 4 | MANUAL #9becd46cf496",
+      "atRest": "MARKERS | 3 / 4 | MANUAL #6ae3b961e782",
+      "markers": "-40, -7, 0.6, 8"
+    },
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | DELETED | MANUAL #5fd0a39c410f",
+      "atRest": "MARKERS | 2 | MANUAL #b76472081da4",
+      "markers": "-40, -7"
+    },
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "atRest": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED | MANUAL #5fd0a39c410f",
+      "atRest": "MARKERS | 2 #8f5bb34643bd",
+      "markers": "-40, -7"
+    },
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | DELETE 3 / 3 | MANUAL #8855b3385e24",
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "atRest": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "atRest": "MARKERS | 3 | MANUAL #1130a53684f3",
+      "markers": "-40, -7, 8"
+    },
+    "one of a newer build ahead: dial {} turned 1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 100180",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 1 / 1 #a228e874481d",
+      "atRest": "MARKERS | 1 / 1 #e62cdbc4f839",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} turned -1": {
+      "sent": [],
+      "soon": "MARKERS | 1 #c11879a77268",
+      "atRest": "MARKERS | 1 #79727b956be0",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} turned 3": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 100180",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 1 / 1 #a228e874481d",
+      "atRest": "MARKERS | 1 / 1 #e62cdbc4f839",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} turned 1, 1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 100180",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 1 / 1 #a228e874481d",
+      "atRest": "MARKERS | 1 / 1 #e62cdbc4f839",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} turned 2, -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 100180",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 1 / 1 #a228e874481d",
+      "atRest": "MARKERS | 1 / 1 #e62cdbc4f839",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 2 | MANUAL #10880c5e42eb",
+      "atRest": "MARKERS | 2 | MANUAL #b76472081da4",
+      "markers": "-4.333333333333333, 3"
+    },
+    "one of a newer build ahead: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one of a newer build ahead: dial {} while held": "MARKERS | DELETE 1 / 1 #dae7da22d25b",
+    "one of a newer build ahead: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 1 #c11879a77268",
+      "atRest": "MARKERS | 1 #79727b956be0",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 1 #c11879a77268",
+      "atRest": "MARKERS | 1 #79727b956be0",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 2 | MANUAL #c46241466ef0",
+      "atRest": "MARKERS | 2 / 2 #683e8aab7d76",
+      "markers": "1.5, 3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | ADD 0 s #984f6f6b5bd6",
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 2 | MANUAL #c46241466ef0",
+      "atRest": "MARKERS | 1 / 2 | MANUAL #807dbc2dddd0",
+      "markers": "0.6, 3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | 1 #c11879a77268",
+      "atRest": "MARKERS | 1 #79727b956be0",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | DELETE 1 / 1 #dae7da22d25b",
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 1 #c11879a77268",
+      "atRest": "MARKERS | 1 #79727b956be0",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 1 #c11879a77268",
+      "atRest": "MARKERS | 1 #79727b956be0",
+      "markers": "3"
+    },
+    "one reached by where it was added: dial {} turned 1": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} turned -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 97000",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 1 / 1 | MANUAL #b44bb8aab9ef",
+      "atRest": "MARKERS | 1 / 1 | MANUAL #57036eac1a1b",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} turned 3": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} turned 1, 1": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} turned 2, -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 97000",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "MARKERS | 1 / 1 | MANUAL #b44bb8aab9ef",
+      "atRest": "MARKERS | 1 / 1 | MANUAL #57036eac1a1b",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 2 / 2 | MANUAL #6833fe82c5d0",
+      "atRest": "MARKERS | 2 | MANUAL #b76472081da4",
+      "markers": "-50, -4.333333333333333"
+    },
+    "one reached by where it was added: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one reached by where it was added: dial {} while held": "MARKERS | DELETE 1 / 1 #8b34cd106edb",
+    "one reached by where it was added: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 2 / 2 | MANUAL #6833fe82c5d0",
+      "atRest": "MARKERS | 2 / 2 | MANUAL #723910cd8e27",
+      "markers": "-50, 1.5"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | ADD 0 s #c56daf7431ce",
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 2 / 2 | MANUAL #6833fe82c5d0",
+      "atRest": "MARKERS | 2 / 2 | MANUAL #723910cd8e27",
+      "markers": "-50, 0.6"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #7378552350db",
+      "atRest": "MARKERS | NONE #4955da40902d",
+      "markers": ""
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | DELETE 1 / 1 #8b34cd106edb",
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 1 #26a3dd56c56a",
+      "atRest": "MARKERS | 1 #26a3dd56c56a",
+      "markers": "-50"
+    }
+  },
+  "the car, shown": {
+    "no markers": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "MARKER | DELETE #c5cc50760f86",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "MARKER | DELETE #c5cc50760f86",
+      "{\"mode\":\"add-delete\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"next\"}": "MARKER | NEXT #816ba5f1e10e",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "dial {}": "MARKERS | NONE #4955da40902d",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | NONE #4955da40902d",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | NONE #4955da40902d"
+    },
+    "one playing": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "4x | MARKER | DELETE #b2ff1bf975d4",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "4x | MARKER | DELETE #b2ff1bf975d4",
+      "{\"mode\":\"add-delete\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"next\"}": "MARKER | NEXT #816ba5f1e10e",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "dial {}": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | 4 #d97164299907",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | 4 #d97164299907"
+    },
+    "one behind": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"add-delete\"}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"next\"}": "MARKER | NEXT #816ba5f1e10e",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "dial {}": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | 3 #2c65680e9aec",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | 3 #2c65680e9aec"
+    },
+    "one of a newer build ahead": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "MARKER | DELETE #809f687db612",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "MARKER | DELETE #809f687db612",
+      "{\"mode\":\"add-delete\"}": "MARKER | DELETE #809f687db612",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"next\"}": "MARKER | NEXT #816ba5f1e10e",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "dial {}": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | 1 #8a3b87f7907e",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | 1 #8a3b87f7907e"
+    },
+    "one reached by where it was added": {
+      "{\"mode\":\"add\"}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": "MINE #b7a6dc7ea081",
+      "{\"mode\":\"delete\"}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"delete\",\"deleteWindow\":60}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"add-delete\"}": "MARKER | DELETE #4f886ced98e9",
+      "{\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": "MARKER | ADD #0c6e9c42bdfe",
+      "{\"mode\":\"next\"}": "MARKER | NEXT #816ba5f1e10e",
+      "{\"mode\":\"previous\"}": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "dial {}": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0}": "MARKERS | 1 #8a3b87f7907e",
+      "dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60}": "MARKERS | 1 #8a3b87f7907e"
+    }
+  },
+  "the car, keys": {
+    "no markers: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-5"
+    },
+    "no markers: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "0"
+    },
+    "no markers: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETE #c5cc50760f86",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "no markers: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETE #c5cc50760f86",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "no markers: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "-5"
+    },
+    "no markers: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "0"
+    },
+    "no markers: {\"mode\":\"next\"}": {
+      "sent": [],
+      "soon": "MARKER | NEXT #816ba5f1e10e",
+      "atRest": "MARKER | NEXT #816ba5f1e10e",
+      "markers": ""
+    },
+    "no markers: {\"mode\":\"previous\"}": {
+      "sent": [],
+      "soon": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "atRest": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "markers": ""
+    },
+    "one playing: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-90, -5, -1, 30, 90"
+    },
+    "one playing: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MINE #b7a6dc7ea081",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "INC | MARKER | DELETE #90bac47a24cd",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "-90, -5, -1, 30, 90"
+    },
+    "one playing: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | ADD #0c6e9c42bdfe",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: {\"mode\":\"next\"}": {
+      "sent": [],
+      "soon": "MARKER | NEXT #816ba5f1e10e",
+      "atRest": "MARKER | NEXT #816ba5f1e10e",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: {\"mode\":\"previous\"}": {
+      "sent": [],
+      "soon": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "atRest": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one behind: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-40, -7, -5, 8"
+    },
+    "one behind: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "-40, -7, 0, 8"
+    },
+    "one behind: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "6x | MARKER | DELETE #10220cafa172",
+      "markers": "-40, 8"
+    },
+    "one behind: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "6x | MARKER | DELETE #10220cafa172",
+      "markers": "-40, 8"
+    },
+    "one behind: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-40, 8"
+    },
+    "one behind: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "-40, -7, 0, 8"
+    },
+    "one behind: {\"mode\":\"next\"}": {
+      "sent": [],
+      "soon": "MARKER | NEXT #816ba5f1e10e",
+      "atRest": "MARKER | NEXT #816ba5f1e10e",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: {\"mode\":\"previous\"}": {
+      "sent": [],
+      "soon": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "atRest": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "markers": "-40, -7, 8"
+    },
+    "one of a newer build ahead: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-5, 3"
+    },
+    "one of a newer build ahead: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "0, 3"
+    },
+    "one of a newer build ahead: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "one of a newer build ahead: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "one of a newer build ahead: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": ""
+    },
+    "one of a newer build ahead: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "0, 3"
+    },
+    "one of a newer build ahead: {\"mode\":\"next\"}": {
+      "sent": [],
+      "soon": "MARKER | NEXT #816ba5f1e10e",
+      "atRest": "MARKER | NEXT #816ba5f1e10e",
+      "markers": "3"
+    },
+    "one of a newer build ahead: {\"mode\":\"previous\"}": {
+      "sent": [],
+      "soon": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "atRest": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "markers": "3"
+    },
+    "one reached by where it was added: {\"mode\":\"add\"}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": "-50, -5"
+    },
+    "one reached by where it was added: {\"mode\":\"add\",\"secondsBack\":0,\"titleOverrides\":{\"titleText\":\"MINE\"},\"colorOverrides\":{\"graphic2Color\":\"#ffff00\"}}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MINE #b7a6dc7ea081",
+      "markers": "-50, 0"
+    },
+    "one reached by where it was added: {\"mode\":\"delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "one reached by where it was added: {\"mode\":\"delete\",\"deleteWindow\":60}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | DELETE #c5cc50760f86",
+      "markers": ""
+    },
+    "one reached by where it was added: {\"mode\":\"add-delete\"}": {
+      "sent": [],
+      "soon": "MARKER | DELETED #f99c4586d66c",
+      "atRest": "MARKER | ADD #0c6e9c42bdfe",
+      "markers": ""
+    },
+    "one reached by where it was added: {\"mode\":\"add-delete\",\"secondsBack\":0,\"deleteWindow\":2}": {
+      "sent": [],
+      "soon": "MARKER | ADDED #92c58c7a7e8a",
+      "atRest": "MARKER | DELETE #4f886ced98e9",
+      "markers": "-50, 0"
+    },
+    "one reached by where it was added: {\"mode\":\"next\"}": {
+      "sent": [],
+      "soon": "MARKER | NEXT #816ba5f1e10e",
+      "atRest": "MARKER | NEXT #816ba5f1e10e",
+      "markers": "-50"
+    },
+    "one reached by where it was added: {\"mode\":\"previous\"}": {
+      "sent": [],
+      "soon": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "atRest": "MARKER | PREVIOUS #bc9ad7db4ad8",
+      "markers": "-50"
+    }
+  },
+  "the car, dials": {
+    "no markers: dial {} turned 1": {
+      "sent": [],
+      "soon": "MARKERS | NONE #4955da40902d",
+      "atRest": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "markers": ""
+    },
+    "no markers: dial {} turned -1": {
+      "sent": [],
+      "soon": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "atRest": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "markers": ""
+    },
+    "no markers: dial {} turned 3": {
+      "sent": [],
+      "soon": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "atRest": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "markers": ""
+    },
+    "no markers: dial {} turned 1, 1": {
+      "sent": [],
+      "soon": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "atRest": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "markers": ""
+    },
+    "no markers: dial {} turned 2, -1": {
+      "sent": [],
+      "soon": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "atRest": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "markers": ""
+    },
+    "no markers: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 1 | ADD −5 s #49cf835b8fe8",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "-5"
+    },
+    "no markers: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "atRest": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "markers": ""
+    },
+    "no markers: dial {} while held": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+    "no markers: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "atRest": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "markers": ""
+    },
+    "no markers: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "atRest": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | NONE #559786b84ea3",
+      "atRest": "MARKERS | NONE #559786b84ea3",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 1 #9a826e61bd19",
+      "atRest": "MARKERS | 1 #8a3b87f7907e",
+      "markers": "0"
+    },
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | ADD 0 s #5b57108bef5f",
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 1 #9a826e61bd19",
+      "atRest": "MARKERS | 1 #8a3b87f7907e",
+      "markers": "0"
+    },
+    "no markers: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | NONE #559786b84ea3",
+      "atRest": "MARKERS | NONE #559786b84ea3",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | NONE #559786b84ea3",
+      "atRest": "MARKERS | NONE #559786b84ea3",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | NONE #559786b84ea3",
+      "atRest": "MARKERS | NONE #559786b84ea3",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | NONE #559786b84ea3",
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | NONE #559786b84ea3",
+      "atRest": "MARKERS | NONE #559786b84ea3",
+      "markers": ""
+    },
+    "no markers: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | NONE #559786b84ea3",
+      "atRest": "MARKERS | NONE #559786b84ea3",
+      "markers": ""
+    },
+    "one playing: dial {} turned 1": {
+      "sent": [],
+      "soon": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "atRest": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} turned -1": {
+      "sent": [],
+      "soon": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "atRest": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} turned 3": {
+      "sent": [],
+      "soon": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "atRest": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} turned 1, 1": {
+      "sent": [],
+      "soon": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "atRest": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} turned 2, -1": {
+      "sent": [],
+      "soon": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "atRest": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 2 / 5 | ADD −5 s #1dfc7a8183d6",
+      "atRest": "MARKERS | 5 | ADD −5 s #2e93220dd651",
+      "markers": "-90, -5, -1, 30, 90"
+    },
+    "one playing: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED | ADD −5 s #549fe7c800ae",
+      "atRest": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: dial {} while held": "MARKERS | DELETE 2 / 4 | ADD −5 s #5d21be9bc5ae",
+    "one playing: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "atRest": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "atRest": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #93a382d69624",
+      "atRest": "MARKERS | 3 #2c65680e9aec",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | 4 #d97164299907",
+      "atRest": "MARKERS | 4 #d97164299907",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | 4 #d97164299907",
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 4 #d97164299907",
+      "atRest": "MARKERS | 4 #d97164299907",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #93a382d69624",
+      "atRest": "MARKERS | 3 #2c65680e9aec",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | 4 #d97164299907",
+      "atRest": "MARKERS | 4 #d97164299907",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #93a382d69624",
+      "atRest": "MARKERS | 3 #2c65680e9aec",
+      "markers": "-90, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | DELETE 2 / 4 #5783dc6c79dd",
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 4 #d97164299907",
+      "atRest": "MARKERS | 4 #d97164299907",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one playing: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 4 #d97164299907",
+      "atRest": "MARKERS | 4 #d97164299907",
+      "markers": "-90, -1, 30, 90"
+    },
+    "one behind: dial {} turned 1": {
+      "sent": [],
+      "soon": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "atRest": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} turned -1": {
+      "sent": [],
+      "soon": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "atRest": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} turned 3": {
+      "sent": [],
+      "soon": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "atRest": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} turned 1, 1": {
+      "sent": [],
+      "soon": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "atRest": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} turned 2, -1": {
+      "sent": [],
+      "soon": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "atRest": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 3 / 4 | ADD −5 s #d5356813c5cc",
+      "atRest": "MARKERS | 4 | ADD −5 s #06f395baa41d",
+      "markers": "-40, -7, -5, 8"
+    },
+    "one behind: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED | ADD −5 s #549fe7c800ae",
+      "atRest": "MARKERS | 2 | ADD −5 s #3612ef5dda25",
+      "markers": "-40, 8"
+    },
+    "one behind: dial {} while held": "MARKERS | DELETE 2 / 3 | ADD −5 s #3a40c3e4ca1c",
+    "one behind: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "atRest": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "atRest": "MARKERS | 3 | ADD −5 s #48d2f43762b6",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #93a382d69624",
+      "atRest": "MARKERS | 2 #0d3747f493f6",
+      "markers": "-40, 8"
+    },
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 3 / 4 #d5a198362153",
+      "atRest": "MARKERS | 4 #d97164299907",
+      "markers": "-40, -7, 0, 8"
+    },
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | ADD 0 s #5b57108bef5f",
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 3 / 4 #d5a198362153",
+      "atRest": "MARKERS | 4 #d97164299907",
+      "markers": "-40, -7, 0, 8"
+    },
+    "one behind: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #93a382d69624",
+      "atRest": "MARKERS | 2 #0d3747f493f6",
+      "markers": "-40, 8"
+    },
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | 3 #2c65680e9aec",
+      "atRest": "MARKERS | 3 #2c65680e9aec",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #93a382d69624",
+      "atRest": "MARKERS | 2 #0d3747f493f6",
+      "markers": "-40, 8"
+    },
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | DELETE 2 / 3 #0107a58006cd",
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 3 #2c65680e9aec",
+      "atRest": "MARKERS | 3 #2c65680e9aec",
+      "markers": "-40, -7, 8"
+    },
+    "one behind: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 3 #2c65680e9aec",
+      "atRest": "MARKERS | 3 #2c65680e9aec",
+      "markers": "-40, -7, 8"
+    },
+    "one of a newer build ahead: dial {} turned 1": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} turned -1": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} turned 3": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} turned 1, 1": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} turned 2, -1": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 2 | ADD −5 s #9401d41dcdb1",
+      "atRest": "MARKERS | 2 | ADD −5 s #3612ef5dda25",
+      "markers": "-5, 3"
+    },
+    "one of a newer build ahead: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED | ADD −5 s #549fe7c800ae",
+      "atRest": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "markers": ""
+    },
+    "one of a newer build ahead: dial {} while held": "MARKERS | DELETE 1 / 1 | ADD −5 s #80ddf302fef4",
+    "one of a newer build ahead: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #93a382d69624",
+      "atRest": "MARKERS | NONE #559786b84ea3",
+      "markers": ""
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 2 #45aae9a899f3",
+      "atRest": "MARKERS | 2 #0d3747f493f6",
+      "markers": "0, 3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | ADD 0 s #5b57108bef5f",
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 1 / 2 #45aae9a899f3",
+      "atRest": "MARKERS | 2 #0d3747f493f6",
+      "markers": "0, 3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #93a382d69624",
+      "atRest": "MARKERS | NONE #559786b84ea3",
+      "markers": ""
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | 1 #8a3b87f7907e",
+      "atRest": "MARKERS | 1 #8a3b87f7907e",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #93a382d69624",
+      "atRest": "MARKERS | NONE #559786b84ea3",
+      "markers": ""
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | DELETE 1 / 1 #4cdb6da9cd9f",
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 1 #8a3b87f7907e",
+      "atRest": "MARKERS | 1 #8a3b87f7907e",
+      "markers": "3"
+    },
+    "one of a newer build ahead: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 1 #8a3b87f7907e",
+      "atRest": "MARKERS | 1 #8a3b87f7907e",
+      "markers": "3"
+    },
+    "one reached by where it was added: dial {} turned 1": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} turned -1": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} turned 3": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} turned 1, 1": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} turned 2, -1": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} pressed": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 2 / 2 | ADD −5 s #fe92f3b34bd2",
+      "atRest": "MARKERS | 2 | ADD −5 s #3612ef5dda25",
+      "markers": "-50, -5"
+    },
+    "one reached by where it was added: dial {} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED | ADD −5 s #549fe7c800ae",
+      "atRest": "MARKERS | NONE | ADD −5 s #de1c3563c1de",
+      "markers": ""
+    },
+    "one reached by where it was added: dial {} while held": "MARKERS | DELETE 1 / 1 | ADD −5 s #80ddf302fef4",
+    "one reached by where it was added: dial {} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "atRest": "MARKERS | 1 | ADD −5 s #305e4942e8fb",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} pressed": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #93a382d69624",
+      "atRest": "MARKERS | NONE #559786b84ea3",
+      "markers": ""
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} held": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 2 / 2 #9c7f38c55934",
+      "atRest": "MARKERS | 2 #0d3747f493f6",
+      "markers": "-50, 0"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} while held": "MARKERS | ADD 0 s #5b57108bef5f",
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} tapped": {
+      "sent": [],
+      "soon": "MARKERS | ADDED 2 / 2 #9c7f38c55934",
+      "atRest": "MARKERS | 2 #0d3747f493f6",
+      "markers": "-50, 0"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"delete\",\"longPressAction\":\"add\",\"tapAction\":\"add\",\"longTouchAction\":\"delete\",\"secondsBack\":0} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #93a382d69624",
+      "atRest": "MARKERS | NONE #559786b84ea3",
+      "markers": ""
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} pressed": {
+      "sent": [],
+      "soon": "MARKERS | 1 #8a3b87f7907e",
+      "atRest": "MARKERS | 1 #8a3b87f7907e",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} held": {
+      "sent": [],
+      "soon": "MARKERS | DELETED #93a382d69624",
+      "atRest": "MARKERS | NONE #559786b84ea3",
+      "markers": ""
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} while held": "MARKERS | DELETE 1 / 1 #4cdb6da9cd9f",
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} tapped": {
+      "sent": [],
+      "soon": "MARKERS | 1 #8a3b87f7907e",
+      "atRest": "MARKERS | 1 #8a3b87f7907e",
+      "markers": "-50"
+    },
+    "one reached by where it was added: dial {\"pressAction\":\"none\",\"longPressAction\":\"delete\",\"deleteWindow\":60} touched for long": {
+      "sent": [],
+      "soon": "MARKERS | 1 #8a3b87f7907e",
+      "atRest": "MARKERS | 1 #8a3b87f7907e",
+      "markers": "-50"
+    }
+  }
+}

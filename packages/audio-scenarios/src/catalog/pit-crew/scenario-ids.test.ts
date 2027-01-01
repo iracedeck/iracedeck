@@ -81,6 +81,7 @@ describe("scenario ids are unchanged by the injected sim reads (issue #1378)", (
   it("PIT_LIMITER_SCENARIO_IDS", () => {
     expect(PIT_LIMITER_SCENARIO_IDS).toEqual([
       "pit-crew.limiter-on-track",
+      "pit-crew.limiter-entry",
       "pit-crew.limiter-missing",
       "pit-crew.limiter-dropped",
       "pit-crew.limiter-speeding",
@@ -165,6 +166,8 @@ describe("the lap-time scenario ids (issues #1163, #1571)", () => {
       getLiveCarPosition: () => null,
       getLivePosition: () => null,
       getLiveGaps: () => null,
+      getCallDriversBy: () => "name",
+      getDriverFirstName: () => null,
     });
 
     expect(FASTEST_LAP_SCENARIO_IDS).toEqual(["pit-crew.fastest-lap-race"]);
@@ -176,17 +179,22 @@ describe("the sector-comparison scenario ids (issue #1572)", () => {
   it("SECTOR_COMPARISON_SCENARIO_IDS, which a build with no sim wired registers in that order", () => {
     const built = buildSectorComparison({
       getSectorComparison: () => null,
+      getRacingClassNeighbors: () => undefined,
       getSessionClass: () => null,
       getUnderFullCourseCaution: () => false,
       getRaceFinishedFired: () => false,
       getLapCompletedSnapshot: () => null,
       isSelectable: () => false,
+      getCallDriversBy: () => "name",
+      getDriverFirstName: () => null,
     });
 
     expect(SECTOR_COMPARISON_SCENARIO_IDS).toEqual([
       "pit-crew.sector-comparison-leader",
       "pit-crew.sector-comparison-ahead",
       "pit-crew.sector-comparison-behind",
+      "pit-crew.pace-comparison-ahead",
+      "pit-crew.pace-comparison-behind",
     ]);
     expect(built.contracts.map((c) => c.id)).toEqual([...SECTOR_COMPARISON_SCENARIO_IDS]);
   });

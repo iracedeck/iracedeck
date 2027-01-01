@@ -24,11 +24,11 @@ describe("iRacing's commander", () => {
     expect(routeTableProblems(IRACING_ROUTES, () => true)).toEqual([]);
   });
 
-  // `replay-senders.test.ts` and `camera-senders.test.ts` have the rest.
+  // `pit-senders.test.ts`, `replay-senders.test.ts` and `camera-senders.test.ts` have the rest.
   it.each(SIM_INTENTS.filter((intent) => routeOf(intent).method === "binding"))(
     "sends %s by its route",
     async (intent) => {
-      const commander = createIracingCommander(silentLogger);
+      const commander = createIracingCommander(silentLogger, { racePositions: () => null });
 
       expect(commander.routeOf(intent)).toBe(IRACING_ROUTES[intent]);
       // None of these takes a value.

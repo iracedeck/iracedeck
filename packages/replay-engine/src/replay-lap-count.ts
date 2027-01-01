@@ -45,7 +45,7 @@ function wholeCount(raw: unknown): number | null {
 }
 
 /** Session `sessionNum` of the session info's `SessionInfo.Sessions`, or null. */
-function findSession(sessionInfo: unknown, sessionNum: number): Record<string, unknown> | null {
+export function findSession(sessionInfo: unknown, sessionNum: number): Record<string, unknown> | null {
   const root = (sessionInfo as Record<string, unknown> | null | undefined)?.SessionInfo as
     Record<string, unknown> | undefined;
   const sessions = Array.isArray(root?.Sessions) ? (root.Sessions as Array<Record<string, unknown> | null>) : [];
@@ -91,19 +91,4 @@ export function sessionLapCount(
   if (driven === null) return recorded;
 
   return recorded === null ? driven : Math.max(driven, recorded);
-}
-
-/**
- * @internal Exported for testing
- *
- * `12/25`: the lap on screen over the laps in the session, the lap capped at
- * the count so it never reads past it (a finisher's cool-down lap is the
- * recorder's lap 26 of 25). An unknown lap reads `--` (without the record the
- * lap on screen is not known), and with no count there is no denominator:
- * `12`, or `--`.
- */
-export function formatLapOfLaps(lap: number | null, laps: number | null): string {
-  if (lap === null) return laps === null ? "--" : `--/${laps}`;
-
-  return laps === null ? String(lap) : `${Math.min(lap, laps)}/${laps}`;
 }

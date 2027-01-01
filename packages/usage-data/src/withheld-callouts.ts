@@ -62,6 +62,7 @@ export const WITHHELD_CALLOUTS: ReadonlySet<string> = new Set([
   "pit-crew.no-limiter-entry",
   "pit-crew.no-limiter-speeding",
   "pit-crew.limiter-dropped",
+  "pit-crew.limiter-entry",
   "pit-crew.limiter-missing",
   "pit-crew.limiter-on-track",
   "pit-crew.limiter-speeding",

@@ -29,8 +29,8 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import type { z } from "zod";
 
 import { isUsageCatalogKey, USAGE_CATALOG, usageDescriptorFor } from "../testing.js";
+import { ACTION_COMMANDS } from "./action-commands.js";
 import { CAMERA_DIAL_DEFAULT_SINCE } from "./camera-controls/camera-dial-default.js";
-import { COMMS_CATALOG } from "./comms-catalog.js";
 import { type UsageCatalogKey, usageDescriptor } from "./usage-catalog.js";
 
 const PACKAGES_DIR = join(import.meta.dirname, "..", "..", "..");
@@ -63,7 +63,7 @@ const ALL_UUIDS = [...new Set(HOSTS.flatMap((host) => host.uuids))];
 const ENCODER_KEYS = new Set(HOSTS.flatMap((host) => host.encoders).map(usageKeyOf));
 const DESCRIPTORS = Object.entries(USAGE_CATALOG) as [UsageCatalogKey, UsageActionDescriptor][];
 
-/** The descriptor of a key read from a manifest or the comms catalog, which the compiler cannot narrow. */
+/** The descriptor of a key read from a manifest or the action commands, which the compiler cannot narrow. */
 function descriptorOf(key: string): UsageActionDescriptor {
   if (!isUsageCatalogKey(key)) throw new Error(`no descriptor for ${key}`);
 
@@ -85,7 +85,7 @@ const KEBAB = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const NO_MODE = ["switch-profile", "telemetry-display"];
 
 /**
- * The dial-capable actions whose dial has no mode field: the comms catalog
+ * The dial-capable actions whose dial has no mode field: the action commands
  * names a control-less `dial.rotation` slot for each. Each carries
  * `dialMode: null`, so its dials report `-`.
  */
@@ -220,41 +220,44 @@ describe("the mode paths", () => {
   it("finds no mode field on the dials that declare none, so a new one is noticed", () => {
     for (const key of NO_DIAL_MODE) {
       const { settings } = descriptorOf(key);
-      const commsPath = COMMS_CATALOG[`${key}-dial`]?._meta.modeSetting;
+      const modeSetting = ACTION_COMMANDS[`${key}-dial`]?.modeSetting;
 
-      expect(commsPath, key).toBe("dial.rotation");
+      expect(modeSetting, key).toBe("dial.rotation");
       expect(closedValuesAt(settings, "dial.rotation"), key).toBeNull();
       expect(closedValuesAt(settings, "dial.mode"), key).toBeNull();
       expect(closedValuesAt(settings, "dial.setting"), key).toBeNull();
     }
   });
 
-  /** Each comms entry with the descriptor its action key names and the path it records. */
-  const COMMS = Object.entries(COMMS_CATALOG).map(([commsKey, entry]) => {
-    const dial = commsKey.endsWith("-dial");
-    const key = dial ? commsKey.slice(0, -"-dial".length) : commsKey;
+  /** Each commands entry with the descriptor its action key names and the path it records. */
+  const ENTRIES = Object.entries(ACTION_COMMANDS).map(([commandsKey, entry]) => {
+    const dial = commandsKey.endsWith("-dial");
+    const key = dial ? commandsKey.slice(0, -"-dial".length) : commandsKey;
 
-    return { commsKey, key, dial, path: entry._meta.modeSetting, entry };
+    return { commandsKey, key, dial, path: entry.modeSetting, entry };
   });
 
-  it("covers an action of the catalog with every comms entry", () => {
-    expect(COMMS.length).toBeGreaterThan(40);
+  it("covers an action of the catalog with every commands entry", () => {
+    expect(ENTRIES.length).toBeGreaterThan(40);
 
-    for (const { commsKey, key } of COMMS) expect(isUsageCatalogKey(key), commsKey).toBe(true);
+    for (const { commandsKey, key } of ENTRIES) expect(isUsageCatalogKey(key), commandsKey).toBe(true);
   });
 
-  it.each(COMMS)("$commsKey: names the same mode field the descriptor does", ({ commsKey, key, dial, path }) => {
-    const descriptor = descriptorOf(key);
+  it.each(ENTRIES)(
+    "$commandsKey: names the same mode field the descriptor does",
+    ({ commandsKey, key, dial, path }) => {
+      const descriptor = descriptorOf(key);
 
-    // A dial with no mode field: its comms entry names the control-less rotation slot, the descriptor `null`.
-    if (dial && NO_DIAL_MODE.includes(key)) {
-      expect(descriptor.dialMode, commsKey).toBeNull();
+      // A dial with no mode field: its commands entry names the control-less rotation slot, the descriptor `null`.
+      if (dial && NO_DIAL_MODE.includes(key)) {
+        expect(descriptor.dialMode, commandsKey).toBeNull();
 
-      return;
-    }
+        return;
+      }
 
-    expect(dial ? descriptor.dialMode : descriptor.mode, commsKey).toBe(path);
-  });
+      expect(dial ? descriptor.dialMode : descriptor.mode, commandsKey).toBe(path);
+    },
+  );
 
   it.each(NO_DIAL_MODE)("%s: a dial reports `-`, never the key's mode", (key) => {
     const descriptor = { key, ...descriptorOf(key) };
@@ -264,9 +267,9 @@ describe("the mode paths", () => {
     expect(describeContext(settingsEvent({}, true), descriptor).mode).toBe("-");
   });
 
-  it.each(COMMS)(
-    "$commsKey: every mode the comms catalog lists is a member of the field's enum (or of a gesture slot's)",
-    ({ commsKey, key, path, entry }) => {
+  it.each(ENTRIES)(
+    "$commandsKey: every mode the action commands list is a member of the field's enum (or of a gesture slot's)",
+    ({ commandsKey, key, path, entry }) => {
       const { settings } = descriptorOf(key);
       const members = new Set(closedValuesAt(settings, path) ?? []);
 
@@ -274,7 +277,7 @@ describe("the mode paths", () => {
         for (const value of closedValuesAt(settings, `dial.${slot}`) ?? []) members.add(value);
       }
 
-      const modes = Object.keys(entry).filter((mode) => mode !== "_meta");
+      const modes = Object.keys(entry.modes).filter((mode) => mode !== "_meta");
       const strays = modes.filter((mode) => !members.has(mode));
 
       // A control-less rotation slot (`dial.rotation` with no field) lists the rotation's own name.
@@ -282,7 +285,7 @@ describe("the mode paths", () => {
 
       expect(
         strays.filter((mode) => !allowed.includes(mode)),
-        commsKey,
+        commandsKey,
       ).toEqual([]);
     },
   );

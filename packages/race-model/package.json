@@ -1,6 +1,6 @@
 {
   "name": "@iracedeck/race-model",
-  "version": "3.13.0-dev.0",
+  "version": "3.14.0-dev.0",
   "description": "The race around the player, for any sim: how far away the other cars are in time and which way that is moving. Plain values in, no clock, file or setting.",
   "type": "module",
   "main": "dist/index.js",

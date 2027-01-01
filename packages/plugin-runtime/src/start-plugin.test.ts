@@ -110,6 +110,7 @@ function expectedOrder(withExtension: boolean): string[] {
     "createIracingTranslatorOptions", // the six settings-backed options, built by the wiring (#1378)
     "initializeSimEventsIracing",
     "createReplayStateGroup", // the state source's replay group (#2141)
+    "createCameraStateGroup", // and its camera group (#2143)
     "createIracingStateSource", // the neutral contract (#714), right after the translator
     "initializeSimState",
     "createIracingCommander",
@@ -188,6 +189,7 @@ function expectedOrder(withExtension: boolean): string[] {
     "initAppMonitor",
     "startAudioSessionHold", // #1347
     "getController().subscribe", // elevation check
+    "getController().subscribe", // session string check (#1916)
     "getController().subscribe", // replay session
     "createCameraCatalogService().subscribe", // the catalog publisher (#1653)
     "getController().subscribe", // camera catalog
@@ -328,12 +330,19 @@ describe("startPlugin (#1349)", () => {
   it("installs the press sound player once, before the first action, and registers every handler wrapped (#269, #1654)", () => {
     const players: { play: unknown; logger: unknown }[] = [];
     const stateWrapped: { stateWraps: unknown }[] = [];
+    const holdsWrapped: { holdsWraps: unknown }[] = [];
     const wrapped: { wraps: unknown }[] = [];
     const focusWrapped: { focusWraps: unknown }[] = [];
     implement("initPressSounds", (deps) => players.push(deps as (typeof players)[number]));
     implement("withSimState", (handler) => {
       const wrapper = { stateWraps: handler };
       stateWrapped.push(wrapper);
+
+      return wrapper;
+    });
+    implement("withHoldsEnded", (handler) => {
+      const wrapper = { holdsWraps: handler };
+      holdsWrapped.push(wrapper);
 
       return wrapper;
     });
@@ -393,7 +402,8 @@ describe("startPlugin (#1349)", () => {
       expect(entry.handler).toBe(counted[i]);
       expect(counted[i].countWraps).toBe(focusWrapped[i]);
       expect(focusWrapped[i].focusWraps).toBe(wrapped[i]);
-      expect(wrapped[i].wraps).toBe(stateWrapped[i]);
+      expect(wrapped[i].wraps).toBe(holdsWrapped[i]);
+      expect(holdsWrapped[i].holdsWraps).toBe(stateWrapped[i]);
       expect(counted[i].descriptor).toEqual({ key: `key-of:${entry.uuid}`, ...fakeUsageDescriptor(entry.uuid) });
       expect(counted[i].recorder).toBe(usageRecorder);
     });

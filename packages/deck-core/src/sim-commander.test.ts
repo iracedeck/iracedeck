@@ -125,6 +125,66 @@ describe("createRoutedCommander", () => {
     expect(dispatcher.release).toHaveBeenCalledWith("key-1");
   });
 
+  describe("a hold that must last a while", () => {
+    const lasting = createRoutedCommander(
+      tableWith({ [UP]: { method: "binding", binding: UP, minHoldMs: 100 } }),
+      {} as never,
+      silentLogger,
+    );
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("is let go only then, counted from when its press went out", async () => {
+      let pressed: ((isSent: boolean) => void) | undefined;
+
+      dispatcher.hold.mockReturnValue(new Promise((resolve) => (pressed = resolve)));
+
+      const sent = lasting.send(UP, { origin, press: "hold" });
+      const released = lasting.release(origin.contextId);
+
+      await vi.advanceTimersByTimeAsync(500);
+      pressed?.(true);
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(99);
+      expect(dispatcher.release).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(dispatcher.release).toHaveBeenCalledExactlyOnceWith("key-1");
+      await Promise.all([sent, released]);
+    });
+
+    it("is let go at once when it has lasted", async () => {
+      await lasting.send(UP, { origin, press: "hold" });
+      await vi.advanceTimersByTimeAsync(100);
+
+      const released = lasting.release(origin.contextId);
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(dispatcher.release).toHaveBeenCalledOnce();
+      await released;
+    });
+
+    it("leaves a press made before the release was due to that press's own release", async () => {
+      await lasting.send(UP, { origin, press: "hold" });
+
+      const first = lasting.release(origin.contextId);
+
+      await vi.advanceTimersByTimeAsync(50);
+      await lasting.send(UP, { origin, press: "hold" });
+      await vi.advanceTimersByTimeAsync(500);
+      await first;
+      expect(dispatcher.release).not.toHaveBeenCalled();
+
+      await lasting.release(origin.contextId);
+      expect(dispatcher.release).toHaveBeenCalledOnce();
+    });
+  });
+
   it("says a hold whose press did not go out was not sent", async () => {
     dispatcher.hold.mockResolvedValue(false);
 
@@ -162,6 +222,22 @@ describe("createRoutedCommander", () => {
       await api.release("key-1");
       await api.release("key-1");
       expect(release).toHaveBeenCalledTimes(1);
+    });
+
+    it("ends though releasing the key's binding fails, and is over when release is", async () => {
+      let isOver = false;
+      const api = held(() => ({
+        release: async () => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          isOver = true;
+        },
+      }));
+
+      dispatcher.release.mockRejectedValue(new Error("no"));
+      await api.send(UP, { origin, press: "hold" });
+      await api.release("key-1");
+
+      expect(isOver).toBe(true);
     });
 
     it("ends when the key is let go before the start has gone out", async () => {
@@ -358,12 +434,13 @@ describe("a guarded binding", () => {
     expect(await commander.send(UP, { origin })).toBe("waiting");
   });
 
-  it("goes past the guard when the user has not set it, for the dispatcher to say so", async () => {
+  it("is asked for an unset binding too, whose press the dispatcher turns away", async () => {
     dispatcher.isConfigured.mockReturnValue(false);
     dispatcher.tap.mockResolvedValue(false);
+    guard.mockImplementation((_options, guarded) => guarded.press());
 
     expect(await commander.send(UP, { origin })).toBe("not-sent");
-    expect(guard).not.toHaveBeenCalled();
+    expect(guard).toHaveBeenCalledTimes(1);
     expect(dispatcher.tap).toHaveBeenCalledTimes(1);
   });
 

@@ -13,23 +13,27 @@
  *
  * The code below decides WHETHER and WHEN each line fires and how it is
  * scheduled; WHAT is said lives in the active voice's `callouts.json` under
- * the same ids, paired at `setScripts` time. The bundled script names the car
+ * the same ids, paired at `setScripts` time. The bundled script opens with the
+ * driver's first name where the user wants names and the voice records it
+ * (`gap.hasDriverName`, issue #2230), and picks the words after it by
+ * `gap.change`: "Chris," + "is pulling away.". Else it names the car
  * where the session can spell its number (issue #1172): a lead-in that stops
  * where the number begins (`gap.lineIntro` / `gap.thresholdIntro`), then
  * `gap.carNumber` — "We're gaining on" + "car forty-two". Where it cannot,
  * `gap.hasCarNumber` sends it to the numberless line (`gap.line` /
  * `gap.thresholdLine`). All four are selected by the firing event's side and
- * direction. Either way the `gap-readout` fragment both entries share
- * follows: an `optional` clause of `gap.readoutIntro`,
- * `gap.second`, `gap.decimal`. The readout is a WHOLE clause ("Gap is one
+ * direction. After a trend line the `gap-readout` fragment follows, an
+ * `optional` clause of `gap.readoutIntro`, `gap.second`, `gap.decimal`; the
+ * threshold line says no gap, since it is always about the alert threshold
+ * (issue #2240). The readout is a WHOLE clause ("Gap is one
  * point five seconds.") after a line that is complete on its own, which is
  * why it may be optional — and why all three vars resolve from ONE
  * speakable-gap check, so the clause plays whole or not at all.
  *
  * The car named is the EVENT'S car, never the live neighbour at speak time: a
  * queued fire can play after the two cars have swapped, and the line is about
- * the car the gap was measured against. Only its number is read at speak
- * time, from the session info, where it does not change during a session.
+ * the car the gap was measured against. Only its driver's name and its number
+ * are read at speak time, from the session info.
  *
  * Every var reads the FIRE'S OWN event (`ctx.data`, the `gap.trendChanged`
  * or `gap.thresholdCrossed` payload), never a module-scope stash written by
@@ -98,6 +102,7 @@ import type { ScenarioContext, ScenarioContract, SpeakGate } from "../../dsl.js"
 import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
 import { carNumberRef } from "./car-number-clip.js";
 import type { UnderCautionResolver } from "./caution.js";
+import { defineDriverName, type OtherDriverDeps } from "./other-driver.js";
 import { overtakeContextAllows, type OvertakeGateResolver } from "./overtake-gate.js";
 import { keepSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
 
@@ -247,20 +252,43 @@ function resolveSpeakableGap(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver
 }
 
 const GAP_SECOND_VAR = "gap.second";
+const DRIVER_NAME_VAR = "gap.driverName";
+const CAR_NUMBER_VAR = "gap.carNumber";
 
 /**
- * Records the gap the line is about to say (issue #2110), for the car it is
- * about: nothing when the line comes without its readout.
+ * Records what the line is about to tell of its car: that it is the car ahead,
+ * when the line says who that is (issue #2239), and the gap (issue #2110). A threshold line tells it without its readout too (issue #2240): the
+ * sentence itself says the gap is about the alert threshold. A trend line tells
+ * it only with the readout.
  */
-function recordGap(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver): void {
+function recordTold(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver): void {
   const fire = gapFireOf(ctx);
 
   if (fire === null) return;
 
-  const gap = ctx.vars[GAP_SECOND_VAR] ? speakableGap(getLiveGaps(), fire.side, fire.carIdx) : null;
+  const isTold = ctx.event?.event === "gap.thresholdCrossed" || Boolean(ctx.vars[GAP_SECOND_VAR]);
+  const gap = isTold ? speakableGap(getLiveGaps(), fire.side, fire.carIdx) : null;
 
-  recordSaid(ctx.event, fire.carIdx, { gap: gap ? gap.seconds + gap.tenths / 10 : undefined }, ctx.now);
+  const isNamed = Boolean(ctx.vars[DRIVER_NAME_VAR] || ctx.vars[CAR_NUMBER_VAR]);
+
+  recordSaid(
+    ctx.event,
+    fire.carIdx,
+    {
+      gap: gap ? gap.seconds + gap.tenths / 10 : undefined,
+      isAhead: (fire.side === "ahead" && isNamed) || undefined,
+    },
+    ctx.now,
+  );
 }
+
+/** The keys of the `gap.change` case, each with what it means for a pack author. */
+export const GAP_CHANGE_KEYS: Readonly<Record<`${GapSide}-${"closing" | "opening"}`, string>> = {
+  "ahead-closing": "You are catching the car ahead.",
+  "ahead-opening": "The car ahead is pulling away.",
+  "behind-closing": "The car behind is catching you.",
+  "behind-opening": "You are pulling away from the car behind.",
+};
 
 /** The lead-ins `gap.lineIntro` selects by side and direction (issue #1172). */
 const LINE_INTRO_BASES = [
@@ -285,10 +313,30 @@ function gapDraws(bases: readonly string[]): readonly VarDraw[] {
  * them.
  */
 export function registerGapVocabulary(
-  engine: Pick<IScenarioEngine, "defineVar" | "defineCond">,
+  engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "defineCase" | "recordedBases">,
   getLiveGaps: LiveGapsResolver,
   getCarNumber: CarNumberResolver,
+  otherDriver: OtherDriverDeps,
 ): void {
+  defineDriverName(engine, "gap", (ctx) => gapFireOf(ctx)?.carIdx ?? null, otherDriver);
+
+  engine.defineCase(
+    "gap.change",
+    (ctx) => {
+      const fire = gapFireOf(ctx);
+
+      return fire ? `${fire.side}-${fire.direction}` : null;
+    },
+    GAP_CHANGE_KEYS,
+    "Which car the gap line is about and which way the gap moves, for the words after gap.driverName. A threshold line is always one of the two closing ones.",
+  );
+
+  engine.defineCond(
+    "gap.hasGap",
+    (ctx) => resolveSpeakableGap(ctx, getLiveGaps) !== null,
+    "The gap can be read as the line is spoken, so gap.readoutIntro, gap.second and gap.decimal all resolve. Ask it for a line that needs the gap in its middle.",
+  );
+
   /**
    * The number of the car the fire is about. One function behind both
    * `gap.carNumber` and `gap.hasCarNumber`, so the branch and the number can
@@ -346,7 +394,7 @@ export function registerGapVocabulary(
   );
 
   engine.defineVar(
-    "gap.carNumber",
+    CAR_NUMBER_VAR,
     gapCarNumberRef,
     'The number of the car the gap line is about: the neighbour in the class standings the gap was measured against, as the firing event names it. Spoken from the car-number group exactly as the sim spells it, so "09" and "9" are different clips, and each clip already says "car". Nothing when the session cannot spell that car\'s number, so branch on gap.hasCarNumber and give the other branch the numberless line. A voice that names it needs the whole car-number group, every spelling from 0 to 999, because a number with no clip skips the callout.',
   );
@@ -420,7 +468,7 @@ function gapWhereGates(
  * point: the claim is the last thing that can refuse, so a fire the caution
  * turns away leaves the window free for the first call after the green.
  *
- * It also records the gap said about the car, and takes that back from a line
+ * It also records what was said about the car, and takes that back from a line
  * the driver did not hear; the window stays claimed. A line said again after a
  * cut reads the gap afresh, so it is recorded afresh.
  */
@@ -435,14 +483,14 @@ function gapSpeakGate(
     admit: (ctx) => {
       if (getUnderFullCourseCaution() || !tryClaimGapCallout(ctx.now, getGapCooldownMs())) return false;
 
-      recordGap(ctx, getLiveGaps);
+      recordTold(ctx, getLiveGaps);
 
       return true;
     },
     readmit: (ctx, wasHeard) => {
       if (wasHeard) keepSaid(ctx.event);
 
-      recordGap(ctx, getLiveGaps);
+      recordTold(ctx, getLiveGaps);
 
       return true;
     },

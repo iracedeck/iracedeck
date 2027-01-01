@@ -131,14 +131,17 @@ const manifest: AudioAssetsManifest = {
 const SCRIPT = defaultScript as CalloutScript;
 
 /**
- * The bundled script narrowed to this family's entries AND the one fragment
+ * The bundled script narrowed to this family's entries AND the fragments
  * they include (F7-trap i): `collectScriptReferences` walks every fragment it
  * is given, so another family's fragment would widen the reference set.
  */
 const GAP_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(GAP_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: { "gap-readout": SCRIPT.fragments!["gap-readout"] },
+  fragments: {
+    "gap-readout": SCRIPT.fragments!["gap-readout"],
+    "gap-trend-number": SCRIPT.fragments!["gap-trend-number"],
+  },
 };
 
 const MANIFEST = manifestJson as AudioAssetsManifest;
@@ -164,9 +167,11 @@ function captureVocabulary(
     {
       defineVar: (name: string, resolver: GapResolver) => vars.set(name, resolver),
       defineCond: (name: string, predicate: (ctx: ScenarioContext) => boolean) => conds.set(name, predicate),
+      defineCase: () => undefined,
     } as never,
     getLiveGaps,
     getCarNumber,
+    { getCallDriversBy: () => "name", getDriverFirstName: () => null },
   );
 
   return { vars, hasCarNumber: conds.get("gap.hasCarNumber")! };
@@ -287,7 +292,7 @@ describe("gap var resolvers", () => {
   it("resolves every var to null for a fire with no gap event behind it", () => {
     const vars = captureVars(() => liveGaps(1.55, null));
 
-    expect(vars.size).toBe(8);
+    expect(vars.size).toBe(9);
 
     for (const [name, resolve] of vars) expect(resolve(fireOf(null)), name).toBeNull();
   });
@@ -627,6 +632,7 @@ describe("the gap lines through the real script", () => {
       engine,
       () => currentGaps,
       (carIdx) => carNumbers[carIdx] ?? null,
+      { getCallDriversBy: () => "name", getDriverFirstName: () => null },
     );
     engine.defineContract(
       buildGapTrendContract(
@@ -761,20 +767,18 @@ describe("the gap lines through the real script", () => {
     expect(lastSaid(3, "gap")?.value).toBe(c.said);
   });
 
-  it("a threshold crossing plays the side's threshold line and the same readout — the fragment is inlined into both entries", () => {
+  it("a threshold crossing plays the side's threshold line and says no gap (issue #2240)", () => {
     currentGaps = liveGaps(null, 0.9);
     bus.publishEvent("gap.thresholdCrossed", { ...thresholdEvent("behind").data, carIdx: 5 });
     flush(audio);
 
+    expect(lastSaid(5, "gap")?.value, "it still counts as told").toBe(0.9);
     expect(voicePaths()).toEqual([
       `voice/${VOICE}/gap/threshold-behind-01.mp3`,
-      `voice/${VOICE}/gap/readout-intro-01.mp3`,
-      `voice/${VOICE}/lap-time-second/0.mp3`,
-      `voice/${VOICE}/lap-time-decimal/9.mp3`,
     ]);
   });
 
-  it("names the car where the session can spell it: the lead-in, the number, then the readout (issue #1172)", () => {
+  it("names the car where the session can spell it: the lead-in, the number, then the readout of a trend line (issue #1172)", () => {
     carNumbers = { 3: "19", 5: "09" };
     cooldownMs = 0;
     currentGaps = liveGaps(1.55, 0.9);
@@ -791,9 +795,6 @@ describe("the gap lines through the real script", () => {
       `voice/${VOICE}/lap-time-decimal/6.mp3`,
       `voice/${VOICE}/gap/threshold-behind-intro-01.mp3`,
       `voice/${VOICE}/car-number/09.mp3`,
-      `voice/${VOICE}/gap/readout-intro-01.mp3`,
-      `voice/${VOICE}/lap-time-second/0.mp3`,
-      `voice/${VOICE}/lap-time-decimal/9.mp3`,
     ]);
   });
 
@@ -884,9 +885,6 @@ describe("the gap lines through the real script", () => {
     expect(voicePaths()).toEqual([
       "test/blocker.mp3",
       `voice/${VOICE}/gap/threshold-ahead-01.mp3`,
-      `voice/${VOICE}/gap/readout-intro-01.mp3`,
-      `voice/${VOICE}/lap-time-second/0.mp3`,
-      `voice/${VOICE}/lap-time-decimal/9.mp3`,
       `voice/${VOICE}/gap/behind-opening-01.mp3`,
       `voice/${VOICE}/gap/readout-intro-01.mp3`,
       `voice/${VOICE}/lap-time-second/1.mp3`,
@@ -1062,13 +1060,14 @@ describe("the gap lines through the real script", () => {
     expect(voicePaths()).toEqual([`voice/${VOICE}/gap/ahead-opening-01.mp3`]);
   });
 
-  it("publishes the eight vars and the one condition with descriptions naming their groups, and nothing else", () => {
+  it("publishes the nine vars, the three conditions and the one case with descriptions naming their groups, and nothing else", () => {
     const { vars, conds, cases } = engine.vocabulary();
     const gapVars = vars.filter((v) => v.name.startsWith("gap."));
 
     expect(gapVars.map((v) => v.name)).toEqual([
       "gap.carNumber",
       "gap.decimal",
+      "gap.driverName",
       "gap.line",
       "gap.lineIntro",
       "gap.readoutIntro",
@@ -1091,9 +1090,18 @@ describe("the gap lines through the real script", () => {
 
     const gapConds = conds.filter((c) => c.name.startsWith("gap."));
 
-    expect(gapConds.map((c) => c.name)).toEqual(["gap.hasCarNumber"]);
+    expect(gapConds.map((c) => c.name)).toEqual(["gap.hasCarNumber", "gap.hasDriverName", "gap.hasGap"]);
     expect(gapConds[0].description).toContain("gap.carNumber");
-    expect(cases.filter((c) => c.name.startsWith("gap."))).toEqual([]);
+
+    const gapCases = cases.filter((c) => c.name.startsWith("gap."));
+
+    expect(gapCases.map((c) => c.name)).toEqual(["gap.change"]);
+    expect(Object.keys(gapCases[0].keys)).toEqual([
+      "ahead-closing",
+      "ahead-opening",
+      "behind-closing",
+      "behind-opening",
+    ]);
   });
 
   it("compiles for the test voice with nothing skipped — the fragment resolves within the script", () => {
@@ -1193,18 +1201,21 @@ describe("the bundled script's gap entries (issue #1065)", () => {
     }
   });
 
-  it("both entries name the car or fall back to the numberless line, then include the gap-readout fragment, defined once with a comment as ONE optional clause", () => {
-    expect(SCRIPT.scenarios["pit-crew.gap-trend"].sequence).toEqual([
+  it("both entries fall back from the name to the number and the numberless line; the trend line then says the gap as ONE optional clause", () => {
+    const [trend] = SCRIPT.scenarios["pit-crew.gap-trend"].sequence as { else: unknown[] }[];
+    const [threshold] = SCRIPT.scenarios["pit-crew.gap-threshold"].sequence as { else: unknown[] }[];
+
+    expect(trend.else).toEqual(["@gap-trend-number"]);
+    expect(SCRIPT.fragments?.["gap-trend-number"].sequence).toEqual([
       { if: "gap.hasCarNumber", then: ["{{gap.lineIntro}}", "{{gap.carNumber}}"], else: ["{{gap.line}}"] },
       "@gap-readout",
     ]);
-    expect(SCRIPT.scenarios["pit-crew.gap-threshold"].sequence).toEqual([
+    expect(threshold.else).toEqual([
       {
         if: "gap.hasCarNumber",
         then: ["{{gap.thresholdIntro}}", "{{gap.carNumber}}"],
         else: ["{{gap.thresholdLine}}"],
       },
-      "@gap-readout",
     ]);
 
     const fragment = SCRIPT.fragments?.["gap-readout"];
@@ -1215,12 +1226,13 @@ describe("the bundled script's gap entries (issue #1065)", () => {
     ]);
   });
 
-  it("references only the vars and the condition this family registers, the one fragment, and no pool by name — every clip reaches the script through a var", () => {
+  it("references only the names this family registers, its two fragments, and by pool only the words after a name", () => {
     const refs = familyReferences(GAP_SCRIPT);
 
     expect(refs.vars).toEqual([
       "gap.carNumber",
       "gap.decimal",
+      "gap.driverName",
       "gap.line",
       "gap.lineIntro",
       "gap.readoutIntro",
@@ -1228,11 +1240,18 @@ describe("the bundled script's gap entries (issue #1065)", () => {
       "gap.thresholdIntro",
       "gap.thresholdLine",
     ]);
-    expect(refs.pools).toEqual([]);
-    expect(refs.conds).toEqual(["gap.hasCarNumber"]);
-    expect(refs.cases).toEqual([]);
-    expect(refs.includes).toEqual(["gap-readout"]);
-    expect(refs.fragments).toEqual(["gap-readout"]);
+    expect(refs.pools).toEqual([
+      "briefing/is-ahead-catching",
+      "briefing/is-behind-pulling-away",
+      "briefing/is-catching",
+      "briefing/is-pulling-away",
+      "briefing/is-right-behind",
+      "briefing/is-right-in-front",
+    ]);
+    expect(refs.conds).toEqual(["gap.hasCarNumber", "gap.hasDriverName"]);
+    expect(refs.cases.map((c) => (typeof c === "string" ? c : (c as { name: string }).name))).toContain("gap.change");
+    expect(refs.includes).toEqual(["gap-readout", "gap-trend-number"]);
+    expect(refs.fragments).toEqual(["gap-readout", "gap-trend-number"]);
     expect(refs.frames).toEqual([]);
   });
 

@@ -29,7 +29,7 @@ import {
   resolveIconColors,
   resolveTitleSettings,
 } from "@iracedeck/icon-composer";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import url from "node:url";
 import { parseArgs } from "node:util";
@@ -50,6 +50,7 @@ import {
   extractRawViewBox,
   findLeftoverPlaceholders,
   type GalleryEntry,
+  parseFaceTitles,
   parseIconImports,
   parseTitlesMaps,
   renderDynamicTemplate,
@@ -116,24 +117,9 @@ const STATUS_BAR_TEMPLATES = new Set([
 
 /**
  * Sample abbreviation/accent/value for each Setup dial surface's default
- * rotation setting (issue: gallery feedback wave, item 5). Each surface owns
- * its own unexported `MODE_ABBR`/`MODE_COLOR` maps, so these are read off the
- * source directly rather than imported. Source lines as of this change:
- *   - setup-brakes-dial-surface.ts: DialSettings.setting default "brake-bias"
- *     (setup-brakes-settings.ts) -> MODE_ABBR "BB", MODE_COLOR "#e74c3c";
- *     value-bearing (view-brake-bias formats via formatPercentRaw).
- *   - setup-traction-dial-surface.ts: default "tc-slot-1" -> MODE_ABBR "TC1",
- *     MODE_COLOR "#3498db"; value-bearing (view-tc-slot-1, formatInteger).
- *   - setup-fuel-dial-surface.ts: default "fuel-mixture" -> MODE_ABBR "MIX",
- *     MODE_COLOR "#e67e22"; value-bearing (view-fuel-mixture, formatInteger).
- *   - setup-engine-dial-surface.ts: default "engine-power" -> MODE_ABBR "POWER",
- *     MODE_COLOR "#e74c3c"; value-bearing (view-engine-power, formatInteger).
- *   - setup-aero-dial-surface.ts: default "front-wing" -> MODE_ABBR "FRONT",
- *     MODE_COLOR "#3498db"; value-bearing (view-front-wing, formatInteger).
- *   - setup-chassis-dial-surface.ts: default "differential-preload" -> MODE_ABBR
- *     "PRELD", MODE_COLOR "#3498db"; value-bearing (view-diff-preload, formatInteger).
- *   - setup-hybrid-dial-surface.ts: default "mguk-deploy-mode" -> MODE_ABBR
- *     "DEPLOY", MODE_COLOR "#3498db"; value-bearing (view-mguk-deploy-mode, formatInteger).
+ * rotation setting (issue: gallery feedback wave, item 5), copied from the
+ * `abbr` and `color` of that setting in the action's `setup-<x>-dial.ts`, which
+ * loads the deck layer and so can't be imported here.
  */
 /**
  * Pit Crew's two templates, each rendered as one gallery sample per mode it
@@ -205,24 +191,24 @@ const SETUP_DIAL_SAMPLES: DialBoxSampleSpec[] = [
  * surfaces (`camera-controls` / `camera-focus-dash` and `black-box-selector`)
  * own custom strip renderers and are emitted separately below. Source lines as
  * of this change:
- *   - force-feedback-dial-surface.ts: DialSettings.setting default "ffb-force"
+ *   - force-feedback-dial.ts: DialSettings.setting default "ffb-force"
  *     -> MODE_ABBR "FFB", MODE_COLOR "#4fc3f7"; value-bearing (formatDialValue
  *     formats the live `SteeringWheelMaxForceNm` as "XX.X Nm").
- *   - camera-editor-adjustments-dial-surface.ts: DialSettings.setting default
+ *   - camera-editor-adjustments-dial.ts: DialSettings.setting default
  *     "latitude" -> MODE_LABEL "Latitude" (the full mixed-case name is used
  *     verbatim as the dash-box abbr, not an acronym), MODE_COLOR "#3498db";
  *     identity-only (formatDialValue is a hardcoded "" — iRacing exposes no
  *     camera-tool telemetry), scale from identityLabelScaleFor("Latitude") =
  *     0.18 (length 8 <= 8).
- *   - cockpit-misc-dial-surface.ts: DialSettings.setting default "dash-page-1"
+ *   - cockpit-misc-dial.ts: DialSettings.setting default "dash-page-1"
  *     -> MODE_ABBR "DASH 1", MODE_COLOR "#3498db"; value-bearing
  *     (formatDialValue reads the live `dcDashPage` field via the shared
  *     formatInteger from shared/setup-view.ts).
- *   - view-adjustment-dial-surface.ts: DialSettings.setting default "fov" ->
+ *   - view-adjustment-dial.ts: DialSettings.setting default "fov" ->
  *     MODE_ABBR "FOV", MODE_COLOR "#3498db"; identity-only (formatDialValue is
  *     a hardcoded "" — iRacing exposes no view-adjustment telemetry), scale
  *     0.24 (the renderFeedback call's explicit identityLabelScale).
- *   - splits-delta-cycle-dial-surface.ts: no `dial.setting` at all (a single
+ *   - splits-delta-cycle-dial.ts: no `dial.setting` at all (a single
  *     rotation behavior) -> IDENTITY_ABBR "DELTA", ACCENT_COLOR "#9b59b6";
  *     identity-only (the surface never subscribes to telemetry), default
  *     scale 0.24 (renderFeedback omits identityLabelScale).
@@ -366,15 +352,17 @@ const titleByIcon = new Map<string, string>();
 for (const dirent of readdirSync(ACTIONS_ROOT, { withFileTypes: true })) {
   if (!dirent.isDirectory() || dirent.name === "data" || dirent.name === "settings") continue;
 
-  const sourcePath = path.join(ACTIONS_ROOT, dirent.name, `${dirent.name}.ts`);
-  let source: string;
+  // The whole folder, not only the action's own file: its keys may be drawn in one beside it (#714).
+  const folder = path.join(ACTIONS_ROOT, dirent.name);
+  const sources = readdirSync(folder)
+    .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !file.endsWith(".test-support.ts"))
+    .map((file) => readFileSync(path.join(folder, file), "utf-8"));
 
-  try {
-    source = readFileSync(sourcePath, "utf-8");
-  } catch {
-    continue;
+  for (const [iconPath, title] of sources.flatMap((text) => Object.entries(parseFaceTitles(text)))) {
+    if (!titleByIcon.has(iconPath)) titleByIcon.set(iconPath, title);
   }
 
+  const source = sources.join("\n");
   const titles = parseTitlesMaps(source);
 
   for (const iconPath of parseIconImports(source)) {
@@ -648,7 +636,9 @@ for (const dirent of readdirSync(ACTIONS_ROOT, { withFileTypes: true })) {
 // package (#1662), so this build loads neither the iRacing SDK nor its native
 // addon; each sample's `path` still names the dial surface it stands for.
 for (const spec of [...SETUP_DIAL_SAMPLES, ...DIAL_BOX_SAMPLES]) {
-  const sourcePath = path.join(ACTIONS_ROOT, spec.key, `${spec.key}-dial-surface.ts`);
+  // Most of these share a surface (#714); what sets such a dial apart is in its own `-dial.ts`.
+  const own = path.join(ACTIONS_ROOT, spec.key, `${spec.key}-dial.ts`);
+  const sourcePath = existsSync(own) ? own : path.join(ACTIONS_ROOT, spec.key, `${spec.key}-dial-surface.ts`);
   const dashSvg = bakeDialScreenBackground(
     toRawSvg(
       renderStripBox({
@@ -777,7 +767,7 @@ entries.push({
  * `renderBlackBoxStrip` (black-box-selector-dial-render.ts, #1662) — a "BB"
  * badge + "BLACK BOX" wordmark with no live readback (iRacing exposes no
  * open-box telemetry, the #782 identity-only compromise), using the surface's
- * own ACCENT "#d4a017" (black-box-selector-dial-surface.ts) and
+ * own ACCENT "#d4a017" (black-box-selector-dial.ts) and
  * `bindingMissing: false` (the Cycle bindings assumed configured for the
  * sample, same convention as every other dash sample above).
  */
@@ -795,7 +785,7 @@ entries.push({
   class: "dial",
   family: "touch-strip",
   name: "black-box-selector-dash",
-  path: repoRel(path.join(ACTIONS_ROOT, "black-box-selector", "black-box-selector-dial-surface.ts")),
+  path: repoRel(path.join(ACTIONS_ROOT, "black-box-selector", "black-box-selector-dial.ts")),
   slots: [],
   locked: [],
   actions: [],

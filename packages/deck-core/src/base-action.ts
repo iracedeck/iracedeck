@@ -928,12 +928,21 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     return getSimState();
   }
 
+  /**
+   * What the context's view showed when it was last drawn, for a press that does
+   * what the key says: the state can have moved on since. `undefined` for a
+   * context without a drawn view.
+   */
+  protected getViewShown(contextId: string): unknown {
+    return this.simViews.shown(contextId);
+  }
+
   /** What this action remembers for the context, as its view gets it; `undefined` until something is, and again after new settings, unless the view has a `startingLocal`. */
   protected getViewLocal(contextId: string): unknown {
     return this.simViews.local(contextId);
   }
 
-  /** Changes what the action remembers for the context, and draws it at once if that shows. */
+  /** Changes what the action remembers for the context, and draws it if that shows: a key at once, a dial at most ten times a second. */
   protected setViewLocal(contextId: string, local: unknown): void {
     this.simViews.setLocal(contextId, local);
   }

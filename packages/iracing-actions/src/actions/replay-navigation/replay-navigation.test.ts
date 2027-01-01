@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
-import { generateReplayNavigationSvg, REPLAY_NAVIGATION_UUID, ReplayNavigation } from "./replay-navigation.js";
+import { REPLAY_NAVIGATION_UUID, ReplayNavigation, replayNavigationFace } from "./replay-navigation.js";
 
 vi.mock("@iracedeck/icons/replay-navigation/next-session.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">{{mainLabel}} {{subLabel}}</svg>',
@@ -82,8 +82,6 @@ vi.mock("@iracedeck/deck-core", async () => ({
       getSessionInfo: vi.fn((): unknown => null),
       noteReplayLeftForLive: vi.fn(),
     };
-    setKeyImage = vi.fn();
-    setRegenerateCallback = vi.fn();
     setDeprecations = vi.fn();
   },
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
@@ -144,121 +142,23 @@ describe("ReplayNavigation", () => {
     resetEngine();
   });
 
-  describe("generateReplayNavigationSvg", () => {
-    const ALL_NAVIGATIONS = [
-      "next-session",
-      "prev-session",
-      "next-lap",
-      "prev-lap",
-      "next-incident",
-      "prev-incident",
-      "jump-to-start",
-      "jump-to-end",
-      "set-play-position",
-      "search-session-time",
-      "erase-tape",
-    ] as const;
+  it.each([
+    ["next-session", "SESSION\nNEXT"],
+    ["prev-session", "SESSION\nPREVIOUS"],
+    ["next-lap", "NEXT\nLAP"],
+    ["prev-lap", "PREVIOUS\nLAP"],
+    ["next-incident", "INCIDENT\nNEXT"],
+    ["prev-incident", "INCIDENT\nPREVIOUS"],
+    ["jump-to-start", "JUMP TO\nSTART"],
+    ["jump-to-end", "JUMP TO\nEND"],
+    ["set-play-position", "POSITION\nSET"],
+    ["search-session-time", "TIME\nSEARCH"],
+    ["erase-tape", "TAPE\nERASE"],
+  ] as const)("shows its icon and its title for %s", (navigation, title) => {
+    const face = replayNavigationFace({ navigation });
 
-    it.each(ALL_NAVIGATIONS)("should generate a valid data URI for %s", (navigation) => {
-      const result = generateReplayNavigationSvg({ navigation });
-
-      expect(result).toContain("data:image/svg+xml");
-    });
-
-    it("should produce different icons for different navigation actions", () => {
-      const results = ALL_NAVIGATIONS.map((navigation) => generateReplayNavigationSvg({ navigation }));
-
-      const uniqueResults = new Set(results);
-      expect(uniqueResults.size).toBe(ALL_NAVIGATIONS.length);
-    });
-
-    it("should include NEXT label for next-session", () => {
-      const result = generateReplayNavigationSvg({ navigation: "next-session" });
-      const decoded = decodeURIComponent(result);
-
-      expect(decoded).toContain("NEXT");
-      expect(decoded).toContain("SESSION");
-    });
-
-    it("should include PREVIOUS label for prev-session", () => {
-      const result = generateReplayNavigationSvg({ navigation: "prev-session" });
-      const decoded = decodeURIComponent(result);
-
-      expect(decoded).toContain("PREVIOUS");
-      expect(decoded).toContain("SESSION");
-    });
-
-    it("should include NEXT label for next-lap", () => {
-      const result = generateReplayNavigationSvg({ navigation: "next-lap" });
-      const decoded = decodeURIComponent(result);
-
-      expect(decoded).toContain("NEXT");
-      expect(decoded).toContain("LAP");
-    });
-
-    it("should include PREVIOUS label for prev-lap", () => {
-      const result = generateReplayNavigationSvg({ navigation: "prev-lap" });
-      const decoded = decodeURIComponent(result);
-
-      expect(decoded).toContain("PREVIOUS");
-      expect(decoded).toContain("LAP");
-    });
-
-    it("should include NEXT label for next-incident", () => {
-      const result = generateReplayNavigationSvg({ navigation: "next-incident" });
-      const decoded = decodeURIComponent(result);
-
-      expect(decoded).toContain("NEXT");
-      expect(decoded).toContain("INCIDENT");
-    });
-
-    it("should include PREVIOUS label for prev-incident", () => {
-      const result = generateReplayNavigationSvg({ navigation: "prev-incident" });
-      const decoded = decodeURIComponent(result);
-
-      expect(decoded).toContain("PREVIOUS");
-      expect(decoded).toContain("INCIDENT");
-    });
-
-    it("should include JUMP TO label for jump-to-start", () => {
-      const result = generateReplayNavigationSvg({ navigation: "jump-to-start" });
-      const decoded = decodeURIComponent(result);
-
-      expect(decoded).toContain("JUMP TO");
-      expect(decoded).toContain("START");
-    });
-
-    it("should include JUMP TO label for jump-to-end", () => {
-      const result = generateReplayNavigationSvg({ navigation: "jump-to-end" });
-      const decoded = decodeURIComponent(result);
-
-      expect(decoded).toContain("JUMP TO");
-      expect(decoded).toContain("END");
-    });
-
-    it("should include SET label for set-play-position", () => {
-      const result = generateReplayNavigationSvg({ navigation: "set-play-position" });
-      const decoded = decodeURIComponent(result);
-
-      expect(decoded).toContain("SET");
-      expect(decoded).toContain("POSITION");
-    });
-
-    it("should include SEARCH label for search-session-time", () => {
-      const result = generateReplayNavigationSvg({ navigation: "search-session-time" });
-      const decoded = decodeURIComponent(result);
-
-      expect(decoded).toContain("SEARCH");
-      expect(decoded).toContain("TIME");
-    });
-
-    it("should include ERASE label for erase-tape", () => {
-      const result = generateReplayNavigationSvg({ navigation: "erase-tape" });
-      const decoded = decodeURIComponent(result);
-
-      expect(decoded).toContain("ERASE");
-      expect(decoded).toContain("TAPE");
-    });
+    expect(face.title).toBe(title);
+    expect(face.iconSvg).toContain("svg");
   });
 
   describe("jump-to-end and the controller's replay grace (#1230, #1324)", () => {
@@ -459,21 +359,13 @@ describe("ReplayNavigation", () => {
       expect((probe.replay.setPlayPosition as Mock).mock.calls[0]?.[1]).toBe(1234);
     });
 
-    it.each([
-      ["willAppear", "onWillAppear"],
-      ["didReceiveSettings", "onDidReceiveSettings"],
-    ] as const)(
-      "on %s, a Set Play Position key with Frame Number -5 still shows the Set Play Position icon",
-      async (_label, handler) => {
-        const event = cursorTestEvent({ navigation: "set-play-position", frameNumber: -5 });
-        await action[handler](event as any);
+    it("a Set Play Position key with Frame Number -5 still shows the Set Play Position icon", () => {
+      const face = replayNavigationFace(
+        (action["keyView"] as any).readSettings({ navigation: "set-play-position", frameNumber: -5 }, "ctx-1"),
+      );
 
-        const icon = decodeURIComponent(vi.mocked(action["setKeyImage"]).mock.calls[0]?.[1] as string);
-        expect(icon).toContain("SET");
-        expect(icon).toContain("POSITION");
-        expect(icon).not.toContain("SESSION");
-      },
-    );
+      expect(face).toEqual(replayNavigationFace({ navigation: "set-play-position" }));
+    });
   });
 
   describe("behind another surface's position jump (#1430)", () => {

@@ -8,13 +8,16 @@ import type { IntentValues, PlainIntent, ReplayIntent, SimIntent, SteppedIntent 
  * How a sim carries out one intent:
  *
  * - `api`: a command of the sim's own.
- * - `binding`: a key or role the user has bound, stored under `binding`.
+ * - `binding`: a key or role the user has bound, stored under `binding`. A hold
+ *   of it lasts at least `minHoldMs`, for a sim that would miss a shorter press.
+ * - `fixed-key`: a key of the sim's own that the user can't change, so there is nothing to bind.
  * - `chat`: a text sent to the sim's chat.
  * - `none`: this sim can't.
  */
 export type IntentRoute =
   | { readonly method: "api" }
-  | { readonly method: "binding"; readonly binding: string }
+  | { readonly method: "binding"; readonly binding: string; readonly minHoldMs?: number }
+  | { readonly method: "fixed-key" }
   | { readonly method: "chat" }
   | { readonly method: "none" };
 
@@ -25,7 +28,8 @@ export type SimRouteTable = Readonly<Record<SimIntent, IntentRoute>>;
  * What came of a command:
  *
  * - `sent`: it went out.
- * - `waiting`: it goes out once something under way has finished.
+ * - `waiting`: it goes out once something under way has finished. A dial's turn that joins the ones
+ *   before it answers this too, also when it can go out at once.
  * - `not-sent`: nothing went out and nothing will: nothing bound, no sim, a refused send, no longer
  *   wanted, or nothing to do beside what is under way.
  */
@@ -35,8 +39,13 @@ export type SendOutcome = "sent" | "waiting" | "not-sent";
 export interface CommandOrigin {
   /** The key or dial pressed. */
   readonly contextId: string;
-  /** Whether it is a held key repeating rather than a new press. */
+  /**
+   * Whether it goes on from the press before it rather than being a new one: a
+   * held key repeating, or a dial being turned.
+   */
   readonly isRepeat?: boolean;
+  /** Whether it is a dial. A turn repeats too; without that it is the dial's button or touch strip. */
+  readonly isDial?: boolean;
 }
 
 /** Everything a sender may be handed. What a caller may pass for an intent is {@link SendOptionsFor}. */
@@ -89,7 +98,7 @@ export interface SimCommander {
   routeOf(intent: SimIntent): IntentRoute;
   /** Never rejects: a failure is `not-sent`. */
   send<Intent extends SimIntent>(intent: Intent, options: SendOptionsFor<Intent>): Promise<SendOutcome>;
-  /** Ends whatever that key or dial holds. Nothing held is no error. */
+  /** Ends whatever that key or dial holds. Nothing held is no error. Never rejects: one that can't be ended can be asked again. */
   release(contextId: string): Promise<void>;
   /** How far the commands of that key or dial have come: what follows a `send` that takes a while. */
   progressOf(contextId: string): CommandProgress;

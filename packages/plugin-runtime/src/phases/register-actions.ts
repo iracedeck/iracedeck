@@ -3,7 +3,8 @@
  * and the mouse pointer, the replay busy indicator's logger, the press sound
  * player, then every action — the shared list, then the host's extras — each
  * handed the deprecation rules of its UUID (#1813), then wrapped to get the
- * sim's state with every event (#714), around that for its press sounds,
+ * sim's state with every event (#714), around that to end what a key holds
+ * when it is let go (#2144), around that for its press sounds,
  * around that its per-key window focus (#1654), so the focus comes before the
  * press sounds stamp the press, and outermost its usage counting (#1814), so a
  * press whose focus fails still counts.
@@ -13,6 +14,7 @@ import {
   initMousePointer,
   initPressSounds,
   initWindowFocus,
+  withHoldsEnded,
   withPressSounds,
   withSimState,
   withWindowFocus,
@@ -81,6 +83,9 @@ export function registerActions(core: Core, input: Input, usage: Pick<UsageData,
   // (#714): inside the window focus, so a press that waited for the sim's
   // window gets the state of the moment its handler runs.
   //
+  // Around it, `withHoldsEnded` (#2144) ends what a key or dial holds when it is
+  // let go or leaves the screen, so no action has to.
+  //
   // Outermost, usage data counts the press (#1814): synchronously, in its own
   // try/catch and at one boolean read while usage data is off, before it
   // forwards, so a press whose focus fails still counts and the counting
@@ -94,7 +99,7 @@ export function registerActions(core: Core, input: Input, usage: Pick<UsageData,
     adapter.registerAction(
       action.uuid,
       withUsageCounting(
-        withWindowFocus(withPressSounds(withSimState(instance))),
+        withWindowFocus(withPressSounds(withHoldsEnded(withSimState(instance)))),
         { key: usageKeyOf(action.uuid), ...action.usage },
         usage.recorder,
       ),

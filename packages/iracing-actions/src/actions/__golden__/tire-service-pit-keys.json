@@ -1,0 +1,2867 @@
+{
+  "a car that takes whole liters": {
+    "shown with nothing asked for, units 1": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "D | STAYING ON | DRY #b96e7cabe5e0",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "D | STAYING ON | DRY #d8194e34f187",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #d349090d7008",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #d349090d7008",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #12e3bd0af8a6",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #12e3bd0af8a6",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #25f288dffb5c",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #25f288dffb5c",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #ac30c605a223"
+    },
+    "shown with everything asked for, units 1": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "W | CHANGE TO | WET #ef5f4752acd1",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "W | CHANGE TO | WET #d845a0853fe4",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #9f4dc2dd6ec8",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #9f4dc2dd6ec8",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #843de5dc7c41",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #843de5dc7c41",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #dea89f8fa6a9"
+    },
+    "shown with two tires and some fuel, unarmed asked for, units 1": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "D | STAYING ON | DRY #b96e7cabe5e0",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "D | STAYING ON | DRY #d8194e34f187",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #12e3bd0af8a6",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #12e3bd0af8a6",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #ffe897496c1e",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #ffe897496c1e",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #7374d1a537f1"
+    },
+    "shown with nothing asked for, units 0": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "D | STAYING ON | DRY #b96e7cabe5e0",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "D | STAYING ON | DRY #d8194e34f187",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #d349090d7008",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #d349090d7008",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #12e3bd0af8a6",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #12e3bd0af8a6",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #25f288dffb5c",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #25f288dffb5c",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #ac30c605a223"
+    },
+    "shown with everything asked for, units 0": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "W | CHANGE TO | WET #ef5f4752acd1",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "W | CHANGE TO | WET #d845a0853fe4",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #9f4dc2dd6ec8",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #9f4dc2dd6ec8",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #843de5dc7c41",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #843de5dc7c41",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #dea89f8fa6a9"
+    },
+    "shown with two tires and some fuel, unarmed asked for, units 0": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "D | STAYING ON | DRY #b96e7cabe5e0",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "D | STAYING ON | DRY #d8194e34f187",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #12e3bd0af8a6",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #12e3bd0af8a6",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #ffe897496c1e",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #ffe897496c1e",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #7374d1a537f1"
+    },
+    "{\"mode\":\"change-all-tires\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-tires\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"change-compound\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 1"
+        ],
+        "soon": "W | CHANGE TO | WET #ef5f4752acd1",
+        "atRest": "W | CHANGE TO | WET #ef5f4752acd1",
+        "asked": "0.00 L, compound 1"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "D | STAYING ON | DRY #b96e7cabe5e0",
+        "atRest": "D | STAYING ON | DRY #b96e7cabe5e0",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 1"
+        ],
+        "soon": "W | CHANGE TO | WET #d845a0853fe4",
+        "atRest": "W | CHANGE TO | WET #d845a0853fe4",
+        "asked": "0.00 L, compound 1"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "D | STAYING ON | DRY #d8194e34f187",
+        "atRest": "D | STAYING ON | DRY #d8194e34f187",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!l"
+        ],
+        "soon": "TIRES #4a8ce9733d9a",
+        "atRest": "TIRES #4a8ce9733d9a",
+        "asked": "0.00 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #d349090d7008",
+        "atRest": "TIRES #d349090d7008",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #4a8ce9733d9a",
+        "atRest": "TIRES #4a8ce9733d9a",
+        "asked": "0.00 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #d349090d7008",
+        "atRest": "TIRES #d349090d7008",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!rf"
+        ],
+        "soon": "TIRES #9f4dc2dd6ec8",
+        "atRest": "TIRES #9f4dc2dd6ec8",
+        "asked": "0.00 L, RFTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!rf"
+        ],
+        "soon": "TIRES #12e3bd0af8a6",
+        "atRest": "TIRES #12e3bd0af8a6",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!rf"
+        ],
+        "soon": "TIRES #9f4dc2dd6ec8",
+        "atRest": "TIRES #9f4dc2dd6ec8",
+        "asked": "0.00 L, RFTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!rf"
+        ],
+        "soon": "TIRES #12e3bd0af8a6",
+        "atRest": "TIRES #12e3bd0af8a6",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!rr !lf"
+        ],
+        "soon": "TIRES #843de5dc7c41",
+        "atRest": "TIRES #843de5dc7c41",
+        "asked": "0.00 L, LFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!rr !lf"
+        ],
+        "soon": "TIRES #25f288dffb5c",
+        "atRest": "TIRES #25f288dffb5c",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!rr !lf"
+        ],
+        "soon": "TIRES #843de5dc7c41",
+        "atRest": "TIRES #843de5dc7c41",
+        "asked": "0.00 L, LFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!rr !lf"
+        ],
+        "soon": "TIRES #25f288dffb5c",
+        "atRest": "TIRES #25f288dffb5c",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!lf !rf"
+        ],
+        "soon": "LAP 2 #dea89f8fa6a9",
+        "atRest": "LAP 2 #dea89f8fa6a9",
+        "asked": "0.00 L, LFTireChange, RFTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!lf !rf"
+        ],
+        "soon": "LAP 2 #ac30c605a223",
+        "atRest": "LAP 2 #ac30c605a223",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"change-all-tires\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"clear-tires\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "5.00 L, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "5.00 L, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"change-compound\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "D | STAYING ON | DRY #b96e7cabe5e0",
+        "atRest": "D | STAYING ON | DRY #b96e7cabe5e0",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 1"
+        ],
+        "soon": "W | CHANGE TO | WET #ef5f4752acd1",
+        "atRest": "W | CHANGE TO | WET #ef5f4752acd1",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "D | STAYING ON | DRY #d8194e34f187",
+        "atRest": "D | STAYING ON | DRY #d8194e34f187",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 1"
+        ],
+        "soon": "W | CHANGE TO | WET #d845a0853fe4",
+        "atRest": "W | CHANGE TO | WET #d845a0853fe4",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "5.00 L, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "5.00 L, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!l"
+        ],
+        "soon": "TIRES #4a8ce9733d9a",
+        "atRest": "TIRES #4a8ce9733d9a",
+        "asked": "5.00 L, LFTireChange, LRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #d349090d7008",
+        "atRest": "TIRES #d349090d7008",
+        "asked": "5.00 L, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #d349090d7008",
+        "atRest": "TIRES #d349090d7008",
+        "asked": "5.00 L, RFTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #4a8ce9733d9a",
+        "atRest": "TIRES #4a8ce9733d9a",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!rf"
+        ],
+        "soon": "TIRES #9f4dc2dd6ec8",
+        "atRest": "TIRES #9f4dc2dd6ec8",
+        "asked": "5.00 L, RFTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!rf"
+        ],
+        "soon": "TIRES #12e3bd0af8a6",
+        "atRest": "TIRES #12e3bd0af8a6",
+        "asked": "5.00 L, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!rf"
+        ],
+        "soon": "TIRES #12e3bd0af8a6",
+        "atRest": "TIRES #12e3bd0af8a6",
+        "asked": "5.00 L, LFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!rf"
+        ],
+        "soon": "TIRES #9f4dc2dd6ec8",
+        "atRest": "TIRES #9f4dc2dd6ec8",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!rr !lf"
+        ],
+        "soon": "TIRES #843de5dc7c41",
+        "atRest": "TIRES #843de5dc7c41",
+        "asked": "5.00 L, LFTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!rr !lf"
+        ],
+        "soon": "TIRES #25f288dffb5c",
+        "atRest": "TIRES #25f288dffb5c",
+        "asked": "5.00 L, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!rr !lf"
+        ],
+        "soon": "TIRES #25f288dffb5c",
+        "atRest": "TIRES #25f288dffb5c",
+        "asked": "5.00 L, RFTireChange, LRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!rr !lf"
+        ],
+        "soon": "TIRES #843de5dc7c41",
+        "atRest": "TIRES #843de5dc7c41",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!lf !rf"
+        ],
+        "soon": "LAP 2 #ac30c605a223",
+        "atRest": "LAP 2 #ac30c605a223",
+        "asked": "5.00 L, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!lf !rf"
+        ],
+        "soon": "LAP 2 #dea89f8fa6a9",
+        "atRest": "LAP 2 #dea89f8fa6a9",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"change-all-tires\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "2.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "2.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-tires\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "2.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "2.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"change-compound\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 1"
+        ],
+        "soon": "W | CHANGE TO | WET #ef5f4752acd1",
+        "atRest": "W | CHANGE TO | WET #ef5f4752acd1",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 1"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "D | STAYING ON | DRY #b96e7cabe5e0",
+        "atRest": "D | STAYING ON | DRY #b96e7cabe5e0",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 1"
+        ],
+        "soon": "W | CHANGE TO | WET #d845a0853fe4",
+        "atRest": "W | CHANGE TO | WET #d845a0853fe4",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 1"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "D | STAYING ON | DRY #d8194e34f187",
+        "atRest": "D | STAYING ON | DRY #d8194e34f187",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "2.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "2.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3e092af8e672",
+        "atRest": "TIRES #3e092af8e672",
+        "asked": "2.00 L, RFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3004aaa16a55",
+        "atRest": "TIRES #3004aaa16a55",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #d349090d7008",
+        "atRest": "TIRES #d349090d7008",
+        "asked": "2.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!l"
+        ],
+        "soon": "TIRES #4a8ce9733d9a",
+        "atRest": "TIRES #4a8ce9733d9a",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #d349090d7008",
+        "atRest": "TIRES #d349090d7008",
+        "asked": "2.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #4a8ce9733d9a",
+        "atRest": "TIRES #4a8ce9733d9a",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!rf"
+        ],
+        "soon": "TIRES #9f4dc2dd6ec8",
+        "atRest": "TIRES #9f4dc2dd6ec8",
+        "asked": "2.00 L, RFTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!rf"
+        ],
+        "soon": "TIRES #12e3bd0af8a6",
+        "atRest": "TIRES #12e3bd0af8a6",
+        "asked": "2.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!rf"
+        ],
+        "soon": "TIRES #9f4dc2dd6ec8",
+        "atRest": "TIRES #9f4dc2dd6ec8",
+        "asked": "2.00 L, LFTireChange, RFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!rf"
+        ],
+        "soon": "TIRES #12e3bd0af8a6",
+        "atRest": "TIRES #12e3bd0af8a6",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!rr !lf"
+        ],
+        "soon": "TIRES #843de5dc7c41",
+        "atRest": "TIRES #843de5dc7c41",
+        "asked": "2.00 L, LFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!rr !lf"
+        ],
+        "soon": "TIRES #25f288dffb5c",
+        "atRest": "TIRES #25f288dffb5c",
+        "asked": "2.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!rr !lf"
+        ],
+        "soon": "TIRES #c79a5c020959",
+        "atRest": "TIRES #c79a5c020959",
+        "asked": "2.00 L, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!rr !lf"
+        ],
+        "soon": "TIRES #ffe897496c1e",
+        "atRest": "TIRES #ffe897496c1e",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!lf !rf"
+        ],
+        "soon": "LAP 2 #4408f67b501d",
+        "atRest": "LAP 2 #4408f67b501d",
+        "asked": "2.00 L, RFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!lf !rf"
+        ],
+        "soon": "LAP 2 #7374d1a537f1",
+        "atRest": "LAP 2 #7374d1a537f1",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "D | STAYING ON | DRY #b96e7cabe5e0",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "D | STAYING ON | DRY #d8194e34f187",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #12e3bd0af8a6",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #12e3bd0af8a6",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #ffe897496c1e",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #ffe897496c1e",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #7374d1a537f1"
+    },
+    "sent without the sim": [
+      "chat #t",
+      "pit.clearTires",
+      "pit.tireCompound 1",
+      "pit.tireCompound 0",
+      "pit.clearTires",
+      "chat #!t",
+      "chat #!t",
+      "pit.clearTires",
+      "chat #!l",
+      "chat #!l",
+      "pit.clearTires",
+      "chat #!rf",
+      "chat #!rf",
+      "pit.clearTires",
+      "chat #!rr !lf",
+      "chat #!rr !lf",
+      "chat #!lf !rf"
+    ],
+    "shown once it is back": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "D | STAYING ON | DRY #b96e7cabe5e0",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "D | STAYING ON | DRY #d8194e34f187",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #068a6159239c",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #068a6159239c",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #c5aeb9862c8f",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #c5aeb9862c8f",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #9f4dc2dd6ec8",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #9f4dc2dd6ec8",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #ffe897496c1e",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #ffe897496c1e",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #dea89f8fa6a9"
+    }
+  },
+  "a car that takes whole gallons": {
+    "shown with nothing asked for, units 1": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "H | STAYING ON | HARD #22306b97e360",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "H | STAYING ON | HARD #a4ee5decd423",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #6819d1068c9b"
+    },
+    "shown with everything asked for, units 1": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "H | STAYING ON | HARD #22306b97e360",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "H | STAYING ON | HARD #a4ee5decd423",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #057f10f4f5b8"
+    },
+    "shown with two tires and some fuel, unarmed asked for, units 1": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "H | STAYING ON | HARD #22306b97e360",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "H | STAYING ON | HARD #a4ee5decd423",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #2b64b4c2a346"
+    },
+    "shown with nothing asked for, units 0": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "H | STAYING ON | HARD #22306b97e360",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "H | STAYING ON | HARD #a4ee5decd423",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #6819d1068c9b"
+    },
+    "shown with everything asked for, units 0": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "H | STAYING ON | HARD #22306b97e360",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "H | STAYING ON | HARD #a4ee5decd423",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #057f10f4f5b8"
+    },
+    "shown with two tires and some fuel, unarmed asked for, units 0": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "H | STAYING ON | HARD #22306b97e360",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "H | STAYING ON | HARD #a4ee5decd423",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #2b64b4c2a346"
+    },
+    "{\"mode\":\"change-all-tires\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-tires\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"change-compound\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "H | STAYING ON | HARD #22306b97e360",
+        "atRest": "H | STAYING ON | HARD #22306b97e360",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "H | STAYING ON | HARD #22306b97e360",
+        "atRest": "H | STAYING ON | HARD #22306b97e360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "H | STAYING ON | HARD #a4ee5decd423",
+        "atRest": "H | STAYING ON | HARD #a4ee5decd423",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "H | STAYING ON | HARD #a4ee5decd423",
+        "atRest": "H | STAYING ON | HARD #a4ee5decd423",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "LAP 2 #057f10f4f5b8",
+        "atRest": "LAP 2 #057f10f4f5b8",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "LAP 2 #6819d1068c9b",
+        "atRest": "LAP 2 #6819d1068c9b",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"change-all-tires\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-tires\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "18.93 L, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "18.93 L, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"change-compound\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "H | STAYING ON | HARD #22306b97e360",
+        "atRest": "H | STAYING ON | HARD #22306b97e360",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "H | STAYING ON | HARD #22306b97e360",
+        "atRest": "H | STAYING ON | HARD #22306b97e360",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "H | STAYING ON | HARD #a4ee5decd423",
+        "atRest": "H | STAYING ON | HARD #a4ee5decd423",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "H | STAYING ON | HARD #a4ee5decd423",
+        "atRest": "H | STAYING ON | HARD #a4ee5decd423",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "18.93 L, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "18.93 L, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "18.93 L, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "18.93 L, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "18.93 L, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "18.93 L, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "18.93 L, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "18.93 L, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "LAP 2 #6819d1068c9b",
+        "atRest": "LAP 2 #6819d1068c9b",
+        "asked": "18.93 L, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "LAP 2 #057f10f4f5b8",
+        "atRest": "LAP 2 #057f10f4f5b8",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"change-all-tires\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "7.57 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "7.57 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-tires\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "7.57 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "7.57 L, compound 0"
+      }
+    },
+    "{\"mode\":\"change-compound\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "H | STAYING ON | HARD #22306b97e360",
+        "atRest": "H | STAYING ON | HARD #22306b97e360",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "H | STAYING ON | HARD #22306b97e360",
+        "atRest": "H | STAYING ON | HARD #22306b97e360",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "H | STAYING ON | HARD #a4ee5decd423",
+        "atRest": "H | STAYING ON | HARD #a4ee5decd423",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "H | STAYING ON | HARD #a4ee5decd423",
+        "atRest": "H | STAYING ON | HARD #a4ee5decd423",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "7.57 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "7.57 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3e092af8e672",
+        "atRest": "TIRES #3e092af8e672",
+        "asked": "7.57 L, RFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3004aaa16a55",
+        "atRest": "TIRES #3004aaa16a55",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "7.57 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "7.57 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3e092af8e672",
+        "atRest": "TIRES #3e092af8e672",
+        "asked": "7.57 L, RFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3004aaa16a55",
+        "atRest": "TIRES #3004aaa16a55",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "7.57 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "7.57 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3e092af8e672",
+        "atRest": "TIRES #3e092af8e672",
+        "asked": "7.57 L, RFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3004aaa16a55",
+        "atRest": "TIRES #3004aaa16a55",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "7.57 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "7.57 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3e092af8e672",
+        "atRest": "TIRES #3e092af8e672",
+        "asked": "7.57 L, RFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3004aaa16a55",
+        "atRest": "TIRES #3004aaa16a55",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "LAP 2 #c5f6116c02f3",
+        "atRest": "LAP 2 #c5f6116c02f3",
+        "asked": "7.57 L, RFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "LAP 2 #2b64b4c2a346",
+        "atRest": "LAP 2 #2b64b4c2a346",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "H | STAYING ON | HARD #22306b97e360",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "H | STAYING ON | HARD #a4ee5decd423",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #2b64b4c2a346"
+    },
+    "sent without the sim": [
+      "chat #t",
+      "pit.clearTires",
+      "pit.tireCompound 0",
+      "pit.tireCompound 0",
+      "pit.clearTires",
+      "chat #!t",
+      "chat #!t",
+      "pit.clearTires",
+      "chat #!t",
+      "chat #!t",
+      "pit.clearTires",
+      "chat #!t",
+      "chat #!t",
+      "pit.clearTires",
+      "chat #!t",
+      "chat #!t",
+      "chat #!t"
+    ],
+    "shown once it is back": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "H | STAYING ON | HARD #22306b97e360",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "H | STAYING ON | HARD #a4ee5decd423",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #057f10f4f5b8"
+    }
+  },
+  "a car on an oval": {
+    "shown with nothing asked for, units 1": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "S | STAYING ON | Soft #818c9bdee123",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "S | STAYING ON | Soft #063cafffc842",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #d349090d7008",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #d349090d7008",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #c141e2beb4e2",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #c141e2beb4e2",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #6819d1068c9b"
+    },
+    "shown with everything asked for, units 1": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "H | CHANGE TO | Hard #020fce2e33b4",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "H | CHANGE TO | Hard #3787764d3808",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #4b8452cb8243",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #4b8452cb8243",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #057f10f4f5b8"
+    },
+    "shown with two tires and some fuel, unarmed asked for, units 1": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "S | STAYING ON | Soft #818c9bdee123",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "S | STAYING ON | Soft #063cafffc842",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #c141e2beb4e2",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #c141e2beb4e2",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #2b64b4c2a346"
+    },
+    "shown with nothing asked for, units 0": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "S | STAYING ON | Soft #818c9bdee123",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "S | STAYING ON | Soft #063cafffc842",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #d349090d7008",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #d349090d7008",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #c141e2beb4e2",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #c141e2beb4e2",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #fe03e528c360",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #6819d1068c9b"
+    },
+    "shown with everything asked for, units 0": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "H | CHANGE TO | Hard #020fce2e33b4",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "H | CHANGE TO | Hard #3787764d3808",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #4b8452cb8243",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #4b8452cb8243",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #057f10f4f5b8"
+    },
+    "shown with two tires and some fuel, unarmed asked for, units 0": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "S | STAYING ON | Soft #818c9bdee123",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "S | STAYING ON | Soft #063cafffc842",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #c141e2beb4e2",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #c141e2beb4e2",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #2b64b4c2a346"
+    },
+    "{\"mode\":\"change-all-tires\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-tires\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"change-compound\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 1"
+        ],
+        "soon": "M | CHANGE TO | Medium #91e503ff72e7",
+        "atRest": "M | CHANGE TO | Medium #91e503ff72e7",
+        "asked": "0.00 L, compound 1"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 2"
+        ],
+        "soon": "H | CHANGE TO | Hard #020fce2e33b4",
+        "atRest": "H | CHANGE TO | Hard #020fce2e33b4",
+        "asked": "0.00 L, compound 2"
+      }
+    },
+    "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 1"
+        ],
+        "soon": "M | CHANGE TO | Medium #21dc43b8f3ed",
+        "atRest": "M | CHANGE TO | Medium #21dc43b8f3ed",
+        "asked": "0.00 L, compound 1"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 2"
+        ],
+        "soon": "H | CHANGE TO | Hard #3787764d3808",
+        "atRest": "H | CHANGE TO | Hard #3787764d3808",
+        "asked": "0.00 L, compound 2"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!l"
+        ],
+        "soon": "TIRES #4a8ce9733d9a",
+        "atRest": "TIRES #4a8ce9733d9a",
+        "asked": "0.00 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #d349090d7008",
+        "atRest": "TIRES #d349090d7008",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #4a8ce9733d9a",
+        "atRest": "TIRES #4a8ce9733d9a",
+        "asked": "0.00 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #d349090d7008",
+        "atRest": "TIRES #d349090d7008",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!r"
+        ],
+        "soon": "TIRES #4b8452cb8243",
+        "atRest": "TIRES #4b8452cb8243",
+        "asked": "0.00 L, RFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!r"
+        ],
+        "soon": "TIRES #c141e2beb4e2",
+        "atRest": "TIRES #c141e2beb4e2",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!r"
+        ],
+        "soon": "TIRES #4b8452cb8243",
+        "atRest": "TIRES #4b8452cb8243",
+        "asked": "0.00 L, RFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!r"
+        ],
+        "soon": "TIRES #c141e2beb4e2",
+        "atRest": "TIRES #c141e2beb4e2",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"} with nothing asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"} with nothing asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "LAP 2 #057f10f4f5b8",
+        "atRest": "LAP 2 #057f10f4f5b8",
+        "asked": "0.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "LAP 2 #6819d1068c9b",
+        "atRest": "LAP 2 #6819d1068c9b",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"change-all-tires\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"clear-tires\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "0.50 L, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "0.50 L, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"change-compound\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "S | STAYING ON | Soft #818c9bdee123",
+        "atRest": "S | STAYING ON | Soft #818c9bdee123",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 1"
+        ],
+        "soon": "M | CHANGE TO | Medium #91e503ff72e7",
+        "atRest": "M | CHANGE TO | Medium #91e503ff72e7",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 0"
+        ],
+        "soon": "S | STAYING ON | Soft #063cafffc842",
+        "atRest": "S | STAYING ON | Soft #063cafffc842",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 1"
+        ],
+        "soon": "M | CHANGE TO | Medium #21dc43b8f3ed",
+        "atRest": "M | CHANGE TO | Medium #21dc43b8f3ed",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.50 L, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.50 L, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!l"
+        ],
+        "soon": "TIRES #4a8ce9733d9a",
+        "atRest": "TIRES #4a8ce9733d9a",
+        "asked": "0.50 L, LFTireChange, LRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #d349090d7008",
+        "atRest": "TIRES #d349090d7008",
+        "asked": "0.50 L, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #d349090d7008",
+        "atRest": "TIRES #d349090d7008",
+        "asked": "0.50 L, RFTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #4a8ce9733d9a",
+        "atRest": "TIRES #4a8ce9733d9a",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!r"
+        ],
+        "soon": "TIRES #4b8452cb8243",
+        "atRest": "TIRES #4b8452cb8243",
+        "asked": "0.50 L, RFTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!r"
+        ],
+        "soon": "TIRES #c141e2beb4e2",
+        "atRest": "TIRES #c141e2beb4e2",
+        "asked": "0.50 L, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!r"
+        ],
+        "soon": "TIRES #c141e2beb4e2",
+        "atRest": "TIRES #c141e2beb4e2",
+        "asked": "0.50 L, LFTireChange, LRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!r"
+        ],
+        "soon": "TIRES #4b8452cb8243",
+        "atRest": "TIRES #4b8452cb8243",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.50 L, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.50 L, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"} with everything asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"} with everything asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "LAP 2 #6819d1068c9b",
+        "atRest": "LAP 2 #6819d1068c9b",
+        "asked": "0.50 L, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "LAP 2 #057f10f4f5b8",
+        "atRest": "LAP 2 #057f10f4f5b8",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"change-all-tires\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "0.20 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #t"
+        ],
+        "soon": "ALL TIRES | CHANGE #3df5298513d5",
+        "atRest": "ALL TIRES | CHANGE #3df5298513d5",
+        "asked": "0.20 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-tires\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "0.20 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires"
+        ],
+        "soon": "TIRES | CLEAR #f1ccd6606dc8",
+        "atRest": "TIRES | CLEAR #f1ccd6606dc8",
+        "asked": "0.20 L, compound 0"
+      }
+    },
+    "{\"mode\":\"change-compound\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 1"
+        ],
+        "soon": "M | CHANGE TO | Medium #91e503ff72e7",
+        "atRest": "M | CHANGE TO | Medium #91e503ff72e7",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 1"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 2"
+        ],
+        "soon": "H | CHANGE TO | Hard #020fce2e33b4",
+        "atRest": "H | CHANGE TO | Hard #020fce2e33b4",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 2"
+      }
+    },
+    "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.tireCompound 1"
+        ],
+        "soon": "M | CHANGE TO | Medium #21dc43b8f3ed",
+        "atRest": "M | CHANGE TO | Medium #21dc43b8f3ed",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 1"
+      },
+      "second": {
+        "sent": [
+          "pit.tireCompound 2"
+        ],
+        "soon": "H | CHANGE TO | Hard #3787764d3808",
+        "atRest": "H | CHANGE TO | Hard #3787764d3808",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 2"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.20 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.20 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3e092af8e672",
+        "atRest": "TIRES #3e092af8e672",
+        "asked": "0.20 L, RFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3004aaa16a55",
+        "atRest": "TIRES #3004aaa16a55",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #d349090d7008",
+        "atRest": "TIRES #d349090d7008",
+        "asked": "0.20 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!l"
+        ],
+        "soon": "TIRES #4a8ce9733d9a",
+        "atRest": "TIRES #4a8ce9733d9a",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #d349090d7008",
+        "atRest": "TIRES #d349090d7008",
+        "asked": "0.20 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!l"
+        ],
+        "soon": "TIRES #4a8ce9733d9a",
+        "atRest": "TIRES #4a8ce9733d9a",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!r"
+        ],
+        "soon": "TIRES #4b8452cb8243",
+        "atRest": "TIRES #4b8452cb8243",
+        "asked": "0.20 L, RFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!r"
+        ],
+        "soon": "TIRES #c141e2beb4e2",
+        "atRest": "TIRES #c141e2beb4e2",
+        "asked": "0.20 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!r"
+        ],
+        "soon": "TIRES #4b8452cb8243",
+        "atRest": "TIRES #4b8452cb8243",
+        "asked": "0.20 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!r"
+        ],
+        "soon": "TIRES #c141e2beb4e2",
+        "atRest": "TIRES #c141e2beb4e2",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clearTires",
+          "chat #!t"
+        ],
+        "soon": "TIRES #b0a9f5304667",
+        "atRest": "TIRES #b0a9f5304667",
+        "asked": "0.20 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #fe03e528c360",
+        "atRest": "TIRES #fe03e528c360",
+        "asked": "0.20 L, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3e092af8e672",
+        "atRest": "TIRES #3e092af8e672",
+        "asked": "0.20 L, RFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "TIRES #3004aaa16a55",
+        "atRest": "TIRES #3004aaa16a55",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [],
+        "soon": "TIRES #33db6457f882",
+        "atRest": "TIRES #33db6457f882",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "LAP 2 #c5f6116c02f3",
+        "atRest": "LAP 2 #c5f6116c02f3",
+        "asked": "0.20 L, RFTireChange, RRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "chat #!t"
+        ],
+        "soon": "LAP 2 #2b64b4c2a346",
+        "atRest": "LAP 2 #2b64b4c2a346",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "S | STAYING ON | Soft #818c9bdee123",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "S | STAYING ON | Soft #063cafffc842",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #c141e2beb4e2",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #c141e2beb4e2",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #3004aaa16a55",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #2b64b4c2a346"
+    },
+    "sent without the sim": [
+      "chat #t",
+      "pit.clearTires",
+      "pit.tireCompound 1",
+      "pit.tireCompound 2",
+      "pit.clearTires",
+      "chat #!t",
+      "chat #!t",
+      "pit.clearTires",
+      "chat #!l",
+      "chat #!l",
+      "pit.clearTires",
+      "chat #!r",
+      "chat #!r",
+      "pit.clearTires",
+      "chat #!t",
+      "chat #!t",
+      "chat #!t"
+    ],
+    "shown once it is back": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
+      "{\"mode\":\"change-compound\"}": "H | CHANGE TO | Hard #020fce2e33b4",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "H | CHANGE TO | Hard #3787764d3808",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #4a8ce9733d9a",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #4b8452cb8243",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #4b8452cb8243",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #057f10f4f5b8"
+    }
+  }
+}

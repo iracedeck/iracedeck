@@ -4,7 +4,7 @@ The race around the player, worked out the same way for any sim (#2108). Design 
 
 What is here:
 
-- **The gap between two cars** (`pair-gap.ts`, over `gap-utils.ts`): `readPairGap` for cars on the same lap count, `readRoadGap` for neighbours on the road. A gap is the time since the leader was where the chaser is now, read from the leader's trace; behind a crawling leader it is the chaser's arrival instead.
+- **The gap between two cars** (`pair-gap.ts`, over `gap-utils.ts`): `readPairGap` for cars on the same lap count, `readRoadGap` for neighbours on the road. A gap is the time since the leader was where the chaser is now, read from the leader's trace and, for a chaser closer than one step of it, from the leader's place now (#2133), unless the leader stopped or crawled on that stretch, since a stop would count as gap; behind a crawling leader it is the chaser's arrival instead.
 - **Which way a gap moves** (`gap-trend.ts`, `lap-rate.ts`): the display trend over the last checkpoints, and the change per lap measured against the same place a lap back.
 - **Whether a gap can be trusted** (`gap-stability.ts`): it has held for a time without a jump or a hole in the readings. A jump is judged against how the gap was moving, up to `GAP_MAX_RATE`, since a real gap can lose half a second between two readings at 5 a second.
 - **Where a lap-distance reading sits on the lap** (`lapPosition`): in [0, 1), for distances round the lap. Adding laps and fraction takes the reading as it stands. Whether a reading is one at all is the sim's own reader's question.
@@ -14,6 +14,7 @@ What is here:
 - **Which pit entries of the other cars are called** (`opponent-pit.ts`, slice in `opponent-pit-state.ts`): the leader's and the near ones, a pit train as one call. What makes an entry is the sim's: the caller names the cars whose entry was confirmed on the step.
 - **Where the driver stands, for showing** (`driver-standing.ts`, #2142): which of the grid, the live order, the official standings and the result counts, by where they are in the session. It ranks nothing; each place arrives as a value.
 - **The next car along a list** (`car-walk.ts`): `walkCars`, by whatever order the caller's list is in, wrapping, one car or several at a time.
+- **The next position in the race order someone holds** (`position-walk.ts`, #1448): `computeRacePositionTarget`, which steps past a rank nobody holds and wraps at the ends. It is handed the order.
 - **The class neighbours in an order** (`resolveClassNeighbors`), and when there is something to say about them (`class-neighbor-watch.ts`, #1117): one has settled, offered again every few seconds while it stays. Whether to say it is the catalog's.
 - **When the leader has caught the pace car** (`leader-catch.ts`, #1170): a distance along the track, measured only from the pace car seen coming out until the pickup. Never from its presence, since a waiting one can read as on track. Also `forwardDistanceMeters`, the one forward distance round the lap, and `hasDrivenOff`, which tells a pace car that came out unseen from a parked one.
 - **When a car that left its box without the pit limiter has got going** (`box-departure.ts`, #1993), above a crawl (`PIT_CRAWL_SPEED_MPS`): the car is standing or crawling as it leaves, so the departure is remembered until then, and only then is the limiter looked at.

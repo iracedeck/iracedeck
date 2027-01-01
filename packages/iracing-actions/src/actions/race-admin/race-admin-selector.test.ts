@@ -1,4 +1,3 @@
-import { getAllCarNumbers } from "@iracedeck/iracing-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -13,18 +12,6 @@ import {
   SELECTED_CAR_KEY,
   selectorOrdinal,
 } from "./race-admin-selector.js";
-
-vi.mock("@iracedeck/iracing-sdk", () => ({
-  getAllCarNumbers: vi.fn(() => []),
-  splitDriverName: vi.fn((userName: string) => {
-    const trimmed = userName.trim();
-    const spaceIndex = trimmed.indexOf(" ");
-
-    if (spaceIndex === -1) return { firstName: trimmed, lastName: "" };
-
-    return { firstName: trimmed.substring(0, spaceIndex), lastName: trimmed.substring(spaceIndex + 1) };
-  }),
-}));
 
 vi.mock("../../../icons/race-admin-car-selector.svg", () => ({
   default: "<svg>{{backgroundColor}}{{borderDefs}}{{borderContent}}{{titleContent}}{{numberContent}}</svg>",
@@ -89,20 +76,26 @@ describe("race-admin-selector", () => {
 
   describe("resolveSelectedCar", () => {
     it("returns the stored number while the CarIdx still maps to it", () => {
-      expect(resolveSelectedCar({ carIdx: 5, carNumber: "24" }, () => "24")).toBe("24");
+      expect(resolveSelectedCar({ carIdx: 5, carNumber: "24" }, [{ id: 5, number: "24" }])).toBe("24");
     });
 
     it("voids the selection when the CarIdx resolves to a different number (session changed)", () => {
-      expect(resolveSelectedCar({ carIdx: 5, carNumber: "24" }, () => "7")).toBeNull();
+      expect(
+        resolveSelectedCar({ carIdx: 5, carNumber: "24" }, [
+          { id: 5, number: "7" },
+          { id: 7, number: "24" },
+        ]),
+      ).toBeNull();
     });
 
     it("voids the selection when the CarIdx no longer exists", () => {
-      expect(resolveSelectedCar({ carIdx: 5, carNumber: "24" }, () => null)).toBeNull();
+      expect(resolveSelectedCar({ carIdx: 5, carNumber: "24" }, [])).toBeNull();
+      expect(resolveSelectedCar({ carIdx: 5, carNumber: "24" }, null)).toBeNull();
     });
 
     it("returns null for a missing or malformed stored value", () => {
-      expect(resolveSelectedCar(undefined, () => "24")).toBeNull();
-      expect(resolveSelectedCar(5, () => "24")).toBeNull();
+      expect(resolveSelectedCar(undefined, [{ id: 5, number: "24" }])).toBeNull();
+      expect(resolveSelectedCar(5, [{ id: 5, number: "24" }])).toBeNull();
     });
   });
 
@@ -174,31 +167,19 @@ describe("race-admin-selector", () => {
 
   describe("resolveSlotCar", () => {
     const field = [
-      { carIdx: 3, carNumber: "3", carNumberRaw: 3, userName: "Max Verstappen" },
-      { carIdx: 9, carNumber: "7", carNumberRaw: 7, userName: "Lando" },
-      { carIdx: 1, carNumber: "24", carNumberRaw: 24, userName: "John van der Berg" },
+      { id: 3, number: "3", lastName: "Verstappen" },
+      { id: 1, number: "24", lastName: "van der Berg" },
     ];
 
-    it("maps a slot index into the car-number-sorted field, excluding pace car and spectators", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue(field);
-
-      expect(resolveSlotCar({}, 0)).toEqual({ carIdx: 3, carNumber: "3", lastName: "Verstappen" });
-      expect(resolveSlotCar({}, 2)).toEqual({ carIdx: 1, carNumber: "24", lastName: "van der Berg" });
-      expect(getAllCarNumbers).toHaveBeenCalledWith({}, true, true);
+    it("is the car at the slot's place in the field", () => {
+      expect(resolveSlotCar(field, 0)).toEqual(field[0]);
+      expect(resolveSlotCar(field, 1)).toEqual(field[1]);
     });
 
-    it("yields an empty last name for a single-word user name", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue(field);
-
-      expect(resolveSlotCar({}, 1)).toEqual({ carIdx: 9, carNumber: "7", lastName: "" });
-    });
-
-    it("returns null for an empty slot, a null slot, or a negative slot", () => {
-      vi.mocked(getAllCarNumbers).mockReturnValue(field);
-
-      expect(resolveSlotCar({}, 3)).toBeNull(); // beyond the field
-      expect(resolveSlotCar({}, null)).toBeNull();
-      expect(resolveSlotCar({}, -1)).toBeNull();
+    it("is no car beyond the field, for an unknown slot and with no field", () => {
+      expect(resolveSlotCar(field, 2)).toBeNull();
+      expect(resolveSlotCar(field, null)).toBeNull();
+      expect(resolveSlotCar(null, 0)).toBeNull();
     });
   });
 

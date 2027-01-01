@@ -64,10 +64,12 @@ type SentByCode<Table extends SimRouteTable> = {
   [Intent in SimIntent]: Table[Intent] extends { readonly method: "binding" | "none" } ? never : Intent;
 }[SimIntent];
 
-/** One sender for every `api` and `chat` intent of the table, checked by the compiler. */
+/** One sender for every other intent of the table, checked by the compiler. */
 export type IntentSenders<Table extends SimRouteTable> = {
   readonly [Intent in SentByCode<Table>]: IntentSender<Intent>;
 };
+
+type BindingRoute = Extract<IntentRoute, { readonly method: "binding" }>;
 
 /** The press of a binding, for a {@link BindingGuard}. */
 export interface GuardedPress {
@@ -82,9 +84,9 @@ export interface GuardedPress {
 }
 
 /**
- * Decides when a binding is pressed, for one that must not go out in the
- * middle of something the sim's own code has under way. Not asked for a
- * binding the user has not set.
+ * Decides when a binding is pressed, for one that must not go out in the middle
+ * of something the sim's own code has under way. Asked for one the user has not
+ * set too, whose press says so and presses nothing.
  */
 export type BindingGuard = (options: SendOptions, guarded: GuardedPress) => Promise<SendOutcome> | SendOutcome;
 
@@ -116,14 +118,10 @@ export function createRoutedCommander<Table extends SimRouteTable>(
   const guardOf = (intent: SimIntent): BindingGuard | undefined =>
     (guards as Partial<Record<SimIntent, BindingGuard>> | undefined)?.[intent];
 
-  const sendBinding = async (binding: string, options: SendOptions): Promise<SendOutcome> => {
-    const { origin, press = "tap", steps = 1, isStillWanted = () => true } = options;
+  const sendBinding = async (route: BindingRoute, options: SendOptions): Promise<SendOutcome> => {
+    const { press = "tap", steps = 1, isStillWanted = () => true } = options;
 
-    if (press === "hold") {
-      const isSent = await getBindingDispatcher().hold(origin.contextId, binding, isStillWanted);
-
-      return isSent ? "sent" : "not-sent";
-    }
+    if (press === "hold") return (await holdBinding(route, options)) ? "sent" : "not-sent";
 
     // Asked for all at once, so a press made right after them does not land
     // between them (#1911); the binding's queue sends them one by one, as that
@@ -137,7 +135,7 @@ export function createRoutedCommander<Table extends SimRouteTable>(
     };
 
     const results = await Promise.all(
-      Array.from({ length: steps }, () => getBindingDispatcher().tap(binding, isWanted)),
+      Array.from({ length: steps }, () => getBindingDispatcher().tap(route.binding, isWanted)),
     );
 
     return results.includes(true) ? "sent" : "not-sent";
@@ -154,7 +152,7 @@ export function createRoutedCommander<Table extends SimRouteTable>(
     waitingHolds.delete(contextId);
   };
 
-  const sendGuarded = (guard: BindingGuard, binding: string, options: SendOptions) => {
+  const sendGuarded = (guard: BindingGuard, route: BindingRoute, options: SendOptions) => {
     const { origin, press, isStillWanted = () => true } = options;
     const hold = { isReleased: false };
 
@@ -166,17 +164,51 @@ export function createRoutedCommander<Table extends SimRouteTable>(
     return guard(
       { ...options, isStillWanted: () => !hold.isReleased && isStillWanted() },
       {
-        isBound: () => getBindingDispatcher().isConfigured(binding),
+        isBound: () => getBindingDispatcher().isConfigured(route.binding),
         press: async () => {
           if (hold.isReleased) return "not-sent";
 
           // From here on a release finds the hold in the dispatcher.
           if (waitingHolds.get(origin.contextId) === hold) waitingHolds.delete(origin.contextId);
 
-          return sendBinding(binding, { ...options, isStillWanted: undefined });
+          return sendBinding(route, { ...options, isStillWanted: undefined });
         },
       },
     );
+  };
+
+  /** When each key's or dial's press of a binding that must last a while went out, once it has. */
+  const lastingHolds = new Map<string, { readonly pressedAt: Promise<number>; readonly minHoldMs: number }>();
+
+  /** Holds a binding, and remembers it when it must last a while. */
+  const holdBinding = ({ binding, minHoldMs = 0 }: BindingRoute, options: SendOptions): Promise<boolean> => {
+    const { origin, isStillWanted = () => true } = options;
+    const press = getBindingDispatcher().hold(origin.contextId, binding, isStillWanted);
+
+    lastingHolds.delete(origin.contextId);
+
+    if (minHoldMs > 0) lastingHolds.set(origin.contextId, { pressedAt: press.then(Date.now, Date.now), minHoldMs });
+
+    return press;
+  };
+
+  /** Lets a binding go, once its press has lasted as long as it must. */
+  const releaseBinding = async (contextId: string): Promise<void> => {
+    const lasting = lastingHolds.get(contextId);
+
+    if (lasting) {
+      const endsAt = (await lasting.pressedAt) + lasting.minHoldMs;
+      const leftMs = endsAt - Date.now();
+
+      if (leftMs > 0) await new Promise((resolve) => setTimeout(resolve, leftMs));
+
+      // A press made meanwhile is the user's to let go.
+      if (lastingHolds.get(contextId) !== lasting) return;
+
+      lastingHolds.delete(contextId);
+    }
+
+    await getBindingDispatcher().release(contextId);
   };
 
   /** What each key or dial holds through a sender. */
@@ -243,9 +275,7 @@ export function createRoutedCommander<Table extends SimRouteTable>(
         if (route.method === "binding") {
           const guard = guardOf(intent);
 
-          return guard && getBindingDispatcher().isConfigured(route.binding)
-            ? await sendGuarded(guard, route.binding, options)
-            : await sendBinding(route.binding, options);
+          return guard ? await sendGuarded(guard, route, options) : await sendBinding(route, options);
         }
 
         const sender = senderOf(intent);
@@ -260,9 +290,17 @@ export function createRoutedCommander<Table extends SimRouteTable>(
     release: async (contextId) => {
       dropWaitingHold(contextId);
 
+      const ended = async (what: string, end: () => Promise<unknown>): Promise<void> => {
+        try {
+          await end();
+        } catch (error) {
+          logger.warn(`Ending ${what} failed: ${String(error)}`);
+        }
+      };
+
       await Promise.all([
-        getBindingDispatcher().release(contextId),
-        inTurn(contextId, () => endHold(contextId)),
+        ended("a held binding", () => releaseBinding(contextId)),
+        ended("a hold", () => inTurn(contextId, () => endHold(contextId))),
       ]);
     },
     progressOf: (contextId) => progress?.progressOf(contextId) ?? NO_PROGRESS,

@@ -1,19 +1,9 @@
 import {
-  assembleIcon,
   CommonSettings,
-  getGlobalBorderSettings,
-  getGlobalGraphicSettings,
-  getGlobalTitleSettings,
+  ConnectionStateAwareAction,
   type IDeckDialDownEvent,
-  type IDeckDidReceiveSettingsEvent,
   type IDeckKeyDownEvent,
-  type IDeckWillAppearEvent,
-  resolveBorderSettings,
-  resolveGraphicSettings,
-  resolveIconColors,
-  resolveTitleSettings,
 } from "@iracedeck/deck-core";
-import { getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
 import dashBoxIconSvg from "@iracedeck/icons/toggle-ui-elements/dash-box.svg";
 import displayRefCarIconSvg from "@iracedeck/icons/toggle-ui-elements/display-ref-car.svg";
 import drivingLineIconSvg from "@iracedeck/icons/toggle-ui-elements/driving-line.svg";
@@ -25,13 +15,13 @@ import speedGearPedalsIconSvg from "@iracedeck/icons/toggle-ui-elements/speed-ge
 import uiEditModeIconSvg from "@iracedeck/icons/toggle-ui-elements/ui-edit-mode.svg";
 import virtualMirrorIconSvg from "@iracedeck/icons/toggle-ui-elements/virtual-mirror.svg";
 import weatherRadarIconSvg from "@iracedeck/icons/toggle-ui-elements/weather-radar.svg";
-import { CameraState, hasFlag } from "@iracedeck/iracing-sdk";
-import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+import { type KeyFace, staticKeyView } from "../../shared/static-key.js";
+import { TOGGLE_UI_COMMANDS } from "./toggle-ui-elements-commands.js";
 
-/** Every `element` value, in one place: the settings enum and the per-element maps below derive from it. */
+/** Every `element` value, in one place: the settings enum and the faces below derive from it. */
 const UI_ELEMENTS = [
   "dash-box",
   "speed-gear-pedals",
@@ -48,64 +38,19 @@ const UI_ELEMENTS = [
 
 type UiElement = (typeof UI_ELEMENTS)[number];
 
-/** The elements pressed through a key binding; Replay UI uses the SDK instead. */
-type KeybindUiElement = Exclude<UiElement, "replay-ui">;
-
-const ELEMENT_ICONS: Record<UiElement, string> = {
-  "dash-box": dashBoxIconSvg,
-  "speed-gear-pedals": speedGearPedalsIconSvg,
-  "radio-display": radioDisplayIconSvg,
-  "fps-network-display": fpsNetworkDisplayIconSvg,
-  "weather-radar": weatherRadarIconSvg,
-  "virtual-mirror": virtualMirrorIconSvg,
-  "ui-edit-mode": uiEditModeIconSvg,
-  "driving-line": drivingLineIconSvg,
-  "minimal-drive-ui": minimalDriveUiIconSvg,
-  "display-ref-car": displayRefCarIconSvg,
-  "replay-ui": replayUiIconSvg,
+const ELEMENT_FACES: Readonly<Record<UiElement, KeyFace>> = {
+  "dash-box": { iconSvg: dashBoxIconSvg, title: "TOGGLE\nDASH BOX" },
+  "speed-gear-pedals": { iconSvg: speedGearPedalsIconSvg, title: "TOGGLE\nINPUTS" },
+  "radio-display": { iconSvg: radioDisplayIconSvg, title: "DISPLAY\nRADIO" },
+  "fps-network-display": { iconSvg: fpsNetworkDisplayIconSvg, title: "METERS\nSYSTEM" },
+  "weather-radar": { iconSvg: weatherRadarIconSvg, title: "RADAR\nWEATHER" },
+  "virtual-mirror": { iconSvg: virtualMirrorIconSvg, title: "MIRROR\nVIRTUAL" },
+  "ui-edit-mode": { iconSvg: uiEditModeIconSvg, title: "MODE\nUI EDIT" },
+  "driving-line": { iconSvg: drivingLineIconSvg, title: "TOGGLE\nDRIVING LINE" },
+  "minimal-drive-ui": { iconSvg: minimalDriveUiIconSvg, title: "MINIMAL\nDRIVE UI" },
+  "display-ref-car": { iconSvg: displayRefCarIconSvg, title: "CAR\nREFERENCE" },
+  "replay-ui": { iconSvg: replayUiIconSvg, title: "TOGGLE\nREPLAY UI" },
 };
-
-/**
- * Title configuration for each UI element
- */
-const UI_ELEMENT_TITLES: Record<UiElement, string> = {
-  "dash-box": "TOGGLE\nDASH BOX",
-  "speed-gear-pedals": "TOGGLE\nINPUTS",
-  "radio-display": "DISPLAY\nRADIO",
-  "fps-network-display": "METERS\nSYSTEM",
-  "weather-radar": "RADAR\nWEATHER",
-  "virtual-mirror": "MIRROR\nVIRTUAL",
-  "ui-edit-mode": "MODE\nUI EDIT",
-  "driving-line": "TOGGLE\nDRIVING LINE",
-  "minimal-drive-ui": "MINIMAL\nDRIVE UI",
-  "display-ref-car": "CAR\nREFERENCE",
-  "replay-ui": "TOGGLE\nREPLAY UI",
-};
-
-/**
- * @internal Exported for testing
- *
- * Mapping from UI element setting values (kebab-case) to global settings keys.
- * Does not include "replay-ui" since that uses the SDK, not keyboard shortcuts;
- * every other element must have an entry, which the type enforces.
- */
-export const UI_ELEMENT_GLOBAL_KEYS: Readonly<Record<KeybindUiElement, string>> = {
-  "dash-box": "toggleUiDashBox",
-  "speed-gear-pedals": "toggleUiSpeedGearPedals",
-  "radio-display": "toggleUiRadioDisplay",
-  "fps-network-display": "toggleUiFpsNetworkDisplay",
-  "weather-radar": "toggleUiWeatherRadar",
-  "virtual-mirror": "toggleUiVirtualMirror",
-  "ui-edit-mode": "toggleUiEditMode",
-  "driving-line": "toggleUiDrivingLine",
-  "minimal-drive-ui": "toggleUiMinimalDriveUi",
-  "display-ref-car": "toggleUiDisplayRefCar",
-};
-
-/** The global key binding an element taps, or `undefined` for Replay UI (SDK). */
-function bindingKeyFor(element: UiElement): string | undefined {
-  return element === "replay-ui" ? undefined : UI_ELEMENT_GLOBAL_KEYS[element];
-}
 
 /**
  * @internal Exported for testing
@@ -116,113 +61,36 @@ export const ToggleUiElementsSettings = CommonSettings.extend({
 
 export type ToggleUiElementsSettings = z.infer<typeof ToggleUiElementsSettings>;
 
-/**
- * @internal Exported for testing
- *
- * Generates an SVG data URI icon for the toggle UI elements action.
- */
-export function generateToggleUiElementsSvg(settings: ToggleUiElementsSettings, bindingMissing = false): string {
-  const { element } = settings;
-
-  const iconSvg = ELEMENT_ICONS[element] || ELEMENT_ICONS["dash-box"];
-  const defaultTitle = UI_ELEMENT_TITLES[element] || UI_ELEMENT_TITLES["dash-box"];
-
-  const colors = resolveIconColors(iconSvg, getGlobalColors(), settings.colorOverrides);
-  const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, defaultTitle);
-
-  const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
-
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
-
-  return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic, bindingMissing });
-}
-
-/**
- * Toggle UI Elements Action
- * Toggles iRacing UI elements on/off via keyboard shortcuts or SDK commands.
- */
+/** Toggle UI Elements: shows or hides one part of what the sim draws over the picture. */
 export const TOGGLE_UI_ELEMENTS_UUID = "com.iracedeck.sd.core.toggle-ui-elements" as const;
 
-export class ToggleUiElements extends SimIRacingAction<ToggleUiElementsSettings> {
-  override async onWillAppear(ev: IDeckWillAppearEvent<ToggleUiElementsSettings>): Promise<void> {
-    await super.onWillAppear(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.updateDisplay(ev, settings);
-  }
-
-  override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<ToggleUiElementsSettings>): Promise<void> {
-    await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.updateDisplay(ev, settings);
-  }
+export class ToggleUiElements extends ConnectionStateAwareAction<ToggleUiElementsSettings> {
+  protected override readonly keyView = staticKeyView<ToggleUiElementsSettings>({
+    readSettings: (stored) => this.parseSettings(stored),
+    needs: ({ element }) => TOGGLE_UI_COMMANDS[element],
+    face: ({ element }) => ELEMENT_FACES[element],
+  });
 
   override async onKeyDown(ev: IDeckKeyDownEvent<ToggleUiElementsSettings>): Promise<void> {
     this.logger.info("Key down received");
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.executeToggle(settings.element);
+    await this.press(ev);
   }
 
   override async onDialDown(ev: IDeckDialDownEvent<ToggleUiElementsSettings>): Promise<void> {
     this.logger.info("Dial down received");
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.executeToggle(settings.element);
+    await this.press(ev);
   }
 
   private parseSettings(settings: unknown): ToggleUiElementsSettings {
     return parseKeepingValidFields(ToggleUiElementsSettings, settings, debugDroppedFields(this.logger));
   }
 
-  private async executeToggle(element: UiElement): Promise<void> {
-    if (element === "replay-ui") {
-      await this.toggleReplayUi();
-    } else {
-      await this.sendKeyBindingForElement(element);
-    }
-  }
+  private async press({
+    action: { id: contextId },
+    payload,
+  }: IDeckKeyDownEvent<ToggleUiElementsSettings> | IDeckDialDownEvent<ToggleUiElementsSettings>): Promise<void> {
+    const { element } = this.parseSettings(payload.settings);
 
-  private async toggleReplayUi(): Promise<void> {
-    const telemetry = this.sdkController.getCurrentTelemetry();
-
-    if (!telemetry) {
-      this.logger.warn("Cannot toggle replay UI: no telemetry data available");
-
-      return;
-    }
-
-    const cameraState = telemetry.CamCameraState;
-    const camera = getCommands().camera;
-
-    if (hasFlag(cameraState, CameraState.UIHidden)) {
-      this.logger.info("Showing replay UI");
-      const success = camera.showUI(cameraState);
-
-      if (!success) {
-        this.logger.warn("Failed to show replay UI");
-      }
-    } else {
-      this.logger.info("Hiding replay UI");
-      const success = camera.hideUI(cameraState);
-
-      if (!success) {
-        this.logger.warn("Failed to hide replay UI");
-      }
-    }
-  }
-
-  private async sendKeyBindingForElement(element: KeybindUiElement): Promise<void> {
-    await this.tapBinding(UI_ELEMENT_GLOBAL_KEYS[element]);
-  }
-
-  private async updateDisplay(
-    ev: IDeckWillAppearEvent<ToggleUiElementsSettings> | IDeckDidReceiveSettingsEvent<ToggleUiElementsSettings>,
-    settings: ToggleUiElementsSettings,
-  ): Promise<void> {
-    const bindingKey = bindingKeyFor(settings.element);
-    const svgDataUri = generateToggleUiElementsSvg(settings, this.isBindingMissing(bindingKey));
-    await ev.action.setTitle("");
-    await this.setKeyImage(ev, svgDataUri);
-    this.setRegenerateCallback(ev.action.id, () =>
-      generateToggleUiElementsSvg(settings, this.isBindingMissing(bindingKey)),
-    );
+    await this.sendIntent(TOGGLE_UI_COMMANDS[element].intent, { origin: { contextId } });
   }
 }

@@ -5,7 +5,15 @@
  */
 import { RACE_FLAG_LOOKS, type UnitSystem } from "@iracedeck/app-constants";
 
-import type { SessionState, SimState, TrackWetnessLevel } from "./state.js";
+import type {
+  DrsState,
+  EngineState,
+  SessionKind,
+  SessionState,
+  SimState,
+  TireChangeGranularity,
+  TrackWetnessLevel,
+} from "./state.js";
 
 /** The single values a field can hold. */
 type SingleValue = number | string | boolean | null;
@@ -67,11 +75,26 @@ export type StateField =
   | {
       /**
        * A measured value in the unit its kind always has: seconds for a clock
-       * and for a lap time, °C, m/s, rpm, litres, 0 to 1, or degrees clockwise
-       * from north.
+       * and for a lap time, °C, m/s, rpm, litres, 0 to 1, degrees clockwise from
+       * north, or metres for a length of a few millimetres.
        */
       readonly kind:
-        "duration" | "lap-time" | "temperature" | "speed" | "engine-speed" | "volume" | "share" | "bearing";
+        | "duration"
+        | "lap-time"
+        | "temperature"
+        | "speed"
+        | "engine-speed"
+        | "volume"
+        | "share"
+        /** From -1 to 1, 0 in the middle. */
+        | "signed-share"
+        | "bearing"
+        | "small-length";
+      readonly description: string;
+    }
+  | {
+      /** A name the sim gives, shown as it is. */
+      readonly kind: "text";
       readonly description: string;
     }
   | {
@@ -103,8 +126,16 @@ const TRACK_WETNESS_LEVELS: Readonly<Record<TrackWetnessLevel, true>> = {
 export const STRUCTURED_FIELDS: Readonly<Record<StructuredFieldPath, true>> = {
   "race.gapAhead": true,
   "race.gapBehind": true,
+  "session.entries": true,
   "fuel.usedPerLap": true,
   "pit.lastStopTireTemperatures": true,
+  "pit.tireCompounds": true,
+  "replay.canStep": true,
+  "replay.search": true,
+  "replay.markers": true,
+  "camera.groups": true,
+  "camera.subCamerasBeside": true,
+  "camera.beside": true,
 };
 
 export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
@@ -122,6 +153,14 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "race.carsClass": { kind: "count", description: "Cars entered in your class" },
   "race.isMultiClass": { kind: "flag", description: "Whether more than one class is entered" },
   "race.ratingChange": { kind: "change", description: "What your rating would change if the session ended now" },
+  "session.kind": choice<SessionKind>("What the session is for", {
+    test: true,
+    practice: true,
+    qualifying: true,
+    warmup: true,
+    race: true,
+  }),
+  "session.hasStarted": { kind: "flag", description: "Whether the session has gone green" },
   "session.lap": { kind: "count", description: "The lap you are on" },
   "session.currentLapTime": { kind: "lap-time", description: "How long the lap you are on has taken so far" },
   "session.lastLapTime": { kind: "lap-time", description: "Your last lap time" },
@@ -146,17 +185,173 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "display.unitSystem": choice<UnitSystem>("The units you have the sim show", { metric: true, imperial: true }),
   "fuel.level": { kind: "volume", description: "Fuel in the tank" },
   "fuel.levelShare": { kind: "share", description: "How full the tank is" },
+  "fuel.capacity": { kind: "volume", description: "Fuel the tank may hold in the session" },
+  "fuel.density": { kind: "setting", unit: "kg/liter", decimals: 3, description: "What the car's fuel weighs" },
+  "pit.leftRearSpring": {
+    kind: "small-length",
+    description: "Left rear spring setting for the next stop",
+  },
+  "pit.rightRearSpring": {
+    kind: "small-length",
+    description: "Right rear spring setting for the next stop",
+  },
+  "pit.speedLimit": { kind: "speed", description: "The speed limit on the pit road" },
+  "pit.isServicing": { kind: "flag", description: "Whether the pit crew is at work on your car" },
+  "pit.refuelRequested": { kind: "flag", description: "Whether the next stop adds fuel" },
+  "pit.refuelAmount": { kind: "volume", description: "Fuel to add at the next stop" },
+  "pit.autofuelOn": { kind: "flag", description: "Whether the sim works out the fuel to add" },
+  "pit.autofuelAvailable": { kind: "flag", description: "Whether the sim can work out the fuel to add for your car" },
+  "pit.leftFrontTireRequested": { kind: "flag", description: "Whether the next stop changes the left front tire" },
+  "pit.rightFrontTireRequested": { kind: "flag", description: "Whether the next stop changes the right front tire" },
+  "pit.leftRearTireRequested": { kind: "flag", description: "Whether the next stop changes the left rear tire" },
+  "pit.rightRearTireRequested": { kind: "flag", description: "Whether the next stop changes the right rear tire" },
+  "pit.tireChangeGranularity": choice<TireChangeGranularity>("What the pit crew can change on its own", {
+    corner: true,
+    side: true,
+    all: true,
+  }),
+  "pit.tireCompound": { kind: "text", description: "The tires a change at the next stop puts on" },
+  "pit.tearoffRequested": { kind: "flag", description: "Whether the next stop pulls a windshield tearoff" },
+  "pit.fastRepairRequested": { kind: "flag", description: "Whether the next stop makes a fast repair" },
+  "pit.fastRepairsLeft": { kind: "count", description: "Fast repairs left, empty with no limit on them" },
+  "car.id": { kind: "text", description: "The sim's own name for the model of your car" },
+  "car.number": { kind: "text", description: "The number on your car" },
+  "car.isDriverIn": { kind: "flag", description: "Whether you are in your car" },
+  "car.isInPitStall": { kind: "flag", description: "Whether your car stands in its pit stall" },
   "car.speed": { kind: "speed", description: "How fast your car goes" },
   "car.gear": { kind: "gear", description: "The gear your car is in" },
   "car.engineSpeed": { kind: "engine-speed", description: "How fast the engine turns" },
+  "car.engine": choice<EngineState>("What your engine is doing", { stopped: true, cranking: true, running: true }),
+  "car.ignitionOn": { kind: "flag", description: "Whether the ignition is on" },
   "car.waterTemperature": { kind: "temperature", description: "Engine water temperature" },
   "car.oilTemperature": { kind: "temperature", description: "Engine oil temperature" },
   "car.heading": { kind: "bearing", description: "Where your car's nose points" },
+  "car.pitLimiterOn": { kind: "flag", description: "Whether your pit limiter is on" },
+  "car.pushToPassOn": { kind: "flag", description: "Whether you are using push to pass" },
+  "car.drs": choice<DrsState>("How near DRS is to use", {
+    unavailable: true,
+    "next-zone": true,
+    ready: true,
+    active: true,
+  }),
+  "car.hasVisorTearoffs": { kind: "flag", description: "Whether your car has a visor to tear a film off" },
+  "car.hasWiperSwitch": { kind: "flag", description: "Whether your car's wipers can be switched on and off" },
+  "car.hasSingleWipe": { kind: "flag", description: "Whether your car's wipers can wipe once" },
   "car.tractionControlOn": { kind: "flag", description: "Whether traction control is on" },
   "car.tractionControl1": tractionControl(1),
   "car.tractionControl2": tractionControl(2),
   "car.tractionControl3": tractionControl(3),
   "car.tractionControl4": tractionControl(4),
+  "car.absOn": { kind: "flag", description: "Whether ABS is on" },
+  "car.absLevel": { kind: "setting", unit: null, decimals: 0, description: "The ABS setting, as the car shows it" },
+  "car.brakeBias": { kind: "setting", unit: "%", decimals: 1, description: "Front brake bias, as the car shows it" },
+  "car.brakeBiasFine": { kind: "setting", unit: "%", decimals: 1, description: "Fine brake bias, as the car shows it" },
+  "car.peakBrakeBias": { kind: "setting", unit: "%", decimals: 1, description: "Peak brake bias, as the car shows it" },
+  "car.brakeMisc": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "The car's extra brake control, as the car shows it",
+  },
+  "car.engineBraking": { kind: "setting", unit: null, decimals: 0, description: "Engine braking, as the car shows it" },
+  "car.enginePower": { kind: "setting", unit: null, decimals: 0, description: "Engine power, as the car shows it" },
+  "car.throttleShape": { kind: "setting", unit: null, decimals: 0, description: "Throttle shape, as the car shows it" },
+  "car.launchRpm": { kind: "setting", unit: null, decimals: 0, description: "Launch RPM, as the car shows it" },
+  "car.fuelMixture": { kind: "setting", unit: null, decimals: 0, description: "Fuel mixture, as the car shows it" },
+  "car.fuelCutPosition": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Fuel cut position, as the car shows it",
+  },
+  "car.frontWing": { kind: "setting", unit: null, decimals: 0, description: "Front wing, as the car shows it" },
+  "car.rearWing": { kind: "setting", unit: null, decimals: 0, description: "Rear wing, as the car shows it" },
+  "car.differentialPreload": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Differential preload, as the car shows it",
+  },
+  "car.differentialEntry": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Differential entry, as the car shows it",
+  },
+  "car.differentialMiddle": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Differential middle, as the car shows it",
+  },
+  "car.differentialExit": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Differential exit, as the car shows it",
+  },
+  "car.frontAntiRollBar": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Front anti-roll bar, as the car shows it",
+  },
+  "car.rearAntiRollBar": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Rear anti-roll bar, as the car shows it",
+  },
+  "car.powerSteering": { kind: "setting", unit: null, decimals: 0, description: "Power steering, as the car shows it" },
+  "car.steeringMaxForce": {
+    kind: "setting",
+    unit: "Nm",
+    decimals: 1,
+    description: "The force your wheel's feedback tops out at",
+  },
+  "car.dashPage1": { kind: "setting", unit: null, decimals: 0, description: "The page of your first dash display" },
+  "car.dashPage2": { kind: "setting", unit: null, decimals: 0, description: "The page of your second dash display" },
+  "car.leftWeightJacker": {
+    kind: "signed-share",
+    description: "How far the left weight jacker is moved, negative the other way",
+  },
+  "car.rightWeightJacker": {
+    kind: "signed-share",
+    description: "How far the right weight jacker is moved, negative the other way",
+  },
+  "car.hybridDeployMode": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Hybrid deploy mode, as the car shows it",
+  },
+  "car.hybridRegenGain": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Hybrid regeneration gain, as the car shows it",
+  },
+  "car.hybridFixedDeploy": {
+    kind: "setting",
+    unit: null,
+    decimals: 0,
+    description: "Hybrid fixed deploy, as the car shows it",
+  },
+  "car.tireCompound": { kind: "text", description: "The tires on your car" },
   "replay.speed": { kind: "playback-speed", description: "How fast the replay plays, 1 as it was driven and 0 paused" },
   "replay.hasRace": { kind: "flag", description: "Whether the replay has a race in it" },
+  "replay.isOnScreen": { kind: "flag", description: "Whether a replay is on screen" },
+  "replay.resumeSpeed": {
+    kind: "playback-speed",
+    description: "How fast the replay plays once resumed, negative backwards",
+  },
+  "replay.time": { kind: "duration", description: "Where in the session the replay is" },
+  "replay.sessionName": { kind: "text", description: "The session the replay is in" },
+  "replay.lap": { kind: "count", description: "The lap the car on camera is on in the replay" },
+  "replay.lapsTotal": { kind: "count", description: "Laps in the session the replay is in" },
+  "camera.carNumber": { kind: "text", description: "The number of the car on camera" },
+  "camera.position": { kind: "count", description: "The race position of the car on camera" },
+  "camera.canShowMyCar": { kind: "flag", description: "Whether you have a car the camera can go to" },
+  "camera.group": { kind: "text", description: "The camera group in use, such as TV1" },
+  "camera.subCamera": { kind: "text", description: "The camera of that group in use" },
 };

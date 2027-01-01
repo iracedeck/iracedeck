@@ -44,9 +44,13 @@
  * map (`@iracedeck/callout-script`'s `DRIVER_NAME_ALIASES`) serves the
  * spellings it no longer records: an older plugin lists only the names a voice
  * records, so its users who picked such a spelling would fall back to `driver`.
- * Both packs are at 3.13.0, the first plugin that makes the calls their newest
- * clips are for: the leader catching the pace car (#1170) and the briefing with
- * its `briefing.*` names (#1117). Before that 3.12.0, because their scripts no longer carry the ten- and
+ * Both packs are at 3.14.0, the first plugin that makes the limiter reminder a
+ * call of its own (#2157): the packs' readbacks no longer open with it, so an
+ * older plugin would never say it. Their gap, sector and fastest lap scripts
+ * also ask for the driver's name (`gap.driverName` and its like, #2230). Before
+ * that 3.13.0, the first plugin that makes the calls their clips were for: the
+ * leader catching the pace car (#1170) and the briefing with its `briefing.*`
+ * names (#1117). 3.12.0 because their scripts no longer carry the ten- and
  * five-to-go flag calls an older plugin still makes (#1975): dropping a callout
  * from a pack silences it for a plugin that has no successor for it, so that
  * raises the floor too. The fuel lines' `track.isOval` (#934) and the gap
@@ -81,21 +85,21 @@ export const VOICE_PACKS = Object.freeze([
   Object.freeze({
     id: "default",
     label: "Shawn",
-    version: "2.1.0",
+    version: "2.2.0",
     description: "The Race Engineer voice iRaceDeck ships with.",
     author: "iRaceDeck",
     voices: Object.freeze(["default"]),
-    minPluginVersion: "3.13.0",
+    minPluginVersion: "3.14.0",
     bundled: false,
   }),
   Object.freeze({
     id: "iracedeck-terse",
     label: "Shawn (Short callouts)",
-    version: "2.1.0",
+    version: "2.2.0",
     description: "Shawn in radio shorthand: shorter race-time calls, most of them the fact itself.",
     author: "iRaceDeck",
     voices: Object.freeze(["shawn"]),
-    minPluginVersion: "3.13.0",
+    minPluginVersion: "3.14.0",
     bundled: false,
   }),
 ]);

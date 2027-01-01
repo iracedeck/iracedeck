@@ -515,15 +515,9 @@
       ]
     },
     "pit-crew.pit-readback-entry": {
-      "comment": "Reads back the queued pit service as the car enters the pit lane, and again — without the opener — after the driver changes the queue while still on pit road. A limiter reminder leads on the initial entry when the car has one and it is off; nothing queued collapses the whole recap to the empty-fallback line.",
-      "test": "Harness → Pit Service Readback → Fire Readback, with Reason set to entry (entry-refire for the mid-lane replay) after setting a service snapshot with the Fuel Queued, Tires LF/RF/LR/RR (or the All / Fronts / Rears / Lefts / Rights / None presets), Compound, Fast Repair Queued / Available and Windshield Queued controls; leave Limiter Engaged unchecked for the pre-opener, and set damage on the Engine Warnings panel for the fast-repair slot. In-sim: queue fuel and two tires, then enter the pit lane.",
+      "comment": "Reads back the queued pit service as the car enters the pit lane, and again — without the opener — after the driver changes the queue while still on pit road. Nothing queued collapses the whole recap to the empty-fallback line.",
+      "test": "Harness → Pit Service Readback → Fire Readback, with Reason set to entry (entry-refire for the mid-lane replay) after setting a service snapshot with the Fuel Queued, Tires LF/RF/LR/RR (or the All / Fronts / Rears / Lefts / Rights / None presets), Compound, Fast Repair Queued / Available and Windshield Queued controls, and set damage on the Engine Warnings panel for the fast-repair slot. In-sim: queue fuel and two tires, then enter the pit lane.",
       "sequence": [
-        {
-          "if": "readback.limiterReminderDue",
-          "then": [
-            "pool:pit-readback/opener-entry-limiter"
-          ]
-        },
         {
           "if": "!readback.hasAnyService",
           "then": [
@@ -1185,66 +1179,130 @@
       ]
     },
     "pit-crew.opponent-flag-furled-ahead": {
-      "comment": "A same-class car one to three places ahead in the race, within the driver's Opponent flag range, has been given a slowdown penalty (the furled black flag), named by its car number: the number clip, which already says \"car\", then the ahead tail. The number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line. Every opponent-flag line queues behind a busier one rather than cutting it, because each describes a different car.",
-      "test": "Harness → Opponent Flags → Car 42 ahead: slowdown. In-sim: a same-class car one to three places ahead of you, within the Opponent flag range, picks up a slowdown penalty during a race.",
+      "comment": "A same-class car one to three places ahead in the race, within the driver's Opponent flag range, has been given a slowdown penalty (the furled black flag), said by the driver's first name where the voice records it and the user chose names, else by the car number, whose clip already says \"car\", then the ahead tail. Without a name the number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line. Every opponent-flag line queues behind a busier one rather than cutting it, because each describes a different car.",
+      "test": "Harness → Opponent Flags → Car 42 ahead: slowdown, or Chris ahead: slowdown with the race session preset applied. In-sim: a same-class car one to three places ahead of you, within the Opponent flag range, picks up a slowdown penalty during a race.",
       "sequence": [
-        "{{opponentFlag.carNumber}}",
+        {
+          "if": "opponentFlag.hasDriverName",
+          "then": [
+            "{{opponentFlag.driverName}}"
+          ],
+          "else": [
+            "{{opponentFlag.carNumber}}"
+          ]
+        },
         "pool:opponent-flags/furled-ahead-tail"
       ]
     },
     "pit-crew.opponent-flag-furled-behind": {
-      "comment": "The same-class car directly behind in the race, within the driver's Opponent flag range, has been given a slowdown penalty (the furled black flag), named by its car number: the number clip, which already says \"car\", then the behind tail. The number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
-      "test": "Harness → Opponent Flags → Car 42 behind: slowdown. In-sim: the same-class car directly behind you, within the Opponent flag range, picks up a slowdown penalty during a race.",
+      "comment": "The same-class car directly behind in the race, within the driver's Opponent flag range, has been given a slowdown penalty (the furled black flag), said by the driver's first name where the voice records it and the user chose names, else by the car number, whose clip already says \"car\", then the behind tail. Without a name the number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
+      "test": "Harness → Opponent Flags → Car 42 behind: slowdown, or Chris behind: slowdown with the race session preset applied. In-sim: the same-class car directly behind you, within the Opponent flag range, picks up a slowdown penalty during a race.",
       "sequence": [
-        "{{opponentFlag.carNumber}}",
+        {
+          "if": "opponentFlag.hasDriverName",
+          "then": [
+            "{{opponentFlag.driverName}}"
+          ],
+          "else": [
+            "{{opponentFlag.carNumber}}"
+          ]
+        },
         "pool:opponent-flags/furled-behind-tail"
       ]
     },
     "pit-crew.opponent-flag-black-ahead": {
-      "comment": "A same-class car one to three places ahead in the race, within the driver's Opponent flag range, has been black-flagged, named by its car number: the number clip, which already says \"car\", then the ahead tail. The number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
-      "test": "Harness → Opponent Flags → Car 42 ahead: black flag. In-sim: a same-class car one to three places ahead of you, within the Opponent flag range, is black-flagged during a race.",
+      "comment": "A same-class car one to three places ahead in the race, within the driver's Opponent flag range, has been black-flagged, said by the driver's first name where the voice records it and the user chose names, else by the car number, whose clip already says \"car\", then the ahead tail. Without a name the number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
+      "test": "Harness → Opponent Flags → Car 42 ahead: black flag, or Chris ahead: black flag with the race session preset applied. In-sim: a same-class car one to three places ahead of you, within the Opponent flag range, is black-flagged during a race.",
       "sequence": [
-        "{{opponentFlag.carNumber}}",
+        {
+          "if": "opponentFlag.hasDriverName",
+          "then": [
+            "{{opponentFlag.driverName}}"
+          ],
+          "else": [
+            "{{opponentFlag.carNumber}}"
+          ]
+        },
         "pool:opponent-flags/black-ahead-tail"
       ]
     },
     "pit-crew.opponent-flag-black-behind": {
-      "comment": "The same-class car directly behind in the race, within the driver's Opponent flag range, has been black-flagged, named by its car number: the number clip, which already says \"car\", then the behind tail. The number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
-      "test": "Harness → Opponent Flags → Car 42 behind: black flag. In-sim: the same-class car directly behind you, within the Opponent flag range, is black-flagged during a race.",
+      "comment": "The same-class car directly behind in the race, within the driver's Opponent flag range, has been black-flagged, said by the driver's first name where the voice records it and the user chose names, else by the car number, whose clip already says \"car\", then the behind tail. Without a name the number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
+      "test": "Harness → Opponent Flags → Car 42 behind: black flag, or Chris behind: black flag with the race session preset applied. In-sim: the same-class car directly behind you, within the Opponent flag range, is black-flagged during a race.",
       "sequence": [
-        "{{opponentFlag.carNumber}}",
+        {
+          "if": "opponentFlag.hasDriverName",
+          "then": [
+            "{{opponentFlag.driverName}}"
+          ],
+          "else": [
+            "{{opponentFlag.carNumber}}"
+          ]
+        },
         "pool:opponent-flags/black-behind-tail"
       ]
     },
     "pit-crew.opponent-flag-meatball-ahead": {
-      "comment": "A same-class car one to three places ahead in the race, within the driver's Opponent flag range, has been shown the meatball (repair) flag, named by its car number: the number clip, which already says \"car\", then the ahead tail. The number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
-      "test": "Harness → Opponent Flags → Car 42 ahead: meatball. In-sim: a same-class car one to three places ahead of you, within the Opponent flag range, is shown the meatball flag during a race.",
+      "comment": "A same-class car one to three places ahead in the race, within the driver's Opponent flag range, has been shown the meatball (repair) flag, said by the driver's first name where the voice records it and the user chose names, else by the car number, whose clip already says \"car\", then the ahead tail. Without a name the number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
+      "test": "Harness → Opponent Flags → Car 42 ahead: meatball, or Chris ahead: meatball with the race session preset applied. In-sim: a same-class car one to three places ahead of you, within the Opponent flag range, is shown the meatball flag during a race.",
       "sequence": [
-        "{{opponentFlag.carNumber}}",
+        {
+          "if": "opponentFlag.hasDriverName",
+          "then": [
+            "{{opponentFlag.driverName}}"
+          ],
+          "else": [
+            "{{opponentFlag.carNumber}}"
+          ]
+        },
         "pool:opponent-flags/meatball-ahead-tail"
       ]
     },
     "pit-crew.opponent-flag-meatball-behind": {
-      "comment": "The same-class car directly behind in the race, within the driver's Opponent flag range, has been shown the meatball (repair) flag, named by its car number: the number clip, which already says \"car\", then the behind tail. The number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
-      "test": "Harness → Opponent Flags → Car 42 behind: meatball. In-sim: the same-class car directly behind you, within the Opponent flag range, is shown the meatball flag during a race.",
+      "comment": "The same-class car directly behind in the race, within the driver's Opponent flag range, has been shown the meatball (repair) flag, said by the driver's first name where the voice records it and the user chose names, else by the car number, whose clip already says \"car\", then the behind tail. Without a name the number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
+      "test": "Harness → Opponent Flags → Car 42 behind: meatball, or Chris behind: meatball with the race session preset applied. In-sim: the same-class car directly behind you, within the Opponent flag range, is shown the meatball flag during a race.",
       "sequence": [
-        "{{opponentFlag.carNumber}}",
+        {
+          "if": "opponentFlag.hasDriverName",
+          "then": [
+            "{{opponentFlag.driverName}}"
+          ],
+          "else": [
+            "{{opponentFlag.carNumber}}"
+          ]
+        },
         "pool:opponent-flags/meatball-behind-tail"
       ]
     },
     "pit-crew.opponent-flag-disqualify-ahead": {
-      "comment": "A same-class car one to three places ahead in the race, within the driver's Opponent flag range, has been disqualified, named by its car number: the number clip, which already says \"car\", then the ahead tail. The number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
-      "test": "Harness → Opponent Flags → Car 42 ahead: DQ. In-sim: a same-class car one to three places ahead of you, within the Opponent flag range, is disqualified during a race.",
+      "comment": "A same-class car one to three places ahead in the race, within the driver's Opponent flag range, has been disqualified, said by the driver's first name where the voice records it and the user chose names, else by the car number, whose clip already says \"car\", then the ahead tail. Without a name the number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
+      "test": "Harness → Opponent Flags → Car 42 ahead: DQ, or Chris ahead: DQ with the race session preset applied. In-sim: a same-class car one to three places ahead of you, within the Opponent flag range, is disqualified during a race.",
       "sequence": [
-        "{{opponentFlag.carNumber}}",
+        {
+          "if": "opponentFlag.hasDriverName",
+          "then": [
+            "{{opponentFlag.driverName}}"
+          ],
+          "else": [
+            "{{opponentFlag.carNumber}}"
+          ]
+        },
         "pool:opponent-flags/disqualify-ahead-tail"
       ]
     },
     "pit-crew.opponent-flag-disqualify-behind": {
-      "comment": "The same-class car directly behind in the race, within the driver's Opponent flag range, has been disqualified, named by its car number: the number clip, which already says \"car\", then the behind tail. The number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
-      "test": "Harness → Opponent Flags → Car 42 behind: DQ. In-sim: the same-class car directly behind you, within the Opponent flag range, is disqualified during a race.",
+      "comment": "The same-class car directly behind in the race, within the driver's Opponent flag range, has been disqualified, said by the driver's first name where the voice records it and the user chose names, else by the car number, whose clip already says \"car\", then the behind tail. Without a name the number is part of the sentence — a car number the voice cannot say, or a car the session cannot number, skips the whole line.",
+      "test": "Harness → Opponent Flags → Car 42 behind: DQ, or Chris behind: DQ with the race session preset applied. In-sim: the same-class car directly behind you, within the Opponent flag range, is disqualified during a race.",
       "sequence": [
-        "{{opponentFlag.carNumber}}",
+        {
+          "if": "opponentFlag.hasDriverName",
+          "then": [
+            "{{opponentFlag.driverName}}"
+          ],
+          "else": [
+            "{{opponentFlag.carNumber}}"
+          ]
+        },
         "pool:opponent-flags/disqualify-behind-tail"
       ]
     },
@@ -1260,6 +1318,13 @@
       "test": "Harness → Pit Limiter → Limiter on out on track (fires about 1.5 s later). In-sim: on a car with a pit limiter, leave pit road with the limiter still engaged.",
       "sequence": [
         "pool:pit-limiter/on-track"
+      ]
+    },
+    "pit-crew.limiter-entry": {
+      "comment": "Heading into the pits with the limiter off — the reminder that comes first, before other cars' pit calls and the readback of the stop.",
+      "test": "Harness → Pit Limiter → Pit entry, limiter off, another car's pit call waiting. In-sim: on a car with a pit limiter, drive into the pits without engaging it.",
+      "sequence": [
+        "pool:pit-readback/opener-entry-limiter"
       ]
     },
     "pit-crew.limiter-missing": {
@@ -1418,37 +1483,108 @@
       ]
     },
     "pit-crew.gap-trend": {
-      "comment": "The gap to a standings neighbor has turned: we are gaining on the car ahead, it is pulling away, the car behind is gaining, or we are dropping it. The line is chosen by side and direction, and names the car by number: a lead-in that stops before the number, then the number. A car whose number the session cannot spell gets the line that says the car ahead or the car behind instead. The live gap readout follows through the gap-readout fragment. The branch with the number is not optional, because a readout must never play without its line. Both gap lines share one cooldown (30 s by default), so a second one inside it stays silent.",
-      "test": "Harness → Gaps → Trend: closing on car ahead, Trend: car ahead pulling away, Trend: car behind gaining or Trend: dropping the car behind — the seconds clause needs a live gap, so drive the harness session with cars around you. Apply the race session preset first: car nineteen is ahead and car eight behind (race-car-numbers makes them oh nine and one oh five). With the practice preset no car can be named, so the numberless line plays. In-sim: race with a car a few seconds ahead and close on it lap after lap.",
+      "comment": "The gap to a standings neighbor has turned: we are gaining on the car ahead, it is pulling away, the car behind is gaining, or we are dropping it. The driver is called by first name where the user chose names and the voice records it, \"Chris ahead, two point four seconds. Closing.\", with words for each side and direction. Else the line names the car by number: a lead-in that stops before the number, then the number. A car whose number the session cannot spell gets the line that says the car ahead or the car behind instead. The live gap follows. Two of the lines with a name hold the gap in their middle, so where it can't be read they give way to the line with the number. Both gap lines share one cooldown (30 s by default), so a second one inside it stays silent.",
+      "test": "Harness → Gaps → Trend: closing on car ahead, Trend: car ahead pulling away, Trend: car behind gaining or Trend: dropping the car behind — the seconds clause needs a live gap, so drive the harness session with cars around you. Apply the race session preset first: car nineteen is ahead and car eight behind (race-car-numbers makes them oh nine and one oh five). It names the driver ahead, Chris; the car behind gets its number, as both do when Call Other Drivers By is Car number. With the practice preset no car can be named, so the numberless line plays. In-sim: race with a car a few seconds ahead and close on it lap after lap.",
       "sequence": [
         {
-          "if": "gap.hasCarNumber",
+          "if": "gap.hasDriverName",
           "then": [
-            "{{gap.lineIntro}}",
-            "{{gap.carNumber}}"
+            {
+              "case": "gap.change",
+              "of": {
+                "ahead-closing": [
+                  {
+                    "if": "gap.hasGap",
+                    "then": [
+                      "{{gap.driverName}}",
+                      "pool:briefing/is-ahead",
+                      "{{gap.second}}",
+                      "{{gap.decimal}}",
+                      "pool:briefing/ahead-closing"
+                    ],
+                    "else": [
+                      "@gap-trend-number"
+                    ]
+                  }
+                ],
+                "ahead-opening": [
+                  "{{gap.driverName}}",
+                  "pool:briefing/is-pulling-away",
+                  {
+                    "optional": [
+                      "{{gap.second}}",
+                      "{{gap.decimal}}"
+                    ]
+                  }
+                ],
+                "behind-closing": [
+                  "{{gap.driverName}}",
+                  "pool:briefing/is-catching",
+                  {
+                    "optional": [
+                      "{{gap.second}}",
+                      "{{gap.decimal}}"
+                    ]
+                  }
+                ],
+                "behind-opening": [
+                  {
+                    "if": "gap.hasGap",
+                    "then": [
+                      "{{gap.driverName}}",
+                      "pool:briefing/is-behind",
+                      "{{gap.second}}",
+                      "{{gap.decimal}}",
+                      "pool:briefing/behind-opening"
+                    ],
+                    "else": [
+                      "@gap-trend-number"
+                    ]
+                  }
+                ]
+              }
+            }
           ],
           "else": [
-            "{{gap.line}}"
+            "@gap-trend-number"
           ]
-        },
-        "@gap-readout"
+        }
       ]
     },
     "pit-crew.gap-threshold": {
-      "comment": "The gap to a standings neighbor first dropped under the driver's alert threshold — we have caught the car ahead, or the car behind is right with us — then the live gap through the same gap-readout fragment. It names the car by number, as the trend line does, with the same numberless line to fall back on. Shares the trend line's cooldown.",
-      "test": "Harness → Gaps → Caught the car ahead (threshold) or Car behind within threshold, with a live gap for the seconds clause. Apply the race session preset first: car nineteen is ahead and car eight behind (race-car-numbers makes them oh nine and one oh five). With the practice preset no car can be named, so the numberless line plays. In-sim: close to within the configured gap threshold of the car ahead.",
+      "comment": "The gap to a standings neighbor first dropped under the driver's alert threshold: we have caught the car ahead, or the car behind is right with us. By first name where the user chose names and the voice records it, \"Chris is right ahead.\", else by number, as the trend line does, with the same numberless line to fall back on. It does not say the gap, which is always about the threshold. Shares the trend line's cooldown.",
+      "test": "Harness → Gaps → Caught the car ahead (threshold) or Car behind within threshold. Apply the race session preset first: car nineteen is ahead and car eight behind (race-car-numbers makes them oh nine and one oh five). It names the driver ahead, Chris; the car behind gets its number, as both do when Call Other Drivers By is Car number. With the practice preset no car can be named, so the numberless line plays. In-sim: close to within the configured gap threshold of the car ahead.",
       "sequence": [
         {
-          "if": "gap.hasCarNumber",
+          "if": "gap.hasDriverName",
           "then": [
-            "{{gap.thresholdIntro}}",
-            "{{gap.carNumber}}"
+            "{{gap.driverName}}",
+            {
+              "case": "gap.change",
+              "of": {
+                "ahead-closing": [
+                  "pool:briefing/is-right-ahead"
+                ],
+                "behind-closing": [
+                  "pool:briefing/right-behind-us"
+                ],
+                "default": []
+              }
+            }
           ],
           "else": [
-            "{{gap.thresholdLine}}"
+            {
+              "if": "gap.hasCarNumber",
+              "then": [
+                "{{gap.thresholdIntro}}",
+                "{{gap.carNumber}}"
+              ],
+              "else": [
+                "{{gap.thresholdLine}}"
+              ]
+            }
           ]
-        },
-        "@gap-readout"
+        }
       ]
     },
     "pit-crew.race-status": {
@@ -1861,6 +1997,22 @@
           ]
         },
         "{{positionReadout.number}}"
+      ]
+    },
+    "pit-crew.overtake-next-ahead": {
+      "comment": "Who is next after a pass you hold: the driver in the next car ahead in your class, by first name or by car number, when that car is less than three seconds away. \"Sam ahead.\" or \"Car eighty-five ahead.\", after the reaction to the pass and before the position. The driver is called by first name where the voice records it and the user chose names. Said about the same car at most once in two minutes, and not said at all when neither the name nor the number can be spoken.",
+      "test": "Harness → Overtakes → Gained, Adrian close ahead (silent again within two minutes), Gained, Greta close ahead (no recorded name, so the number) and Gained, next car far ahead (silent here), with the race session preset applied. In-sim: pass a car in a race with another one of your class just in front of it, and hold the place.",
+      "sequence": [
+        {
+          "if": "overtakeNextAhead.hasDriverName",
+          "then": [
+            "{{overtakeNextAhead.driverName}}"
+          ],
+          "else": [
+            "{{overtakeNextAhead.carNumber}}"
+          ]
+        },
+        "pool:briefing/number-ahead"
       ]
     },
     "pit-crew.overtake-pitted-cars": {
@@ -2557,8 +2709,8 @@
       ]
     },
     "pit-crew.fastest-lap-race": {
-      "comment": "The race's fastest lap is set — says who set it (you, the leader, the car ahead or behind, or another car by number and position) in one sentence-final clip, then the lap time to the thousandth as whole phrases, the minute and seconds clock followed by the thousandths, the way every lap is read, then, after a short pause, the gap to the tenth when there is one (the thousandths end the time, so the two are never joined).",
-      "test": "Harness → Fastest Lap → Yours (Taken from you, Leader, Car ahead, Car behind, Other car for the other lines; Yours in the grace plays the best-lap line). In-sim: an offline AI race; set the fastest lap of the race from lap 3 on, or let an AI car beat it.",
+      "comment": "The race's fastest lap is set — says who set it (you, the leader, the car ahead or behind, or another car by the driver's first name, or by number where the voice doesn't record it or the user chose numbers) in one sentence-final clip, then the lap time to the thousandth as whole phrases, the minute and seconds clock followed by the thousandths, the way every lap is read, then, after a short pause, the gap to the tenth when there is one (the thousandths end the time, so the two are never joined).",
+      "test": "Harness → Fastest Lap → Yours (Taken from you, Leader, Car ahead, Car behind, Other car for the other lines; Yours in the grace plays the best-lap line; the two \"by name\" buttons need the race session preset, which names the driver). In-sim: an offline AI race; set the fastest lap of the race from lap 3 on, or let an AI car beat it.",
       "sequence": [
         {
           "case": "fastestLap.holder",
@@ -2567,8 +2719,17 @@
               "pool:fastest-lap/yours"
             ],
             "taken-from-you": [
-              "pool:fastest-lap/lost-to",
-              "{{fastestLap.carNumber}}"
+              {
+                "if": "fastestLap.hasDriverName",
+                "then": [
+                  "{{fastestLap.driverName}}",
+                  "pool:fastest-lap/took-yours"
+                ],
+                "else": [
+                  "pool:fastest-lap/lost-to",
+                  "{{fastestLap.carNumber}}"
+                ]
+              }
             ],
             "leader": [
               "pool:fastest-lap/leader"
@@ -2580,8 +2741,17 @@
               "pool:fastest-lap/behind"
             ],
             "other": [
-              "pool:fastest-lap/for",
-              "{{fastestLap.carNumber}}"
+              {
+                "if": "fastestLap.hasDriverName",
+                "then": [
+                  "{{fastestLap.driverName}}",
+                  "pool:fastest-lap/has-it"
+                ],
+                "else": [
+                  "pool:fastest-lap/for",
+                  "{{fastestLap.carNumber}}"
+                ]
+              }
             ]
           }
         },
@@ -2647,19 +2817,35 @@
       ]
     },
     "pit-crew.sector-comparison-ahead": {
-      "comment": "The car ahead by number, the sector where it is slower than us, at the line after the lap time.",
-      "test": "Harness → Sectors → Chance on the car ahead. In-sim: an offline AI race; close to within three seconds of a car that is slow through one sector and cross the line on a clean lap.",
+      "comment": "The driver ahead by first name, or the car by number where the voice doesn't record the name or the user chose numbers, and the sector where they are slower than us, at the line after the lap time.",
+      "test": "Harness → Sectors → Chance on the car ahead (and \"by name\", with the race session preset). In-sim: an offline AI race; close to within three seconds of a car that is slow through one sector and cross the line on a clean lap.",
       "sequence": [
-        "{{sectorComparison.carNumber}}",
+        {
+          "if": "sectorComparison.hasDriverName",
+          "then": [
+            "{{sectorComparison.driverName}}"
+          ],
+          "else": [
+            "{{sectorComparison.carNumber}}"
+          ]
+        },
         "pool:sector-comparison/ahead-slower",
         "{{sectorComparison.gainSector}}"
       ]
     },
     "pit-crew.sector-comparison-behind": {
-      "comment": "The car behind by number and the sector where it is quicker than us, at the line after the lap time.",
-      "test": "Harness → Sectors → Car behind quicker. In-sim: an offline AI race; let a car that is quick through one sector close to within three seconds and cross the line on a clean lap.",
+      "comment": "The driver behind by first name, or the car by number where the voice doesn't record the name or the user chose numbers, and the sector where they are quicker than us, at the line after the lap time.",
+      "test": "Harness → Sectors → Car behind quicker (and \"by name\", with the race session preset). In-sim: an offline AI race; let a car that is quick through one sector close to within three seconds and cross the line on a clean lap.",
       "sequence": [
-        "{{sectorComparison.carNumber}}",
+        {
+          "if": "sectorComparison.hasDriverName",
+          "then": [
+            "{{sectorComparison.driverName}}"
+          ],
+          "else": [
+            "{{sectorComparison.carNumber}}"
+          ]
+        },
         "pool:sector-comparison/behind-quicker",
         "{{sectorComparison.lossSector}}"
       ]
@@ -2877,6 +3063,22 @@
             "{{gap.decimal}}"
           ]
         }
+      ]
+    },
+    "gap-trend-number": {
+      "comment": "The gap line for a driver who isn't called by name: the lead-in and the car number, or the line that names no car where the number can't be read, then the gap.",
+      "sequence": [
+        {
+          "if": "gap.hasCarNumber",
+          "then": [
+            "{{gap.lineIntro}}",
+            "{{gap.carNumber}}"
+          ],
+          "else": [
+            "{{gap.line}}"
+          ]
+        },
+        "@gap-readout"
       ]
     }
   }

@@ -1,0 +1,927 @@
+{
+  "keys 0": {
+    "shown with a force": {
+      "{\"mode\":\"auto-compute-ffb-force\"}": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+      "{\"mode\":\"ffb-force\"}": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
+      "{\"mode\":\"wheel-lfe\"}": "LOUDER | WHEEL LFE #17bc8ab2c46d",
+      "{\"mode\":\"bass-shaker-lfe\"}": "LOUDER | BASS SHAKER #7a4f0f405910",
+      "{\"mode\":\"auto-compute-ffb-force\",\"direction\":\"increase\"}": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+      "{\"mode\":\"auto-compute-ffb-force\",\"direction\":\"decrease\"}": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+      "{\"mode\":\"ffb-force\",\"direction\":\"increase\"}": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
+      "{\"mode\":\"ffb-force\",\"direction\":\"decrease\"}": "Nm | DECREASE | FFB FORCE #87e7b2340333",
+      "{\"mode\":\"wheel-lfe\",\"direction\":\"increase\"}": "LOUDER | WHEEL LFE #17bc8ab2c46d",
+      "{\"mode\":\"wheel-lfe\",\"direction\":\"decrease\"}": "QUIETER | WHEEL LFE #bd0469545c77",
+      "{\"mode\":\"bass-shaker-lfe\",\"direction\":\"increase\"}": "LOUDER | BASS SHAKER #7a4f0f405910",
+      "{\"mode\":\"bass-shaker-lfe\",\"direction\":\"decrease\"}": "QUIETER | BASS SHAKER #70d6528cc759",
+      "{\"mode\":\"auto-compute-ffb-force\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "Nm | A | LAP 2 #90748bae3138"
+    },
+    "{\"mode\":\"auto-compute-ffb-force\"} with a force": {
+      "tapped": {
+        "sent": [
+          "tap forceFeedbackAutoCompute"
+        ],
+        "soon": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+        "atRest": "Nm | A | AUTO | FFB FORCE #733b8f08b02a"
+      },
+      "held": {
+        "sent": [
+          "tap forceFeedbackAutoCompute"
+        ],
+        "soon": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+        "atRest": "Nm | A | AUTO | FFB FORCE #733b8f08b02a"
+      }
+    },
+    "{\"mode\":\"ffb-force\"} with a force": {
+      "tapped": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
+        "atRest": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70"
+      },
+      "held": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
+        "atRest": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70"
+      }
+    },
+    "{\"mode\":\"wheel-lfe\"} with a force": {
+      "tapped": {
+        "sent": [
+          "tap forceFeedbackWheelLfeLouder"
+        ],
+        "soon": "LOUDER | WHEEL LFE #17bc8ab2c46d",
+        "atRest": "LOUDER | WHEEL LFE #17bc8ab2c46d"
+      },
+      "held": {
+        "sent": [
+          "tap forceFeedbackWheelLfeLouder"
+        ],
+        "soon": "LOUDER | WHEEL LFE #17bc8ab2c46d",
+        "atRest": "LOUDER | WHEEL LFE #17bc8ab2c46d"
+      }
+    },
+    "{\"mode\":\"bass-shaker-lfe\"} with a force": {
+      "tapped": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeLouder"
+        ],
+        "soon": "LOUDER | BASS SHAKER #7a4f0f405910",
+        "atRest": "LOUDER | BASS SHAKER #7a4f0f405910"
+      },
+      "held": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeLouder"
+        ],
+        "soon": "LOUDER | BASS SHAKER #7a4f0f405910",
+        "atRest": "LOUDER | BASS SHAKER #7a4f0f405910"
+      }
+    },
+    "{\"mode\":\"auto-compute-ffb-force\",\"direction\":\"increase\"} with a force": {
+      "tapped": {
+        "sent": [
+          "tap forceFeedbackAutoCompute"
+        ],
+        "soon": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+        "atRest": "Nm | A | AUTO | FFB FORCE #733b8f08b02a"
+      },
+      "held": {
+        "sent": [
+          "tap forceFeedbackAutoCompute"
+        ],
+        "soon": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+        "atRest": "Nm | A | AUTO | FFB FORCE #733b8f08b02a"
+      }
+    },
+    "{\"mode\":\"auto-compute-ffb-force\",\"direction\":\"decrease\"} with a force": {
+      "tapped": {
+        "sent": [
+          "tap forceFeedbackAutoCompute"
+        ],
+        "soon": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+        "atRest": "Nm | A | AUTO | FFB FORCE #733b8f08b02a"
+      },
+      "held": {
+        "sent": [
+          "tap forceFeedbackAutoCompute"
+        ],
+        "soon": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+        "atRest": "Nm | A | AUTO | FFB FORCE #733b8f08b02a"
+      }
+    },
+    "{\"mode\":\"ffb-force\",\"direction\":\"increase\"} with a force": {
+      "tapped": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
+        "atRest": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70"
+      },
+      "held": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
+        "atRest": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70"
+      }
+    },
+    "{\"mode\":\"ffb-force\",\"direction\":\"decrease\"} with a force": {
+      "tapped": {
+        "sent": [
+          "tap cockpitMiscFfbForceDecrease"
+        ],
+        "soon": "Nm | DECREASE | FFB FORCE #87e7b2340333",
+        "atRest": "Nm | DECREASE | FFB FORCE #87e7b2340333"
+      },
+      "held": {
+        "sent": [
+          "tap cockpitMiscFfbForceDecrease"
+        ],
+        "soon": "Nm | DECREASE | FFB FORCE #87e7b2340333",
+        "atRest": "Nm | DECREASE | FFB FORCE #87e7b2340333"
+      }
+    },
+    "{\"mode\":\"wheel-lfe\",\"direction\":\"increase\"} with a force": {
+      "tapped": {
+        "sent": [
+          "tap forceFeedbackWheelLfeLouder"
+        ],
+        "soon": "LOUDER | WHEEL LFE #17bc8ab2c46d",
+        "atRest": "LOUDER | WHEEL LFE #17bc8ab2c46d"
+      },
+      "held": {
+        "sent": [
+          "tap forceFeedbackWheelLfeLouder"
+        ],
+        "soon": "LOUDER | WHEEL LFE #17bc8ab2c46d",
+        "atRest": "LOUDER | WHEEL LFE #17bc8ab2c46d"
+      }
+    },
+    "{\"mode\":\"wheel-lfe\",\"direction\":\"decrease\"} with a force": {
+      "tapped": {
+        "sent": [
+          "tap forceFeedbackWheelLfeQuieter"
+        ],
+        "soon": "QUIETER | WHEEL LFE #bd0469545c77",
+        "atRest": "QUIETER | WHEEL LFE #bd0469545c77"
+      },
+      "held": {
+        "sent": [
+          "tap forceFeedbackWheelLfeQuieter"
+        ],
+        "soon": "QUIETER | WHEEL LFE #bd0469545c77",
+        "atRest": "QUIETER | WHEEL LFE #bd0469545c77"
+      }
+    },
+    "{\"mode\":\"bass-shaker-lfe\",\"direction\":\"increase\"} with a force": {
+      "tapped": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeLouder"
+        ],
+        "soon": "LOUDER | BASS SHAKER #7a4f0f405910",
+        "atRest": "LOUDER | BASS SHAKER #7a4f0f405910"
+      },
+      "held": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeLouder"
+        ],
+        "soon": "LOUDER | BASS SHAKER #7a4f0f405910",
+        "atRest": "LOUDER | BASS SHAKER #7a4f0f405910"
+      }
+    },
+    "{\"mode\":\"bass-shaker-lfe\",\"direction\":\"decrease\"} with a force": {
+      "tapped": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeQuieter"
+        ],
+        "soon": "QUIETER | BASS SHAKER #70d6528cc759",
+        "atRest": "QUIETER | BASS SHAKER #70d6528cc759"
+      },
+      "held": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeQuieter"
+        ],
+        "soon": "QUIETER | BASS SHAKER #70d6528cc759",
+        "atRest": "QUIETER | BASS SHAKER #70d6528cc759"
+      }
+    },
+    "{\"mode\":\"auto-compute-ffb-force\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} with a force": {
+      "tapped": {
+        "sent": [
+          "tap forceFeedbackAutoCompute"
+        ],
+        "soon": "Nm | A | LAP 2 #90748bae3138",
+        "atRest": "Nm | A | LAP 2 #90748bae3138"
+      },
+      "held": {
+        "sent": [
+          "tap forceFeedbackAutoCompute"
+        ],
+        "soon": "Nm | A | LAP 2 #90748bae3138",
+        "atRest": "Nm | A | LAP 2 #90748bae3138"
+      }
+    },
+    "shown with another": {
+      "{\"mode\":\"auto-compute-ffb-force\"}": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+      "{\"mode\":\"ffb-force\"}": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
+      "{\"mode\":\"wheel-lfe\"}": "LOUDER | WHEEL LFE #17bc8ab2c46d",
+      "{\"mode\":\"bass-shaker-lfe\"}": "LOUDER | BASS SHAKER #7a4f0f405910",
+      "{\"mode\":\"auto-compute-ffb-force\",\"direction\":\"increase\"}": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+      "{\"mode\":\"auto-compute-ffb-force\",\"direction\":\"decrease\"}": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+      "{\"mode\":\"ffb-force\",\"direction\":\"increase\"}": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
+      "{\"mode\":\"ffb-force\",\"direction\":\"decrease\"}": "Nm | DECREASE | FFB FORCE #87e7b2340333",
+      "{\"mode\":\"wheel-lfe\",\"direction\":\"increase\"}": "LOUDER | WHEEL LFE #17bc8ab2c46d",
+      "{\"mode\":\"wheel-lfe\",\"direction\":\"decrease\"}": "QUIETER | WHEEL LFE #bd0469545c77",
+      "{\"mode\":\"bass-shaker-lfe\",\"direction\":\"increase\"}": "LOUDER | BASS SHAKER #7a4f0f405910",
+      "{\"mode\":\"bass-shaker-lfe\",\"direction\":\"decrease\"}": "QUIETER | BASS SHAKER #70d6528cc759",
+      "{\"mode\":\"auto-compute-ffb-force\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "Nm | A | LAP 2 #90748bae3138"
+    },
+    "shown with none": {
+      "{\"mode\":\"auto-compute-ffb-force\"}": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+      "{\"mode\":\"ffb-force\"}": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
+      "{\"mode\":\"wheel-lfe\"}": "LOUDER | WHEEL LFE #17bc8ab2c46d",
+      "{\"mode\":\"bass-shaker-lfe\"}": "LOUDER | BASS SHAKER #7a4f0f405910",
+      "{\"mode\":\"auto-compute-ffb-force\",\"direction\":\"increase\"}": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+      "{\"mode\":\"auto-compute-ffb-force\",\"direction\":\"decrease\"}": "Nm | A | AUTO | FFB FORCE #733b8f08b02a",
+      "{\"mode\":\"ffb-force\",\"direction\":\"increase\"}": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
+      "{\"mode\":\"ffb-force\",\"direction\":\"decrease\"}": "Nm | DECREASE | FFB FORCE #87e7b2340333",
+      "{\"mode\":\"wheel-lfe\",\"direction\":\"increase\"}": "LOUDER | WHEEL LFE #17bc8ab2c46d",
+      "{\"mode\":\"wheel-lfe\",\"direction\":\"decrease\"}": "QUIETER | WHEEL LFE #bd0469545c77",
+      "{\"mode\":\"bass-shaker-lfe\",\"direction\":\"increase\"}": "LOUDER | BASS SHAKER #7a4f0f405910",
+      "{\"mode\":\"bass-shaker-lfe\",\"direction\":\"decrease\"}": "QUIETER | BASS SHAKER #70d6528cc759",
+      "{\"mode\":\"auto-compute-ffb-force\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "Nm | A | LAP 2 #90748bae3138"
+    },
+    "shown without the sim": {
+      "{\"mode\":\"auto-compute-ffb-force\"}": "Nm | A | AUTO | FFB FORCE #d0ddd16e367a",
+      "{\"mode\":\"ffb-force\"}": "Nm | INCREASE | FFB FORCE #befa15520a09",
+      "{\"mode\":\"wheel-lfe\"}": "LOUDER | WHEEL LFE #a8dde8870cd3",
+      "{\"mode\":\"bass-shaker-lfe\"}": "LOUDER | BASS SHAKER #b5b4aa90ee36",
+      "{\"mode\":\"auto-compute-ffb-force\",\"direction\":\"increase\"}": "Nm | A | AUTO | FFB FORCE #d0ddd16e367a",
+      "{\"mode\":\"auto-compute-ffb-force\",\"direction\":\"decrease\"}": "Nm | A | AUTO | FFB FORCE #d0ddd16e367a",
+      "{\"mode\":\"ffb-force\",\"direction\":\"increase\"}": "Nm | INCREASE | FFB FORCE #befa15520a09",
+      "{\"mode\":\"ffb-force\",\"direction\":\"decrease\"}": "Nm | DECREASE | FFB FORCE #29c470bb5f66",
+      "{\"mode\":\"wheel-lfe\",\"direction\":\"increase\"}": "LOUDER | WHEEL LFE #a8dde8870cd3",
+      "{\"mode\":\"wheel-lfe\",\"direction\":\"decrease\"}": "QUIETER | WHEEL LFE #369af6b375a2",
+      "{\"mode\":\"bass-shaker-lfe\",\"direction\":\"increase\"}": "LOUDER | BASS SHAKER #b5b4aa90ee36",
+      "{\"mode\":\"bass-shaker-lfe\",\"direction\":\"decrease\"}": "QUIETER | BASS SHAKER #cc866fb76e79",
+      "{\"mode\":\"auto-compute-ffb-force\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "Nm | A | LAP  #5415899f8891"
+    }
+  },
+  "dials 0": {
+    "shown with a force": {
+      "{\"dial\":{}}": "FFB | 42.4 Nm #1d9a6efb7c56",
+      "{\"dial\":{\"setting\":\"ffb-force\"}}": "FFB | 42.4 Nm #1d9a6efb7c56",
+      "{\"dial\":{\"setting\":\"wheel-lfe\"}}": "WHEEL #ae5ef7303657",
+      "{\"dial\":{\"setting\":\"bass-shaker-lfe\"}}": "SHAKER #3252f492de25",
+      "{\"dial\":{\"setting\":\"ffb-force\",\"ffbReadout\":\"max-force\"}}": "FFB | 42.4 Nm #1d9a6efb7c56",
+      "{\"dial\":{\"setting\":\"ffb-force\",\"ffbReadout\":\"strength\"}}": "FFB | 8.0 #2d2f31b5cf59",
+      "{\"dial\":{\"setting\":\"wheel-lfe\",\"ffbReadout\":\"max-force\"}}": "WHEEL #ae5ef7303657",
+      "{\"dial\":{\"setting\":\"wheel-lfe\",\"ffbReadout\":\"strength\"}}": "WHEEL #ae5ef7303657",
+      "{\"dial\":{\"setting\":\"bass-shaker-lfe\",\"ffbReadout\":\"max-force\"}}": "SHAKER #3252f492de25",
+      "{\"dial\":{\"setting\":\"bass-shaker-lfe\",\"ffbReadout\":\"strength\"}}": "SHAKER #3252f492de25",
+      "{\"dial\":{\"pressAction\":\"auto-ffb\",\"longPressAction\":\"auto-ffb\",\"tapAction\":\"auto-ffb\",\"longTouchAction\":\"auto-ffb\"}}": "FFB | 42.4 Nm #1d9a6efb7c56",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "FFB | 42.4 Nm #1d9a6efb7c56",
+      "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "FFB | 42.4 Nm #66706f7f57f1"
+    },
+    "{\"dial\":{}} with a force": {
+      "turned 1": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "turned -3": {
+        "sent": [
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      }
+    },
+    "{\"dial\":{\"setting\":\"ffb-force\"}} with a force": {
+      "turned 1": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "turned -3": {
+        "sent": [
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      }
+    },
+    "{\"dial\":{\"setting\":\"wheel-lfe\"}} with a force": {
+      "turned 1": {
+        "sent": [
+          "tap forceFeedbackWheelLfeLouder"
+        ],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "turned -3": {
+        "sent": [
+          "tap forceFeedbackWheelLfeQuieter",
+          "tap forceFeedbackWheelLfeQuieter",
+          "tap forceFeedbackWheelLfeQuieter"
+        ],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap forceFeedbackWheelLfeLouder"
+        ],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      }
+    },
+    "{\"dial\":{\"setting\":\"bass-shaker-lfe\"}} with a force": {
+      "turned 1": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeLouder"
+        ],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "turned -3": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeQuieter",
+          "tap forceFeedbackBassShakerLfeQuieter",
+          "tap forceFeedbackBassShakerLfeQuieter"
+        ],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeLouder"
+        ],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      }
+    },
+    "{\"dial\":{\"setting\":\"ffb-force\",\"ffbReadout\":\"max-force\"}} with a force": {
+      "turned 1": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "turned -3": {
+        "sent": [
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      }
+    },
+    "{\"dial\":{\"setting\":\"ffb-force\",\"ffbReadout\":\"strength\"}} with a force": {
+      "turned 1": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 8.0 #2d2f31b5cf59",
+        "atRest": "FFB | 8.0 #2d2f31b5cf59"
+      },
+      "turned -3": {
+        "sent": [
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease"
+        ],
+        "soon": "FFB | 8.0 #2d2f31b5cf59",
+        "atRest": "FFB | 8.0 #2d2f31b5cf59"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 8.0 #2d2f31b5cf59",
+        "atRest": "FFB | 8.0 #2d2f31b5cf59"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "FFB | 8.0 #2d2f31b5cf59",
+        "atRest": "FFB | 8.0 #2d2f31b5cf59"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "FFB | 8.0 #2d2f31b5cf59",
+        "atRest": "FFB | 8.0 #2d2f31b5cf59"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "FFB | 8.0 #2d2f31b5cf59",
+        "atRest": "FFB | 8.0 #2d2f31b5cf59"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "FFB | 8.0 #2d2f31b5cf59",
+        "atRest": "FFB | 8.0 #2d2f31b5cf59"
+      }
+    },
+    "{\"dial\":{\"setting\":\"wheel-lfe\",\"ffbReadout\":\"max-force\"}} with a force": {
+      "turned 1": {
+        "sent": [
+          "tap forceFeedbackWheelLfeLouder"
+        ],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "turned -3": {
+        "sent": [
+          "tap forceFeedbackWheelLfeQuieter",
+          "tap forceFeedbackWheelLfeQuieter",
+          "tap forceFeedbackWheelLfeQuieter"
+        ],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap forceFeedbackWheelLfeLouder"
+        ],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      }
+    },
+    "{\"dial\":{\"setting\":\"wheel-lfe\",\"ffbReadout\":\"strength\"}} with a force": {
+      "turned 1": {
+        "sent": [
+          "tap forceFeedbackWheelLfeLouder"
+        ],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "turned -3": {
+        "sent": [
+          "tap forceFeedbackWheelLfeQuieter",
+          "tap forceFeedbackWheelLfeQuieter",
+          "tap forceFeedbackWheelLfeQuieter"
+        ],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap forceFeedbackWheelLfeLouder"
+        ],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "WHEEL #ae5ef7303657",
+        "atRest": "WHEEL #ae5ef7303657"
+      }
+    },
+    "{\"dial\":{\"setting\":\"bass-shaker-lfe\",\"ffbReadout\":\"max-force\"}} with a force": {
+      "turned 1": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeLouder"
+        ],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "turned -3": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeQuieter",
+          "tap forceFeedbackBassShakerLfeQuieter",
+          "tap forceFeedbackBassShakerLfeQuieter"
+        ],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeLouder"
+        ],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      }
+    },
+    "{\"dial\":{\"setting\":\"bass-shaker-lfe\",\"ffbReadout\":\"strength\"}} with a force": {
+      "turned 1": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeLouder"
+        ],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "turned -3": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeQuieter",
+          "tap forceFeedbackBassShakerLfeQuieter",
+          "tap forceFeedbackBassShakerLfeQuieter"
+        ],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap forceFeedbackBassShakerLfeLouder"
+        ],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "SHAKER #3252f492de25",
+        "atRest": "SHAKER #3252f492de25"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"auto-ffb\",\"longPressAction\":\"auto-ffb\",\"tapAction\":\"auto-ffb\",\"longTouchAction\":\"auto-ffb\"}} with a force": {
+      "turned 1": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "turned -3": {
+        "sent": [
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "pressed": {
+        "sent": [
+          "tap forceFeedbackAutoCompute"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "pressed long": {
+        "sent": [
+          "tap forceFeedbackAutoCompute"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "touched": {
+        "sent": [
+          "tap forceFeedbackAutoCompute"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "touched long": {
+        "sent": [
+          "tap forceFeedbackAutoCompute"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}} with a force": {
+      "turned 1": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "turned -3": {
+        "sent": [
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #1d9a6efb7c56",
+        "atRest": "FFB | 42.4 Nm #1d9a6efb7c56"
+      }
+    },
+    "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}} with a force": {
+      "turned 1": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 42.4 Nm #66706f7f57f1",
+        "atRest": "FFB | 42.4 Nm #66706f7f57f1"
+      },
+      "turned -3": {
+        "sent": [
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease",
+          "tap cockpitMiscFfbForceDecrease"
+        ],
+        "soon": "FFB | 42.4 Nm #66706f7f57f1",
+        "atRest": "FFB | 42.4 Nm #66706f7f57f1"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap cockpitMiscFfbForceIncrease"
+        ],
+        "soon": "FFB | 42.4 Nm #66706f7f57f1",
+        "atRest": "FFB | 42.4 Nm #66706f7f57f1"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #66706f7f57f1",
+        "atRest": "FFB | 42.4 Nm #66706f7f57f1"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #66706f7f57f1",
+        "atRest": "FFB | 42.4 Nm #66706f7f57f1"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #66706f7f57f1",
+        "atRest": "FFB | 42.4 Nm #66706f7f57f1"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "FFB | 42.4 Nm #66706f7f57f1",
+        "atRest": "FFB | 42.4 Nm #66706f7f57f1"
+      }
+    },
+    "shown with another": {
+      "{\"dial\":{}}": "FFB | 8.0 Nm #9f7651074162",
+      "{\"dial\":{\"setting\":\"ffb-force\"}}": "FFB | 8.0 Nm #9f7651074162",
+      "{\"dial\":{\"setting\":\"wheel-lfe\"}}": "WHEEL #ae5ef7303657",
+      "{\"dial\":{\"setting\":\"bass-shaker-lfe\"}}": "SHAKER #3252f492de25",
+      "{\"dial\":{\"setting\":\"ffb-force\",\"ffbReadout\":\"max-force\"}}": "FFB | 8.0 Nm #9f7651074162",
+      "{\"dial\":{\"setting\":\"ffb-force\",\"ffbReadout\":\"strength\"}}": "FFB | 42.5 #95c73f0dc70d",
+      "{\"dial\":{\"setting\":\"wheel-lfe\",\"ffbReadout\":\"max-force\"}}": "WHEEL #ae5ef7303657",
+      "{\"dial\":{\"setting\":\"wheel-lfe\",\"ffbReadout\":\"strength\"}}": "WHEEL #ae5ef7303657",
+      "{\"dial\":{\"setting\":\"bass-shaker-lfe\",\"ffbReadout\":\"max-force\"}}": "SHAKER #3252f492de25",
+      "{\"dial\":{\"setting\":\"bass-shaker-lfe\",\"ffbReadout\":\"strength\"}}": "SHAKER #3252f492de25",
+      "{\"dial\":{\"pressAction\":\"auto-ffb\",\"longPressAction\":\"auto-ffb\",\"tapAction\":\"auto-ffb\",\"longTouchAction\":\"auto-ffb\"}}": "FFB | 8.0 Nm #9f7651074162",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "FFB | 8.0 Nm #9f7651074162",
+      "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "FFB | 8.0 Nm #aaee54f35b19"
+    },
+    "shown with none": {
+      "{\"dial\":{}}": "FFB | --- #d547e90f32e5",
+      "{\"dial\":{\"setting\":\"ffb-force\"}}": "FFB | --- #d547e90f32e5",
+      "{\"dial\":{\"setting\":\"wheel-lfe\"}}": "WHEEL #ae5ef7303657",
+      "{\"dial\":{\"setting\":\"bass-shaker-lfe\"}}": "SHAKER #3252f492de25",
+      "{\"dial\":{\"setting\":\"ffb-force\",\"ffbReadout\":\"max-force\"}}": "FFB | --- #d547e90f32e5",
+      "{\"dial\":{\"setting\":\"ffb-force\",\"ffbReadout\":\"strength\"}}": "FFB | --- #d547e90f32e5",
+      "{\"dial\":{\"setting\":\"wheel-lfe\",\"ffbReadout\":\"max-force\"}}": "WHEEL #ae5ef7303657",
+      "{\"dial\":{\"setting\":\"wheel-lfe\",\"ffbReadout\":\"strength\"}}": "WHEEL #ae5ef7303657",
+      "{\"dial\":{\"setting\":\"bass-shaker-lfe\",\"ffbReadout\":\"max-force\"}}": "SHAKER #3252f492de25",
+      "{\"dial\":{\"setting\":\"bass-shaker-lfe\",\"ffbReadout\":\"strength\"}}": "SHAKER #3252f492de25",
+      "{\"dial\":{\"pressAction\":\"auto-ffb\",\"longPressAction\":\"auto-ffb\",\"tapAction\":\"auto-ffb\",\"longTouchAction\":\"auto-ffb\"}}": "FFB | --- #d547e90f32e5",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "FFB | --- #d547e90f32e5",
+      "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "FFB | --- #ec5e6463ef99"
+    },
+    "shown without the sim": {
+      "{\"dial\":{}}": "FFB | --- #d547e90f32e5",
+      "{\"dial\":{\"setting\":\"ffb-force\"}}": "FFB | --- #d547e90f32e5",
+      "{\"dial\":{\"setting\":\"wheel-lfe\"}}": "WHEEL #ae5ef7303657",
+      "{\"dial\":{\"setting\":\"bass-shaker-lfe\"}}": "SHAKER #3252f492de25",
+      "{\"dial\":{\"setting\":\"ffb-force\",\"ffbReadout\":\"max-force\"}}": "FFB | --- #d547e90f32e5",
+      "{\"dial\":{\"setting\":\"ffb-force\",\"ffbReadout\":\"strength\"}}": "FFB | --- #d547e90f32e5",
+      "{\"dial\":{\"setting\":\"wheel-lfe\",\"ffbReadout\":\"max-force\"}}": "WHEEL #ae5ef7303657",
+      "{\"dial\":{\"setting\":\"wheel-lfe\",\"ffbReadout\":\"strength\"}}": "WHEEL #ae5ef7303657",
+      "{\"dial\":{\"setting\":\"bass-shaker-lfe\",\"ffbReadout\":\"max-force\"}}": "SHAKER #3252f492de25",
+      "{\"dial\":{\"setting\":\"bass-shaker-lfe\",\"ffbReadout\":\"strength\"}}": "SHAKER #3252f492de25",
+      "{\"dial\":{\"pressAction\":\"auto-ffb\",\"longPressAction\":\"auto-ffb\",\"tapAction\":\"auto-ffb\",\"longTouchAction\":\"auto-ffb\"}}": "FFB | --- #d547e90f32e5",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "FFB | --- #d547e90f32e5",
+      "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "FFB | --- #ec5e6463ef99"
+    }
+  }
+}

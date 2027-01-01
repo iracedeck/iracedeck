@@ -59,7 +59,7 @@ export type ReplayControlDialGesture = (typeof REPLAY_DIAL_GESTURES)[number];
 
 /**
  * Every speed magnitude iRacing supports, slowest first, as tokens in the
- * keypad's own speed format (`parseSpeedSetting`): `"s4"` is 1/4x, `"2"` is 2x.
+ * keypad's own speed format (`parsePlaybackSpeed`): `"s4"` is 1/4x, `"2"` is 2x.
  * The order is the order of the PI's Speeds grid.
  */
 export const SPEED_STOP_TOKENS = [

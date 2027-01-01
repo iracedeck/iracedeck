@@ -1,6 +1,5 @@
 import type { ReplayJumpPlayback } from "@iracedeck/app-constants";
 import { requestProfileSwitch, resolveProfileNameForDevice } from "@iracedeck/deck-core";
-import type { PressShape } from "@iracedeck/deck-core";
 import { createIracingCommander } from "@iracedeck/deck-iracing";
 import { COMMAND_PROGRESS } from "@iracedeck/deck-iracing/testing";
 import {
@@ -13,17 +12,11 @@ import {
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
 import {
-  beginReplayJump,
-  getReplayGateRecord,
   getReplayGateView,
-  onReplaySpeedChanged,
   pressJumpToFastestLap,
   pressReplayCommand,
-  rememberedSpeed,
   type ReplayGateNotice,
-  type ReplaySettledOutcome,
   requestCameraSwitch,
-  runReplayJump,
   subscribeReplayGate,
 } from "@iracedeck/replay-engine";
 import {
@@ -32,19 +25,24 @@ import {
   _resetCameraSwitchWaiter,
   _resetReplayCursor,
   _resetReplaySpeedState,
-  cancelLapWalks,
+  beginReplayJump,
   claimReplayCursor,
   currentReplaySpeed,
   type FakeReplay,
   fakeReplay,
   FASTEST_LAP_WALK_OWNER,
+  getReplayGateRecord,
   jumpToRecordedLapStart,
   noteReplaySpeedSent,
   noteTelemetrySpeed,
   singleSessionBuffer as oneSessionLapBuffer,
+  onReplaySpeedChanged,
   pendingReplayTarget,
+  rememberedSpeed,
+  type ReplaySettledOutcome,
   replayTargetGiveUpMs,
   resolveLiveSpeed,
+  runReplayJump,
   withSteppedReplayState,
 } from "@iracedeck/replay-engine/testing";
 import {
@@ -61,15 +59,17 @@ import { getGlobalSettings } from "@iracedeck/settings";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { _resetSelectIntents, getSelectIntent } from "../../shared/car-select-intent.js";
-import { actionUnderTest, pressSettled, sendThrough } from "../../shared/commanding-action.test-support.js";
+import {
+  actionUnderTest,
+  pressSettled,
+  sdkControllerOf,
+  sendThrough,
+} from "../../shared/commanding-action.test-support.js";
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { pressFocusSelectCar } from "../../shared/focus-select-car.js";
-import { describePressShapeRouting } from "../../shared/press-shape.test-support.js";
 import { deviceProfileEntries } from "../../shared/profile-entries.js";
 import { engineOverDeck, replayControlScopeOn } from "../../shared/replay-engine-deck.test-support.js";
-import { ReplayControlDialSettings } from "./replay-control-dial-settings.js";
-import type { ReplayControlDialHost } from "./replay-control-dial-surface.js";
 import { ReplayControl } from "./replay-control.js";
 
 // Mock all replay-control icon SVGs
@@ -91,44 +91,8 @@ vi.mock("../../shared/focus-select-car.js", async (importOriginal) => {
   return { ...actual, pressFocusSelectCar: vi.fn(actual.pressFocusSelectCar) };
 });
 
-// The dial surface has its own suite (`replay-control-dial-surface.test.ts`);
-// here it is a recorder, so these tests see what the action routes to it and
-// can call the host the action hands it.
 /** The stand-in camera's director-focus record call (#1656), one for every `getCommands()`. */
 const cameraFocus = vi.hoisted(() => ({ noteCarKeyTapped: vi.fn() }));
-
-const dialSurface = vi.hoisted(() => ({
-  host: null as ReplayControlDialHost | null,
-  willAppear: vi.fn(async (_action: unknown, _dial: unknown) => {}),
-  willDisappear: vi.fn((_actionId: string) => {}),
-  didReceiveSettings: vi.fn(async (_action: unknown, _dial: unknown) => {}),
-  rotate: vi.fn((_action: unknown, _dial: unknown, _ticks: number, _pressed: boolean) => {}),
-  down: vi.fn((_action: unknown, _dial: unknown) => {}),
-  up: vi.fn(async (_actionId: string) => {}),
-  touchTap: vi.fn((_action: unknown, _dial: unknown, _hold: boolean) => {}),
-  onTick: vi.fn((_actionId: string, _tick: unknown) => {}),
-  pressShape: vi.fn((_action: unknown, _dial: unknown): PressShape => ({ kind: "none" })),
-  touchShape: vi.fn((_action: unknown, _dial: unknown, _hold: boolean): PressShape => ({ kind: "none" })),
-}));
-
-vi.mock("./replay-control-dial-surface.js", () => ({
-  ReplayControlDialSurface: class MockReplayControlDialSurface {
-    willAppear = dialSurface.willAppear;
-    willDisappear = dialSurface.willDisappear;
-    didReceiveSettings = dialSurface.didReceiveSettings;
-    rotate = dialSurface.rotate;
-    down = dialSurface.down;
-    up = dialSurface.up;
-    touchTap = dialSurface.touchTap;
-    onTick = dialSurface.onTick;
-    pressShape = dialSurface.pressShape;
-    touchShape = dialSurface.touchShape;
-
-    constructor(host: ReplayControlDialHost) {
-      dialSurface.host = host;
-    }
-  },
-}));
 
 // The replay busy indicator (#1437) has its own suite; here it is a recorder,
 // so a test sets the look a token shows and reads what registered.
@@ -272,7 +236,7 @@ const engineSettings = {
 const { configureEngine, resetEngine } = engineOverDeck({ settings: engineSettings });
 
 configureEngine();
-sendThrough(createIracingCommander);
+sendThrough((logger) => createIracingCommander(logger, { racePositions: () => null }));
 
 /**
  * The engine reading `action`'s mocked controller, and logging its lap
@@ -280,7 +244,7 @@ sendThrough(createIracingCommander);
  * where these tests read them.
  */
 function engineOverAction(action: ReplayControl) {
-  return { controller: action["sdkController"], logger: replayControlScopeOn(action["logger"]) };
+  return { controller: sdkControllerOf(action), logger: replayControlScopeOn(action["logger"]) };
 }
 
 /**
@@ -295,7 +259,7 @@ async function runPressOut(): Promise<void> {
 
 /** What a fresh telemetry read returns: a replay playing at `speed` (#1467: the keys read the speed fresh). */
 function readingAt(action: ReplayControl, speed: number, slowMotion = false): void {
-  vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue({
+  vi.mocked(sdkControllerOf(action).getCurrentTelemetry).mockReturnValue({
     IsReplayPlaying: true,
     ReplayPlaySpeed: replaySpeedToSdk(speed, slowMotion),
     ReplayPlaySlowMotion: slowMotion,
@@ -366,11 +330,11 @@ describe("ReplayControl", () => {
     describe("slow-motion telemetry (#1202)", () => {
       /** A tick: the reading the engine steps from. */
       function tick(telemetry: Partial<TelemetryData>): void {
-        vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(telemetry as TelemetryData);
+        vi.mocked(sdkControllerOf(action).getCurrentTelemetry).mockReturnValue(telemetry as TelemetryData);
       }
 
       it("reads raw slow-motion N on appear as 1/(N+1)", async () => {
-        vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue({
+        vi.mocked(sdkControllerOf(action).getCurrentTelemetry).mockReturnValue({
           ReplayPlaySpeed: 4,
           ReplayPlaySlowMotion: true,
         } as TelemetryData);
@@ -700,7 +664,7 @@ describe("ReplayControl", () => {
         readingAt(action, 4);
         expect(currentReplaySpeed().speed).toBe(4);
 
-        vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(null);
+        vi.mocked(sdkControllerOf(action).getCurrentTelemetry).mockReturnValue(null);
 
         expect(currentReplaySpeed().speed).toBe(0);
         expect(currentReplaySpeed().slowMotion).toBe(false);
@@ -712,7 +676,7 @@ describe("ReplayControl", () => {
         readingAt(action, 2, true);
         expect(currentReplaySpeed().slowMotion).toBe(true);
 
-        vi.mocked(action["sdkController"].getCurrentTelemetry).mockReturnValue(null);
+        vi.mocked(sdkControllerOf(action).getCurrentTelemetry).mockReturnValue(null);
 
         expect(currentReplaySpeed().speed).toBe(0);
         expect(currentReplaySpeed().slowMotion).toBe(false);
@@ -784,35 +748,9 @@ describe("ReplayControl", () => {
       expect(cameraFocus.noteCarKeyTapped).not.toHaveBeenCalled();
     });
 
-    it("the dial's Track Order tap of an unset binding resolves false, notes nothing and taps nothing (#1656)", async () => {
-      const host = dialSurface.host;
-
-      expect(host).not.toBeNull();
-
-      vi.mocked(action["isBindingMissing"]).mockReturnValue(true);
-
-      await expect(host?.tapBinding("replayControlNextCar")).resolves.toBe(false);
-      expect(cameraFocus.noteCarKeyTapped).not.toHaveBeenCalled();
-      expect(action["tapBinding"]).not.toHaveBeenCalled();
-    });
-
-    it("the dial's Track Order tap ends the director focus; any other key it taps does not (#1656)", async () => {
-      const host = dialSurface.host;
-
-      expect(host).not.toBeNull();
-
-      await host?.tapBinding("replayControlPrevCar");
-      expect(cameraFocus.noteCarKeyTapped).toHaveBeenCalledTimes(1);
-      expect(action["tapBinding"]).toHaveBeenLastCalledWith("replayControlPrevCar", undefined);
-
-      await host?.tapBinding("cameraControlsSubCameraNext");
-      expect(cameraFocus.noteCarKeyTapped).toHaveBeenCalledTimes(1);
-      expect(action["tapBinding"]).toHaveBeenLastCalledWith("cameraControlsSubCameraNext", undefined);
-    });
-
     it("next-car does NOT consult telemetry for car selection", async () => {
       // Arrange: telemetry that would normally be inspected by the legacy path
-      action["sdkController"].getCurrentTelemetry = vi.fn(() => ({
+      sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => ({
         CamCarIdx: 0,
         CarIdxLapDistPct: [0.1, 0.2],
         CarIdxOnPitRoad: [false, false],
@@ -859,8 +797,8 @@ describe("ReplayControl", () => {
       ]);
 
       action = new ReplayControl();
-      action["sdkController"].getCurrentTelemetry = vi.fn(() => TELEMETRY);
-      action["sdkController"].getSessionInfo = vi.fn(() => ({}));
+      sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => TELEMETRY);
+      sdkControllerOf(action).getSessionInfo = vi.fn(() => ({}));
       await action.onWillAppear({
         action: { id: "ctx-1", isDial: () => false, setTitle: vi.fn(), setImage: vi.fn() },
         payload: { settings: { mode: "next-car-number" } },
@@ -887,7 +825,7 @@ describe("ReplayControl", () => {
       const trackSurface = [...notInWorld];
       lapDistPct[64] = 0.0595;
       trackSurface[64] = 2;
-      action["sdkController"].getCurrentTelemetry = vi.fn(
+      sdkControllerOf(action).getCurrentTelemetry = vi.fn(
         () =>
           ({
             CamCarIdx: 1,
@@ -914,7 +852,7 @@ describe("ReplayControl", () => {
       // for the whole pace lap because a presence predicate demanded a
       // completed lap. Snapshot 20260417-081043's shape: cars on track, every
       // CarIdxLapCompleted -1.
-      action["sdkController"].getCurrentTelemetry = vi.fn(
+      sdkControllerOf(action).getCurrentTelemetry = vi.fn(
         () =>
           ({
             CamCarIdx: 1,
@@ -953,7 +891,7 @@ describe("ReplayControl", () => {
       "with %s on camera enters the field at an end: Next the lowest number, Previous the highest (#1806, #1072)",
       async (_name, camCarIdx) => {
         // Once refused ("No camera target"); the shared step enters the field instead.
-        action["sdkController"].getCurrentTelemetry = vi.fn(() => ({ ...TELEMETRY, CamCarIdx: camCarIdx }) as never);
+        sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => ({ ...TELEMETRY, CamCarIdx: camCarIdx }) as never);
 
         for (const mode of ["next-car-number", "prev-car-number"]) {
           await action.onKeyDown({
@@ -970,7 +908,7 @@ describe("ReplayControl", () => {
     );
 
     it("sends nothing without telemetry, since the camera's car is unknown, and warns", async () => {
-      action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+      sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => null);
 
       await action.onKeyDown({
         action: { id: "ctx-1", setTitle: vi.fn(), setImage: vi.fn() },
@@ -989,7 +927,7 @@ describe("ReplayControl", () => {
     ])(
       "with %s warns once and never replaces a switch waiting behind a replay jump",
       async (_name, telemetry, cars) => {
-        action["sdkController"].getCurrentTelemetry = vi.fn(() => telemetry as never);
+        sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => telemetry as never);
 
         if (cars) vi.mocked(getAllCarNumbers).mockReturnValue(cars);
 
@@ -1036,7 +974,7 @@ describe("ReplayControl", () => {
 
       vi.mocked(getCommands).mockReturnValue({ replay: { play: vi.fn(() => true) }, camera: mockCamera } as never);
       action = new ReplayControl();
-      action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: 3 } }) as never);
+      sdkControllerOf(action).getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: 3 } }) as never);
       await action.onWillAppear({
         action: { id: "ctx-1", isDial: () => false, setTitle: vi.fn(), setImage: vi.fn() },
         payload: { settings: { mode: "jump-to-my-car" } },
@@ -1067,7 +1005,7 @@ describe("ReplayControl", () => {
     });
 
     it("needs no telemetry", async () => {
-      action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+      sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => null);
       vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(42).mockReturnValueOnce(42);
       await press();
 
@@ -1075,7 +1013,7 @@ describe("ReplayControl", () => {
     });
 
     it("sends nothing with no player's car, and warns once", async () => {
-      action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: -1 } }) as never);
+      sdkControllerOf(action).getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: -1 } }) as never);
       await press();
 
       expect(mockCamera.switchNum).not.toHaveBeenCalled();
@@ -1083,7 +1021,7 @@ describe("ReplayControl", () => {
     });
 
     it("with no player's car never replaces a switch waiting behind a replay jump", async () => {
-      action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: -1 } }) as never);
+      sdkControllerOf(action).getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: -1 } }) as never);
       // Another surface's switch, waiting in the engine's one waiter for a jump to land.
       let settle!: (outcome: ReplaySettledOutcome) => void;
       const landed = new Promise<ReplaySettledOutcome>((resolve) => (settle = resolve));
@@ -1165,8 +1103,8 @@ describe("ReplayControl", () => {
 
       vi.mocked(getCommands).mockReturnValue({ replay: mockReplay, camera: mockCamera } as never);
       action = new ReplayControl();
-      action["sdkController"].getCurrentTelemetry = vi.fn(() => TELEMETRY);
-      action["sdkController"].getSessionInfo = vi.fn(() => SESSION as never);
+      sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => TELEMETRY);
+      sdkControllerOf(action).getSessionInfo = vi.fn(() => SESSION as never);
     });
 
     afterEach(async () => {
@@ -1211,7 +1149,7 @@ describe("ReplayControl", () => {
       it.each(["focus-on-leader", "focus-on-incident", "focus-on-most-exciting"])(
         "%s sends nothing without telemetry at the press, and warns",
         async (mode) => {
-          action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+          sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => null);
           await press({ mode });
 
           expect(sent()).toEqual([]);
@@ -1228,7 +1166,7 @@ describe("ReplayControl", () => {
       });
 
       it("sends nothing without telemetry at the press, as Camera Controls does, and warns", async () => {
-        action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+        sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => null);
         await press({ mode: "switch-by-position", position: 3 });
 
         expect(sent()).toEqual([]);
@@ -1275,7 +1213,7 @@ describe("ReplayControl", () => {
       });
 
       it("sends nothing without telemetry at the press, and warns", async () => {
-        action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+        sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => null);
         await press({ mode: "switch-by-car-number", carNumber: "7" });
 
         expect(sent()).toEqual([]);
@@ -1439,12 +1377,7 @@ describe("ReplayControl", () => {
     });
   });
 
-  describe("dial surface routing (#1316)", () => {
-    // This suite's `CommonSettings.extend` is an identity parse, so the event
-    // carries the parsed `dial` itself; `replay-control-settings.test.ts`
-    // covers what the real schema makes of a stored object.
-    const DIAL = ReplayControlDialSettings.parse({ pressAction: "reverse" });
-    const mockReplay = { goToEnd: vi.fn(() => true) };
+  describe("a command a key sends supersedes a pending speed", () => {
     /** A replay playing at 4x. */
     const REPLAY_4X = {
       IsReplayPlaying: true,
@@ -1452,17 +1385,7 @@ describe("ReplayControl", () => {
       ReplayPlaySlowMotion: false,
       ReplayFrameNum: 4_000,
     } as TelemetryData;
-    /** What telemetry reads in the post-seek blip, and from the car. */
-    const NOT_PLAYING = { IsReplayPlaying: false, ReplayPlaySpeed: 8, ReplayFrameNum: 0 } as TelemetryData;
-
     let action: ReplayControl;
-
-    function dialEvent(payload: Record<string, unknown> = {}, dial = DIAL) {
-      return {
-        action: { id: "dial-1", isDial: () => true, setTitle: vi.fn(), setImage: vi.fn() },
-        payload: { settings: { mode: "play-pause", dial }, ...payload },
-      };
-    }
 
     function keyEvent(actionId: string, settings: Record<string, unknown>) {
       return {
@@ -1472,449 +1395,96 @@ describe("ReplayControl", () => {
     }
 
     function nowReading(telemetry: TelemetryData | null): void {
-      action["sdkController"].getCurrentTelemetry = vi.fn(() => telemetry);
+      sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => telemetry);
     }
 
-    /** The telemetry callback the action subscribed for a context. */
-    function tickOf(contextId: string): (telemetry: TelemetryData | null) => void {
-      const call = vi.mocked(action["sdkController"].subscribe).mock.calls.find(([id]) => id === contextId);
-
-      if (!call) throw new Error(`no telemetry subscription for ${contextId}`);
-
-      return (telemetry) => call[1](telemetry, telemetry !== null);
-    }
-
-    /** The host the action handed its dial surface. */
-    function host(): ReplayControlDialHost {
-      if (!dialSurface.host) throw new Error("the action constructed no dial surface");
-
-      return dialSurface.host;
-    }
+    // Every keypad mode takes the replay cursor before it sends (the replay
+    // command gate's press, #1430), and a cursor take supersedes the pending
+    // speed for what the surfaces show (#1427: the gate's own reads keep it).
+    const keyReplay = {
+      play: vi.fn(() => true),
+      pause: vi.fn(() => true),
+      setPlaySpeed: vi.fn(() => true),
+      fastForward: vi.fn(() => true),
+      nextLap: vi.fn(() => true),
+      goToEnd: vi.fn(() => true),
+    };
+    const PAUSED = { speed: 0, slowMotion: false };
+    /** What the tick still carries inside the hold: the replay at 4x. */
+    const STALE_4X = { speed: 4, slowMotion: false };
+    let t0: number;
 
     beforeEach(async () => {
-      vi.clearAllMocks();
-      _resetReplayCursor();
-      _resetReplaySpeedState();
       const { getCommands } = await import("@iracedeck/deck-iracing");
 
       vi.mocked(getCommands).mockReturnValue({
-        replay: mockReplay,
+        replay: keyReplay,
         camera: { switchNum: vi.fn(), noteCarKeyTapped: cameraFocus.noteCarKeyTapped },
       } as never);
+      _resetReplayCursor();
+      _resetReplaySpeedState();
       action = new ReplayControl();
+      t0 = Date.now();
     });
 
-    afterEach(async () => {
-      // The pinned command surface would otherwise leak into every later describe.
-      const { getCommands } = await import("@iracedeck/deck-iracing");
-
-      vi.mocked(getCommands).mockReset();
-    });
-
-    describe("what the host hands the stepping modes (#801)", () => {
-      it.each(["jump-to-fastest-lap walk", "jump-to-race-start walk"])(
-        "a Track Order turn cancels the %s, whose searches ride on the camera's car",
-        (owner) => {
-          const claim = claimReplayCursor(owner);
-
-          // The one place the camera-switch policy lives since #1467: the engine's waiter calls it.
-          cancelLapWalks("dial-track-order");
-
-          expect(claim.cancelledBy).toBe("dial-track-order");
-        },
-      );
-
-      it.each(["dial-lap", "replay-markers next", "jump-to-fastest-lap record jump", "jump-to-race-start jump"])(
-        "a Track Order turn leaves %s standing",
-        (owner) => {
-          const claim = claimReplayCursor(owner);
-
-          cancelLapWalks("dial-track-order");
-
-          expect(claim.cancelledBy).toBeNull();
-        },
-      );
-
-      it.each(["jump-to-fastest-lap walk", "dial-lap"])(
-        "Jump to My Car switches the camera to the player's car and takes no cursor: %s is left standing",
-        async (owner) => {
-          const { getCommands } = await import("@iracedeck/deck-iracing");
-          const camera = { switchNum: vi.fn(() => true) };
-
-          vi.mocked(getCommands).mockReturnValue({ replay: mockReplay, camera } as never);
-          // Read once by the check and once by the switch.
-          vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(42).mockReturnValueOnce(42);
-          action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: 3 } }) as never);
-          // A walk is the camera-switch waiter's to cancel (`cancelLapWalks`, #1467); a paced search's run is never.
-          const claim = claimReplayCursor(owner);
-
-          expect(host().canJumpToMyCar()).toBe(true);
-          host().jumpToMyCar();
-
-          expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(42, 0, 0);
-          expect(claim.cancelledBy).toBeNull();
-        },
-      );
-
-      it("Jump to My Car has nothing to switch to with no player's car, or no number for it", () => {
-        action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: -1 } }) as never);
-        expect(host().canJumpToMyCar()).toBe(false);
-
-        action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: 3 } }) as never);
-        vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(null);
-        expect(host().canJumpToMyCar()).toBe(false);
-
-        action["sdkController"].getSessionInfo = vi.fn(() => null as never);
-        expect(host().canJumpToMyCar()).toBe(false);
-      });
-
-      it("the Car # and Position switch is the shared car-number send (#1806): group and camera kept, the SDK's answer returned", async () => {
-        const { getCommands } = await import("@iracedeck/deck-iracing");
-        const camera = { switchNum: vi.fn(() => false) };
-
-        vi.mocked(getCommands).mockReturnValue({ replay: mockReplay, camera } as never);
-
-        expect(host().switchToCarNumber(3042)).toBe(false);
-        expect(camera.switchNum).toHaveBeenCalledExactlyOnceWith(3042, 0, 0);
-      });
-
-      it("reads the record through the keypad's own source: a lap step lands a second before the line", async () => {
-        const { getReplaySessionStore, isReplaySessionStoreInitialized } = await import("@iracedeck/replay-store");
-        const store = { laps: {}, sessions: {} };
-
-        vi.mocked(isReplaySessionStoreInitialized).mockReturnValueOnce(true);
-        vi.mocked(getReplaySessionStore).mockReturnValueOnce(store as never);
-        vi.mocked(getCarNumberRawFromSessionInfo).mockReturnValueOnce(104);
-        action["sdkController"].getSessionInfo = vi.fn(
-          () =>
-            ({
-              WeekendInfo: { SubSessionID: 77 },
-              SessionInfo: { Sessions: [{ SessionNum: 0 }, { SessionNum: 2 }] },
-            }) as never,
-        );
-
-        const source = host().recordSource({ CamCarIdx: 4 } as TelemetryData);
-
-        expect(source.store).toBe(store);
-        expect(source.scope).toEqual({ subSessionId: 77 });
-        expect(source.camCarIdx).toBe(4);
-        expect(source.carNumberRaw(4)).toBe(104);
-        expect(source.lapApproachFrames).toBe(60);
-        expect(source.lastSessionNum).toBe(2);
-        expect(host().recordSource(null).camCarIdx).toBeUndefined();
-      });
-    });
-
-    describe("lifecycle", () => {
-      it("a dial appearing goes to the surface with its dial settings, never onto the key path", async () => {
-        const ev = dialEvent();
-
-        await action.onWillAppear(ev as never);
-
-        expect(dialSurface.willAppear).toHaveBeenCalledTimes(1);
-        expect(dialSurface.willAppear).toHaveBeenCalledWith(ev.action, DIAL);
-        expect(ev.action.setTitle).not.toHaveBeenCalled();
-      });
-
-      it("a dial joins the telemetry subscription after the surface knows it", async () => {
-        await action.onWillAppear(dialEvent() as never);
-
-        const subscribe = vi.mocked(action["sdkController"].subscribe);
-
-        expect(subscribe).toHaveBeenCalledWith("dial-1", expect.any(Function));
-        expect(dialSurface.willAppear.mock.invocationCallOrder[0]).toBeLessThan(subscribe.mock.invocationCallOrder[0]);
-      });
-
-      it("a key appearing never reaches the surface", async () => {
-        await action.onWillAppear(keyEvent("key-1", { mode: "play-pause" }) as never);
-
-        expect(dialSurface.willAppear).not.toHaveBeenCalled();
-      });
-
-      it("a dial's new settings go to the surface, never onto the key path", async () => {
-        await action.onWillAppear(dialEvent() as never);
-        const changed = ReplayControlDialSettings.parse({ pressAction: "jump-to-live" });
-        const ev = dialEvent({}, changed);
-
-        await action.onDidReceiveSettings(ev as never);
-
-        expect(dialSurface.didReceiveSettings).toHaveBeenCalledWith(ev.action, changed);
-      });
-
-      it("a key's new settings never reach the surface", async () => {
-        await action.onWillAppear(keyEvent("key-1", { mode: "play-pause" }) as never);
-        await action.onDidReceiveSettings(keyEvent("key-1", { mode: "stop" }) as never);
-
-        expect(dialSurface.didReceiveSettings).not.toHaveBeenCalled();
-      });
-
-      it("a disappearing dial leaves the surface and the subscription", async () => {
-        nowReading(REPLAY_4X);
-        await action.onWillAppear(dialEvent() as never);
-
-        await action.onWillDisappear(dialEvent() as never);
-
-        expect(dialSurface.willDisappear).toHaveBeenCalledWith("dial-1");
-        expect(action["sdkController"].unsubscribe).toHaveBeenCalledWith("dial-1");
-      });
-    });
-
-    describe("input", () => {
-      it("a turn goes to the surface with its ticks and whether the dial was held", async () => {
-        const held = dialEvent({ ticks: -3, pressed: true });
-        const plain = dialEvent({ ticks: 2 });
-
-        await action.onDialRotate(held as never);
-        await action.onDialRotate(plain as never);
-
-        expect(dialSurface.rotate).toHaveBeenNthCalledWith(1, held.action, DIAL, -3, true);
-        expect(dialSurface.rotate).toHaveBeenNthCalledWith(2, plain.action, DIAL, 2, false);
-      });
-
-      it("a press and its release go to the surface", async () => {
-        const ev = dialEvent();
-
-        await action.onDialDown(ev as never);
-        await action.onDialUp(ev as never);
-
-        expect(dialSurface.down).toHaveBeenCalledWith(ev.action, DIAL);
-        expect(dialSurface.up).toHaveBeenCalledWith("dial-1");
-      });
-
-      it("a touch goes to the surface with whether it was held", async () => {
-        const tap = dialEvent({ hold: false });
-        const longTouch = dialEvent({ hold: true });
-
-        await action.onTouchTap(tap as never);
-        await action.onTouchTap(longTouch as never);
-
-        expect(dialSurface.touchTap).toHaveBeenNthCalledWith(1, tap.action, DIAL, false);
-        expect(dialSurface.touchTap).toHaveBeenNthCalledWith(2, longTouch.action, DIAL, true);
-      });
-
-      it("no dial input sends a command of the action's own", async () => {
-        await action.onWillAppear(dialEvent() as never);
-
-        await action.onDialRotate(dialEvent({ ticks: 1 }) as never);
-        await action.onDialDown(dialEvent() as never);
-        await action.onDialUp(dialEvent() as never);
-        await action.onTouchTap(dialEvent({ hold: false }) as never);
-
-        expect(mockReplay.goToEnd).not.toHaveBeenCalled();
-        expect(action["tapBinding"]).not.toHaveBeenCalled();
-      });
-    });
-
-    describe("a dial's telemetry tick", () => {
-      it("lets the surface compare its screen", async () => {
-        await action.onWillAppear(dialEvent() as never);
-
-        tickOf("dial-1")(REPLAY_4X);
-
-        expect(dialSurface.onTick).toHaveBeenCalledWith("dial-1", expect.anything());
-      });
-
-      it("hands the surface the tick itself with its speed decoded, so the surface reads nothing for it", async () => {
-        const quarterReverse = { ...REPLAY_4X, ReplayPlaySpeed: -3, ReplayPlaySlowMotion: true } as TelemetryData;
-        const noSpeed = { IsReplayPlaying: true } as TelemetryData;
-        await action.onWillAppear(dialEvent() as never);
-
-        tickOf("dial-1")(quarterReverse);
-        tickOf("dial-1")(noSpeed);
-        tickOf("dial-1")(null);
-
-        expect(dialSurface.onTick.mock.calls).toEqual([
-          ["dial-1", { telemetry: quarterReverse, speed: { speed: -4, slowMotion: true } }],
-          ["dial-1", { telemetry: noSpeed, speed: null }],
-          ["dial-1", { telemetry: null, speed: null }],
-        ]);
-        expect(dialSurface.onTick.mock.calls[0][1]).toHaveProperty("telemetry", quarterReverse);
-      });
-
-      it("leaves the remembered speed to the engine, which feeds itself every tick in a replay (#1427)", async () => {
-        await action.onWillAppear(dialEvent() as never);
-        nowReading(REPLAY_4X);
-
-        tickOf("dial-1")(REPLAY_4X);
-
-        // The engine's own feed (`replay-speed-feed.ts`) is not wired here; the action's tick feeds nothing.
-        expect(rememberedSpeed()).toEqual({ speed: 1, slowMotion: false });
-      });
-
-      it("shows a paused replay as paused", async () => {
-        const paused = { ...REPLAY_4X, ReplayPlaySpeed: 0 } as TelemetryData;
-        await action.onWillAppear(dialEvent() as never);
-        nowReading(REPLAY_4X);
-        tickOf("dial-1")(REPLAY_4X);
-
-        nowReading(paused);
-        tickOf("dial-1")(paused);
-
-        expect(currentReplaySpeed().speed).toBe(0);
-      });
-
-      it("a disconnect reads as paused and still reaches the surface, so its box can dim", async () => {
-        await action.onWillAppear(dialEvent() as never);
-        nowReading(REPLAY_4X);
-        tickOf("dial-1")(REPLAY_4X);
-        dialSurface.onTick.mockClear();
-
-        nowReading(null);
-        tickOf("dial-1")(null);
-
-        expect(currentReplaySpeed().speed).toBe(0);
-        expect(dialSurface.onTick).toHaveBeenCalledWith("dial-1", { telemetry: null, speed: null });
-      });
-    });
-
-    describe("the host the surface reads the action through", () => {
-      it("says a replay is on screen through the post-seek blip, by the controller's debounced state", () => {
-        nowReading(REPLAY_4X);
-        expect(host().inReplay()).toBe(true);
-
-        // Raw IsReplayPlaying reads false for ~300 ms after every seek.
-        nowReading(NOT_PLAYING);
-        expect(host().inReplay()).toBe(true);
-      });
-
-      it("says no replay is on screen from the car", () => {
-        nowReading(NOT_PLAYING);
-
-        expect(host().inReplay()).toBe(false);
-      });
-
-      it("hands over a fresh telemetry read every time, never the last tick a dial was delivered", async () => {
-        expect(host().telemetry()).toBeNull();
-
-        const paused = { ...REPLAY_4X, ReplayPlaySpeed: 0 } as TelemetryData;
-        await action.onWillAppear(dialEvent() as never);
-        nowReading(REPLAY_4X);
-        tickOf("dial-1")(REPLAY_4X);
-        expect(host().telemetry()).toBe(REPLAY_4X);
-
-        // The replay pauses on a frame that does not advance SessionTick: no tick is delivered.
-        nowReading(paused);
-
-        expect(host().telemetry()).toBe(paused);
-      });
-
-      it("reads the controller once per ask", async () => {
-        nowReading(REPLAY_4X);
-        const read = vi.mocked(action["sdkController"].getCurrentTelemetry);
-        read.mockClear();
-
-        host().telemetry();
-        host().telemetry();
-
-        expect(read).toHaveBeenCalledTimes(2);
-      });
-
-      it("jumpToLive is the keypad's own jump: cursor take, goToEnd and the replay-state note", () => {
-        const cancelledBy = vi.fn();
-        claimReplayCursor("fastest-lap", cancelledBy);
-        vi.spyOn(action["sdkController"], "noteReplayLeftForLive");
-
-        host().jumpToLive("dial-1");
-
-        expect(cancelledBy).toHaveBeenCalledWith("jump-to-live");
-        expect(mockReplay.goToEnd).toHaveBeenCalledTimes(1);
-        expect(action["sdkController"].noteReplayLeftForLive).toHaveBeenCalledTimes(1);
-      });
-
-      it("jumpToLive goes out under the dial's own token, so its box can show the busy look (#1437)", () => {
-        host().jumpToLive("dial-1");
-
-        expect(mockReplay.goToEnd).toHaveBeenCalledTimes(1);
-        expect(getReplayGateRecord().search?.origin).toBe("dial-1");
-      });
-    });
-
-    describe("a command a key sends supersedes the dial's pending speed", () => {
-      // Every keypad mode takes the replay cursor before it sends (the replay
-      // command gate's press, #1430), and a cursor take supersedes the pending
-      // speed for what the surfaces show (#1427: the gate's own reads keep it).
-      const keyReplay = {
-        play: vi.fn(() => true),
-        pause: vi.fn(() => true),
-        setPlaySpeed: vi.fn(() => true),
-        fastForward: vi.fn(() => true),
-        nextLap: vi.fn(() => true),
-        goToEnd: vi.fn(() => true),
-      };
-      const PAUSED = { speed: 0, slowMotion: false };
-      /** What the tick still carries inside the hold: the replay at 4x. */
-      const STALE_4X = { speed: 4, slowMotion: false };
-      let t0: number;
-
-      beforeEach(async () => {
-        const { getCommands } = await import("@iracedeck/deck-iracing");
-
-        vi.mocked(getCommands).mockReturnValue({
-          replay: keyReplay,
-          camera: { switchNum: vi.fn(), noteCarKeyTapped: cameraFocus.noteCarKeyTapped },
-        } as never);
-        t0 = Date.now();
-      });
-
-      it.each<[string, Record<string, unknown>, { speed: number; slowMotion: boolean }]>([
-        ["Play/Pause", { mode: "play-pause" }, { speed: 1, slowMotion: false }],
-        ["Stop", { mode: "stop" }, PAUSED],
-        ["Fast Forward", { mode: "fast-forward", stepRate: 1 }, { speed: 2, slowMotion: false }],
-        ["Set Speed", { mode: "set-speed", speed: "2" }, { speed: 2, slowMotion: false }],
-        ["Next Lap", { mode: "next-lap" }, STALE_4X],
-        ["Jump to Live", { mode: "jump-to-live" }, STALE_4X],
-      ])(
-        "a %s key inside the hold drops the dial's pending speed: the live speed is the key's own send, or telemetry",
-        async (_name, settings, after) => {
-          await action.onWillAppear(keyEvent("key-1", settings) as never);
-
-          // A record step sends nothing outside a replay (#1426): Next Lap is pressed in one.
-          if (settings.mode === "next-lap") nowReading(REPLAY_4X);
-
-          // A Frame Jog detent paused the playing replay: the dial reads 0x for the hold.
-          noteReplaySpeedSent(PAUSED, t0, { rememberSpeed: true });
-          expect(resolveLiveSpeed(STALE_4X, t0 + 10)).toEqual(PAUSED);
-
-          await action.onKeyDown(keyEvent("key-1", settings) as never);
-          // Released, so Fast Forward's long-press repeat does not outlive the test.
-          await action.onKeyUp(keyEvent("key-1", settings) as never);
-
-          // The key's take dropped the dial's pause; a speed the key sent is the engine's record now (#1467).
-          expect(resolveLiveSpeed(STALE_4X, t0 + 20)).toEqual(after);
-        },
-      );
-
-      it("the key's speed is then remembered from telemetry again", async () => {
-        await action.onWillAppear(keyEvent("key-1", { mode: "set-speed", speed: "8" }) as never);
-        nowReading(REPLAY_4X);
-        noteReplaySpeedSent(PAUSED, Date.now(), { rememberSpeed: true });
-
-        await action.onKeyDown(keyEvent("key-1", { mode: "set-speed", speed: "8" }) as never);
-        const eightTimes = { ...REPLAY_4X, ReplayPlaySpeed: 8 } as TelemetryData;
-        nowReading(eightTimes);
-        // The tick, as the engine's own feed hands it to the speed state (#1427).
-        noteTelemetrySpeed({ speed: 8, slowMotion: false }, Date.now());
-
-        expect(rememberedSpeed()).toEqual({ speed: 8, slowMotion: false });
-      });
-
-      it("a key press leaves the remembered speed alone", async () => {
-        await action.onWillAppear(keyEvent("key-1", { mode: "stop" }) as never);
-        noteReplaySpeedSent(STALE_4X, t0, { rememberSpeed: true });
-
-        await action.onKeyDown(keyEvent("key-1", { mode: "stop" }) as never);
-
-        expect(rememberedSpeed()).toEqual(STALE_4X);
-      });
-
-      it("a Speed Display key, which sends nothing, leaves the pending speed standing", async () => {
-        await action.onWillAppear(keyEvent("key-1", { mode: "speed-display" }) as never);
+    it.each<[string, Record<string, unknown>, { speed: number; slowMotion: boolean }]>([
+      ["Play/Pause", { mode: "play-pause" }, { speed: 1, slowMotion: false }],
+      ["Stop", { mode: "stop" }, PAUSED],
+      ["Fast Forward", { mode: "fast-forward", stepRate: 1 }, { speed: 2, slowMotion: false }],
+      ["Set Speed", { mode: "set-speed", speed: "2" }, { speed: 2, slowMotion: false }],
+      ["Next Lap", { mode: "next-lap" }, STALE_4X],
+      ["Jump to Live", { mode: "jump-to-live" }, STALE_4X],
+    ])(
+      "a %s key inside the hold drops the dial's pending speed: the live speed is the key's own send, or telemetry",
+      async (_name, settings, after) => {
+        await action.onWillAppear(keyEvent("key-1", settings) as never);
+
+        // A record step sends nothing outside a replay (#1426): Next Lap is pressed in one.
+        if (settings.mode === "next-lap") nowReading(REPLAY_4X);
+
+        // A Frame Jog detent paused the playing replay: the dial reads 0x for the hold.
         noteReplaySpeedSent(PAUSED, t0, { rememberSpeed: true });
-
-        await action.onKeyDown(keyEvent("key-1", { mode: "speed-display" }) as never);
-
         expect(resolveLiveSpeed(STALE_4X, t0 + 10)).toEqual(PAUSED);
-      });
+
+        await action.onKeyDown(keyEvent("key-1", settings) as never);
+        // Released, so Fast Forward's long-press repeat does not outlive the test.
+        await action.onKeyUp(keyEvent("key-1", settings) as never);
+
+        // The key's take dropped the dial's pause; a speed the key sent is the engine's record now (#1467).
+        expect(resolveLiveSpeed(STALE_4X, t0 + 20)).toEqual(after);
+      },
+    );
+
+    it("the key's speed is then remembered from telemetry again", async () => {
+      await action.onWillAppear(keyEvent("key-1", { mode: "set-speed", speed: "8" }) as never);
+      nowReading(REPLAY_4X);
+      noteReplaySpeedSent(PAUSED, Date.now(), { rememberSpeed: true });
+
+      await action.onKeyDown(keyEvent("key-1", { mode: "set-speed", speed: "8" }) as never);
+      const eightTimes = { ...REPLAY_4X, ReplayPlaySpeed: 8 } as TelemetryData;
+      nowReading(eightTimes);
+      // The tick, as the engine's own feed hands it to the speed state (#1427).
+      noteTelemetrySpeed({ speed: 8, slowMotion: false }, Date.now());
+
+      expect(rememberedSpeed()).toEqual({ speed: 8, slowMotion: false });
+    });
+
+    it("a key press leaves the remembered speed alone", async () => {
+      await action.onWillAppear(keyEvent("key-1", { mode: "stop" }) as never);
+      noteReplaySpeedSent(STALE_4X, t0, { rememberSpeed: true });
+
+      await action.onKeyDown(keyEvent("key-1", { mode: "stop" }) as never);
+
+      expect(rememberedSpeed()).toEqual(STALE_4X);
+    });
+
+    it("a Speed Display key, which sends nothing, leaves the pending speed standing", async () => {
+      await action.onWillAppear(keyEvent("key-1", { mode: "speed-display" }) as never);
+      noteReplaySpeedSent(PAUSED, t0, { rememberSpeed: true });
+
+      await action.onKeyDown(keyEvent("key-1", { mode: "speed-display" }) as never);
+
+      expect(resolveLiveSpeed(STALE_4X, t0 + 10)).toEqual(PAUSED);
     });
   });
 
@@ -2017,7 +1587,7 @@ describe("ReplayControl", () => {
       // nothing stands after a walk.
       configureEngine({
         ...engineOverAction(action),
-        readTelemetry: () => action["sdkController"].getCurrentTelemetry(),
+        readTelemetry: () => sdkControllerOf(action).getCurrentTelemetry(),
         inReplay: () => true,
       });
     });
@@ -2058,7 +1628,7 @@ describe("ReplayControl", () => {
         fastestLap: number,
         opts: Parameters<typeof oneSessionLapBuffer>[4] = {},
       ): ReturnType<typeof oneSessionLapBuffer> {
-        return oneSessionLapBuffer(action["sdkController"], mockReplay, carIdx, fastestLap, opts);
+        return oneSessionLapBuffer(sdkControllerOf(action), mockReplay, carIdx, fastestLap, opts);
       }
 
       /** Every cursor- or speed-affecting replay command the walk and the lookup can send. */
@@ -2130,9 +1700,9 @@ describe("ReplayControl", () => {
           "refuses a press while SessionNum is %s (the post-jump transient) before any command",
           async (sessionNum) => {
             singleSessionBuffer(4, 4);
-            const settled = action["sdkController"].getCurrentTelemetry;
+            const settled = sdkControllerOf(action).getCurrentTelemetry;
 
-            action["sdkController"].getCurrentTelemetry = vi.fn(() => ({
+            sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => ({
               ...(settled() as any),
               SessionNum: sessionNum,
               // The CarIdxBestLapNum fallback still names a lap in the transient.
@@ -2383,12 +1953,12 @@ describe("ReplayControl", () => {
     }
 
     function inSession(simMode: string): void {
-      action["sdkController"].getSessionInfo = vi.fn(() => ({ WeekendInfo: { SimMode: simMode } }) as any);
+      sdkControllerOf(action).getSessionInfo = vi.fn(() => ({ WeekendInfo: { SimMode: simMode } }) as any);
     }
 
     /** The replay tick before the press, then the state a blip tick reads 50 ms after it. */
     async function pressJumpToLive(): Promise<{ inReplay: boolean; frame: number | null }> {
-      const sdk = action["sdkController"];
+      const sdk = sdkControllerOf(action);
 
       sdk.getCurrentTelemetry = vi.fn(() => REPLAY);
       sdk.getReplayState(t0);
@@ -2408,7 +1978,7 @@ describe("ReplayControl", () => {
         camera: { switchNum: vi.fn(), noteCarKeyTapped: cameraFocus.noteCarKeyTapped },
       } as any);
       action = new ReplayControl();
-      vi.spyOn(action["sdkController"], "noteReplayLeftForLive");
+      vi.spyOn(sdkControllerOf(action), "noteReplayLeftForLive");
       t0 = Date.now();
     });
 
@@ -2417,7 +1987,7 @@ describe("ReplayControl", () => {
 
       expect(await pressJumpToLive()).toMatchObject({ inReplay: false, frame: 90_000 });
       expect(mockReplay.goToEnd).toHaveBeenCalledOnce();
-      expect(action["sdkController"].noteReplayLeftForLive).toHaveBeenCalledOnce();
+      expect(sdkControllerOf(action).noteReplayLeftForLive).toHaveBeenCalledOnce();
     });
 
     it("a jump to live that was not sent tells the controller nothing: the grace stands", async () => {
@@ -2425,7 +1995,7 @@ describe("ReplayControl", () => {
       mockReplay.goToEnd.mockReturnValue(false);
 
       expect(await pressJumpToLive()).toMatchObject({ inReplay: true, frame: 4_000 });
-      expect(action["sdkController"].noteReplayLeftForLive).not.toHaveBeenCalled();
+      expect(sdkControllerOf(action).noteReplayLeftForLive).not.toHaveBeenCalled();
     });
 
     it("in a saved replay the jump only seeks to the end of the file: the grace stands", async () => {
@@ -2434,7 +2004,7 @@ describe("ReplayControl", () => {
       expect(await pressJumpToLive()).toMatchObject({ inReplay: true, frame: 4_000 });
       expect(mockReplay.goToEnd).toHaveBeenCalledOnce();
       // The action tells the controller every sent goToEnd; the saved-replay rule is the SDK's.
-      expect(action["sdkController"].noteReplayLeftForLive).toHaveBeenCalledOnce();
+      expect(sdkControllerOf(action).noteReplayLeftForLive).toHaveBeenCalledOnce();
     });
   });
 
@@ -2527,8 +2097,8 @@ describe("ReplayControl", () => {
       camera.switchNum.mockImplementation(() => true);
       _resetReplayCursor();
       action = new ReplayControl();
-      action["sdkController"].getCurrentTelemetry = vi.fn(() => sim.telemetry());
-      action["sdkController"].getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: MY_CAR } }) as any);
+      sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => sim.telemetry());
+      sdkControllerOf(action).getSessionInfo = vi.fn(() => ({ DriverInfo: { DriverCarIdx: MY_CAR } }) as any);
       // Over this action's controller and logger: the record jump is the engine's (#1467) and logs where the action did.
       configureEngine({
         ...engineOverAction(action),
@@ -2742,7 +2312,7 @@ describe("ReplayControl", () => {
         carsByNumber();
         let camCarIdx = 1;
 
-        action["sdkController"].getCurrentTelemetry = vi.fn(
+        sdkControllerOf(action).getCurrentTelemetry = vi.fn(
           () => ({ ...sim.telemetry(), CamCarIdx: camCarIdx }) as TelemetryData,
         );
         await dialJumpUnderWay();
@@ -2820,9 +2390,9 @@ describe("ReplayControl", () => {
 
         await pressKey("ctx-cam", "next-car");
         // The controller's debounced replay state reads the replay left; the sim is still there.
-        const replayState = action["sdkController"].getReplayState();
+        const replayState = sdkControllerOf(action).getReplayState();
 
-        vi.spyOn(action["sdkController"], "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
+        vi.spyOn(sdkControllerOf(action), "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
         await vi.advanceTimersByTimeAsync(5_000);
 
         expect(action["tapBinding"]).toHaveBeenCalledExactlyOnceWith("replayControlNextCar");
@@ -2833,10 +2403,10 @@ describe("ReplayControl", () => {
 
         await pressKey("ctx-cam", "jump-to-my-car");
         // A disconnect: no telemetry, and the replay state reads left.
-        const replayState = action["sdkController"].getReplayState();
+        const replayState = sdkControllerOf(action).getReplayState();
 
-        vi.spyOn(action["sdkController"], "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
-        action["sdkController"].getCurrentTelemetry = vi.fn(() => null);
+        vi.spyOn(sdkControllerOf(action), "getReplayState").mockReturnValue({ ...replayState, inReplay: false });
+        sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => null);
         await vi.advanceTimersByTimeAsync(5_000);
 
         expect(camera.switchNum).not.toHaveBeenCalled();
@@ -2949,7 +2519,7 @@ describe("ReplayControl", () => {
       configureEngine({
         ...engineOverAction(action),
         replay: () => sim.replay,
-        readTelemetry: () => action["sdkController"].getCurrentTelemetry(),
+        readTelemetry: () => sdkControllerOf(action).getCurrentTelemetry(),
         inReplay: () => true,
       });
     }
@@ -2977,8 +2547,8 @@ describe("ReplayControl", () => {
       camera.switchNum.mockClear();
       _resetReplayCursor();
       action = new ReplayControl();
-      action["sdkController"].getCurrentTelemetry = vi.fn(() => telemetry());
-      action["sdkController"].getSessionInfo = vi.fn(
+      sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => telemetry());
+      sdkControllerOf(action).getSessionInfo = vi.fn(
         () => ({ WeekendInfo: { SubSessionID: SUB_SESSION }, DriverInfo: { DriverCarIdx: 9 } }) as any,
       );
       setUp();
@@ -3052,7 +2622,7 @@ describe("ReplayControl", () => {
               { sessionNum: 0, sessionUniqueId: 2, frame: 150_000 },
             ],
           }));
-          action["sdkController"].getSessionInfo = vi.fn(
+          sdkControllerOf(action).getSessionInfo = vi.fn(
             () =>
               ({
                 WeekendInfo: { SubSessionID: SUB_SESSION },
@@ -3352,16 +2922,16 @@ describe("ReplayControl", () => {
     ])("%s with no cursor to step from sends the key's search once the seek it reads is over", async (mode, search) => {
       // A saved replay whose tick still reads mid-seek once the exit grace is over, with no target standing: the
       // state has no cursor, and the press's own tick is not the replay's either (#1660: a replay tick would be).
-      action["sdkController"].getReplayState = vi.fn(() => ({
+      sdkControllerOf(action).getReplayState = vi.fn(() => ({
         inReplay: true,
         frame: 0,
         cursorFrame: null,
         tickReplayPlaying: false,
         replaySeenAt: null,
       })) as any;
-      const settled = action["sdkController"].getCurrentTelemetry;
+      const settled = sdkControllerOf(action).getCurrentTelemetry;
 
-      action["sdkController"].getCurrentTelemetry = vi.fn((): TelemetryData => ({
+      sdkControllerOf(action).getCurrentTelemetry = vi.fn((): TelemetryData => ({
         ...telemetry(),
         IsReplayPlaying: false,
         ReplayFrameNum: 0,
@@ -3378,7 +2948,7 @@ describe("ReplayControl", () => {
         expect.stringMatching(/^(Next|Previous) (lap|session): record MISS \(no cursor\)$/),
       );
 
-      action["sdkController"].getCurrentTelemetry = settled;
+      sdkControllerOf(action).getCurrentTelemetry = settled;
       await vi.advanceTimersByTimeAsync(5_000);
 
       expect(sim.calls).toEqual([search]);
@@ -3629,12 +3199,6 @@ describe("ReplayControl", () => {
         expect(busy.register).not.toHaveBeenCalled();
       });
 
-      it("a dial does not register: its box is another surface", async () => {
-        await appear("ctx-dial", "next-lap", true);
-
-        expect(busy.register).not.toHaveBeenCalled();
-      });
-
       it("unregisters on disappear", async () => {
         await appear("ctx-1", "next-lap");
         const { unregister } = busy.surfaces.get("ctx-1")!;
@@ -3734,7 +3298,7 @@ describe("ReplayControl", () => {
       );
       action = new ReplayControl();
       // A fresh read is the sim's; no test here delivers a telemetry tick.
-      action["sdkController"].getCurrentTelemetry = vi.fn(() => sim.telemetry());
+      sdkControllerOf(action).getCurrentTelemetry = vi.fn(() => sim.telemetry());
     });
 
     afterEach(async () => {
@@ -3790,8 +3354,4 @@ describe("ReplayControl", () => {
       expect(rememberedSpeed()).toEqual({ speed: 2, slowMotion: false });
     });
   });
-});
-
-describe("ReplayControl press shape", () => {
-  describePressShapeRouting(() => new ReplayControl(), { dial: { pressAction: "jump-to-live" } });
 });

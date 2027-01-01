@@ -6,9 +6,12 @@
 import type { IntentSenders } from "@iracedeck/deck-core";
 import {
   type LapPressResult,
+  pressAddMarker,
+  pressDeleteMarker,
   pressJumpToFastestLap,
   pressJumpToRaceStart,
-  pressReplayKey,
+  pressMarkerStep,
+  pressReplay,
   pressReplaySpeed,
   type ReplayKeyCommand,
   type ReplayKeyPress,
@@ -41,13 +44,13 @@ export function outcomeOf(result: ReplayPressResult | LapPressResult): SendOutco
 }
 
 function pressBy({ origin, steps }: SendOptions): ReplayKeyPress {
-  return { origin: origin.contextId, repeat: origin.isRepeat, steps };
+  return { origin: origin.contextId, repeat: origin.isRepeat, isDial: origin.isDial, steps };
 }
 
 const key =
   (command: ReplayKeyCommand) =>
   async (options: SendOptions): Promise<SendOutcome> =>
-    outcomeOf(await pressReplayKey(command, pressBy(options)));
+    outcomeOf(await pressReplay(command, pressBy(options)));
 
 /**
  * What came of a press that jumps to a lap. One turned away behind another
@@ -64,6 +67,11 @@ const fastestLap =
   (options: SendOptions): SendOutcome =>
     lapOutcome(pressJumpToFastestLap({ origin: options.origin.contextId, target }), options);
 
+const marker =
+  (direction: "next" | "previous") =>
+  async (options: SendOptions): Promise<SendOutcome> =>
+    outcomeOf(await pressMarkerStep(direction, pressBy(options)));
+
 export const REPLAY_SENDERS = {
   "replay.playPause": key("play-pause"),
   "replay.playBackward": key("play-backward"),
@@ -78,6 +86,7 @@ export const REPLAY_SENDERS = {
   "replay.speedDown": key("speed-decrease"),
   "replay.setSpeed": (options) =>
     Number.isFinite(options.value) ? outcomeOf(pressReplaySpeed(options.value, pressBy(options))) : "not-sent",
+  "replay.reverse": key("reverse"),
   "replay.nextSession": key("next-session"),
   "replay.previousSession": key("prev-session"),
   "replay.nextLap": key("next-lap"),
@@ -90,4 +99,8 @@ export const REPLAY_SENDERS = {
   "replay.jumpToMyFastestLap": fastestLap("always-my-car"),
   "replay.jumpToRaceStart": (options) =>
     lapOutcome(pressJumpToRaceStart({ origin: options.origin.contextId }), options),
+  "replay.nextMarker": marker("next"),
+  "replay.previousMarker": marker("previous"),
+  "replay.addMarker": ({ value }) => outcomeOf(pressAddMarker(value)),
+  "replay.deleteMarker": ({ value }) => outcomeOf(pressDeleteMarker(value)),
 } satisfies Pick<Senders, Extract<keyof Senders, `replay.${string}`>>;

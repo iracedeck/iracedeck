@@ -1,6 +1,6 @@
 {
   "name": "@iracedeck/template-engine",
-  "version": "3.13.0-dev.0",
+  "version": "3.14.0-dev.0",
   "description": "The template engine behind {{variable}} and {{= expression }}: the evaluator, the resolver and the contexts they read. Knows no sim. Zero dependencies.",
   "type": "module",
   "main": "dist/index.js",

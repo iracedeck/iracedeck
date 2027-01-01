@@ -120,27 +120,6 @@ export function toggleStateOf(isOn: boolean | null | undefined): ToggleState {
   return isOn ? "on" : "off";
 }
 
-/**
- * Maps a dc* toggle level to the tri-state shown on a toggle key: no telemetry
- * (or a non-finite value like NaN) -> N/A; level > 0 -> on; otherwise off.
- * For ABS Toggle (dcABS), whose toggle binding flips the level between off and
- * the configured value, until it reads the neutral state (#714).
- */
-export function toggleStateFromLevel(value: unknown): ToggleState {
-  if (typeof value !== "number" || !Number.isFinite(value)) return "na";
-
-  return value > 0 ? "on" : "off";
-}
-
-/**
- * Telemetry-memo key for a tri-state toggle key: a tick only re-renders the
- * key when the derived state flips. Both toggle actions derive their memo
- * through this helper so the memo shape can't drift between them.
- */
-export function toggleStateMemoKey(setting: string, state: ToggleState): string {
-  return `${setting}|${state}`;
-}
-
 /** Inputs for {@link generateToggleStateSvg} — the CommonSettings override fields plus the per-action template. */
 export interface ToggleStateRenderInputs {
   /** The action's dedicated 144x144 tri-state chrome template (background, border, title, `{{iconContent}}` slot). */

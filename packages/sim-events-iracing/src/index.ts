@@ -21,6 +21,7 @@ export {
   getPaceLineup,
   getCautionPhase,
   getCarSectorTimes,
+  getDriverFirstName,
   getDriverSetupName,
   getLatestTelemetry,
   getLiveCarPosition,

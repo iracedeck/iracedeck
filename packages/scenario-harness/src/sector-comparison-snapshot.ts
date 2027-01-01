@@ -103,6 +103,13 @@ export function validateSectorComparison(body: unknown): SectorComparisonInput |
 
   if (playerError !== null) return playerError;
 
+  if (
+    b.classPosition !== null &&
+    (typeof b.classPosition !== "number" || !Number.isInteger(b.classPosition) || b.classPosition < 1)
+  ) {
+    return "classPosition must be a positive integer or null";
+  }
+
   for (const key of ["leader", "ahead", "behind"] as const) {
     if (b[key] === null) continue;
 
@@ -155,6 +162,8 @@ export function composeSectorComparison(options: {
   lap: number;
   sectorCount: number;
   player: { carIdx: number; carNumber: string };
+  /** The player's position in class; third when left out, where the leader is still compared in full. */
+  classPosition?: number;
   leader?: ComposedTarget;
   ahead?: ComposedTarget;
   behind?: ComposedTarget;
@@ -186,6 +195,7 @@ export function composeSectorComparison(options: {
       lapsCompleted: options.lap,
       recentLaps: composedLaps(options.lap, playerTimes),
     },
+    classPosition: options.classPosition ?? 3,
     leader: car(options.leader),
     ahead: car(options.ahead),
     behind: car(options.behind),

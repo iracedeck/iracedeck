@@ -31,8 +31,20 @@ import { _resetSpotterEngine } from "./spotter-engine.js";
 
 const CTX: ScenarioContext = { event: null, telemetry: null, data: null, now: 0, vars: {} };
 
-/** The one event that carries a driver's name to a var (issue #1117). */
-const NAMED_EVENT = { event: "classNeighbor.offered", data: { driverFirstName: "Geoff" } } as never;
+/** The event a var that names another driver is about; the briefing's carries the name (#1117), the others the car (#2230). */
+const EVENTS: Readonly<Record<string, { event: string; data: unknown }>> = {
+  "gap.driverName": { event: "gap.trendChanged", data: { side: "ahead", direction: "closing", carIdx: 3 } },
+  "fastestLap.driverName": { event: "fastestLap.set", data: { carIdx: 3 } },
+  "opponentFlag.driverName": { event: "opponentFlag.flagged", data: { relation: "ahead", carIdx: 3 } },
+  "overtakeNextAhead.driverName": { event: "overtake.completed", data: {} },
+};
+const BRIEFING_EVENT = { event: "classNeighbor.offered", data: { driverFirstName: "Geoff" } };
+
+/**
+ * Answers only while its call's sector selection is stashed, which takes a
+ * whole comparison: `other-driver-lines.test.ts` hears it say Jeff for Geoff.
+ */
+const HEARD_ELSEWHERE = "sectorComparison.driverName";
 
 /** A stub engine whose active voice records `names` under `names/`, capturing every var it is given. */
 function stubEngine(names: readonly string[]): {
@@ -251,6 +263,9 @@ describe("every var that speaks a driver-name group resolves an alias (#1580)", 
       getRaceStartSnapshot: () => named,
       getRaceFinishedSnapshot: () => named,
       getDriverName: () => "geoff",
+      getDriverFirstName: () => "Geoff",
+      getRacingClassNeighbors: () => ({ ahead: { carIdx: 3, trend: null }, behind: null }),
+      getLiveGaps: () => ({ ahead: { carIdx: 3, gapSeconds: 1, lapDelta: 0, trend: null }, behind: null }),
     });
 
     return new Map(
@@ -260,6 +275,10 @@ describe("every var that speaks a driver-name group resolves an alias (#1580)", 
 
   it("draws jeff's pool for geoff from every var whose description names a driver-name group", () => {
     const vars = registerCatalog();
+
+    expect(vars.has(HEARD_ELSEWHERE)).toBe(true);
+    vars.delete(HEARD_ELSEWHERE);
+
     const nameVars = [...vars].flatMap(([name, { resolver, description }]) =>
       DRIVER_NAME_GROUPS.filter((group) => descriptionNamesGroup(description, group)).map((group) => ({
         name,
@@ -273,6 +292,8 @@ describe("every var that speaks a driver-name group resolves an alias (#1580)", 
     expect(nameVars.map((v) => v.name).sort()).toEqual(
       expect.arrayContaining([
         "driver.name",
+        "fastestLap.driverName",
+        "gap.driverName",
         "overtake.lost.comeOn",
         "raceEnd.greeting",
         "raceStart.greeting",
@@ -281,7 +302,10 @@ describe("every var that speaks a driver-name group resolves an alias (#1580)", 
     );
 
     for (const { name, group, resolver } of nameVars) {
-      expect(resolver({ ...CTX, event: NAMED_EVENT }), `${name} speaks ${group}`).toBe(`pool:${group}/jeff`);
+      const event = EVENTS[name] ?? BRIEFING_EVENT;
+      const ctx = { ...CTX, event, data: event.data } as never;
+
+      expect(resolver(ctx), `${name} speaks ${group}`).toBe(`pool:${group}/jeff`);
     }
   });
 });

@@ -866,7 +866,10 @@ describe("Chat writes its migration onto the newest settings (#1928)", () => {
       expect(host.stored).toEqual(expected);
       expect(action["getContextSettings"](host.context.id)).toEqual(expected);
       // The key shows the record, not a payload it was handed.
-      expect(action["keyView"].readSettings(host.stored)).toMatchObject({ mode: "reply", message: "good race" });
+      expect(action["keyView"].readSettings(host.stored, host.context.id)).toMatchObject({
+        mode: "reply",
+        message: "good race",
+      });
       host.expectNoHandlerErrors();
     });
 

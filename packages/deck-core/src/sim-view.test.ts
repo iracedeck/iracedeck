@@ -82,6 +82,10 @@ class ViewAction extends BaseAction<Raw> {
     this.setViewLocal(contextId, local);
   }
 
+  shown(contextId: string): unknown {
+    return this.getViewShown(contextId);
+  }
+
   write(ev: IDeckWillAppearEvent<Raw>, change: Raw): Promise<boolean> {
     return this.updateSettings(ev, (current) => ({ ...current, ...change }));
   }
@@ -308,6 +312,18 @@ describe("a key drawn from a view", () => {
     expect(key.images.map((image) => (JSON.parse(image) as { title?: string }).title)).toEqual(["Lap 1", "Lap 2"]);
   });
 
+  it("reads the stored settings for the key they are on, so a view can tell two apart", async () => {
+    const readSettings = vi.fn((stored: unknown) => stored as Settings);
+    const action = new ViewAction({ key: { ...keyView, readSettings } });
+
+    source.set(carNow({}));
+    await appear(action, device("a"), { slot: 1 });
+    await appear(action, device("b"), { slot: 2 });
+
+    expect(readSettings).toHaveBeenCalledWith({ slot: 1 }, "a");
+    expect(readSettings).toHaveBeenCalledWith({ slot: 2 }, "b");
+  });
+
   describe("text of the user's own", () => {
     const textView: SimKeyView<Raw, null, unknown, "body"> = {
       readSettings: (stored) => stored as Raw,
@@ -473,7 +489,25 @@ describe("a key drawn from a view", () => {
     expect(seen).toEqual([true, false]);
   });
 
-  it("draws at once for a change in what the action remembers, limit or no limit", async () => {
+  it("keeps what a key last showed, for a press that does what it says", async () => {
+    const key = device("a");
+    const action = new ViewAction();
+
+    expect(action.shown("a")).toBeUndefined();
+    await appear(action, key);
+    await update({ tractionControl1: 6 });
+    expect(action.shown("a")).toMatchObject({ value: 6 });
+
+    // Too soon after the last image, so the key still says six.
+    await update({ tractionControl1: 7 });
+    expect(shownOf(key.images.at(-1)!)).toEqual({ value: 6 });
+    expect(action.shown("a")).toMatchObject({ value: 6 });
+
+    await action.onWillDisappear(eventOf(key.context, {}) as IDeckWillDisappearEvent<Raw>);
+    expect(action.shown("a")).toBeUndefined();
+  });
+
+  it("draws a key at once for a change in what the action remembers, limit or no limit", async () => {
     const key = device("a");
     const action = new ViewAction();
 
@@ -486,6 +520,29 @@ describe("a key drawn from a view", () => {
     expect(key.images.slice(2).map(shownOf)).toEqual([{ value: 6, local: "flash" }, { value: 6 }]);
 
     expect(() => action.setLocal("gone", "flash")).not.toThrow();
+  });
+
+  it("keeps a dial to ten images a second through a fast spin, and ends on the last of it", async () => {
+    const dial = device("a", SD_PLUS_STRIP_CANVAS);
+    const action = new ViewAction({ dial: keyView as unknown as SimDialView });
+
+    await appear(action, dial);
+    await vi.advanceTimersByTimeAsync(1_000);
+    dial.images.length = 0;
+
+    // A detent every 10 ms, for half a second.
+    for (let detent = 1; detent <= 50; detent += 1) {
+      action.setLocal("a", detent);
+
+      // The first shows at once.
+      if (detent === 1) expect(dial.images.map(shownOf)).toMatchObject([{ local: 1 }]);
+
+      await vi.advanceTimersByTimeAsync(10);
+    }
+
+    await vi.advanceTimersByTimeAsync(100);
+    expect(dial.images.length).toBeLessThanOrEqual(6);
+    expect(shownOf(dial.images.at(-1)!)).toMatchObject({ local: 50 });
   });
 
   it("forgets what the action remembered under the old settings before it draws the new ones", async () => {

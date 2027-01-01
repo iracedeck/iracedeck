@@ -141,7 +141,6 @@ import { registerBackgroundTestPauseStop } from "./background-test.js";
 import {
   BRIEFING_DEFAULT_LAPS,
   buildBriefingContracts,
-  type CallDriversBy,
   forgetBriefings,
   type RacingClassNeighborsResolver,
   registerBriefingVocabulary,
@@ -208,7 +207,7 @@ import {
   SCENARIO_ID_TO_LAP_TIME_ID,
 } from "./lap-time.js";
 import { registerLimiterCueEngine } from "./limiter-cue-engine.js";
-import { NO_LIMITER_CONTRACTS, registerNoLimiterVocabulary, SCENARIO_ID_TO_NO_LIMITER_ID } from "./no-limiter.js";
+import { buildNoLimiterContracts, registerNoLimiterVocabulary, SCENARIO_ID_TO_NO_LIMITER_ID } from "./no-limiter.js";
 import {
   OPPONENT_FLAG_CONTRACTS,
   OPPONENT_FLAG_OTHERS_SCENARIO_ID,
@@ -220,7 +219,9 @@ import {
   registerOpponentPitVocabulary,
   SCENARIO_ID_TO_OPPONENT_PIT_ID,
 } from "./opponent-pit.js";
+import type { CallDriversBy, DriverFirstNameResolver } from "./other-driver.js";
 import { type OvertakeGateResolver, PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
+import { buildOvertakeNextAheadContract, registerOvertakeNextAheadVocabulary } from "./overtake-next-ahead.js";
 import {
   buildOvertakeGainedContract,
   buildOvertakeLostContract,
@@ -289,8 +290,9 @@ import {
   resetSectorComparison,
   SCENARIO_ID_TO_SECTOR_COMPARISON_ID,
   SECTOR_COMPARISON_CONTRACT_IDS,
+  SECTOR_LINE_TARGET,
   type SectorComparisonResolver,
-  type SectorTargetSelectableResolver,
+  type SectorLineSelectableResolver,
 } from "./sector-comparison.js";
 import {
   registerSectorStartVocabulary,
@@ -385,6 +387,7 @@ export {
   registerFasterClassVocabulary,
   SCENARIO_ID_TO_FASTER_CLASS_ID,
 } from "./faster-class.js";
+export type { CallDriversBy, DriverFirstNameResolver } from "./other-driver.js";
 export {
   BRIEFING_CLIP_SOURCES,
   BRIEFING_DEFAULT_LAPS,
@@ -392,7 +395,6 @@ export {
   BRIEFING_SCENARIO_IDS,
   type BriefingCalloutId,
   buildBriefingContracts,
-  type CallDriversBy,
   forgetBriefings,
   registerBriefingVocabulary,
   resolveBriefingLaps,
@@ -451,18 +453,23 @@ export {
 } from "./sector-start.js";
 export {
   buildSectorComparison,
+  LEADER_CONTEXT_MS,
+  LEADER_FIGHT_PACE_S,
+  LEADER_FIGHT_POSITION,
   leaderPicture,
+  leaderShortPicture,
+  neighbourPacePicture,
   neighbourPicture,
   PACE_DRIFT_S,
+  PACE_DRIFT_SHARE,
   PACE_GAP_MAX_S,
   PACE_LEVEL_S,
-  PACE_REPEAT_LAPS,
   paceGapOf,
+  paceLineHolds,
   paceTenths,
   pictureDue,
   readSectorComparisonDebugState,
   resetSectorComparison,
-  samePicture,
   SCENARIO_ID_TO_SECTOR_COMPARISON_ID,
   SECTOR_BATTLE_GAP_S,
   SECTOR_CALL_MIN_LAPS,
@@ -473,12 +480,14 @@ export {
   SECTOR_COMPARISON_SCENARIO_IDS,
   SECTOR_COMPARISON_TRIGGER_DELAY_MS,
   SECTOR_DELTA_MIN_S,
+  SECTOR_GAIN_SHAPE_KEYS,
+  SECTOR_LINE_TARGET,
+  SECTOR_LINES,
   SECTOR_LOSS_SHAPE_KEYS,
   SECTOR_MOST_SHARE,
   SECTOR_PACE_SHAPE_KEYS,
   SECTOR_RECENT_LAPS,
   SECTOR_REFERENCE_LAPS,
-  SECTOR_TARGETS,
   sectorDeltas,
   sectorReference,
   selectSectorCall,
@@ -489,12 +498,15 @@ export {
   type SectorComparisonDeps,
   type SectorComparisonInput,
   type SectorComparisonResolver,
+  type SectorGainShape,
   type SectorLapInput,
+  type SectorLine,
+  type SectorLineSelectableResolver,
   type SectorLossShape,
   type SectorPaceShape,
   type SectorPicture,
+  type SectorSelectionContext,
   type SectorTarget,
-  type SectorTargetSelectableResolver,
   type SpokenSectorPicture,
 } from "./sector-comparison.js";
 export {
@@ -658,6 +670,11 @@ export {
   overtakeGainIsAnnounceable,
   overtakeLossIsAnnounceable,
 } from "./overtake.js";
+export {
+  NEXT_AHEAD_MAX_GAP_SECONDS,
+  OVERTAKE_NEXT_AHEAD_CLIP_SOURCES,
+  SAME_CAR_AHEAD_MS,
+} from "./overtake-next-ahead.js";
 export {
   _resetPositionReadoutCooldown,
   _setReactionRandom,
@@ -1164,6 +1181,10 @@ export type PitCrewDeps = {
   // names. Default `() => null` keeps every gap line numberless — a safe stub
   // for tests.
   getCarNumber?: CarNumberResolver;
+  // One driver's first name (issue #2230). Plugins wire `getDriverFirstName()`
+  // from the translator; the gap, sector and fastest-lap lines ask it at speak
+  // time for the car their event names. Default `() => null`: no line has a name.
+  getDriverFirstName?: DriverFirstNameResolver;
   // Caution lineup resolver (issue #1127). Plugins wire `getPaceLineup()`
   // from `@iracedeck/sim-events-iracing`. Read at SPEAK time inside every
   // `caution.*` var, condition and case, so a call that waited behind a busier
@@ -1353,6 +1374,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getRoadNeighbors: () => undefined,
   getRacingClassNeighbors: () => undefined,
   getCarNumber: () => null,
+  getDriverFirstName: () => null,
   getPaceLineup: () => null,
   getUnderFullCourseCaution: () => false,
   getCautionPhase: () => "none",
@@ -1556,12 +1578,13 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
       everyLap: getLapTimeCalloutEnabled("every-lap") && engine.isScripted("pit-crew.lap-time-last"),
     });
 
-  // Which sector-comparison targets may be selected (#1572, decision 7): a
-  // target's opt-in is on AND the active voice scripts its contract, read
-  // live at each `lap.completed`, so a voice that scripts only one of the
-  // three is never starved by the other two. It adds no `PitCrewDeps` key.
-  const sectorTargetSelectable: SectorTargetSelectableResolver = (target) =>
-    getSectorComparisonCalloutEnabled(target) && engine.isScripted(SECTOR_COMPARISON_CONTRACT_IDS[target]);
+  // Which sector-comparison lines may be selected (#1572, #2251): the car's
+  // opt-in is on AND the active voice scripts the line's contract, read live
+  // at each `lap.completed`, so a voice that scripts only some of them never
+  // has those starved by the rest. It adds no `PitCrewDeps` key.
+  const sectorLineSelectable: SectorLineSelectableResolver = (line) =>
+    getSectorComparisonCalloutEnabled(SECTOR_LINE_TARGET[line]) &&
+    engine.isScripted(SECTOR_COMPARISON_CONTRACT_IDS[line]);
 
   // The flag family, built once over its sim reads (#1378): the vocabulary and
   // the contracts share one set of gates, so the furled speak-time gates and
@@ -1757,7 +1780,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // brief uses, so the two can never disagree about the number.
   registerNoLimiterVocabulary(engine, d.getSessionStartSnapshot);
 
-  for (const c of NO_LIMITER_CONTRACTS) {
+  for (const c of buildNoLimiterContracts(d)) {
     engine.defineContract(
       wrapWithMaster(
         wrapCalloutScenario(c, SCENARIO_ID_TO_NO_LIMITER_ID, getNoLimiterCalloutEnabled, "no-limiter callout", logger),
@@ -1947,7 +1970,11 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // per-flag opt-ins before anything feeds the aggregation, so the aggregate
   // by construction only describes enabled flags — gating it on one subject's
   // toggle would let a disabled subject silence it (#936 review).
-  registerOpponentFlagVocabulary(engine, d.getLiveCarPosition);
+  registerOpponentFlagVocabulary(
+    engine,
+    { getCallDriversBy: d.getCallDriversBy, getDriverFirstName: d.getDriverFirstName },
+    d.getLiveCarPosition,
+  );
 
   for (const c of OPPONENT_FLAG_CONTRACTS) {
     engine.defineContract(
@@ -2264,6 +2291,8 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     getLiveCarPosition: d.getLiveCarPosition,
     getLivePosition: d.getLivePosition,
     getLiveGaps: d.getLiveGaps,
+    getCallDriversBy: d.getCallDriversBy,
+    getDriverFirstName: d.getDriverFirstName,
   });
 
   fastestLap.registerVocabulary(engine);
@@ -2283,21 +2312,26 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   }
 
   // The sector comparison (issue #1572): the `sectorComparison.*` vocabulary
-  // and its three contracts, built over one set of reads and sharing one
-  // selection per lap. Its memory (the spoken pictures, the last call's lap)
+  // and its five contracts, built over one set of reads and sharing one
+  // selection per lap. Its memory (the spoken pictures, the last calls)
   // is module state, cleared on a session change, since a new session's laps
-  // count from one again and its cars are other cars.
+  // count from one again and its cars are other cars, and when a race has been
+  // started again.
   const sectorComparison = buildSectorComparison({
     getSectorComparison: d.getSectorComparison,
     getSessionClass: d.getSessionClass,
     getUnderFullCourseCaution: d.getUnderFullCourseCaution,
     getRaceFinishedFired: d.getRaceFinishedFired,
     getLapCompletedSnapshot: d.getLapCompletedSnapshot,
-    isSelectable: sectorTargetSelectable,
+    getRacingClassNeighbors: d.getRacingClassNeighbors,
+    isSelectable: sectorLineSelectable,
+    getCallDriversBy: d.getCallDriversBy,
+    getDriverFirstName: d.getDriverFirstName,
   });
 
   sectorComparison.registerVocabulary(engine);
-  bus.subscribe("session.changed", () => resetSectorComparison());
+  bus.subscribe("session.changed", resetSectorComparison);
+  bus.subscribe("position.startSettled", resetSectorComparison);
 
   for (const c of sectorComparison.contracts) {
     engine.defineContract(
@@ -2507,7 +2541,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // share one cooldown: the `where:` runs its pure check, the contract's
   // `speakGate` claims it (#1137). Both ask the caution resolver in each of
   // the two, and stay silent while a full-course caution is out (#1171).
-  registerGapVocabulary(engine, d.getLiveGaps, d.getCarNumber);
+  registerGapVocabulary(engine, d.getLiveGaps, d.getCarNumber, d);
 
   for (const c of [
     buildGapTrendContract(
@@ -2585,7 +2619,19 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // the voice script's: the gained reaction branches on the
   // `overtake.gainedReaction` case, the lost reaction says `driver.name`, and
   // the readouts speak the `positionReadout.*` vars.
+  const nextAheadDeps = {
+    getRacingClassNeighbors: d.getRacingClassNeighbors,
+    getLiveGaps: d.getLiveGaps,
+    getCarNumber: d.getCarNumber,
+    getDriverFirstName: d.getDriverFirstName,
+    getCallDriversBy: d.getCallDriversBy,
+    getRaceFinishedFired: d.getRaceFinishedFired,
+    getUnderFullCourseCaution: d.getUnderFullCourseCaution,
+    getOvertakeGate: d.getOvertakeGate,
+  };
+
   registerOvertakeVocabulary(engine, d.getDriverName);
+  registerOvertakeNextAheadVocabulary(engine, nextAheadDeps);
   registerPositionReadoutVocabulary(engine, d.getLivePosition);
 
   for (const c of [
@@ -2601,6 +2647,9 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
       d.getLatestTelemetry,
       d.getPlayerInPitLane,
     ),
+    // Who is next ahead (issue #2239). Before the position readouts below: on
+    // an idle radio the first one registered speaks first.
+    buildOvertakeNextAheadContract(nextAheadDeps),
   ]) {
     engine.defineContract(
       wrapWithMaster(

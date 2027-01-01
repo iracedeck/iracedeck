@@ -6,6 +6,22 @@
 
 Builds on Replay Markers (#1162), automatic incident markers (#1854), the car picks that carry Auto Group's camera group (#1989) and the Replay card on the General tab (#2021). All of them merge first.
 
+## Amended 2026-12-31, before the work starts
+
+Where this section and the text below differ, this one holds.
+
+1. **What has shipped since.** #1854, #1989 and #2021 are on master. #2141 moved the shared car picks to `packages/deck-iracing/src/car-picks`, and #1467 moved the camera-switch waiter and its scan to `packages/replay-engine`. Decision 7 means those files.
+2. **The send with a group** is a new function beside `sendCarNumber` in `car-picks.ts`, which takes the car's number and the group. It tells Auto Group about the pick through `car-pick-group.ts`, so Auto Group does not answer it with a switch of its own.
+3. **The scan's exception** names the marker jump's step in `iracing-actions`. The scan reads `iracing-actions` and `deck-iracing`, and must still fail on any other send in either.
+4. **`jumpToMarkerFrame`** has an `origin` parameter by now, which stays. It takes the marker instead of the frame, plus what the step needs to read the session.
+5. **What a jump switches to is a pure function,** `resolveMarkerView`, in `replay-store` beside the marker. It gets the marker, the setting, the number of the car now at that index, what the lookup of the marker's group gave (found with its number, absent or ambiguous) and what is on camera, and answers with the car and the group to switch to, or with nothing and the reason. Decision 4 is its rule. The action does the lookup with `matchSessionGroup`, since how iRacing spells its groups is iRacing's. If `replay-store` takes the setting's type from `app-constants`, that new dependency goes in the Architecture page's import table.
+
+## Sim boundary
+
+Neutral: what a marker stores, the setting, and the rule for what a jump shows (`replay-store`, `settings`, `app-constants`). A marker names its car by the same two fields as the lap and incident records in the same file, and its camera by the name the sim shows.
+
+iRacing only: reading the car and the camera at the press, and sending the switch. Camera groups are iRacing's, and Replay Markers has not moved to the neutral contract (#714), so the switch goes through `deck-iracing`'s car picks and not through an intent. When the action moves, "show this car in this group" becomes one.
+
 ## The problem
 
 A marker stores a moment and not whose moment it was. A jump lands at the right time with the camera on whatever car was viewed last. Niklas, 2026-12-25: "remember the car being viewed (a setting in Settings) as well for the marker. This way we could jump to specific situations with specific cars with the markers." And, on reading the first version of this spec: "It could even remember the camera, btw."
