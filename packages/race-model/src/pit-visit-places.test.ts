@@ -123,7 +123,17 @@ describe("comparePitVisitPlaces: how much a zero is worth", () => {
   });
 
   it("does not count a car when the player's own class can't be read", () => {
-    expect(counts([behind(6)], { playerClassBefore: null, isMultiClass: true })).toEqual([0, 1]);
-    expect(counts([behind(6)], { playerClassNow: -1, isMultiClass: true })).toEqual([0, 1]);
+    expect(counts([behind(4)], { playerClassBefore: null, isMultiClass: true })).toEqual([0, 1]);
+    expect(counts([behind(4)], { playerClassNow: -1, isMultiClass: true })).toEqual([0, 1]);
+  });
+
+  it("has a car that lost its class or its name but is still behind in neither number: it left the race", () => {
+    for (const overrides of [{ classNow: -1 }, { classBefore: -1, classNow: -1 }, { sameEntrant: null }]) {
+      expect(counts([behind(6), behind(7, overrides)])).toEqual([1, 0]);
+    }
+  });
+
+  it("does not count a car lost sight of, though it reads as behind", () => {
+    expect(counts([behind(6), behind(7, { followed: false })])).toEqual([1, 1]);
   });
 });

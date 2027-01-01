@@ -2065,7 +2065,11 @@ export type SimEventMap = {
       placesLost: number;
       /** Cars behind the player before the visit that `placesLost` compared, in class in a multi-class race. */
       carsBehindCounted: number;
-      /** Cars behind the player before the visit that may be ahead now but could not be compared. */
+      /**
+       * Cars behind the player before the visit that may be ahead now but could
+       * not be compared. One that is surely still behind, as a car that left the
+       * race is, is in neither number.
+       */
       carsBehindUncounted: number;
       /** Overall race position on the last tick on the circuit before the pit lane (1-based). */
       previousPosition: number;

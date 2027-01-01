@@ -797,7 +797,7 @@ export const POSITION_PIT_VISIT_ID = "pit-crew.position-pit-visit";
  * position line (`POSITION_READOUT_ENDS_ON`).
  *
  * **Accepted residual.** A line cut while playing replays without asking the gate
- * again, so it can land under a caution that came out after the cut, or after
+ * again but for a level visit's lost place, so it can land under a caution that came out after the cut, or after
  * the player's chequered flag, ahead of the race result, inside the same 20 s. No `dropWhenCut`, as on its siblings: it would lose this one-shot
  * news to every spotter or traffic call that cuts it.
  */
@@ -829,13 +829,17 @@ export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): Scena
         return !getUnderFullCourseCaution();
       },
     },
-    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
-      description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}, no full-course caution is out, the race is not over for the driver, and a visit that cost no places has cost none since; starts the twenty-second window.`,
-      // A line that waited behind the stop's own lines can outlast the race.
-      refuses: (ctx) =>
-        getUnderFullCourseCaution() || getRaceFinishedFired() || isOvertakenByAPlaceLost(ctx, getLivePosition),
-      window: () => "stamp",
-    }),
+    speakGate: {
+      ...buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
+        description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}, no full-course caution is out, the race is not over for the driver, and a visit that cost no places has cost none since; starts the twenty-second window.`,
+        // A line that waited behind the stop's own lines can outlast the race.
+        refuses: (ctx) =>
+          getUnderFullCourseCaution() || getRaceFinishedFired() || isOvertakenByAPlaceLost(ctx, getLivePosition),
+        window: () => "stamp",
+      }),
+      // A cut line comes back whole with the number read afresh (issue #2027).
+      readmit: (ctx) => !isOvertakenByAPlaceLost(ctx, getLivePosition),
+    },
     endsOn: POSITION_READOUT_ENDS_ON,
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,

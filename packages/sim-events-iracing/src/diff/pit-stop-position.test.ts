@@ -2014,14 +2014,24 @@ describe("diffPitStopPosition: how much a zero is worth (#2027)", () => {
     expect(race.behind).toEqual([[1, 0]]);
   });
 
-  it("does not count a car whose class can't be read at the entry in a multi-class race", () => {
+  it("has a car that left the race before the visit, still ranked behind with no class, in neither number", () => {
+    const race = singleClassRace();
+
+    race.carClasses = ONE_CLASS.map((value, carIdx) => (carIdx === 7 ? -1 : value));
+    driveIntoStall(race);
+    driveOutAndSettle(race, 5);
+
+    expect(race.behind).toEqual([[2, 0]]);
+  });
+
+  it("does not count a car whose class can't be read at the entry and that passed, in a multi-class race", () => {
     const race = singleClassRace();
 
     race.carClasses = ONE_CLASS.map((value, carIdx) => (carIdx === 6 ? -1 : value));
     race.run(3, "circuit", { isMultiClass: true });
     race.run(4, "pitRoad", { isMultiClass: true });
     race.carClasses = ONE_CLASS;
-    race.run(SETTLE_TICKS + 2, "circuit", { isMultiClass: true });
+    race.run(SETTLE_TICKS + 2, "circuit", { isMultiClass: true, positions: [6, 1, 2, 3, 4, 7, 5, 8] });
 
     expect(race.behind).toEqual([[2, 1]]);
   });

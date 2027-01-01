@@ -649,6 +649,31 @@ describe("no places lost (issue #2027)", () => {
     expect(voicePaths()).toEqual([BLOCKER, line, CURRENTLY, number(9)]);
   });
 
+  it.each([
+    ["is not said again when a place is lost while it is cut", 6, []],
+    ["is said again when no place is lost while it is cut", 5, [LEVEL, CURRENTLY, number(5)]],
+  ])("%s", (_, position, after) => {
+    settled(LEVEL_VISIT);
+    // Past the opening click and into the line.
+    audio._triggerChannelEnd(AudioChannel.SFX);
+    expect(voicePaths()).toEqual([LEVEL]);
+
+    engine.defineScenario({
+      id: "test.blocker",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      weight: WEIGHT.CRITICAL,
+      interrupt: true,
+      frame: NO_FRAME,
+      sequence: [BLOCKER],
+    });
+    engine.fire("test.blocker");
+    live = { position, classPosition: position, isMultiClass: false };
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LEVEL, BLOCKER, ...after]);
+  });
+
   it("is silent with the opt-in off", () => {
     pitVisitEnabled = false;
     settled(LEVEL_VISIT);

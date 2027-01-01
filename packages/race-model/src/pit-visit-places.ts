@@ -70,7 +70,7 @@ export function comparePitVisitPlaces(input: PitVisitPlacesInput): PitVisitPlace
     if (!rival.wasBehind || cannotHaveCostAPlace(rival, input)) continue;
 
     if (isKnown(rival, input)) carsBehindCounted++;
-    else carsBehindUncounted++;
+    else if (!isSurelyStillBehind(rival, playerPlace)) carsBehindUncounted++;
   }
 
   return { placesLost: lost - gained, lost, gained, carsBehindCounted, carsBehindUncounted };
@@ -116,6 +116,16 @@ function isKnown(rival: PitVisitRival, input: PitVisitPlacesInput): boolean {
     rival.classBefore === rival.classNow &&
     rival.classBefore === input.playerClassBefore
   );
+}
+
+/**
+ * Whether the car is behind the player now whatever else can't be told of it.
+ * The order keeps a car that left the race at its last place, and such a car
+ * can lose its class and its name, which would otherwise make every later
+ * visit unsure. A car nobody followed is no such case: its place may be wrong.
+ */
+function isSurelyStillBehind(rival: PitVisitRival, playerPlace: number): boolean {
+  return rival.followed && rival.placeNow > playerPlace;
 }
 
 function isReadableClass(value: number | null): value is number {
