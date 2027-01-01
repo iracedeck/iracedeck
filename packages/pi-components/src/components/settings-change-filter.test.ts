@@ -33,9 +33,8 @@ describe("skipUnchanged", () => {
     expect(spy.mock.calls.map(([v]) => v)).toEqual(["a", "b", "a"]);
   });
 
-  // The case that would have broken `ird-key-binding`'s default settling: it
-  // acts on being TOLD the setting is empty, so an empty first value has to
-  // arrive. A memo initialised to "" or to undefined would have eaten it.
+  // A control may act on being TOLD its setting is empty, so an empty first
+  // value has to arrive. A memo initialised to "" or to undefined would have eaten it.
   it.each([
     ["an empty string", ""],
     ["the string 'undefined'", "undefined"],

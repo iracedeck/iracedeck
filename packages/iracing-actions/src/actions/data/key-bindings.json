@@ -300,7 +300,8 @@
       "id": "giantScreenshot",
       "label": "Giant Screenshot",
       "default": "Ctrl+Shift+PrintScreen",
-      "setting": "mediaCaptureGiantScreenshot"
+      "setting": "mediaCaptureGiantScreenshot",
+      "clearedMarker": "_unreadableBindingDefaultsRestored"
     }
   ],
   "telemetryControl": [

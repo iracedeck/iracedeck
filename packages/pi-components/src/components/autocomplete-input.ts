@@ -117,6 +117,7 @@ class AutocompleteInput extends HTMLElement {
   private placeholderText: string = UI_TEXT.SIMHUB_PLACEHOLDER;
   private labelText = "";
   private isPickOnly = false;
+  private hasOwnClearButton = true;
   private noMatch: ((query: string) => string) | null = null;
 
   /** The value in `pickOnly` mode; in free text it is the field's own text. */
@@ -174,6 +175,12 @@ class AutocompleteInput extends HTMLElement {
   /** The value must be one of the rows; see the module comment. */
   set pickOnly(val: boolean) {
     this.isPickOnly = val;
+    this.updateButtons();
+  }
+
+  /** `false` leaves out the field's own ×, for a host with a clear button of its own (`ird-key-binding`). */
+  set ownClearButton(val: boolean) {
+    this.hasOwnClearButton = val;
     this.updateButtons();
   }
 
@@ -731,7 +738,7 @@ class AutocompleteInput extends HTMLElement {
 
     const clearable = this.input!.value !== "" && (!this.isPickOnly || this.searching);
 
-    this.clearBtn.hidden = !clearable;
+    this.clearBtn.hidden = !clearable || !this.hasOwnClearButton;
     this.arrow.hidden = !this.isPickOnly || clearable;
   }
 

@@ -7,6 +7,9 @@
  * Keyboard and SimHub modes. The dropdown shows icons when collapsed and
  * icons + labels when expanded.
  *
+ * Two buttons at the right end restore the default and clear the binding
+ * (#967). Both are always there, and one that would do nothing is disabled.
+ *
  * Usage in HTML:
  * ```html
  * <!-- Action-specific setting (different per action instance) -->
@@ -28,11 +31,14 @@
  * Stored values:
  * - Keyboard: { "key": "f1", "modifiers": ["ctrl", "shift"] }
  * - SimHub:   { "type": "simhub", "role": "My Role Name" }
+ * - Cleared:  "" (#967), which stays empty. Only a binding that was NEVER
+ *   stored, which arrives as `undefined`, gets its default saved on mount.
  */
 import { keyForCode, type Modifier } from "@iracedeck/app-constants";
 
 import {
   formatKeyBinding,
+  isSameKeyBinding,
   type KeyBindingValue,
   parseKeyBinding,
   parseSimpleDefault,
@@ -116,6 +122,37 @@ const SIMHUB_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16
   <circle cx="10" cy="7" r="0.6" fill="#2980d9"/>
   <circle cx="10" cy="9" r="0.6" fill="#2980d9"/>
 </svg>`;
+
+const DEFAULT_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M3 8a5.2 5.2 0 1 0 1.6-3.7"/>
+  <path d="M4.3 1.6v3h3"/>
+</svg>`;
+
+const CLEAR_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+  <path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/>
+</svg>`;
+
+const STYLE_ID = "ird-key-binding-style";
+
+/** Once for all instances: the focus reset, and the look of the two buttons at the end of the row. */
+function injectStyle(): void {
+  if (document.getElementById(STYLE_ID)) return;
+
+  const style = document.createElement("style");
+  style.id = STYLE_ID;
+  style.textContent = `
+    ird-key-binding, ird-key-binding *, ird-key-binding input { outline: none !important; }
+    ird-key-binding .ird-kb-button {
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      width: 20px; height: ${SDPI_THEME.height}; margin: 0; padding: 0;
+      background: none; border: none; color: #aaa; cursor: pointer;
+    }
+    ird-key-binding .ird-kb-button:hover:enabled { color: #fff; }
+    ird-key-binding .ird-kb-button:focus-visible { box-shadow: inset 0 0 0 1px #969696; }
+    ird-key-binding .ird-kb-button:disabled { opacity: 0.35; cursor: default; }
+  `;
+  document.head.appendChild(style);
+}
 
 /**
  * Minimal type for the Keyboard Layout Map API.
@@ -234,6 +271,20 @@ function setCurrentlyOpenDropdown(instance: KeyBindingInput | null): void {
   currentlyOpenDropdown = instance;
 }
 
+const MODIFIERS: readonly Modifier[] = ["ctrl", "shift", "alt"];
+
+/** How long before Print Screen's release a modifier may come up and still count as held with it. */
+const CHORD_RELEASE_MS = 500;
+
+/** The modifier a physical key is, or undefined for any other key. */
+function modifierForCode(code: string): Modifier | undefined {
+  if (code === "ControlLeft" || code === "ControlRight") return "ctrl";
+
+  if (code === "ShiftLeft" || code === "ShiftRight") return "shift";
+
+  return code === "AltLeft" || code === "AltRight" ? "alt" : undefined;
+}
+
 /**
  * KeyBindingInput - Custom element that integrates with sdpi-components
  * via SDPIComponents.useSettings() for proper settings persistence.
@@ -249,11 +300,31 @@ class KeyBindingInput extends HTMLElement {
   private dropdownIcon: HTMLSpanElement | null = null;
   private displayInput: HTMLInputElement | null = null;
   private simhubAutocomplete: import("./autocomplete-input.js").AutocompleteInput | null = null;
+  private defaultButton: HTMLButtonElement | null = null;
+  private clearButton: HTMLButtonElement | null = null;
   private isRecording = false;
+  /** When each modifier was last let go during this recording, in event time. */
+  private modifierReleasedAt: Partial<Record<Modifier, number>> = {};
   private isDropdownOpen = false;
   private currentValue: BindingValue | null = null;
+  /**
+   * The setting as last delivered or saved; `undefined` while it was never
+   * stored. Differs from `value` only after a switch to SimHub with no role
+   * chosen yet, which saves nothing.
+   */
+  private stored: string | undefined = undefined;
+  /** The values this field's own saves replaced since the last delivery. */
+  private readonly replaced = new Set<string | undefined>();
+  /** A saved role was emptied by typing, not with Clear, so Keyboard restores the default. */
+  private roleTypedAway = false;
   private isSimHubMode = false;
   private saveToStreamDeck: ((value: string) => void) | null = null;
+  /**
+   * Stores `"true"` under the setting `cleared-marker` names, which tells a migration
+   * that an empty binding is the user's own and not an older version's (#2279).
+   */
+  private saveClearedMarker: (() => void) | null = null;
+  private hasClearedMarker = false;
   private layoutMap: KeyboardLayoutMapLike | null = null;
   private boundCloseDropdown: ((e: MouseEvent) => void) | null = null;
 
@@ -262,6 +333,7 @@ class KeyBindingInput extends HTMLElement {
 
     this.handleClick = this.handleClick.bind(this);
     this.handleKeyDown = this.handleKeyDown.bind(this);
+    this.handleKeyUp = this.handleKeyUp.bind(this);
     this.handleBlur = this.handleBlur.bind(this);
   }
 
@@ -283,13 +355,7 @@ class KeyBindingInput extends HTMLElement {
   connectedCallback(): void {
     if (this.container) return; // Already initialized
 
-    // Inject focus reset once for all ird-key-binding instances
-    if (!document.getElementById("ird-key-binding-style")) {
-      const style = document.createElement("style");
-      style.id = "ird-key-binding-style";
-      style.textContent = `ird-key-binding, ird-key-binding *, ird-key-binding input { outline: none !important; }`;
-      document.head.appendChild(style);
-    }
+    injectStyle();
 
     // Outer container
     this.container = document.createElement("div");
@@ -381,6 +447,7 @@ class KeyBindingInput extends HTMLElement {
       boxSizing: "border-box",
       flex: "1",
       minWidth: "0",
+      textOverflow: "ellipsis",
       cursor: "pointer",
     });
 
@@ -389,11 +456,19 @@ class KeyBindingInput extends HTMLElement {
       "ird-autocomplete",
     ) as import("./autocomplete-input.js").AutocompleteInput;
     this.simhubAutocomplete.placeholder = UI_TEXT.SIMHUB_PLACEHOLDER;
+    this.simhubAutocomplete.ownClearButton = false;
     this.simhubAutocomplete.style.display = "none";
+
+    this.defaultButton = this.createButton(DEFAULT_ICON_SVG, () => this.restoreDefault());
+    this.clearButton = this.createButton(CLEAR_ICON_SVG, () => this.clearBinding());
+    this.clearButton.title = UI_TEXT.CLEAR;
+    this.clearButton.setAttribute("aria-label", UI_TEXT.CLEAR);
 
     this.container.appendChild(this.dropdownTrigger);
     this.container.appendChild(this.displayInput);
     this.container.appendChild(this.simhubAutocomplete);
+    this.container.appendChild(this.defaultButton);
+    this.container.appendChild(this.clearButton);
     this.container.appendChild(this.dropdownPanel);
     this.appendChild(this.container);
 
@@ -408,21 +483,21 @@ class KeyBindingInput extends HTMLElement {
     if (settingName && window.SDPIComponents) {
       const useSettingsHook = useGlobal ? window.SDPIComponents.useGlobalSettings : window.SDPIComponents.useSettings;
 
-      const [, save] = useSettingsHook(
-        settingName,
-        skipUnchanged((value: string) => {
-          if (value) {
-            this.value = value;
-          } else if (defaultValue) {
-            this.currentValue = parseSimpleDefault(defaultValue);
-            this.isSimHubMode = false;
-            this.updateDisplay();
-            save(this.value);
-          }
-        }),
-        null,
-      );
+      const [, save] = useSettingsHook(settingName, this.createSettingHandler(), null);
       this.saveToStreamDeck = save;
+
+      const marker = this.getAttribute("cleared-marker");
+
+      if (marker) {
+        const [, saveMarker] = useSettingsHook(
+          marker,
+          (value: unknown) => {
+            this.hasClearedMarker = Boolean(value);
+          },
+          null,
+        );
+        this.saveClearedMarker = () => saveMarker("true");
+      }
     }
 
     if (!window.SDPIComponents && defaultValue && !this.currentValue) {
@@ -439,7 +514,15 @@ class KeyBindingInput extends HTMLElement {
     });
     this.displayInput.addEventListener("click", this.handleClick);
     this.displayInput.addEventListener("keydown", this.handleKeyDown);
+    this.displayInput.addEventListener("keyup", this.handleKeyUp);
     this.displayInput.addEventListener("blur", this.handleBlur);
+    // Pressing the mouse on a disabled button takes the focus from the field,
+    // which ends the recording, which enables the button before the mouse comes
+    // up: the click then counts. So while a key is being recorded the buttons
+    // let the mouse through to the container, which keeps the focus in place.
+    this.container.addEventListener("mousedown", (e) => {
+      if (this.isRecording && e.target === this.container) e.preventDefault();
+    });
     // Close any open binding type dropdown when either input gets focus
     const closeOpenDropdown = () => {
       if (currentlyOpenDropdown) {
@@ -449,9 +532,7 @@ class KeyBindingInput extends HTMLElement {
     this.displayInput.addEventListener("focus", closeOpenDropdown);
     this.simhubAutocomplete.addEventListener("focus", closeOpenDropdown, true);
     this.simhubAutocomplete.addEventListener("change", () => {
-      const role = this.simhubAutocomplete!.value.trim();
-      this.currentValue = role ? { type: "simhub", role } : null;
-      this.notifyChange();
+      this.handleRoleChange(this.simhubAutocomplete!.value.trim());
     });
 
     // Close dropdown on outside click
@@ -461,6 +542,73 @@ class KeyBindingInput extends HTMLElement {
       }
     };
     document.addEventListener("click", this.boundCloseDropdown);
+  }
+
+  private createButton(icon: string, onClick: () => void): HTMLButtonElement {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ird-kb-button";
+    button.innerHTML = icon;
+    button.addEventListener("click", () => {
+      if (this.isRecording) return;
+
+      this.closeDropdown();
+      onClick();
+    });
+
+    return button;
+  }
+
+  /**
+   * What to do with a value the settings deliver.
+   *
+   * sdpi delivers every setting on every push (`settings-change-filter.ts`),
+   * so a repeat is dropped. A repeat is measured against what this field last
+   * SAVED as well as what it was last handed: the writer of a save gets no echo
+   * of it, so after Clear here and a restored key elsewhere the arriving value
+   * equals the last one delivered, and yet is news.
+   *
+   * The first value after a save may instead be a push that was under way when
+   * the save was made, still holding what the save replaced. Showing it would
+   * put the old key back, or take the role field away while the user types in
+   * it, so it is ignored. Nothing is lost when it was news after all: the page
+   * reads the settings again after every such push (`settings-channel/rebase.ts`).
+   */
+  private createSettingHandler(): (value: string | undefined) => void {
+    let delivered = false;
+    let neverStored = false;
+
+    return (value) => {
+      const isRepeat = value === undefined ? neverStored : delivered && value === this.stored;
+      const isOutdated = this.replaced.has(value);
+
+      this.replaced.clear();
+
+      if (isRepeat || isOutdated) return;
+
+      delivered = true;
+      neverStored = value === undefined;
+      this.stored = value;
+      this.roleTypedAway = false;
+
+      if (value) {
+        this.value = value;
+
+        return;
+      }
+
+      const fallback = value === undefined ? this.defaultBinding() : null;
+
+      // With nothing to fall back to, or cleared, the mode stays: a role being
+      // cleared elsewhere does not move the user out of SimHub. And nothing is
+      // saved, since "" would read as the user having cleared it.
+      if (fallback) this.isSimHubMode = false;
+
+      this.currentValue = fallback;
+      this.updateDisplay();
+
+      if (fallback) this.notifyChange();
+    };
   }
 
   private async initLayoutMap(): Promise<void> {
@@ -479,6 +627,7 @@ class KeyBindingInput extends HTMLElement {
   disconnectedCallback(): void {
     this.displayInput?.removeEventListener("click", this.handleClick);
     this.displayInput?.removeEventListener("keydown", this.handleKeyDown);
+    this.displayInput?.removeEventListener("keyup", this.handleKeyUp);
     this.displayInput?.removeEventListener("blur", this.handleBlur);
 
     if (this.boundCloseDropdown) {
@@ -536,6 +685,8 @@ class KeyBindingInput extends HTMLElement {
   private selectMode(mode: string): void {
     this.closeDropdown();
 
+    if (mode === (this.isSimHubMode ? "simhub" : "keyboard")) return;
+
     if (mode === "simhub") {
       this.isSimHubMode = true;
 
@@ -543,31 +694,77 @@ class KeyBindingInput extends HTMLElement {
         this.stopRecording();
       }
 
-      if (this.currentValue && !isSimHubBinding(this.currentValue)) {
-        this.currentValue = null;
-      }
+      this.currentValue = null;
 
       // Fetch roles from SimHub (async, cached after first successful fetch)
       void ensureSimHubRolesFetched().then(() => this.updateSimHubAutocomplete());
     } else {
       this.isSimHubMode = false;
 
-      // Reset to default keyboard binding
-      const defaultValue = this.getAttribute("default");
+      const stored = parseBindingValue(this.stored ?? null);
 
-      if (defaultValue) {
-        this.currentValue = parseSimpleDefault(defaultValue);
+      if (isSimHubBinding(stored) || this.roleTypedAway) {
+        // The key from before the role is not stored anywhere, so the default.
+        this.currentValue = this.defaultBinding();
+        this.notifyChange();
       } else {
-        this.currentValue = null;
+        // No role was chosen: what is stored still stands.
+        this.currentValue = this.stored === undefined ? this.defaultBinding() : stored;
       }
-
-      this.notifyChange();
     }
 
     this.updateDisplay();
 
     if (this.isSimHubMode && this.simhubAutocomplete) {
       this.simhubAutocomplete.focusInput();
+    }
+  }
+
+  // --- Default and Clear (#967) ---
+
+  private defaultBinding(): KeyBindingValue | null {
+    const text = this.getAttribute("default");
+
+    return text ? parseSimpleDefault(text) : null;
+  }
+
+  private restoreDefault(): void {
+    this.currentValue = this.defaultBinding();
+    this.isSimHubMode = false;
+    this.updateDisplay();
+    this.notifyChange();
+    this.displayInput?.focus();
+  }
+
+  private clearBinding(): void {
+    this.currentValue = null;
+    this.updateDisplay();
+    this.notifyChange();
+
+    if (this.isSimHubMode) this.simhubAutocomplete?.focusInput();
+    else this.displayInput?.focus();
+  }
+
+  /** Disables the button that would do nothing, and both while a key is being recorded. */
+  private updateButtons(): void {
+    if (!this.defaultButton || !this.clearButton) return;
+
+    const fallback = this.defaultBinding();
+    const label = fallback ? `${UI_TEXT.DEFAULT}: ${formatKeyBinding(fallback)}` : UI_TEXT.NO_DEFAULT;
+    const current = isSimHubBinding(this.currentValue) ? null : this.currentValue;
+    const isAtDefault = fallback === null || (!this.isSimHubMode && isSameKeyBinding(current, fallback));
+    // A key stays stored behind a switch to SimHub until a role is chosen, so
+    // there is something to clear although the field shows no role.
+    const isEmpty = !isSimHubBinding(this.currentValue) && !current?.key && !this.stored;
+
+    this.defaultButton.title = label;
+    this.defaultButton.setAttribute("aria-label", label);
+    this.defaultButton.disabled = this.isRecording || isAtDefault;
+    this.clearButton.disabled = this.isRecording || isEmpty;
+
+    // See the mousedown listener on the container.
+    for (const button of [this.defaultButton, this.clearButton]) {
+      button.style.pointerEvents = this.isRecording ? "none" : "";
     }
   }
 
@@ -583,6 +780,7 @@ class KeyBindingInput extends HTMLElement {
     if (!this.displayInput) return;
 
     this.isRecording = true;
+    this.modifierReleasedAt = {};
     this.displayInput.value = UI_TEXT.RECORDING;
     this.displayInput.style.backgroundColor = SDPI_THEME.recordingBackground;
 
@@ -591,6 +789,7 @@ class KeyBindingInput extends HTMLElement {
     }
 
     this.displayInput.focus();
+    this.updateButtons();
   }
 
   private stopRecording(): void {
@@ -619,40 +818,56 @@ class KeyBindingInput extends HTMLElement {
       return;
     }
 
-    if (
-      e.code === "ControlLeft" ||
-      e.code === "ControlRight" ||
-      e.code === "ShiftLeft" ||
-      e.code === "ShiftRight" ||
-      e.code === "AltLeft" ||
-      e.code === "AltRight" ||
-      e.code === "MetaLeft" ||
-      e.code === "MetaRight"
-    ) {
-      return;
-    }
+    if (modifierForCode(e.code) || e.code === "MetaLeft" || e.code === "MetaRight") return;
 
+    this.recordKey(e, { ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey });
+  }
+
+  private recordKey(e: KeyboardEvent, held: Record<Modifier, boolean>): void {
     const code = resolveEventCode(e.code, e.key);
     const key = keyForCode(code);
 
     if (!key) return;
 
-    const modifiers: Modifier[] = [];
-
-    if (e.ctrlKey) modifiers.push("ctrl");
-
-    if (e.shiftKey) modifiers.push("shift");
-
-    if (e.altKey) modifiers.push("alt");
-
-    const hasModifiers = e.ctrlKey || e.shiftKey || e.altKey;
-    const displayKey = hasModifiers ? (this.layoutMap?.get(code) ?? e.key) : e.key;
+    const modifiers = MODIFIERS.filter((modifier) => held[modifier]);
+    const displayKey = modifiers.length > 0 ? (this.layoutMap?.get(code) ?? e.key) : e.key;
 
     this.currentValue = { type: "keyboard", key, modifiers, code, displayKey };
     this.isSimHubMode = false;
 
     this.stopRecording();
     this.notifyChange();
+  }
+
+  /**
+   * Windows reports no press of Print Screen, only its release. Where the press
+   * is reported as well, it has already ended the recording. A modifier let go
+   * just before Print Screen was still part of the chord.
+   */
+  private handleKeyUp(e: KeyboardEvent): void {
+    if (!this.isRecording) return;
+
+    const modifier = modifierForCode(e.code);
+
+    if (modifier) {
+      this.modifierReleasedAt[modifier] = e.timeStamp;
+
+      return;
+    }
+
+    if (resolveEventCode(e.code, e.key) !== "PrintScreen") return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const wasHeld = (name: Modifier): boolean =>
+      e.timeStamp - (this.modifierReleasedAt[name] ?? -Infinity) <= CHORD_RELEASE_MS;
+
+    this.recordKey(e, {
+      ctrl: e.ctrlKey || wasHeld("ctrl"),
+      shift: e.shiftKey || wasHeld("shift"),
+      alt: e.altKey || wasHeld("alt"),
+    });
   }
 
   private handleBlur(): void {
@@ -662,6 +877,18 @@ class KeyBindingInput extends HTMLElement {
   }
 
   // --- SimHub input ---
+
+  private handleRoleChange(role: string): void {
+    const hadRole = isSimHubBinding(parseBindingValue(this.stored ?? null));
+
+    this.currentValue = role ? { type: "simhub", role } : null;
+
+    // No role was stored, so there is none to empty: the stored key stands.
+    if (!role && !hadRole) return;
+
+    this.notifyChange();
+    this.roleTypedAway = !role;
+  }
 
   /**
    * Update the SimHub autocomplete component with current roles and reachability.
@@ -700,12 +927,24 @@ class KeyBindingInput extends HTMLElement {
       this.simhubAutocomplete.style.display = "none";
       this.displayInput.value = formatKeyBinding(this.currentValue as KeyBindingValue | null);
     }
+
+    this.updateButtons();
   }
 
   private notifyChange(): void {
-    if (this.saveToStreamDeck) {
-      this.saveToStreamDeck(this.value);
+    this.replaced.add(this.stored);
+    this.stored = this.value;
+    this.replaced.delete(this.stored);
+    this.roleTypedAway = false;
+
+    // First, so an empty binding is never stored without it.
+    if (this.value === "" && !this.hasClearedMarker) {
+      this.hasClearedMarker = true;
+      this.saveClearedMarker?.();
     }
+
+    this.saveToStreamDeck?.(this.value);
+    this.updateButtons();
   }
 
   static get observedAttributes(): string[] {
@@ -721,7 +960,9 @@ class KeyBindingInput extends HTMLElement {
       this.currentValue = parseSimpleDefault(newValue);
       this.isSimHubMode = false;
       this.updateDisplay();
-      this.notifyChange();
+
+      // Before the field is on the page this is only the placeholder shown until the setting arrives.
+      if (this.saveToStreamDeck) this.notifyChange();
     }
   }
 }

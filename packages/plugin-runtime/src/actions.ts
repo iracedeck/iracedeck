@@ -91,6 +91,7 @@ export {
   isAudioPreviewKind,
   isRaceEngineerEnabled,
   isRadarEnabled,
+  MEDIA_CAPTURE_UNREADABLE_BINDING_DEFAULTS,
   migrateLfeIntensityBindingKeys,
   playPressSound,
   runAudioPreview,

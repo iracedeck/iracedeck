@@ -94,6 +94,7 @@ const CODE_TO_SCAN: Record<string, number> = {
   End: 0x14f,
   PageUp: 0x149,
   PageDown: 0x151,
+  PrintScreen: 0x137,
   // Numpad
   Numpad0: 0x52,
   Numpad1: 0x4f,

@@ -541,7 +541,7 @@
 						<tr data-cat="<%= c %>" data-text="<%= (__label(c) + ' ' + b.label).toLowerCase() %>">
 							<td class="cat"><%= __label(c) %></td>
 							<td class="act"><%= b.label %></td>
-							<td class="bind"><ird-key-binding setting="<%= b.setting %>" default="<%= b.default %>" global></ird-key-binding></td>
+							<td class="bind"><ird-key-binding setting="<%= b.setting %>" default="<%= b.default %>"<% if (b.clearedMarker) { %> cleared-marker="<%= b.clearedMarker %>"<% } %> global></ird-key-binding></td>
 						</tr>
 					<% }); }); %>
 					</tbody>

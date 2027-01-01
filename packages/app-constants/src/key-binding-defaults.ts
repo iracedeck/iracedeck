@@ -115,6 +115,7 @@ export const KEY_CODE_MAP: Readonly<Record<string, string>> = Object.freeze({
   Backspace: "backspace",
   Delete: "delete",
   Insert: "insert",
+  PrintScreen: "printscreen",
   // Symbols
   Minus: "-",
   Equal: "=",
@@ -217,10 +218,9 @@ export function parseDefaultKeyBinding(text: string): DefaultKeyBinding | undefi
  * string: the JSON of {@link parseDefaultKeyBinding}.
  *
  * @returns The value to store, or `undefined` when the default names no
- *   recordable key. (The field, handed such a default, saves `""`;
- *   `seedBindingDefaultsIfAbsent` deliberately stores nothing instead, because
- *   a stored `""` reads as a binding the user cleared and would never be
- *   seeded again.)
+ *   recordable key. The field and `seedBindingDefaultsIfAbsent` then
+ *   both store nothing, because a stored `""` reads as a binding the user
+ *   cleared and would never get its default again.
  */
 export function defaultBindingStoredValue(text: string): string | undefined {
   const binding = parseDefaultKeyBinding(text);
