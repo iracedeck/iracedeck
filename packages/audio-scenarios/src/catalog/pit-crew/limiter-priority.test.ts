@@ -338,6 +338,7 @@ describe.each(Object.keys(SCRIPTS))("the limiter lines in the %s voice (issue #2
       settle();
       limiter(false);
       cutByTheSpotter();
+      wait(ALL_SAID_MS);
       bus.send("radar.changed", { from: "left", to: "clear" });
       wait(ALL_SAID_MS);
       expect(started.filter((id) => id === ENTRY)).toHaveLength(2);

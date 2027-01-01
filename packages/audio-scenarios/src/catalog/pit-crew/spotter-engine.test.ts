@@ -396,6 +396,7 @@ describe("oval mapping (inside / outside)", () => {
     bus.publishRadar("left");
     expect(lastVoicePath()).toBe(`${BASE}car-inside.mp3`);
 
+    audio._triggerChannelEnd(AudioChannel.Voice);
     bus.publishRadar("clear", "left");
     bus.publishRadar("right");
     expect(lastVoicePath()).toBe(`${BASE}car-outside.mp3`);
@@ -464,6 +465,7 @@ describe("focus gate", () => {
   it("releases focus on the transition to clear", () => {
     const releaseSpy = vi.spyOn(getScenarioEngine(), "releaseFocus");
     bus.publishRadar("left");
+    audio._triggerChannelEnd(AudioChannel.Voice);
 
     bus.publishRadar("clear", "left");
     expect(releaseSpy).toHaveBeenCalledWith(AudioBus.Voice, SPOTTER_FOCUS_OWNER);

@@ -673,12 +673,13 @@ function clearPollTick(): void {
 /**
  * Enter the → clear confirmation buffer: keep the alongside state + loop + focus,
  * and poll the nearest-car gap until it grows by {@link SPOTTER_CLEAR_BUFFER_METERS}.
- * With no distance data the buffer is skipped — "clear" fires now.
+ * With no distance data the buffer is skipped — "clear" fires now, or once the
+ * spotter's own call has been said.
  */
 function beginPendingClear(): void {
   const baseline = deps.getNearestCarGapMeters();
 
-  if (baseline === null) {
+  if (baseline === null && !saysCall()) {
     handleTransition(state, "clear", deps.getTrackDirection());
     state = "clear";
 
@@ -686,7 +687,7 @@ function beginPendingClear(): void {
   }
 
   abandonPendingClear();
-  pendingClear = { baselineGap: baseline, elapsedMs: 0 };
+  pendingClear = { baselineGap: baseline ?? 0, elapsedMs: 0 };
   startClearPoll();
 }
 

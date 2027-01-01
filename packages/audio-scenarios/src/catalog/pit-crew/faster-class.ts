@@ -142,6 +142,8 @@ function fasterClassContract(
     base: "voice/{voice}",
     weight: WEIGHT.NORMAL,
     interrupt: true,
+    // The car may be a second and a half away, and its gate asks for one (#1998).
+    cutsAtOnce: call === "last",
     // The translator says each call once, so a dropped one is lost.
     queueable: true,
     dropWhenCut: true,

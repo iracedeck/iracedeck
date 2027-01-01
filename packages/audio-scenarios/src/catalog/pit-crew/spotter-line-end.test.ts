@@ -172,8 +172,8 @@ describe("a spotter call waiting for a line to end (issue #1998)", () => {
     expect(clips()).toEqual(["line", "car-left", "line"]);
   });
 
-  it("says it is clear after its own late call, when the car went during that", () => {
-    gap = 3;
+  it.each([3, null])("says it is clear after its own late call, when the car went during that (gap %s)", (meters) => {
+    gap = meters;
     go("left");
     lineEnds();
     go("clear");

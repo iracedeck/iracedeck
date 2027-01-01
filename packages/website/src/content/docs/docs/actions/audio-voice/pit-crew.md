@@ -121,7 +121,7 @@ These apply to every Pit Crew button at once, so they live in the [Settings wind
 
 When something more important comes up, the engineer stops mid-sentence to say it. If he only has a moment left, he finishes the line first and says the new call straight after it. With the default setting that is a second at most. Under **Race Engineer** in the Settings window, **Let a Line Finish** sets how long he may need: **Up to 2 seconds** cuts off fewer lines, and **Off** always cuts in at once.
 
-Some calls never wait, whatever you choose, because a second late is too late: the start lights, the green flag at a restart, the pit box countdown, the pit limiter and pit speeding calls, *"Watch for cars."* in the pit exit lane, and a car right behind you when you rejoin. To add the spotter to these, turn on **Spotter calls always cut in**. The Radar ticks are never delayed.
+Some calls never wait, whatever you choose, because a second late is too late: the start lights, the green flag at a restart, the pit box countdown, the pit limiter and pit speeding calls, *"Watch for cars."* in the pit exit lane, a car right behind you when you rejoin, and the last call about a faster car. To add the spotter to these, turn on **Spotter calls always cut in**. The Radar ticks are never delayed.
 
 ## Race Engineer voice coverage
 
