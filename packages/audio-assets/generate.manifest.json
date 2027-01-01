@@ -88586,6 +88586,86 @@
       "textPreview": "The other three.",
       "generatedAt": "2027-01-01T18:18:49.474Z",
       "requestId": "3qy8MBNjaqsM6OjGiEEC"
+    },
+    "voice/default/radio/not-pitting-01.mp3": {
+      "hash": "126d2b19f8a4c0ef",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Oh, you didn't pit. My bad.",
+      "generatedAt": "2027-01-01T18:18:59.938Z",
+      "requestId": "bodoE6GRUdAluWWoxzWn"
+    },
+    "voice/default/radio/not-pitting-02.mp3": {
+      "hash": "d559e419f1a67e2f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Oh, we're not pitting. Never mind.",
+      "generatedAt": "2027-01-01T18:19:01.097Z",
+      "requestId": "ChYcKgND2vx3qBvODebu"
+    },
+    "voice/default/radio/not-pitting-03.mp3": {
+      "hash": "c55dc38a4a97ae32",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Wait, you're staying out. Forget all that.",
+      "generatedAt": "2027-01-01T18:19:02.248Z",
+      "requestId": "pHmHXrSohE43ngFdzXvl"
+    },
+    "voice/default/radio/not-pitting-04.mp3": {
+      "hash": "67399e03fc348af3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Ah, you stayed out. Scratch that.",
+      "generatedAt": "2027-01-01T18:19:03.425Z",
+      "requestId": "VyLjtR4mRoM7vhM5Mk8l"
+    },
+    "voice/default/radio/not-pitting-05.mp3": {
+      "hash": "5ba916adcf536f27",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Hang on, that wasn't a pit stop. Carry on.",
+      "generatedAt": "2027-01-01T18:19:04.707Z",
+      "requestId": "EZDbF2l9Ueevk7MbaGHB"
+    },
+    "voice/shawn/radio/not-pitting-01.mp3": {
+      "hash": "a7a89f6afffae626",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Not pitting. My bad.",
+      "generatedAt": "2027-01-01T18:19:05.877Z",
+      "requestId": "2EfhuZkPcRuzDUFCM1JC"
+    },
+    "voice/shawn/radio/not-pitting-02.mp3": {
+      "hash": "4ee30c65e1286990",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Oh, staying out.",
+      "generatedAt": "2027-01-01T18:19:06.750Z",
+      "requestId": "qFilYQxeQHAVGj2S63cx"
+    },
+    "voice/shawn/radio/not-pitting-03.mp3": {
+      "hash": "617d7898400d3e9a",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "No stop. Never mind.",
+      "generatedAt": "2027-01-01T18:19:07.546Z",
+      "requestId": "lflcGZfqh4ef3e8QarSA"
+    },
+    "voice/shawn/radio/not-pitting-04.mp3": {
+      "hash": "e79abd4756f07f05",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "You stayed out. Scratch that.",
+      "generatedAt": "2027-01-01T18:19:08.747Z",
+      "requestId": "N0F2yjZbb1lWQ1LZiVFC"
+    },
+    "voice/shawn/radio/not-pitting-05.mp3": {
+      "hash": "dc8d7f35b9f5cf69",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "No pit, then. Carry on.",
+      "generatedAt": "2027-01-01T18:19:09.679Z",
+      "requestId": "TVoj85sYsSOMc3FuAXm6"
     }
   }
 }
