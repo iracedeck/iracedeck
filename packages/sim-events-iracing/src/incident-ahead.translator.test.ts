@@ -49,6 +49,7 @@ function start(sessionType = "Race", { player = 5.9, stopped = 6.05 } = {}): Har
     getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
     onPauseChange: () => () => undefined,
     getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
+    getSessionInfoHealth: () => ({ repairedKeys: [], failed: null, legacyMode: false }),
   } as unknown as SDKController;
   const published: IncidentAhead[] = [];
 

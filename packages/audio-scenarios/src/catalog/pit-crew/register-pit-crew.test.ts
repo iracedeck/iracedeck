@@ -400,6 +400,7 @@ const GAP_CLIP_PATHS = [
 // step SILENTLY. That is the shipped-once bug these fixtures are shaped after;
 // see the pool-resolution test below for what actually guards it.
 const PIT_LIMITER_CLIP_PATHS = [
+  `voice/${VOICE}/pit-readback/opener-entry-limiter.mp3`,
   `voice/${VOICE}/pit-limiter/on-track-01.mp3`,
   `voice/${VOICE}/pit-limiter/missing-01.mp3`,
   `voice/${VOICE}/pit-limiter/dropped-01.mp3`,
@@ -541,6 +542,8 @@ let pitActionsAllowed: boolean;
 let autoFuelEnabled: boolean;
 /** The live fuel plan the autofuel lines check before they play (issue #1869). */
 let fuelPlan: PitReadbackSnapshot["fuel"] | null;
+/** What the entry reminder reads of the snapshot (issue #2157). */
+let limiterSnapshot: Pick<PitReadbackSnapshot, "hasPitLimiter" | "limiterEngaged"> | null;
 let getPitActionsAllowed: () => boolean;
 let getAutoFuelCalloutEnabled: (id: AutoFuelCalloutId) => boolean;
 let getRaceEngineerMasterEnabled: () => boolean;
@@ -574,6 +577,7 @@ beforeEach(() => {
   pitActionsAllowed = true;
   autoFuelEnabled = true;
   fuelPlan = null;
+  limiterSnapshot = null;
   getPitActionsAllowed = vi.fn(() => pitActionsAllowed);
   getAutoFuelCalloutEnabled = vi.fn((_id: AutoFuelCalloutId) => autoFuelEnabled);
   getRaceEngineerMasterEnabled = vi.fn(() => voiceMasterEnabled);
@@ -631,8 +635,11 @@ beforeEach(() => {
   registerPitCrew(bus, {
     logger: mockLogger as never,
     getPitActionsAllowed,
-    // The autofuel gate reads nothing but the snapshot's fuel.
-    getReadbackSnapshot: () => (fuelPlan === null ? null : ({ fuel: fuelPlan } as PitReadbackSnapshot)),
+    // The autofuel gate reads nothing but the snapshot's fuel, the limiter reminder its two limiter fields.
+    getReadbackSnapshot: () =>
+      fuelPlan === null && limiterSnapshot === null
+        ? null
+        : ({ fuel: fuelPlan, ...limiterSnapshot } as PitReadbackSnapshot),
     isCalloutEnabled: (key) => gates.every((gate) => gate(key)),
     getLiveCarPosition: () => liveCarPosition,
     // A formation is running (issue #1167): the rolling-start family speaks
@@ -2275,9 +2282,9 @@ describe("pit-limiter / no-limiter family registration (issue #1051)", () => {
     data: Record<string, unknown>;
     telemetry: Record<string, unknown>;
     /**
-     * The snapshot `getLatestTelemetry()` serves. Present only on the two
-     * delayed scenarios, which re-read live telemetry at fire time rather than
-     * the envelope's; for the other six it is the same thing as `telemetry`.
+     * The snapshot `getLatestTelemetry()` serves. Present only on the scenarios
+     * that re-read live telemetry rather than the envelope's; for the others it
+     * is the same thing as `telemetry`.
      */
     live?: Record<string, unknown>;
     /** The scenario's `triggerDelay`, or absent for the immediate ones. */
@@ -2297,6 +2304,13 @@ describe("pit-limiter / no-limiter family registration (issue #1051)", () => {
       delayMs: LIMITER_ON_TRACK_DELAY_MS,
     },
     {
+      id: "pit-crew.limiter-entry",
+      pool: "pit-readback/opener-entry-limiter",
+      event: "pitLane.approaching",
+      data: {},
+      telemetry: HAS_LIMITER,
+    },
+    {
       id: "pit-crew.limiter-missing",
       pool: "pit-limiter/missing",
       event: "limiter.missing",
@@ -2311,6 +2325,7 @@ describe("pit-limiter / no-limiter family registration (issue #1051)", () => {
       event: "limiter.dropped",
       data: {},
       telemetry: HAS_LIMITER,
+      live: STILL_MISSING_ON_PIT_ROAD,
     },
     {
       id: "pit-crew.limiter-speeding",
@@ -2357,13 +2372,14 @@ describe("pit-limiter / no-limiter family registration (issue #1051)", () => {
   }
 
   // Publish, then walk the clock past the row's `triggerDelay` — nothing to
-  // walk for the six immediate rows. The leading flush drains whatever fired on
+  // walk for the immediate rows. The leading flush drains whatever fired on
   // the same event WITHOUT a delay (an equal-or-higher-weight line — a flag
   // call, a toggle confirmation, the spotter), so a delayed fire meets an idle
   // bus instead of losing a weight contest to a callout that is only still
   // playing because the test never let it finish.
   function fire({ event, data, telemetry, live, delayMs = 0 }: Fire): void {
     mockLatestTelemetry.mockReturnValue(live ?? telemetry);
+    limiterSnapshot = { hasPitLimiter: "dcPitSpeedLimiterToggle" in telemetry, limiterEngaged: false };
     bus.publishEvent(event, data as never, telemetry);
     flush(audio);
 
@@ -2390,13 +2406,14 @@ describe("pit-limiter / no-limiter family registration (issue #1051)", () => {
     expect(sources(NO_LIMITER_CLIP_SOURCES)).toEqual(NO_LIMITER_FIRES.map((f) => f.pool).sort());
   });
 
-  it("every source sits in the shared pit-limiter group and has a fixture clip for the test voice", () => {
+  it("every source sits in the shared pit-limiter group, the entry reminder's aside, and has a fixture clip for the test voice", () => {
     for (const { group, base } of [...PIT_LIMITER_CLIP_SOURCES, ...NO_LIMITER_CLIP_SOURCES]) {
       // One group for both families: the split is by remedy, not by location.
-      expect(group).toBe("pit-limiter");
+      // The reminder's clip was recorded for the readback (issue #2157).
+      expect(group).toBe(base === "opener-entry-limiter" ? "pit-readback" : "pit-limiter");
       expect(base.length).toBeGreaterThan(0);
       expect(
-        manifest.clips.some((clip) => clip.startsWith(`voice/${VOICE}/${group}/${base}-`)),
+        manifest.clips.some((clip) => new RegExp(`^voice/${VOICE}/${group}/${base}(-|\\.)`).test(clip)),
         `fixture manifest carries no ${group}/${base}`,
       ).toBe(true);
     }
@@ -2420,9 +2437,9 @@ describe("pit-limiter / no-limiter family registration (issue #1051)", () => {
   // a scenario resolved through the wrong family (the pit-limiter loop handed
   // the no-limiter gate, or the reverse) would pass every "it fires" test. Only
   // the family each spy is asked for distinguishes the two — their ids overlap
-  // on "speeding" but family A alone owns "on-track"/"missing"/"dropped" and
-  // family B alone owns "entry", so a swap shows up as the wrong spy being
-  // consulted.
+  // on "speeding" and "entry", where both are asked about the same event, but
+  // family A alone owns "on-track"/"missing"/"dropped", so a swap shows up as
+  // the wrong spy being consulted.
   it("consults the pit-limiter getter, and only it, for a family A scenario", () => {
     fire(fireFor("pit-crew.limiter-on-track"));
 
@@ -2430,11 +2447,19 @@ describe("pit-limiter / no-limiter family registration (issue #1051)", () => {
     expect(getNoLimiterEnabled).not.toHaveBeenCalled();
   });
 
-  it("consults the no-limiter getter, and only it, for a family B scenario", () => {
+  it("asks the no-limiter getter for a family B scenario, and the other family's opt-in does not silence it", () => {
+    pitLimiterEnabled.set("entry", false);
     fire(fireFor("pit-crew.no-limiter-entry"));
 
     expect(getNoLimiterEnabled).toHaveBeenCalledWith("entry");
-    expect(getPitLimiterEnabled).not.toHaveBeenCalled();
+    expect(played("pit-limiter/entry")).toBe(true);
+  });
+
+  it("nor the other way round: the reminder speaks with the no-limiter entry line off", () => {
+    noLimiterEnabled.set("entry", false);
+    fire(fireFor("pit-crew.limiter-entry"));
+
+    expect(played("pit-readback/opener-entry-limiter")).toBe(true);
   });
 
   it.each(LIMITER_FIRES)("$id is suppressed when its own opt-in is off", (row) => {
@@ -2476,6 +2501,7 @@ describe("pit-limiter / no-limiter family registration (issue #1051)", () => {
   it("a disabled callout in one family does not gate its sibling in the same family", () => {
     pitLimiterEnabled.set("missing", false);
 
+    mockLatestTelemetry.mockReturnValue(STILL_MISSING_ON_PIT_ROAD);
     bus.publishEvent("limiter.dropped", {} as never, HAS_LIMITER);
     flush(audio);
 
@@ -2489,6 +2515,7 @@ describe("pit-limiter / no-limiter family registration (issue #1051)", () => {
   // limiter after the drop and carries it out of the pits, so on-track's live
   // re-check is true when its window closes.
   it("limiter-on-track still fires after a pitLane.exited that ended a playing limiter-dropped", () => {
+    mockLatestTelemetry.mockReturnValue(STILL_MISSING_ON_PIT_ROAD);
     bus.publishEvent("limiter.dropped", {} as never, HAS_LIMITER);
     // The open tick finishes: the dropped warning's words are playing.
     audio._triggerChannelEnd(AudioChannel.SFX);

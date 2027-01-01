@@ -7,6 +7,7 @@
 
 #include <napi.h>
 #include <windows.h>
+#include <cstring>
 #include <string>
 #include <mutex>
 #include <vector>
@@ -171,10 +172,12 @@ Napi::Value WaitForData(const Napi::CallbackInfo &info)
 }
 
 /**
- * Get session info YAML string
- * @returns Session info string or null
+ * Get the session info YAML as iRacing wrote it, undecoded (#1916): the
+ * encoding depends on iRacing's irsdkUTF8SessionStr setting, so the TypeScript
+ * wrapper decodes the bytes.
+ * @returns A copy of the bytes up to the terminating NUL, or null
  */
-Napi::Value GetSessionInfoStr(const Napi::CallbackInfo &info)
+Napi::Value GetSessionInfoBytes(const Napi::CallbackInfo &info)
 {
     Napi::Env env = info.Env();
 
@@ -184,7 +187,7 @@ Napi::Value GetSessionInfoStr(const Napi::CallbackInfo &info)
         return env.Null();
     }
 
-    return Napi::String::New(env, sessionInfo);
+    return Napi::Buffer<char>::Copy(env, sessionInfo, strlen(sessionInfo));
 }
 
 /**
@@ -1142,7 +1145,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set("getHeader", Napi::Function::New(env, GetHeader));
     exports.Set("getData", Napi::Function::New(env, GetData));
     exports.Set("waitForData", Napi::Function::New(env, WaitForData));
-    exports.Set("getSessionInfoStr", Napi::Function::New(env, GetSessionInfoStr));
+    exports.Set("getSessionInfoBytes", Napi::Function::New(env, GetSessionInfoBytes));
     exports.Set("getVarHeaderEntry", Napi::Function::New(env, GetVarHeaderEntry));
     exports.Set("varNameToIndex", Napi::Function::New(env, VarNameToIndex));
 

@@ -4,7 +4,7 @@
  * service and its exit flush (#1814), the two binding migrations, the
  * retired-key cleanup (#1599), the fuel margin default migration (#1679), the
  * host's extension, the settings-window request, SimHub, the binding
- * dispatcher, the app monitor, the audio session hold, and the three SDK
+ * dispatcher, the app monitor, the audio session hold, and the four SDK
  * subscribers. Everything here is registered before `startPlugin` connects
  * the adapter. The extension reads the sim through the sim phase's `HostSim`
  * (#1500); the camera catalog's publisher records into the sim phase's
@@ -47,6 +47,7 @@ import {
   SETUP_CHASSIS_BINDING_KEY_RENAMES,
   startAudioSessionHold,
 } from "../actions.js";
+import { createSessionStringSubscriber } from "../session-string-check.js";
 import type { Core, Input, Replay, Settings, Sim, VoicePacks } from "../types.js";
 
 export function startServices(
@@ -167,6 +168,10 @@ export function startServices(
       logger: core.adapter.createLogger("Elevation"),
     }),
   );
+
+  // Tell the user when iRacing's legacy session string cost something, and how
+  // to switch it off (#1916).
+  core.controller.subscribe("session-string-check", createSessionStringSubscriber(core.controller));
 
   // Follow the session the SDK is connected to into the replay session store
   // (#1162): open session_<SubSessionID>.json when the id appears or changes —
