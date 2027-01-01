@@ -88294,6 +88294,165 @@
           "wQbjGdDMXjdhPsbc4Zbe"
         ]
       }
+    },
+    "voice/default/sector-comparison/gain-most-01.mp3": {
+      "hash": "f2823d14a6dc4403",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We gain the most in",
+      "generatedAt": "2027-01-01T09:26:25.975Z",
+      "requestId": "oSKHfIZ6MC2jGVM0OURE",
+      "conditionedOn": {
+        "previous": [
+          "7sjlQmFJCPwj7CDqt0BM"
+        ]
+      }
+    },
+    "voice/default/sector-comparison/pace-ahead-slower-01.mp3": {
+      "hash": "eb0d7ae1ec3dd2dc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "ahead is slower than us over a lap by",
+      "generatedAt": "2027-01-01T09:26:27.357Z",
+      "requestId": "ofhgyXpzR6dTnT0nDEYF",
+      "conditionedOn": {
+        "previous": [
+          "T5aFeYwYd8K2uBa1DUZW",
+          "atFDKwhNf2Efeqzuv6Gx",
+          "9B7ONnhqA5qwLLYOQiMi"
+        ]
+      }
+    },
+    "voice/default/sector-comparison/pace-ahead-quicker-01.mp3": {
+      "hash": "04afd8db188919ea",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "ahead is quicker than us over a lap by",
+      "generatedAt": "2027-01-01T09:26:28.450Z",
+      "requestId": "9TzZ2VtxQ61cryd6cw56",
+      "conditionedOn": {
+        "previous": [
+          "T5aFeYwYd8K2uBa1DUZW",
+          "atFDKwhNf2Efeqzuv6Gx",
+          "9B7ONnhqA5qwLLYOQiMi"
+        ]
+      }
+    },
+    "voice/default/sector-comparison/pace-behind-quicker-01.mp3": {
+      "hash": "90e8151a4c1c862d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "behind is quicker than us over a lap by",
+      "generatedAt": "2027-01-01T09:26:29.809Z",
+      "requestId": "OAiz0HFnVVybXB8AVL6C",
+      "conditionedOn": {
+        "previous": [
+          "T5aFeYwYd8K2uBa1DUZW",
+          "atFDKwhNf2Efeqzuv6Gx",
+          "9B7ONnhqA5qwLLYOQiMi"
+        ]
+      }
+    },
+    "voice/default/sector-comparison/pace-behind-slower-01.mp3": {
+      "hash": "1da2b9acf1a12f11",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "behind is slower than us over a lap by",
+      "generatedAt": "2027-01-01T09:26:30.967Z",
+      "requestId": "XwYwexmnZHB2oyXLABTR",
+      "conditionedOn": {
+        "previous": [
+          "T5aFeYwYd8K2uBa1DUZW",
+          "atFDKwhNf2Efeqzuv6Gx",
+          "9B7ONnhqA5qwLLYOQiMi"
+        ]
+      }
+    },
+    "voice/default/sector-comparison/sector-worth-01.mp3": {
+      "hash": "c4e578ec3d3ca069",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "That's worth",
+      "generatedAt": "2027-01-01T09:26:31.556Z",
+      "requestId": "vzE1pCVEaHt3o0TZUDcO",
+      "conditionedOn": {
+        "previous": [
+          "QLCAeCFmchnUHmAQqtfW"
+        ]
+      }
+    },
+    "voice/shawn/sector-comparison/gain-most-01.mp3": {
+      "hash": "25493452accd7d37",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Biggest gain in",
+      "generatedAt": "2027-01-01T09:26:32.565Z",
+      "requestId": "PdvCQrEu5yp4JuymOzDw",
+      "conditionedOn": {
+        "previous": [
+          "7sjlQmFJCPwj7CDqt0BM"
+        ]
+      }
+    },
+    "voice/shawn/sector-comparison/pace-ahead-slower-01.mp3": {
+      "hash": "97c163ec6c429a87",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "ahead, slower over a lap by",
+      "generatedAt": "2027-01-01T09:26:33.611Z",
+      "requestId": "ey7HvxV5PcFGsMTeMpJs",
+      "conditionedOn": {
+        "previous": [
+          "T5aFeYwYd8K2uBa1DUZW",
+          "atFDKwhNf2Efeqzuv6Gx",
+          "9B7ONnhqA5qwLLYOQiMi"
+        ]
+      }
+    },
+    "voice/shawn/sector-comparison/pace-ahead-quicker-01.mp3": {
+      "hash": "603589ecb0ff34dd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "ahead, quicker over a lap by",
+      "generatedAt": "2027-01-01T09:26:34.763Z",
+      "requestId": "YarsNb6i3bzKyPWTtbV8",
+      "conditionedOn": {
+        "previous": [
+          "T5aFeYwYd8K2uBa1DUZW",
+          "atFDKwhNf2Efeqzuv6Gx",
+          "9B7ONnhqA5qwLLYOQiMi"
+        ]
+      }
+    },
+    "voice/shawn/sector-comparison/pace-behind-quicker-01.mp3": {
+      "hash": "863fcb8643e2d6cf",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "behind, quicker over a lap by",
+      "generatedAt": "2027-01-01T09:26:35.646Z",
+      "requestId": "GaMLxghsAp8gMf2pwPhc",
+      "conditionedOn": {
+        "previous": [
+          "T5aFeYwYd8K2uBa1DUZW",
+          "atFDKwhNf2Efeqzuv6Gx",
+          "9B7ONnhqA5qwLLYOQiMi"
+        ]
+      }
+    },
+    "voice/shawn/sector-comparison/pace-behind-slower-01.mp3": {
+      "hash": "9d004810d2630dc2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "behind, slower over a lap by",
+      "generatedAt": "2027-01-01T09:26:36.763Z",
+      "requestId": "LZ1FCUTXJ3RmoZ9kChIn",
+      "conditionedOn": {
+        "previous": [
+          "T5aFeYwYd8K2uBa1DUZW",
+          "atFDKwhNf2Efeqzuv6Gx",
+          "9B7ONnhqA5qwLLYOQiMi"
+        ]
+      }
     }
   }
 }
