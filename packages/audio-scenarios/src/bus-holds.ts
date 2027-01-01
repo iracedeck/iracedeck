@@ -34,6 +34,8 @@ export type HoldRule = {
    * The weight from which a line waits for this hold even when its contract
    * is not `queueable`. Most flags are not, since nothing but a heavier line
    * keeps them off the bus; a hold that keeps them off too would lose them.
+   * Such a line has its own say in what waiting does to it: its max wait, its
+   * supersede group and its speak-time gate.
    * Absent: a line that is not `queueable` is dropped, whatever its weight.
    */
   readonly waitsFrom?: number;

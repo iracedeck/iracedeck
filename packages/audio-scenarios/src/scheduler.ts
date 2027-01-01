@@ -33,7 +33,7 @@
  *     clears, lifted by a timer, and the one hold that also cuts the line
  *     playing as it is placed, unless that line passes its kind. A line at or
  *     above the kind's `waitsFrom` is kept for afterwards even when it is not
- *     `queueable`, so no flag is lost to the silence.
+ *     `queueable`, for as long as its contract lets it wait.
  *   - `mayCut` is the one place a cut by weight is decided, for contracts and
  *     clip lists alike.
  *   - A `resumable` queueable fire cut by an `interrupt` stashes its expanded
@@ -689,7 +689,9 @@ export class Scheduler implements PlaybackListener {
     if (running?.raw.passes?.includes(QUIET_WINDOW_HOLD.kind) === true) return;
 
     this.logger.debug(`"${active.id}" cut for a quiet window of ${ms} ms on bus ${bus}`);
-    this.stashOrRelease(state, running, this.waitsFor(QUIET_WINDOW_HOLD, active.weight));
+    // A line heard in full, in its frame's close, has nothing left to wait with.
+    const waits = !wasHeard(active) && this.waitsFor(QUIET_WINDOW_HOLD, active.weight);
+    this.stashOrRelease(state, running, waits);
     this.deps.playback.cancelActiveFire(bus);
 
     // A line that passes the window may have waited behind the one just cut.

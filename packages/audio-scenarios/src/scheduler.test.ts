@@ -841,6 +841,19 @@ describe("the quiet window (issue #1996)", () => {
     }
   });
 
+  it("a flag heard in full, cut in its frame's close, does not come back", () => {
+    const h = harness();
+    h.define(FLAG);
+    h.opsFor.set("flag", [play("one.mp3"), sfx("tick-close.mp3", "close")]);
+    h.fire("flag");
+    Object.assign(h.active()!, { index: 2 });
+
+    open(h);
+
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual([]);
+  });
+
   it("drops a line that has waited past its max wait by the time it ends", () => {
     const h = harness();
     h.define({ ...ROUTINE, maxQueueWaitMs: 2000 });
