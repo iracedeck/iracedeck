@@ -484,6 +484,11 @@ function fireInfoClip(base: string): void {
   getScenarioEngine().fire(SPOTTER_INFO_SCENARIO_ID);
 }
 
+/** Whether the spotter is saying a car-presence call right now. */
+function saysCall(): boolean {
+  return getScenarioEngine().playingOn(AudioBus.Voice) === SPOTTER_CALL_SCENARIO_ID;
+}
+
 /** The spotter's own call waiting for a line to end (issue #1998), or `null`. */
 function waitingSpotterCall(): string | null {
   const id = getScenarioEngine().waitingForLineEnd(AudioBus.Voice);
@@ -642,6 +647,15 @@ function clearPollTick(): void {
   pendingClear.elapsedMs += SPOTTER_CLEAR_POLL_MS;
 
   const gap = deps.getNearestCarGapMeters();
+
+  // "Clear." can't cut the spotter's own call, and would be lost (#1998: a
+  // call that waited for a line starts later, so a quick pass ends during it).
+  if (saysCall()) {
+    startClearPoll();
+
+    return;
+  }
+
   const grewEnough = gap !== null && gap >= pendingClear.baselineGap + SPOTTER_CLEAR_BUFFER_METERS;
 
   // Confirm when the nearest car has pulled SPOTTER_CLEAR_BUFFER_METERS clear, the

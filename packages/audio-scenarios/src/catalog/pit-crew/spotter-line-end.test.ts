@@ -39,6 +39,7 @@ let bus: IEventBus;
 let audio: FakeAudio;
 let radar: RadarState;
 let alwaysCutsIn: boolean;
+let gap: number | null;
 
 const clips = (): string[] =>
   audio._played
@@ -62,6 +63,7 @@ beforeEach(() => {
   audio.getChannelTimeLeftMs.mockReturnValue(900);
   radar = "clear";
   alwaysCutsIn = false;
+  gap = null;
   const engine = initializeAudioScenarios(
     bus,
     audio,
@@ -81,7 +83,7 @@ beforeEach(() => {
     getStillThereEnabled: () => true,
     getStillThereIntervalMs: () => SPOTTER_STILL_THERE_DEFAULT_MS,
     getTrackDirection: () => "neutral",
-    getNearestCarGapMeters: () => null,
+    getNearestCarGapMeters: () => gap,
     getLatestTelemetry: () => ({}) as TelemetryData,
     getSessionClass: () => null,
     getAlwaysCutsIn: () => alwaysCutsIn,
@@ -168,6 +170,19 @@ describe("a spotter call waiting for a line to end (issue #1998)", () => {
     lineEnds();
 
     expect(clips()).toEqual(["line", "car-left", "line"]);
+  });
+
+  it("says it is clear after its own late call, when the car went during that", () => {
+    gap = 3;
+    go("left");
+    lineEnds();
+    go("clear");
+    vi.advanceTimersByTime(SPOTTER_CLEAR_FALLBACK_MS);
+    expect(clips()).toEqual(["line", "car-left"]);
+
+    lineEnds();
+    vi.advanceTimersByTime(SPOTTER_CLEAR_FALLBACK_MS);
+    expect(clips()).toEqual(["line", "car-left", "clear"]);
   });
 
   it("is not replaced by the still-there reminder", () => {

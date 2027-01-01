@@ -899,6 +899,7 @@ export function buildCautionContracts({
       maxQueueWaitMs: undefined,
       weight: WEIGHT.CRITICAL,
       interrupt: true,
+      cutsAtOnce: true,
       description: "The green flag ends a full-course caution and the field is released in a race.",
       when: { event: "caution.restarted", where: liveRaceCar },
     },

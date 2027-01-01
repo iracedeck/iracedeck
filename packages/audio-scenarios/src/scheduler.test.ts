@@ -77,6 +77,8 @@ type Harness = {
   contracts: Map<string, CompiledScenario>;
   /** Ids whose `prepare` returns `null`, as an abort or a missing script would. */
   silent: Set<string>;
+  /** Contracts the active voice has no line for. */
+  unscripted: Set<string>;
   /** What `prepare` expands an id to; one body clip named after the id by default. */
   opsFor: Map<string, ExecOp[]>;
   /** What `prepareFrame` returns, or `null` for a frame that aborted. */
@@ -119,6 +121,7 @@ function harness(holdRules?: HoldRules): Harness {
     starts,
     contracts,
     silent: new Set(),
+    unscripted: new Set(),
     opsFor: new Map(),
     previewFrame: { open: [sfx("tick-open.mp3", "open")], close: [sfx("tick-close.mp3", "close")] },
     timeLeft: null,
@@ -178,6 +181,7 @@ function harness(holdRules?: HoldRules): Harness {
       ensureCompiled: () => {
         calls.push(["ensureCompiled"]);
       },
+      isScripted: (id) => !h.unscripted.has(id),
       compiled: (voice) =>
         voice === h.voice && h.frames.size > 0
           ? ({ frames: new Map([...h.frames].map((f) => [f, {}])) } as unknown as CompiledVoiceScript)
@@ -2984,14 +2988,51 @@ describe("letting a line finish (issue #1998)", () => {
     expect(h.active()?.id).toBe("go");
   });
 
-  it("a newer line of the playing one's family stops it at once, and the waiting call goes first", () => {
+  it("a newer line of the playing one's family, which can't be heard yet, leaves it its last words", () => {
     const h = playing(600, 1000, { family: "f" });
     h.define({ id: "newer", weight: 10, queueable: true, family: "f" });
     h.fire("call");
     h.fire("newer");
 
-    expect(h.active()?.id).toBe("call");
+    expect(h.active()?.id).toBe("line");
+    expect(next(h)).toBe("call");
     expect(h.waiting()).toEqual(["newer"]);
+  });
+
+  it("a lighter `cutsAtOnce` line ends the playing one, so that it waits for the heavier call alone", () => {
+    const h = playing(600);
+    h.define({ id: "go", weight: 20, interrupt: true, cutsAtOnce: true, queueable: true });
+    h.fire("call");
+    h.fire("go");
+
+    expect(h.active()?.id).toBe("call");
+    expect(h.waiting()).toContain("go");
+  });
+
+  it("clips that take the place send a queueable call to the queue", () => {
+    const h = playing(600);
+    h.define({ id: "news", weight: 20, interrupt: true, queueable: true });
+    h.fire("news");
+    h.scheduler.playClips("ack", ["ack.mp3"], { weight: 20, whenBusy: "interrupt" });
+
+    expect(next(h)).toBe("ack");
+    expect(h.waiting()).toEqual(["news"]);
+  });
+
+  it.each<[string, Partial<ScenarioContract>]>([
+    ["heavier", { weight: 90, interrupt: true }],
+    ["at once", { weight: 90, interrupt: true, cutsAtOnce: true }],
+    ["of the same family", { weight: 10, family: "f" }],
+  ])("a call the voice has no line for does not take the place (%s)", (_name, contract) => {
+    const h = playing(600);
+    h.define({ id: "news", weight: 20, interrupt: true, family: "f" });
+    h.define({ id: "mute", ...contract });
+    h.unscripted.add("mute");
+    h.fire("news");
+    h.fire("mute");
+
+    expect(h.active()?.id).toBe("line");
+    expect(next(h)).toBe("news");
   });
 
   it.each<[string, (h: Harness) => void, string | null]>([

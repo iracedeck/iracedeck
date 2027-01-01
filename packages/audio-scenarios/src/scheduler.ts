@@ -162,7 +162,7 @@ export type SchedulerDeps = {
   /** The registered contracts, for the running fire's and a waiting fire's contract. */
   contracts: Pick<ContractRegistry, "get">;
   /** The expansion generation a stash stamps, and the compile and compiled frames the preview reads. */
-  scripts: Pick<ScriptSet, "generation" | "ensureCompiled" | "compiled">;
+  scripts: Pick<ScriptSet, "generation" | "ensureCompiled" | "compiled" | "isScripted">;
   /** The live manifest's open tick for a resume, and the put-back of a resumed head's takes. */
   pools: Pick<PoolStore, "currentManifest" | "restoreHeadPoolIndices">;
   /** A fire's and the preview's expansion, each handed back uncommitted. */
@@ -211,7 +211,7 @@ function outweighs(incoming: CuttingLine, weight: number): boolean {
 }
 
 /** A contract as it asks to cut. */
-const asCutting = (raw: ScenarioContract, weight: number): CuttingLine => ({
+const asCutting = (raw: ScenarioContract, weight: number): Extract<CuttingLine, { source: "contract" }> => ({
   source: "contract",
   weight,
   interrupt: raw.interrupt === true,
@@ -457,7 +457,8 @@ export class Scheduler implements PlaybackListener {
     const id = "source" in by ? nextId(by) : by.id;
     const raw = "source" in by ? this.deps.contracts.get(id)?.raw : by.raw;
 
-    if (next.source === "contract" && raw !== undefined && !this.sameSubject(raw, next)) {
+    // A clip list has no contract, so it is never news about the same subject.
+    if (next.source === "contract" && (raw === undefined || !this.sameSubject(raw, next))) {
       const entry = this.deps.contracts.get(next.fire.id);
 
       if (entry !== undefined) {
@@ -488,6 +489,19 @@ export class Scheduler implements PlaybackListener {
     const group = groupOf(raw);
 
     return (raw.family !== undefined && raw.family === other.family) || (group !== null && group === groupOf(other));
+  }
+
+  /**
+   * Whether the active voice has a line for a call at all. One without may
+   * not take the waiting place: it would keep a call that speaks out of it
+   * and then say nothing (issue #835's rule, for a call not expanded yet).
+   */
+  private hasLine(entry: CompiledScenario): boolean {
+    if (entry.resolvedSequence !== null || this.deps.scripts.isScripted(entry.raw.id)) return true;
+
+    this.logger.debug(`Scenario "${entry.raw.id}" skipped — the voice has no line for it`);
+
+    return false;
   }
 
   /** The id of the call waiting for a bus's line to end, or `null`. A pure read. */
@@ -1080,29 +1094,36 @@ export class Scheduler implements PlaybackListener {
 
       // A call already waiting for this line to end (issue #1998) is next on
       // the bus: only newer news about its subject, or a line that would cut
-      // it, takes its place.
+      // it, takes its place. Any other fire goes by its own rules, one of the
+      // playing line's family too: it will not be heard now, so it stops
+      // nothing, and that line has only its last words left.
       const cutting = asCutting(entry.raw, weight);
       const { next } = state.schedule;
       const replacesNext = next !== null && this.sameSubject(entry.raw, next);
       const goesFirst = next === null || replacesNext || outweighs(cutting, nextWeight(next));
 
-      if (sameFamily && !goesFirst) {
-        // The line is out of date, so it stops now and the waiting call
-        // starts; this fire then meets that one.
-        this.releaseUnheard(state);
-        this.deps.playback.cancelActiveFire(bus);
-        this.drainPending(state);
+      const playing = state.transport.active;
+      const cut: CutAnswer =
+        sameFamily && goesFirst
+          ? { kind: "now" }
+          : playing !== null && (goesFirst || cutting.cutsAtOnce)
+            ? this.mayCut(playing, cutting)
+            : { kind: "no" };
+
+      const takesPlace = cut.kind === "at line end" || replacesNext || (next !== null && cut.kind === "now");
+
+      if (takesPlace && !this.hasLine(entry)) return;
+
+      if (!goesFirst && cut.kind === "now") {
+        // A line that `cutsAtOnce` can't go ahead of the heavier waiting
+        // call, but it need not wait for the playing line as well: that one
+        // ends now, and this fire then meets the call.
+        this.startNext(state, false);
         this.attemptFire(entry, event, resume, admitted, dueAt);
 
         return;
       }
 
-      const playing = state.transport.active;
-      const cut: CutAnswer = sameFamily
-        ? { kind: "now" }
-        : goesFirst && playing !== null
-          ? this.mayCut(playing, cutting)
-          : { kind: "no" };
       const fire: WaitingFire = { id: entry.raw.id, event, weight, resume, admitted, dueAt };
 
       if (cut.kind === "at line end") {
