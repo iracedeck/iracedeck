@@ -189,6 +189,7 @@ function expectedOrder(withExtension: boolean): string[] {
     "initAppMonitor",
     "startAudioSessionHold", // #1347
     "getController().subscribe", // elevation check
+    "getController().subscribe", // session string check (#1916)
     "getController().subscribe", // replay session
     "createCameraCatalogService().subscribe", // the catalog publisher (#1653)
     "getController().subscribe", // camera catalog

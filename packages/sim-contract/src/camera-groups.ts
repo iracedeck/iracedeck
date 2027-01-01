@@ -4,7 +4,7 @@
  * press leads: one walk, so that the two can't differ. `groups` is always the
  * session's list, as `camera.groups` of the state has it.
  */
-import { foldCameraGroupName, normalizeCameraGroupName } from "@iracedeck/app-constants";
+import { foldCameraGroupName, isNameWithLostLetters, normalizeCameraGroupName } from "@iracedeck/app-constants";
 
 /** What looking a name up found: one group, by its place in the list, none, or several that differ from it only in case. */
 export type CameraGroupMatch =
@@ -15,7 +15,8 @@ export type CameraGroupMatch =
 /**
  * The group a stored or typed name names (#1653). An exact match counts first,
  * then one in any case: a typed `dynamictv` finds `DynamicTV`. Where several
- * differ from the name only in case, none is chosen.
+ * differ from the name only in case, none is chosen. A name stored with its
+ * accented letters lost (#1916) is tried last.
  */
 export function matchCameraGroup(groups: readonly string[], name: string): CameraGroupMatch {
   const exact = groups.indexOf(normalizeCameraGroupName(name));
@@ -23,7 +24,11 @@ export function matchCameraGroup(groups: readonly string[], name: string): Camer
   if (exact !== -1) return { kind: "found", index: exact };
 
   const folded = foldCameraGroupName(name);
-  const indexes = groups.flatMap((group, index) => (foldCameraGroupName(group) === folded ? [index] : []));
+  const sameFold = groups.flatMap((group, index) => (foldCameraGroupName(group) === folded ? [index] : []));
+  const indexes =
+    sameFold.length > 0
+      ? sameFold
+      : groups.flatMap((group, index) => (isNameWithLostLetters(name, group) ? [index] : []));
 
   if (indexes.length === 0) return { kind: "absent" };
 

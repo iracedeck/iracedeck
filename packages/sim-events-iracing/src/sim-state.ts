@@ -126,6 +126,8 @@ export type SimInstanceFlags = {
   freshConnectReplaySkipLogged: boolean;
   pitSpeedLimitMps: number;
   pitSpeedLimitKey: string;
+  /** The session-info keys the parser had to repair in iRacing's latest session string (#1916), read at the press. */
+  sessionInfoRepairedKeys: readonly string[];
 };
 
 /** The player's place in the race, by each source that states one. */

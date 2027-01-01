@@ -133,6 +133,9 @@ export function saveTelemetrySnapshot(outputDir: string, logger: ILogger): void 
   }
 
   const sessionInfo = controller.getSessionInfo() ?? null;
+  // Both describe the read above: the string that did not parse, and why (#1916).
+  const sessionInfoRaw = controller.getUnparsedSessionInfo();
+  const sessionInfoFailure = controller.getSessionInfoHealth().failed;
 
   // Collected in the same synchronous run as the read above. A tick is
   // dispatched from the controller's poll timer, so none can land while this
@@ -160,7 +163,7 @@ export function saveTelemetrySnapshot(outputDir: string, logger: ILogger): void 
     jsonPath = join(dir, `${baseName}.json`);
     mdPath = join(dir, `${baseName}.md`);
 
-    const formatted = formatSnapshot(logger, telemetryRecord, sessionRecord, now, pluginState);
+    const formatted = formatSnapshot(logger, telemetryRecord, sessionRecord, now, pluginState, sessionInfoRaw);
 
     // From here on the plugin's state is what the JSON file holds, so the
     // report below describes that file and not what was collected.
@@ -182,6 +185,7 @@ export function saveTelemetrySnapshot(outputDir: string, logger: ILogger): void 
       sessionRecord,
       now,
       pluginState.rows.length > 0 ? [{ title: "Plugin State", rows: pluginState.rows }] : [],
+      sessionInfoFailure,
     );
 
     writeFileSync(mdPath, markdown, "utf-8");
@@ -246,15 +250,19 @@ function formatSnapshot(
   sessionInfo: Record<string, unknown> | null,
   now: Date,
   pluginState: SnapshotPluginState,
+  sessionInfoRaw: string | null,
 ): { json: string; pluginState: SnapshotPluginState } {
+  const format = (state: unknown): string =>
+    formatSnapshotJson(buildSnapshotEnvelope(telemetry, sessionInfo, true, now, state, sessionInfoRaw));
+
   try {
-    const json = formatSnapshotJson(buildSnapshotEnvelope(telemetry, sessionInfo, true, now, pluginState.state));
+    const json = format(pluginState.state);
 
     return { json, pluginState };
   } catch (error) {
     const reason = describeThrown(error);
     const unavailable = unavailablePluginState(reason);
-    const json = formatSnapshotJson(buildSnapshotEnvelope(telemetry, sessionInfo, true, now, unavailable.state));
+    const json = format(unavailable.state);
 
     // Reported only once the fallback has formatted, so the plugin's state is
     // never blamed for telemetry that is itself not JSON.
