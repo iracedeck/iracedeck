@@ -80,7 +80,7 @@ import { SplitsDeltaCycleSettings } from "./splits-delta-cycle/splits-delta-cycl
 import { SwitchProfileSettings } from "./switch-profile/switch-profile.js";
 import { TelemetryControlSettings } from "./telemetry-control/telemetry-control.js";
 import { TelemetryDisplaySettings } from "./telemetry-display/telemetry-display.js";
-import { TireServiceSettings } from "./tire-service/tire-service.js";
+import { TireServiceSettings } from "./tire-service/tire-service-settings.js";
 import { ToggleUiElementsSettings } from "./toggle-ui-elements/toggle-ui-elements.js";
 import { ViewAdjustmentSettings } from "./view-adjustment/view-adjustment.js";
 

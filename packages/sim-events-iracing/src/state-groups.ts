@@ -4,7 +4,15 @@
  * group here changes with the translator's tick, after its own handling, so a
  * read on the change sees that tick.
  */
-import type { TelemetryData } from "@iracedeck/iracing-sdk";
+import {
+  getTireChangeGranularity,
+  hasFlag,
+  PitSvFlags,
+  type PlayerCar,
+  readPlayerCar,
+  type TelemetryData,
+  tireNameOf,
+} from "@iracedeck/iracing-sdk";
 import type { CarState, FuelState, PitState, StateGroupProviders, StateSignal } from "@iracedeck/sim-contract";
 
 import type { FuelLap } from "./diff/fuel-laps.js";
@@ -15,6 +23,7 @@ import { bearingOrNull, readSessionState } from "./session-state.js";
 import type { LastStopTireTemps } from "./state.js";
 import {
   getLastStopTireTemps,
+  getLatestSessionInfo,
   getLatestTelemetry,
   getStateMoment,
   isInReplay,
@@ -28,7 +37,7 @@ import {
  * control the car lacks. iRacing has no switch of its own to read for traction
  * control or ABS: the first control at 0 is off.
  */
-export function readCarState(telemetry: TelemetryData | null, isInReplay: boolean): CarState {
+export function readCarState(telemetry: TelemetryData | null, isInReplay: boolean, car: PlayerCar): CarState {
   const tractionControl1 = numberOrNull(telemetry?.dcTractionControl);
   const absLevel = numberOrNull(telemetry?.dcABS);
   // Outside the car iRacing leaves 0 or an old value in these, and a replay on
@@ -37,6 +46,7 @@ export function readCarState(telemetry: TelemetryData | null, isInReplay: boolea
   const out = telemetry?.IsOnTrack === true && !isInReplay ? telemetry : null;
 
   return {
+    id: car.path,
     speed: numberOrNull(out?.Speed),
     gear: numberOrNull(out?.Gear),
     engineSpeed: numberOrNull(out?.RPM),
@@ -73,6 +83,7 @@ export function readCarState(telemetry: TelemetryData | null, isInReplay: boolea
     hybridDeployMode: numberOrNull(telemetry?.dcMGUKDeployMode),
     hybridRegenGain: numberOrNull(telemetry?.dcMGUKRegenGain),
     hybridFixedDeploy: numberOrNull(telemetry?.dcMGUKDeployFixed),
+    tireCompound: tireNameOf(car, telemetry?.PlayerTireCompound),
     // `YawNorth`, never `Yaw`, which turns the other way and starts from the
     // track: it would swap a crosswind's sides and leave head and tail winds
     // right (#947).
@@ -80,10 +91,12 @@ export function readCarState(telemetry: TelemetryData | null, isInReplay: boolea
   };
 }
 
-export function readFuelState(telemetry: TelemetryData | null, laps: readonly FuelLap[]): FuelState {
+export function readFuelState(telemetry: TelemetryData | null, laps: readonly FuelLap[], car: PlayerCar): FuelState {
   return {
     level: numberOrNull(telemetry?.FuelLevel),
     levelShare: numberOrNull(telemetry?.FuelLevelPct),
+    capacity: car.tankCapacity,
+    density: car.fuelDensity,
     usedPerLap: laps.filter((lap) => lap.isValidForCalc).map((lap) => lap.fuelUsed),
   };
 }
@@ -103,11 +116,44 @@ function readTireTemperatures(lastStop: LastStopTireTemps | null): PitState["las
   return { leftFront: { ...lf }, rightFront: { ...rf }, leftRear: { ...lr }, rightRear: { ...rr } };
 }
 
-export function readPitState(telemetry: TelemetryData | null, lastStop: LastStopTireTemps | null): PitState {
+/** iRacing's switches are 0 and 1, and an older recording lacks them. */
+function onOrNull(value: unknown): boolean | null {
+  const number = numberOrNull(value);
+
+  return number === null ? null : number !== 0;
+}
+
+/** What iRacing counts as no limit on the fast repairs. */
+const UNLIMITED_FAST_REPAIRS = 255;
+
+export function readPitState(
+  telemetry: TelemetryData | null,
+  lastStop: LastStopTireTemps | null,
+  car: PlayerCar,
+): PitState {
+  const asked = numberOrNull(telemetry?.PitSvFlags);
+  const isAsked = (flag: PitSvFlags): boolean | null => (asked === null ? null : hasFlag(asked, flag));
+  const fastRepairsLeft = numberOrNull(telemetry?.FastRepairAvailable);
+
   return {
     lastStopTireTemperatures: readTireTemperatures(lastStop),
     leftRearSpring: millimetresAsMetres(telemetry?.dpWeightJackerLeft),
     rightRearSpring: millimetresAsMetres(telemetry?.dpWeightJackerRight),
+    isServicing: telemetry?.PitstopActive ?? null,
+    refuelRequested: isAsked(PitSvFlags.FuelFill),
+    refuelAmount: numberOrNull(telemetry?.PitSvFuel),
+    autofuelOn: onOrNull(telemetry?.dpFuelAutoFillActive),
+    autofuelAvailable: onOrNull(telemetry?.dpFuelAutoFillEnabled),
+    leftFrontTireRequested: isAsked(PitSvFlags.LFTireChange),
+    rightFrontTireRequested: isAsked(PitSvFlags.RFTireChange),
+    leftRearTireRequested: isAsked(PitSvFlags.LRTireChange),
+    rightRearTireRequested: isAsked(PitSvFlags.RRTireChange),
+    tireChangeGranularity: getTireChangeGranularity(telemetry),
+    tireCompound: tireNameOf(car, telemetry?.PitSvTireCompound),
+    tireCompounds: car.tires.map((tire) => tire.name),
+    tearoffRequested: isAsked(PitSvFlags.WindshieldTearoff),
+    fastRepairRequested: isAsked(PitSvFlags.FastRepair),
+    fastRepairsLeft: fastRepairsLeft === UNLIMITED_FAST_REPAIRS ? null : fastRepairsLeft,
   };
 }
 
@@ -144,8 +190,9 @@ export const TRANSLATOR_STATE_GROUPS: Omit<StateGroupProviders, "replay" | "came
     capture: () => {
       const telemetry = getLatestTelemetry();
       const laps = takeFuelLaps();
+      const sessionInfo = getLatestSessionInfo();
 
-      return () => readFuelState(telemetry, laps);
+      return () => readFuelState(telemetry, laps, readPlayerCar(sessionInfo));
     },
   },
   pit: {
@@ -153,18 +200,19 @@ export const TRANSLATOR_STATE_GROUPS: Omit<StateGroupProviders, "replay" | "came
     capture: () => {
       const telemetry = getLatestTelemetry();
       const lastStop = getLastStopTireTemps();
+      const sessionInfo = getLatestSessionInfo();
 
-      return () => readPitState(telemetry, lastStop);
+      return () => readPitState(telemetry, lastStop, readPlayerCar(sessionInfo));
     },
   },
   car: {
     signal: translatorSignal,
     capture: () => {
       const telemetry = getLatestTelemetry();
-
+      const sessionInfo = getLatestSessionInfo();
       const inReplay = isInReplay();
 
-      return () => readCarState(telemetry, inReplay);
+      return () => readCarState(telemetry, inReplay, readPlayerCar(sessionInfo));
     },
   },
 };

@@ -8,6 +8,12 @@
  *
  * `replay.reverse` turns a playing replay round at the same speed; a paused one
  * stays paused and plays the other way when it is resumed.
+ *
+ * The `pit` ones are about the next stop. `pit.requestRefuel` asks for the
+ * amount already set, and `pit.cancelRefuel` keeps it; `pit.setRefuelAmount`
+ * asks for it too, but for 0, which leaves none asked for. What is set after a
+ * 0 is the least the sim can hold, 1 litre in iRacing, and a
+ * `pit.requestRefuel` that follows asks for that.
  */
 export const SIM_INTENTS = [
   "tractionControl.toggle",
@@ -93,6 +99,20 @@ export const SIM_INTENTS = [
   "hybrid.boost",
   "hybrid.regenerate",
   "hybrid.noBoost",
+  "pit.clearAll",
+  "pit.setRefuelAmount",
+  "pit.requestRefuel",
+  "pit.cancelRefuel",
+  "pit.toggleAutofuel",
+  "pit.fuelMargin.increase",
+  "pit.fuelMargin.decrease",
+  "pit.clearTires",
+  "pit.setTireCompound",
+  "pit.requestTearoff",
+  "pit.cancelTearoff",
+  "pit.requestFastRepair",
+  "pit.cancelFastRepair",
+  "pit.toggleSummary",
   "replay.playPause",
   "replay.playBackward",
   "replay.stop",
@@ -135,6 +155,10 @@ export type SimIntent = (typeof SIM_INTENTS)[number];
 
 /** The value each intent that has one goes with. Every other intent takes none. */
 export interface IntentValues {
+  /** Whole litres to add at the next stop, or 0 for none. */
+  readonly "pit.setRefuelAmount": number;
+  /** The kind of tires, as the sim names it in the state. */
+  readonly "pit.setTireCompound": string;
   /** How fast the replay plays: 1 as it was driven, 0.25 a quarter of it, negative backwards, 0 paused. */
   readonly "replay.setSpeed": number;
   /** The race position of the car to watch, 1 the leader. */

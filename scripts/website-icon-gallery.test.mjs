@@ -109,6 +109,22 @@ describe("website icon gallery", () => {
     expect(leaking).toEqual([]);
   });
 
+  it("shows every icon the actions import, whichever of their files draws the key (#714)", () => {
+    const actions = path.join(repoRoot, "packages", "iracing-actions", "src", "actions");
+    const imported = listFiles(actions)
+      .filter((file) => file.endsWith(".ts") && !/\.test(-support)?\.ts$/.test(file))
+      .flatMap((file) => [
+        ...readFileSync(path.join(actions, file), "utf-8").matchAll(/"@iracedeck\/icons\/([^"]+)\.svg"/g),
+      ])
+      .map(([, icon]) => icon);
+    // The families of the legacy actions, which the action list hides and the gallery leaves out.
+    const hidden = /^(?:camera-cycle|replay-navigation|replay-speed|replay-transport)\//;
+    const shown = new Set(entries.filter((e) => e.class === "template").map((e) => `${e.family}/${e.name}`));
+
+    expect(imported.length).toBeGreaterThan(300);
+    expect([...new Set(imported)].filter((icon) => !hidden.test(icon) && !shown.has(icon))).toEqual([]);
+  });
+
   it("files every Pit Crew template under the Pit Crew action, one sample per mode", () => {
     // pit-crew-radar-volume.svg (#1479) would otherwise fall through to the
     // flat "Dynamic templates" section with no sample and no owning action.

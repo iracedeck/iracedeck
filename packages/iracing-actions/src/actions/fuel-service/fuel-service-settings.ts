@@ -7,30 +7,15 @@
  * means one schema field and one PI control per surface, not one value spanning
  * surfaces (settings are per-instance).
  */
+import type { UnitSystem } from "@iracedeck/app-constants";
 import { CommonSettings } from "@iracedeck/deck-core";
-import { DisplayUnits } from "@iracedeck/iracing-sdk";
 import z from "zod";
 
 import { parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 
-/** Global-settings keys for the shared fuel key bindings (both surfaces). */
-export const TOGGLE_AUTOFUEL_KEY = "fuelServiceToggleAutofuel";
-export const LAP_MARGIN_INCREASE_KEY = "fuelServiceLapMarginIncrease";
-export const LAP_MARGIN_DECREASE_KEY = "fuelServiceLapMarginDecrease";
-
 /**
- * Mapping from keyboard-based keypad modes to global settings keys.
- * Chat-free API modes (toggle-fuel-fill, add/reduce/set fuel, clear-fuel) are NOT included.
- */
-export const FUEL_SERVICE_GLOBAL_KEYS: Record<string, string> = {
-  "toggle-autofuel": TOGGLE_AUTOFUEL_KEY,
-  "lap-margin-increase": LAP_MARGIN_INCREASE_KEY,
-  "lap-margin-decrease": LAP_MARGIN_DECREASE_KEY,
-};
-
-/**
- * Fuel units for the shared `unit` setting. `auto` resolves from iRacing's
- * live `DisplayUnits` telemetry and is the default for NEW instances (#759);
+ * Fuel units for the shared `unit` setting. `auto` follows the
+ * units the sim shows its driver and is the default for NEW instances (#759);
  * legacy instances are coerced to `l` in {@link parseFuelServiceSettings} so
  * their behavior never changes. `k` (kilograms) is keypad-only — the dial PI
  * doesn't offer it, and the dial display treats it as `auto`.
@@ -41,8 +26,8 @@ export type FuelUnit = z.infer<typeof FuelUnit>;
 /**
  * The actions a dial-button / touch gesture (Push, Long Press, Tap Display,
  * Long Touch) can run, plus the "none" sentinel. `fill-to-max` toggles a full
- * tank vs no fuel; `toggle-autofuel-mode` flips iRacing's autofuel via its key
- * binding (switching which mode the bare turn adjusts); `switch-mode` flips the
+ * tank vs no fuel; `toggle-autofuel-mode` flips the sim's autofuel
+ * (switching which mode the bare turn adjusts); `switch-mode` flips the
  * manual dial mode between Add Amount and Target Amount.
  */
 export const DIAL_GESTURE_ACTIONS = [
@@ -163,16 +148,14 @@ export function migrateLegacyUnit(raw: unknown): unknown {
 /**
  * @internal Exported for testing
  *
- * Resolves the effective iRacing DisplayUnits value for the shared unit
- * setting (dial display + step conversion). `l` forces metric, `g` forces
- * english; `auto` follows telemetry (metric when unknown). `k` has no display
- * representation on the dial and falls back to `auto` behavior.
+ * The units the shared `unit` setting shows amounts in and steps by: liters or
+ * gallons where the user chose one, otherwise the sim's own. `k` has no
+ * display on the dial and follows the sim too.
  */
-export function resolveDisplayUnits(unit: FuelUnit, telemetryUnits: number | undefined): number {
-  if (unit === "l") return DisplayUnits.Metric;
+export function resolveUnitSystem(unit: FuelUnit, simUnits: UnitSystem): UnitSystem {
+  if (unit === "l") return "metric";
 
-  if (unit === "g") return DisplayUnits.English;
+  if (unit === "g") return "imperial";
 
-  // auto (and keypad-only k): follow telemetry; default to metric when unknown.
-  return telemetryUnits === undefined ? DisplayUnits.Metric : telemetryUnits;
+  return simUnits;
 }

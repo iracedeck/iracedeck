@@ -1,13 +1,29 @@
 /**
- * Shared iRacing fuel-request pipeline (issue #759).
+ * Shared fuel-request pipeline (issue #759).
  *
  * Both Fuel Service surfaces (keypad buttons and the dial) drive the SAME
- * single iRacing pit fuel request, so the request-level bookkeeping — "was the
- * last pit command a deliberate clear?" — is action-wide, not per-surface or
+ * single pit fuel request, so the request-level bookkeeping — "was the last
+ * pit command a deliberate clear?" — is action-wide, not per-surface or
  * per-context. One pipeline instance per FuelService action instance.
  */
-import { getCommands } from "@iracedeck/deck-iracing";
 import type { ILogger } from "@iracedeck/logger";
+import type { SendOutcome } from "@iracedeck/sim-contract";
+
+/** The three ways to change the request, asked for on behalf of a key or dial. */
+export interface FuelRequests {
+  /** Asks for this many litres, which also turns fueling on; 0 empties the request and turns it off. */
+  setAmount(litres: number, contextId: string): Promise<SendOutcome>;
+  /** Turns fueling on with the amount already set. */
+  arm(contextId: string): Promise<SendOutcome>;
+  /** Turns fueling off, and keeps the amount. */
+  cancel(contextId: string): Promise<SendOutcome>;
+}
+
+/**
+ * How long after a clear the sim may still tell fueling as on. Longer than any
+ * update takes to arrive, and shorter than it takes the user to turn it on again.
+ */
+export const CLEAR_SETTLE_MS = 1_000;
 
 export class FuelPipeline {
   /**
@@ -16,8 +32,10 @@ export class FuelPipeline {
    * surface's continuous-monitoring comments).
    */
   private lastClear = false;
+  /** When the last command was sent, if it was a clear. An "on" the sim tells after it doesn't change that. */
+  private clearedAt: number | null = null;
   /**
-   * Last observed fuel-fill state, to detect the OFF→ON edge in
+   * Last observed fueling state, to detect the OFF→ON edge in
    * {@link observeFuelFill}. When fuel becomes armed (by us OR anything
    * external — the in-sim checkbox, another deck button), the dedup guard is
    * released so a later clear isn't wrongly skipped.
@@ -32,7 +50,10 @@ export class FuelPipeline {
    */
   private commandListener: (() => void) | null = null;
 
-  constructor(private readonly logger: ILogger) {}
+  constructor(
+    private readonly logger: ILogger,
+    private readonly requests: FuelRequests,
+  ) {}
 
   /** Sets (or, with null, removes) the one listener told before every command. */
   setCommandListener(listener: (() => void) | null): void {
@@ -44,88 +65,85 @@ export class FuelPipeline {
     return this.lastClear;
   }
 
-  /** Sends a `pit.fuel` request and records that the last pit command was not a clear. */
-  fuel(liters: number): boolean {
-    this.commandListener?.();
-    const success = getCommands().pit.fuel(liters);
-    this.lastClear = false;
-
-    return success;
+  /**
+   * Whether the last command was a clear the sim may not have caught up with,
+   * so that its "on" is an old answer. After that an "on" is the user's own.
+   */
+  get isClearSettling(): boolean {
+    return this.clearedAt !== null && Date.now() - this.clearedAt < CLEAR_SETTLE_MS;
   }
 
-  /** Arms the fuel-fill checkbox keeping the existing banked amount (`pit.fuel(0)`). */
-  arm(): boolean {
-    return this.fuel(0);
+  /** Asks for `litres`, above zero, and records that the last pit command was not a clear. */
+  fuel(litres: number, contextId: string): Promise<SendOutcome> {
+    return this.send(false, () => this.requests.setAmount(litres, contextId));
+  }
+
+  /** Turns fueling on keeping the existing banked amount. */
+  arm(contextId: string): Promise<SendOutcome> {
+    return this.send(false, () => this.requests.arm(contextId));
   }
 
   /**
-   * Clears the fuel checkbox — but never twice in a row. A redundant repeat
-   * (e.g. a throttle's trailing flush landing on an already-cleared request) is
-   * skipped so iRacing isn't sent back-to-back clears.
+   * Turns fueling off — but never twice in a row. A redundant repeat (e.g. a
+   * throttle's trailing flush landing on an already-cleared request) is skipped
+   * so the sim isn't sent back-to-back clears.
    */
-  clearFuel(): boolean {
-    if (this.lastClear) return true;
-
-    return this.forceClearFuel();
+  clearFuel(contextId: string): void {
+    if (!this.lastClear) void this.forceClearFuel(contextId);
   }
 
   /**
-   * Clears the fuel checkbox unconditionally. For paths where the arming
-   * happened OUTSIDE this pipeline — an explicit Clear Fuel press, or the
-   * follow-up clear after a lap-margin black-box tap armed fueling — the dedup
-   * guard must not suppress the send.
+   * Turns fueling off unconditionally. For paths where the arming happened
+   * OUTSIDE this pipeline — an explicit Clear Fuel press, or the follow-up
+   * clear after a lap-margin change armed fueling — the dedup guard must not
+   * suppress the send.
    */
-  forceClearFuel(): boolean {
-    this.commandListener?.();
-    const success = getCommands().pit.clearFuel();
-    this.lastClear = true;
-
-    return success;
+  forceClearFuel(contextId: string): Promise<SendOutcome> {
+    return this.send(true, () => this.requests.cancel(contextId));
   }
 
   /**
    * Sends a fuel request through the single entry point, mapping a resolved
-   * add of 0 (or less) to a clear instead of `pit.fuel(0)`. The iRacing SDK
-   * treats `pit.fuel(0)` as "keep the existing amount", NOT "request zero", so
-   * a computed add of 0 must clear the request to mean "don't add anything"
-   * (issue #681). Any non-zero add goes through `pit.fuel`, which arms the
-   * fuel-fill checkbox per iRacing's default behaviour.
+   * add of 0 (or less) to a clear: a computed add of 0 means "don't add
+   * anything" (issue #681), and the amount set before stays for a later arm.
+   * Any other add turns fueling on, so one under half a litre asks for the least there is.
    */
-  sendFuel(addLtr: number): void {
+  sendFuel(addLtr: number, contextId: string): void {
     if (addLtr <= 0) {
-      this.clearFuel();
+      this.clearFuel(contextId);
       this.logger.debug("Resolved add is 0 — cleared fueling instead of requesting 0 L");
 
       return;
     }
 
-    this.fuel(addLtr);
+    void this.fuel(Math.max(1, Math.round(addLtr)), contextId);
+  }
+
+  /** Empties the pit fuel request: no amount, and fueling off. */
+  sendNoFuel(contextId: string): void {
+    void this.send(true, () => this.requests.setAmount(0, contextId));
+    this.logger.debug("No fuel — emptied the request");
   }
 
   /**
-   * Empties the pit fuel request: set a minimal 1 L, then clear the checkbox. The
-   * pit fuel broadcast is an UNSIGNED int, so a negative wraps to a huge positive
-   * (e.g. −120 → 65416), and `pit.fuel(0)` means "keep existing" — so 1 L is the
-   * smallest value that actually resets the requested amount, after which
-   * `pit.clearFuel` unchecks the box.
-   */
-  sendNoFuel(): void {
-    this.fuel(1);
-    this.clearFuel();
-    this.logger.debug("No fuel — set 1 L then cleared");
-  }
-
-  /**
-   * Feeds the live fuel-fill checkbox state on every telemetry tick. Releases
-   * the no-double-clear guard on the OFF→ON edge: once fuel is armed again (by
-   * us OR anything external — the in-sim checkbox, a lap-margin black-box tap),
-   * a later clear is meaningful and must not be skipped. Edge-triggered so it
-   * never fires during the lag after our own clear (fuel reads ON→OFF there,
-   * not OFF→ON).
+   * Feeds the live fueling state on every change of it. Releases the
+   * no-double-clear guard on the OFF→ON edge: once fuel is armed again (by us
+   * OR anything external — the in-sim checkbox, a lap-margin change), a later
+   * clear is meaningful and must not be skipped. Edge-triggered so it never
+   * fires during the lag after our own clear (fuel reads ON→OFF there, not
+   * OFF→ON).
    */
   observeFuelFill(on: boolean): void {
     if (on && !this.lastFuelFillObserved) this.lastClear = false;
 
     this.lastFuelFillObserved = on;
+  }
+
+  private send(isClear: boolean, request: () => Promise<SendOutcome>): Promise<SendOutcome> {
+    this.commandListener?.();
+    this.lastClear = isClear;
+    this.clearedAt = isClear ? Date.now() : null;
+
+    return request();
   }
 }

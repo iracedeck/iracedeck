@@ -1,21 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { migrateLegacyUnit, parseFuelServiceSettings, resolveDisplayUnits } from "./fuel-service-settings.js";
-
-vi.mock("@iracedeck/iracing-sdk", () => ({
-  DisplayUnits: { English: 0, Metric: 1 },
-}));
-
-vi.mock("@iracedeck/deck-core", async () => {
-  // REAL zod so parse/defaults/prefault behave exactly like production.
-  const { z } = await import("zod");
-
-  return {
-    CommonSettings: {
-      extend: (shape: never) => z.object(shape).passthrough(),
-    },
-  };
-});
+import { migrateLegacyUnit, parseFuelServiceSettings, resolveUnitSystem } from "./fuel-service-settings.js";
 
 describe("fuel-service settings", () => {
   describe("migrateLegacyUnit", () => {
@@ -109,30 +94,17 @@ describe("fuel-service settings", () => {
     });
   });
 
-  describe("resolveDisplayUnits", () => {
-    it("forces metric for the liters unit", () => {
-      expect(resolveDisplayUnits("l", 0)).toBe(1);
-      expect(resolveDisplayUnits("l", undefined)).toBe(1);
-    });
-
-    it("forces english for the gallons unit", () => {
-      expect(resolveDisplayUnits("g", 1)).toBe(0);
-      expect(resolveDisplayUnits("g", undefined)).toBe(0);
-    });
-
-    it("follows telemetry for auto", () => {
-      expect(resolveDisplayUnits("auto", 0)).toBe(0);
-      expect(resolveDisplayUnits("auto", 1)).toBe(1);
-    });
-
-    it("defaults auto to metric when telemetry units are unknown", () => {
-      expect(resolveDisplayUnits("auto", undefined)).toBe(1);
-    });
-
-    it("treats the keypad-only kg unit like auto on the dial", () => {
-      expect(resolveDisplayUnits("k", 0)).toBe(0);
-      expect(resolveDisplayUnits("k", 1)).toBe(1);
-      expect(resolveDisplayUnits("k", undefined)).toBe(1);
+  describe("resolveUnitSystem", () => {
+    it.each([
+      ["l", "imperial", "metric"],
+      ["g", "metric", "imperial"],
+      ["auto", "imperial", "imperial"],
+      ["auto", "metric", "metric"],
+      // A weight is a key's own; on a dial it stands for the sim's units.
+      ["k", "imperial", "imperial"],
+      ["k", "metric", "metric"],
+    ] as const)("%s in a sim in %s units is %s", (unit, simUnits, expected) => {
+      expect(resolveUnitSystem(unit, simUnits)).toBe(expected);
     });
   });
 

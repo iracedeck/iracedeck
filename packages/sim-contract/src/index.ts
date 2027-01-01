@@ -48,6 +48,7 @@ export type {
   SimState,
   SimStateGroup,
   StepsEitherWay,
+  TireChangeGranularity,
   TireTreadTemperatures,
   TrackWetnessLevel,
 } from "./state.js";

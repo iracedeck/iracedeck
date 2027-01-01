@@ -161,7 +161,7 @@ export type ReplayGateCommand =
 
 /** What became of a press. */
 export type ReplayPressResult =
-  /** It went out now. `ok` is what the SDK answered. */
+  /** It went out now, or needed nothing of the sim: a paused replay turned round. `ok` is what the SDK answered. */
   | { readonly kind: "sent"; readonly ok: boolean }
   /** It waits in the slot for what is under way to land. */
   | { readonly kind: "held" }
