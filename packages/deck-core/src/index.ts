@@ -172,6 +172,7 @@ export {
 
 // The sim's neutral state and the way to ask it for something (#714)
 export { _resetSimState, getSimState, initializeSimState, onSimStateChange } from "./sim-state.js";
+export { _resetIntentHolds, withHoldsEnded } from "./intent-holds.js";
 export { withSimState, type WithSimState } from "./sim-state-wrapper.js";
 export {
   _resetSimCommander,

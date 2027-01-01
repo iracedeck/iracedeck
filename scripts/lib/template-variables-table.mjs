@@ -21,6 +21,7 @@ const GROUP_HEADINGS = {
   race: "Race",
   session: "Session",
   fuel: "Fuel",
+  pit: "Next pit stop",
   car: "Your car",
   replay: "Replay",
   display: "Display",

@@ -108,6 +108,32 @@ export function carState(values: Partial<CarState> = {}): CarState {
     tractionControl2: null,
     tractionControl3: null,
     tractionControl4: null,
+    absOn: null,
+    absLevel: null,
+    brakeBias: null,
+    brakeBiasFine: null,
+    peakBrakeBias: null,
+    brakeMisc: null,
+    engineBraking: null,
+    enginePower: null,
+    throttleShape: null,
+    launchRpm: null,
+    fuelMixture: null,
+    fuelCutPosition: null,
+    frontWing: null,
+    rearWing: null,
+    differentialPreload: null,
+    differentialEntry: null,
+    differentialMiddle: null,
+    differentialExit: null,
+    frontAntiRollBar: null,
+    rearAntiRollBar: null,
+    powerSteering: null,
+    leftWeightJacker: null,
+    rightWeightJacker: null,
+    hybridDeployMode: null,
+    hybridRegenGain: null,
+    hybridFixedDeploy: null,
     heading: null,
     ...values,
   });
@@ -169,7 +195,12 @@ export function fuelState(values: Partial<FuelState> = {}): FuelState {
 
 /** Pits with no stop made but what `values` names. */
 export function pitState(values: Partial<PitState> = {}): PitState {
-  return Object.freeze({ lastStopTireTemperatures: null, ...values });
+  return Object.freeze({
+    lastStopTireTemperatures: null,
+    leftRearSpring: null,
+    rightRearSpring: null,
+    ...values,
+  });
 }
 
 /** A frozen state the sim says nothing in but what `groups` names, each with only the fields a test is about. */

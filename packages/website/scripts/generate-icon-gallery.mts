@@ -116,24 +116,9 @@ const STATUS_BAR_TEMPLATES = new Set([
 
 /**
  * Sample abbreviation/accent/value for each Setup dial surface's default
- * rotation setting (issue: gallery feedback wave, item 5). Each surface owns
- * its own unexported `MODE_ABBR`/`MODE_COLOR` maps, so these are read off the
- * source directly rather than imported. Source lines as of this change:
- *   - setup-brakes-dial-surface.ts: DialSettings.setting default "brake-bias"
- *     (setup-brakes-settings.ts) -> MODE_ABBR "BB", MODE_COLOR "#e74c3c";
- *     value-bearing (view-brake-bias formats via formatPercentRaw).
- *   - setup-traction-dial-surface.ts: default "tc-slot-1" -> MODE_ABBR "TC1",
- *     MODE_COLOR "#3498db"; value-bearing (view-tc-slot-1, formatInteger).
- *   - setup-fuel-dial-surface.ts: default "fuel-mixture" -> MODE_ABBR "MIX",
- *     MODE_COLOR "#e67e22"; value-bearing (view-fuel-mixture, formatInteger).
- *   - setup-engine-dial-surface.ts: default "engine-power" -> MODE_ABBR "POWER",
- *     MODE_COLOR "#e74c3c"; value-bearing (view-engine-power, formatInteger).
- *   - setup-aero-dial-surface.ts: default "front-wing" -> MODE_ABBR "FRONT",
- *     MODE_COLOR "#3498db"; value-bearing (view-front-wing, formatInteger).
- *   - setup-chassis-dial-surface.ts: default "differential-preload" -> MODE_ABBR
- *     "PRELD", MODE_COLOR "#3498db"; value-bearing (view-diff-preload, formatInteger).
- *   - setup-hybrid-dial-surface.ts: default "mguk-deploy-mode" -> MODE_ABBR
- *     "DEPLOY", MODE_COLOR "#3498db"; value-bearing (view-mguk-deploy-mode, formatInteger).
+ * rotation setting (issue: gallery feedback wave, item 5), copied from the
+ * `abbr` and `color` of that setting in the action's `setup-<x>-dial.ts`, which
+ * loads the deck layer and so can't be imported here.
  */
 /**
  * Pit Crew's two templates, each rendered as one gallery sample per mode it
@@ -648,7 +633,9 @@ for (const dirent of readdirSync(ACTIONS_ROOT, { withFileTypes: true })) {
 // package (#1662), so this build loads neither the iRacing SDK nor its native
 // addon; each sample's `path` still names the dial surface it stands for.
 for (const spec of [...SETUP_DIAL_SAMPLES, ...DIAL_BOX_SAMPLES]) {
-  const sourcePath = path.join(ACTIONS_ROOT, spec.key, `${spec.key}-dial-surface.ts`);
+  // The setup actions share one surface (#714); what sets a dial apart is in its own `-dial.ts`.
+  const source = SETUP_DIAL_SAMPLES.includes(spec) ? "dial" : "dial-surface";
+  const sourcePath = path.join(ACTIONS_ROOT, spec.key, `${spec.key}-${source}.ts`);
   const dashSvg = bakeDialScreenBackground(
     toRawSvg(
       renderStripBox({

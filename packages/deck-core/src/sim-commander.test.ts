@@ -164,6 +164,22 @@ describe("createRoutedCommander", () => {
       expect(release).toHaveBeenCalledTimes(1);
     });
 
+    it("ends though releasing the key's binding fails, and is over when release is", async () => {
+      let isOver = false;
+      const api = held(() => ({
+        release: async () => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          isOver = true;
+        },
+      }));
+
+      dispatcher.release.mockRejectedValue(new Error("no"));
+      await api.send(UP, { origin, press: "hold" });
+      await api.release("key-1");
+
+      expect(isOver).toBe(true);
+    });
+
     it("ends when the key is let go before the start has gone out", async () => {
       let start: ((hold: unknown) => void) | undefined;
       const api = held(() => new Promise((resolve) => (start = resolve)));

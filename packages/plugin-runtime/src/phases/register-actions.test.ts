@@ -57,6 +57,7 @@ describe("registerActions: deprecation rules (#1813)", () => {
     registered = [];
     // Pass the handler through every wrapper, so the adapter receives the instance itself.
     implement("withSimState", (handler) => handler);
+    implement("withHoldsEnded", (handler) => handler);
     implement("withPressSounds", (handler) => handler);
     implement("withWindowFocus", (handler) => handler);
     implement("withUsageCounting", (handler) => handler);
@@ -130,6 +131,7 @@ describe("registerActions: usage counting (#1814)", () => {
     const counted: { wraps: unknown; descriptor: Record<string, unknown>; recorder: unknown }[] = [];
     const focused: { focusWraps: unknown }[] = [];
     implement("withSimState", (handler) => ({ stateWraps: handler }));
+    implement("withHoldsEnded", (handler) => ({ holdsWraps: handler }));
     implement("withPressSounds", (handler) => ({ soundWraps: handler }));
     implement("withWindowFocus", (handler) => {
       const wrapper = { focusWraps: handler };

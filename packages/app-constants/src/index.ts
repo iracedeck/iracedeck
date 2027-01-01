@@ -32,6 +32,7 @@ export {
   LITERS_TO_GALLONS,
   litersToGallons,
   type UnitSystem,
+  smallLengthToUnitSystem,
 } from "./display-units.js";
 
 // The effective-settings messages between an action and its Property Inspector (issue #1864)

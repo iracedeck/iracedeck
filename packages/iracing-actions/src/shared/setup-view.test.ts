@@ -6,12 +6,11 @@ import {
   formatPercent,
   formatPercentRaw,
   formatSignedPercent,
-  formatSpringOffsetMm,
+  formatSpringSetting,
   formatViewValue,
   generateSetupViewSvg,
   getAdjustmentModeForView,
   isViewSetting,
-  NO_READING,
   setupKeyPressShape,
   VIEW_DEFS,
   VIEW_NULL_VALUE,
@@ -135,7 +134,7 @@ describe("isViewSetting", () => {
 
 describe("formatViewValue", () => {
   it("returns the null placeholder with no value", () => {
-    expect(formatViewValue("view-brake-bias", NO_READING)).toBe(VIEW_NULL_VALUE);
+    expect(formatViewValue("view-brake-bias", { value: null, unitSystem: "metric" })).toBe(VIEW_NULL_VALUE);
   });
 
   it("writes the value the way the View does", () => {
@@ -149,8 +148,8 @@ describe("formatViewValue", () => {
   });
 
   it("writes a spring offset in the reading's units", () => {
-    expect(formatViewValue("view-lr-spring-offset", { value: 2.54, unitSystem: "metric" })).toBe("3 mm");
-    expect(formatViewValue("view-rr-spring-offset", { value: 3.175, unitSystem: "imperial" })).toBe('0.125"');
+    expect(formatViewValue("view-lr-spring-offset", { value: 0.00254, unitSystem: "metric" })).toBe("3 mm");
+    expect(formatViewValue("view-rr-spring-offset", { value: 0.003175, unitSystem: "imperial" })).toBe('0.125"');
   });
 });
 
@@ -223,25 +222,25 @@ describe("generateSetupViewSvg — title-aware value centering (#810)", () => {
   });
 });
 
-describe("formatSpringOffsetMm (#953)", () => {
+describe("formatSpringSetting (#953)", () => {
   it("renders whole millimeters in metric display units, matching iRacing's F7 rounding", () => {
-    expect(formatSpringOffsetMm(2.54, "metric")).toBe("3 mm");
-    expect(formatSpringOffsetMm(-3.175, "metric")).toBe("-3 mm");
-    expect(formatSpringOffsetMm(0, "metric")).toBe("0 mm");
+    expect(formatSpringSetting(0.00254, "metric")).toBe("3 mm");
+    expect(formatSpringSetting(-0.003175, "metric")).toBe("-3 mm");
+    expect(formatSpringSetting(0, "metric")).toBe("0 mm");
   });
 
   it("renders three-decimal inches in english display units", () => {
-    expect(formatSpringOffsetMm(3.175, "imperial")).toBe('0.125"');
-    expect(formatSpringOffsetMm(-4.445, "imperial")).toBe('-0.175"');
+    expect(formatSpringSetting(0.003175, "imperial")).toBe('0.125"');
+    expect(formatSpringSetting(-0.004445, "imperial")).toBe('-0.175"');
   });
 
   it("defaults to metric without a unit system", () => {
-    expect(formatSpringOffsetMm(156.675)).toBe("157 mm");
+    expect(formatSpringSetting(0.156675)).toBe("157 mm");
   });
 
   it("returns the null placeholder for non-numeric values", () => {
-    expect(formatSpringOffsetMm(undefined, "metric")).toBe(VIEW_NULL_VALUE);
-    expect(formatSpringOffsetMm(NaN, "metric")).toBe(VIEW_NULL_VALUE);
+    expect(formatSpringSetting(undefined, "metric")).toBe(VIEW_NULL_VALUE);
+    expect(formatSpringSetting(NaN, "metric")).toBe(VIEW_NULL_VALUE);
   });
 });
 
