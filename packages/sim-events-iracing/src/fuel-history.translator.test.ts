@@ -108,6 +108,7 @@ function createMockController(): MockController {
     getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
     onPauseChange: () => () => undefined,
     getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
+    getSessionInfoHealth: () => ({ repairedKeys: [], failed: null, legacyMode: false }),
   } as unknown as MockController;
 
   controller.__tick = (telemetry) => {

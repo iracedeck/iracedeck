@@ -15,6 +15,14 @@ describe("matchCameraGroup", () => {
     expect(matchCameraGroup(GROUPS, name)).toEqual({ kind: "found", index });
   });
 
+  it("finds the group a name stored with its accented letters lost names (#1916)", () => {
+    const groups = ["Caméra", "Gründe", "Grande"];
+
+    expect(matchCameraGroup(groups, "Cam\ufffdra")).toEqual({ kind: "found", index: 0 });
+    expect(matchCameraGroup(groups, "Gr\ufffdnde")).toEqual({ kind: "found", index: 1 });
+    expect(matchCameraGroup(groups, "Cam\ufffdras")).toEqual({ kind: "absent" });
+  });
+
   it("finds nothing for a group the session lacks", () => {
     expect(matchCameraGroup(GROUPS, "TV4")).toEqual({ kind: "absent" });
   });

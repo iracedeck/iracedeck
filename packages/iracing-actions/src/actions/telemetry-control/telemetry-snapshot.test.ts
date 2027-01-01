@@ -18,6 +18,9 @@ const { mockMkdirSync, mockWriteFileSync, mockGetCurrentTelemetry, mockGetSessio
   mockGetSessionInfo: vi.fn(),
 }));
 
+/** The session string that did not parse, and why (#1916); null while it parses. */
+const unparsed = vi.hoisted((): { raw: string | null; failed: string | null } => ({ raw: null, failed: null }));
+
 /**
  * A stand-in for the translator's latest dispatched tick (#1387). Null by
  * default, as when no translator is running, so a snapshot falls back to the
@@ -46,7 +49,12 @@ vi.mock("node:fs", async (importOriginal) => ({
 
 vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@iracedeck/deck-iracing")>()),
-  getController: () => ({ getCurrentTelemetry: mockGetCurrentTelemetry, getSessionInfo: mockGetSessionInfo }),
+  getController: () => ({
+    getCurrentTelemetry: mockGetCurrentTelemetry,
+    getSessionInfo: mockGetSessionInfo,
+    getSessionInfoHealth: () => ({ repairedKeys: [], failed: unparsed.failed, legacyMode: false }),
+    getUnparsedSessionInfo: () => unparsed.raw,
+  }),
 }));
 
 vi.mock("@iracedeck/sim-events-iracing", () => ({ getLatestTelemetry: mockGetLatestTelemetry }));
@@ -133,6 +141,8 @@ describe("saveTelemetrySnapshot", () => {
     mockWriteFileSync.mockReset();
     // Back to "the translator holds no tick", whatever the last test set.
     mockGetLatestTelemetry.mockReset();
+    unparsed.raw = null;
+    unparsed.failed = null;
   });
 
   it("defaultSnapshotDir is a folder right under home, not in a Documents that may be moved or translated", () => {
@@ -186,6 +196,30 @@ describe("saveTelemetrySnapshot", () => {
     expect(jsonBody.telemetry).toEqual(sampleTelemetry);
     expect(jsonBody.sessionInfo).toEqual(sampleSessionInfo);
     expect(mdCall[1]).toContain("Test Driver");
+  });
+
+  it("writes no raw session string while the session info parses", () => {
+    mockGetCurrentTelemetry.mockReturnValue(sampleTelemetry);
+    mockGetSessionInfo.mockReturnValue(sampleSessionInfo);
+
+    saveTelemetrySnapshot(absDir, logger);
+
+    expect(JSON.parse(mockWriteFileSync.mock.calls[0][1] as string)).not.toHaveProperty("sessionInfoRaw");
+    expect(mockWriteFileSync.mock.calls[1][1]).not.toContain("could not be read");
+  });
+
+  it("keeps the session string that did not parse, and says so in the report (#1916)", () => {
+    mockGetCurrentTelemetry.mockReturnValue(sampleTelemetry);
+    mockGetSessionInfo.mockReturnValue(null);
+    unparsed.raw = "WeekendInfo:\n]";
+    unparsed.failed = "Unexpected token";
+
+    saveTelemetrySnapshot(absDir, logger);
+
+    const jsonBody = JSON.parse(mockWriteFileSync.mock.calls[0][1] as string);
+    expect(jsonBody.sessionInfoRaw).toBe("WeekendInfo:\n]");
+    expect(jsonBody).not.toHaveProperty("sessionInfo");
+    expect(mockWriteFileSync.mock.calls[1][1]).toContain("could not be read:** Unexpected token");
   });
 
   it("uses the default output directory when outputDir is blank", () => {
