@@ -109,6 +109,7 @@ import {
   svgToDataUri,
 } from "@iracedeck/deck-core";
 import { CAR_CYCLE_BINDING_KEY_LIST } from "@iracedeck/deck-iracing/car-cycle-bindings";
+import { carNumberRawAtPosition, resolveRaceOrder } from "@iracedeck/deck-iracing/car-picks";
 import {
   getAllCarNumbers,
   getCameraGroupsFromSessionInfo,
@@ -117,7 +118,7 @@ import {
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
-import { walkCars } from "@iracedeck/race-model";
+import { computeRacePositionTarget, walkCars } from "@iracedeck/race-model";
 import { z } from "zod";
 
 import { dialAppearanceFields, resolveDialBoxColors } from "../../shared/dial-box.js";
@@ -130,11 +131,6 @@ import {
   NO_DIAL_PRESS,
   ReleaseDialSurfaceBase,
 } from "../../shared/dial-surface-base.js";
-import {
-  carNumberRawAtPosition,
-  computeRacePositionTarget,
-  resolveRaceOrder,
-} from "../../shared/race-position-cycling.js";
 import { renderAutoGroupMarker } from "./auto-group-marker.js";
 import { AutoGroupPickField, AutoGroupSubsetField } from "./auto-group-pick.js";
 import {

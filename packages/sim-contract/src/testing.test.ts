@@ -62,7 +62,7 @@ describe("simState", () => {
     const state = simState({ replay: { speed: 0 } });
 
     expect(stateProblems(state)).toEqual([]);
-    expect(state.replay).toEqual({ speed: 0, hasRace: null });
+    expect(state.replay).toMatchObject({ speed: 0, hasRace: null, isOnScreen: false });
     expect(state.car.tractionControl1).toBeNull();
   });
 });

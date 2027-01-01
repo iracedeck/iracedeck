@@ -1,0 +1,3730 @@
+{
+  "a recorded session's replay, turned from paused": {
+    "speed 1": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "soon": "SPEED | 1/4x #5b9aae6c6afe",
+      "atRest": "SPEED | 1/4x #5b9aae6c6afe"
+    },
+    "speed -1": {
+      "sent": [
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "SPEED | -1/4x #7d16552387b9",
+      "atRest": "SPEED | -1/4x #7d16552387b9"
+    },
+    "speed 3": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SPEED | 1x #733ec5e4e24d",
+      "atRest": "SPEED | 1x #733ec5e4e24d"
+    },
+    "speed -3": {
+      "sent": [
+        "setPlaySpeed -1 false"
+      ],
+      "soon": "SPEED | -1x #5b9f50952133",
+      "atRest": "SPEED | -1x #5b9f50952133"
+    },
+    "speed 1, 1, 1": {
+      "sent": [
+        "setPlaySpeed 4 true",
+        "setPlaySpeed 2 true",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SPEED | 1x #733ec5e4e24d",
+      "atRest": "SPEED | 1x #733ec5e4e24d"
+    },
+    "speed 2, 2, -1": {
+      "sent": [
+        "setPlaySpeed 2 true",
+        "setPlaySpeed 2 false",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SPEED | 1x #733ec5e4e24d",
+      "atRest": "SPEED | 1x #733ec5e4e24d"
+    },
+    "frame-jog 1": {
+      "sent": [
+        "nextFrame"
+      ],
+      "soon": "FRAME | 27:46.68 | PAUSED #b1fd36aa4281",
+      "atRest": "FRAME | 27:46.68 | PAUSED #b1fd36aa4281"
+    },
+    "frame-jog -1": {
+      "sent": [
+        "prevFrame"
+      ],
+      "soon": "FRAME | 27:46.65 | PAUSED #4990a992d650",
+      "atRest": "FRAME | 27:46.65 | PAUSED #4990a992d650"
+    },
+    "frame-jog 3": {
+      "sent": [
+        "setPlayPosition 0 100003"
+      ],
+      "soon": "FRAME | 27:46.72 | PAUSED #83fa903298d8",
+      "atRest": "FRAME | 27:46.72 | PAUSED #83fa903298d8"
+    },
+    "frame-jog -3": {
+      "sent": [
+        "setPlayPosition 0 99997"
+      ],
+      "soon": "FRAME | 27:46.62 | PAUSED #625137582ad7",
+      "atRest": "FRAME | 27:46.62 | PAUSED #625137582ad7"
+    },
+    "frame-jog 1, 1, 1": {
+      "sent": [
+        "nextFrame",
+        "nextFrame",
+        "nextFrame"
+      ],
+      "soon": "FRAME | 27:46.72 | PAUSED #83fa903298d8",
+      "atRest": "FRAME | 27:46.72 | PAUSED #83fa903298d8"
+    },
+    "frame-jog 2, 2, -1": {
+      "sent": [
+        "setPlayPosition 0 100002",
+        "setPlayPosition 0 100004",
+        "setPlayPosition 0 100003"
+      ],
+      "soon": "FRAME | 27:46.72 | PAUSED #83fa903298d8",
+      "atRest": "FRAME | 27:46.72 | PAUSED #83fa903298d8"
+    },
+    "lap 1": {
+      "sent": [
+        "setPlayPosition 0 105140"
+      ],
+      "soon": "LAP | 9/15 | 29:12 #3f73f9f3a384",
+      "atRest": "LAP | 9/15 | 29:12 #5c6898fab8ca"
+    },
+    "lap -1": {
+      "sent": [
+        "setPlayPosition 0 99740"
+      ],
+      "soon": "LAP | 8/15 | 27:42 #d66965c0d68c",
+      "atRest": "LAP | 8/15 | 27:42 #df4f7ffd07e6"
+    },
+    "lap 3": {
+      "sent": [
+        "setPlayPosition 0 115940"
+      ],
+      "soon": "LAP | 11/15 | 32:12 #a12d37947057",
+      "atRest": "LAP | 11/15 | 32:12 #842dcf731d22"
+    },
+    "lap -3": {
+      "sent": [
+        "setPlayPosition 0 88940"
+      ],
+      "soon": "LAP | 6/15 | 24:42 #42ed9b249be5",
+      "atRest": "LAP | 6/15 | 24:42 #a525e643a331"
+    },
+    "lap 1, 1, 1": {
+      "sent": [
+        "setPlayPosition 0 105140",
+        "setPlayPosition 0 110540",
+        "setPlayPosition 0 115940"
+      ],
+      "soon": "LAP | 11/15 | 32:12 #a12d37947057",
+      "atRest": "LAP | 11/15 | 32:12 #842dcf731d22"
+    },
+    "lap 2, 2, -1": {
+      "sent": [
+        "setPlayPosition 0 110540",
+        "setPlayPosition 0 121340",
+        "setPlayPosition 0 115940"
+      ],
+      "soon": "LAP | 11/15 | 32:12 #a12d37947057",
+      "atRest": "LAP | 11/15 | 32:12 #842dcf731d22"
+    },
+    "session 1": {
+      "sent": [
+        "nextSession"
+      ],
+      "soon": "SESSION | RACE | 8/15 #d9e59a777b88",
+      "atRest": "SESSION | RACE | 15/15 #36ee5bc2b7e3"
+    },
+    "session -1": {
+      "sent": [
+        "setPlayPosition 0 60120"
+      ],
+      "soon": "SESSION | RACE | --/15 #d87b30fa5534",
+      "atRest": "SESSION | RACE | --/15 #a879b3678024"
+    },
+    "session 3": {
+      "sent": [
+        "nextSession",
+        "nextSession",
+        "nextSession"
+      ],
+      "soon": "SESSION | RACE | +2 #fb002687b011",
+      "atRest": "SESSION | RACE | 15/15 #36ee5bc2b7e3"
+    },
+    "session -3": {
+      "sent": [
+        "setPlayPosition 0 120"
+      ],
+      "soon": "SESSION | PRACTICE | -- #5ca15ae2f954",
+      "atRest": "SESSION | PRACTICE | -- #2e7b7108c0eb"
+    },
+    "session 1, 1, 1": {
+      "sent": [
+        "nextSession",
+        "nextSession",
+        "nextSession"
+      ],
+      "soon": "SESSION | RACE | +2 #fb002687b011",
+      "atRest": "SESSION | RACE | 15/15 #36ee5bc2b7e3"
+    },
+    "session 2, 2, -1": {
+      "sent": [
+        "nextSession",
+        "nextSession",
+        "nextSession"
+      ],
+      "soon": "SESSION | RACE | +2 #fb002687b011",
+      "atRest": "SESSION | RACE | 15/15 #36ee5bc2b7e3"
+    },
+    "incident 1": {
+      "sent": [
+        "nextIncident"
+      ],
+      "soon": "INCIDENT | 27:46 #2a2ee7d18bdc",
+      "atRest": "INCIDENT | 30:16 #5a760bbb1ab4"
+    },
+    "incident -1": {
+      "sent": [
+        "prevIncident"
+      ],
+      "soon": "INCIDENT | 27:46 #2a2ee7d18bdc",
+      "atRest": "INCIDENT | 25:16 #b7d9d6401ad5"
+    },
+    "incident 3": {
+      "sent": [
+        "nextIncident",
+        "nextIncident",
+        "nextIncident"
+      ],
+      "soon": "INCIDENT | 27:46 | +2 #3c9318857873",
+      "atRest": "INCIDENT | 35:16 #ed4764a7ebd4"
+    },
+    "incident -3": {
+      "sent": [
+        "prevIncident",
+        "prevIncident",
+        "prevIncident"
+      ],
+      "soon": "INCIDENT | 27:46 | -2 #a06570b07409",
+      "atRest": "INCIDENT | 20:16 #2ea0c31fee80"
+    },
+    "incident 1, 1, 1": {
+      "sent": [
+        "nextIncident",
+        "nextIncident",
+        "nextIncident"
+      ],
+      "soon": "INCIDENT | 27:46 | +2 #3c9318857873",
+      "atRest": "INCIDENT | 35:16 #ed4764a7ebd4"
+    },
+    "incident 2, 2, -1": {
+      "sent": [
+        "nextIncident",
+        "nextIncident",
+        "nextIncident"
+      ],
+      "soon": "INCIDENT | 27:46 | +2 #3c9318857873",
+      "atRest": "INCIDENT | 35:16 #ed4764a7ebd4"
+    },
+    "track-order 1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order -1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order 3": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order -3": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f6",
+        "camera noteCarKeyTapped",
+        "key f6",
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order 1, 1, 1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order 2, 2, -1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "car-number 1": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "soon": "CAR # | #30 | #1 | #29 #fb833fc7d16c",
+      "atRest": "CAR # | #30 | #1 | #29 #fb833fc7d16c"
+    },
+    "car-number -1": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "soon": "CAR # | #2 | #3 | #1 #402cf6e84027",
+      "atRest": "CAR # | #2 | #3 | #1 #402cf6e84027"
+    },
+    "car-number 3": {
+      "sent": [
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "car-number -3": {
+      "sent": [
+        "camera switchNum 4 0 0"
+      ],
+      "soon": "CAR # | #4 | #5 | #3 #ef0169f7075c",
+      "atRest": "CAR # | #4 | #5 | #3 #ef0169f7075c"
+    },
+    "car-number 1, 1, 1": {
+      "sent": [
+        "camera switchNum 30 0 0",
+        "camera switchNum 29 0 0",
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "car-number 2, 2, -1": {
+      "sent": [
+        "camera switchNum 29 0 0",
+        "camera switchNum 27 0 0",
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "race-position 1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position -1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position 3": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position -3": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position 1, 1, 1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position 2, 2, -1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    }
+  },
+  "a recorded session's replay, turned from 1x": {
+    "speed 1": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "soon": "SPEED | 2x #cb01fe13fe32",
+      "atRest": "SPEED | 2x #cb01fe13fe32"
+    },
+    "speed -1": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "soon": "SPEED | 1/2x #ae742829d917",
+      "atRest": "SPEED | 1/2x #ae742829d917"
+    },
+    "speed 3": {
+      "sent": [
+        "setPlaySpeed 8 false"
+      ],
+      "soon": "SPEED | 8x #d0b7a5ee91d2",
+      "atRest": "SPEED | 8x #d0b7a5ee91d2"
+    },
+    "speed -3": {
+      "sent": [
+        "pause"
+      ],
+      "soon": "SPEED | PAUSED | ► 1x #cffb18d22e43",
+      "atRest": "SPEED | PAUSED | ► 1x #cffb18d22e43"
+    },
+    "speed 1, 1, 1": {
+      "sent": [
+        "setPlaySpeed 2 false",
+        "setPlaySpeed 4 false",
+        "setPlaySpeed 8 false"
+      ],
+      "soon": "SPEED | 8x #d0b7a5ee91d2",
+      "atRest": "SPEED | 8x #d0b7a5ee91d2"
+    },
+    "speed 2, 2, -1": {
+      "sent": [
+        "setPlaySpeed 4 false",
+        "setPlaySpeed 8 false",
+        "setPlaySpeed 4 false"
+      ],
+      "soon": "SPEED | 4x #db9805bad083",
+      "atRest": "SPEED | 4x #db9805bad083"
+    },
+    "frame-jog 1": {
+      "sent": [
+        "pause",
+        "nextFrame"
+      ],
+      "soon": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0",
+      "atRest": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0"
+    },
+    "frame-jog -1": {
+      "sent": [
+        "pause",
+        "prevFrame"
+      ],
+      "soon": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0",
+      "atRest": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0"
+    },
+    "frame-jog 3": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100243"
+      ],
+      "soon": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0",
+      "atRest": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0"
+    },
+    "frame-jog -3": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100237"
+      ],
+      "soon": "FRAME | 27:50.62 | PAUSED #c765687751be",
+      "atRest": "FRAME | 27:50.62 | PAUSED #c765687751be"
+    },
+    "frame-jog 1, 1, 1": {
+      "sent": [
+        "pause",
+        "nextFrame",
+        "nextFrame",
+        "nextFrame"
+      ],
+      "soon": "FRAME | 27:50.73 | PAUSED #feb658433b76",
+      "atRest": "FRAME | 27:50.73 | PAUSED #feb658433b76"
+    },
+    "frame-jog 2, 2, -1": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100242",
+        "setPlayPosition 0 100244",
+        "setPlayPosition 0 100243"
+      ],
+      "soon": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0",
+      "atRest": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0"
+    },
+    "lap 1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 105140",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "LAP | 9/15 | 29:12 #3f73f9f3a384",
+      "atRest": "LAP | 9/15 | 29:16 #95deff1908ff"
+    },
+    "lap -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 99740",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "LAP | 8/15 | 27:42 #d66965c0d68c",
+      "atRest": "LAP | 8/15 | 27:46 #f0c69307ad08"
+    },
+    "lap 3": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 115940",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "LAP | 11/15 | 32:12 #a12d37947057",
+      "atRest": "LAP | 11/15 | 32:16 #fac8a312fa52"
+    },
+    "lap -3": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 88940",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "LAP | 6/15 | 24:42 #42ed9b249be5",
+      "atRest": "LAP | 6/15 | 24:46 #f4d89184cf9b"
+    },
+    "lap 1, 1, 1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 110540",
+        "setPlayPosition 0 115940",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "LAP | 11/15 | 32:12 #a12d37947057",
+      "atRest": "LAP | 11/15 | 32:16 #fac8a312fa52"
+    },
+    "lap 2, 2, -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 121340",
+        "setPlayPosition 0 115940",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "LAP | 11/15 | 32:12 #a12d37947057",
+      "atRest": "LAP | 11/15 | 32:16 #fac8a312fa52"
+    },
+    "session 1": {
+      "sent": [
+        "nextSession"
+      ],
+      "soon": "SESSION | RACE | 8/15 #d9e59a777b88",
+      "atRest": "SESSION | RACE | 15/15 #36ee5bc2b7e3"
+    },
+    "session -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 60120",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SESSION | RACE | --/15 #d87b30fa5534",
+      "atRest": "SESSION | RACE | --/15 #a879b3678024"
+    },
+    "session 3": {
+      "sent": [
+        "nextSession",
+        "setPlaySpeed 0",
+        "nextSession",
+        "nextSession",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SESSION | RACE | +2 #fb002687b011",
+      "atRest": "SESSION | RACE | 15/15 #36ee5bc2b7e3"
+    },
+    "session -3": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 120",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SESSION | PRACTICE | -- #5ca15ae2f954",
+      "atRest": "SESSION | PRACTICE | -- #222e72ba2b5b"
+    },
+    "session 1, 1, 1": {
+      "sent": [
+        "nextSession",
+        "setPlaySpeed 0",
+        "nextSession",
+        "nextSession",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SESSION | RACE | +2 #fb002687b011",
+      "atRest": "SESSION | RACE | 15/15 #36ee5bc2b7e3"
+    },
+    "session 2, 2, -1": {
+      "sent": [
+        "nextSession",
+        "setPlaySpeed 0",
+        "nextSession",
+        "nextSession",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SESSION | RACE | +2 #fb002687b011",
+      "atRest": "SESSION | RACE | 15/15 #36ee5bc2b7e3"
+    },
+    "incident 1": {
+      "sent": [
+        "nextIncident"
+      ],
+      "soon": "INCIDENT | 27:50 #d2f9608494f4",
+      "atRest": "INCIDENT | 30:24 #bf1aaac00386"
+    },
+    "incident -1": {
+      "sent": [
+        "prevIncident"
+      ],
+      "soon": "INCIDENT | 27:50 #d2f9608494f4",
+      "atRest": "INCIDENT | 25:24 #a8540e673725"
+    },
+    "incident 3": {
+      "sent": [
+        "nextIncident",
+        "setPlaySpeed 0",
+        "nextIncident",
+        "nextIncident",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "INCIDENT | 27:50 | +2 #c70f43c49db9",
+      "atRest": "INCIDENT | 35:23 #c8c212b92698"
+    },
+    "incident -3": {
+      "sent": [
+        "prevIncident",
+        "setPlaySpeed 0",
+        "prevIncident",
+        "prevIncident",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "INCIDENT | 27:50 | -2 #22ae10f2246e",
+      "atRest": "INCIDENT | 20:23 #f6c157143bee"
+    },
+    "incident 1, 1, 1": {
+      "sent": [
+        "nextIncident",
+        "setPlaySpeed 0",
+        "nextIncident",
+        "nextIncident",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "INCIDENT | 27:50 | +2 #b156b28a9610",
+      "atRest": "INCIDENT | 35:23 #c8c212b92698"
+    },
+    "incident 2, 2, -1": {
+      "sent": [
+        "nextIncident",
+        "setPlaySpeed 0",
+        "nextIncident",
+        "nextIncident",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "INCIDENT | 27:50 | +2 #b156b28a9610",
+      "atRest": "INCIDENT | 35:23 #c8c212b92698"
+    },
+    "track-order 1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order -1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order 3": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order -3": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f6",
+        "camera noteCarKeyTapped",
+        "key f6",
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order 1, 1, 1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order 2, 2, -1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "car-number 1": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "soon": "CAR # | #30 | #1 | #29 #fb833fc7d16c",
+      "atRest": "CAR # | #30 | #1 | #29 #fb833fc7d16c"
+    },
+    "car-number -1": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "soon": "CAR # | #2 | #3 | #1 #402cf6e84027",
+      "atRest": "CAR # | #2 | #3 | #1 #402cf6e84027"
+    },
+    "car-number 3": {
+      "sent": [
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "car-number -3": {
+      "sent": [
+        "camera switchNum 4 0 0"
+      ],
+      "soon": "CAR # | #4 | #5 | #3 #ef0169f7075c",
+      "atRest": "CAR # | #4 | #5 | #3 #ef0169f7075c"
+    },
+    "car-number 1, 1, 1": {
+      "sent": [
+        "camera switchNum 30 0 0",
+        "camera switchNum 29 0 0",
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "car-number 2, 2, -1": {
+      "sent": [
+        "camera switchNum 29 0 0",
+        "camera switchNum 27 0 0",
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "race-position 1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position -1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position 3": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position -3": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position 1, 1, 1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position 2, 2, -1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    }
+  },
+  "a recorded session's replay, turned from -1/4x": {
+    "speed 1": {
+      "sent": [
+        "pause"
+      ],
+      "soon": "SPEED | PAUSED | ◄ 1/4x #4a85bf276299",
+      "atRest": "SPEED | PAUSED | ◄ 1/4x #4a85bf276299"
+    },
+    "speed -1": {
+      "sent": [
+        "setPlaySpeed -2 true"
+      ],
+      "soon": "SPEED | -1/2x #659724324656",
+      "atRest": "SPEED | -1/2x #659724324656"
+    },
+    "speed 3": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "soon": "SPEED | 1/2x #ae742829d917",
+      "atRest": "SPEED | 1/2x #ae742829d917"
+    },
+    "speed -3": {
+      "sent": [
+        "setPlaySpeed -2 false"
+      ],
+      "soon": "SPEED | -2x #97f145237676",
+      "atRest": "SPEED | -2x #97f145237676"
+    },
+    "speed 1, 1, 1": {
+      "sent": [
+        "pause",
+        "setPlaySpeed 4 true",
+        "setPlaySpeed 2 true"
+      ],
+      "soon": "SPEED | 1/2x #ae742829d917",
+      "atRest": "SPEED | 1/2x #ae742829d917"
+    },
+    "speed 2, 2, -1": {
+      "sent": [
+        "setPlaySpeed 4 true",
+        "setPlaySpeed 1 false",
+        "setPlaySpeed 2 true"
+      ],
+      "soon": "SPEED | 1/2x #ae742829d917",
+      "atRest": "SPEED | 1/2x #ae742829d917"
+    },
+    "frame-jog 1": {
+      "sent": [
+        "pause",
+        "nextFrame"
+      ],
+      "soon": "FRAME | 27:45.65 | PAUSED #6389bf747cd2",
+      "atRest": "FRAME | 27:45.65 | PAUSED #6389bf747cd2"
+    },
+    "frame-jog -1": {
+      "sent": [
+        "pause",
+        "prevFrame"
+      ],
+      "soon": "FRAME | 27:45.65 | PAUSED #6389bf747cd2",
+      "atRest": "FRAME | 27:45.65 | PAUSED #6389bf747cd2"
+    },
+    "frame-jog 3": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 99943"
+      ],
+      "soon": "FRAME | 27:45.72 | PAUSED #9de6b3332bee",
+      "atRest": "FRAME | 27:45.72 | PAUSED #9de6b3332bee"
+    },
+    "frame-jog -3": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 99937"
+      ],
+      "soon": "FRAME | 27:45.62 | PAUSED #89897fe8a26b",
+      "atRest": "FRAME | 27:45.62 | PAUSED #89897fe8a26b"
+    },
+    "frame-jog 1, 1, 1": {
+      "sent": [
+        "pause",
+        "nextFrame",
+        "nextFrame",
+        "nextFrame"
+      ],
+      "soon": "FRAME | 27:45.67 | PAUSED #36ffef0c7ab6",
+      "atRest": "FRAME | 27:45.67 | PAUSED #36ffef0c7ab6"
+    },
+    "frame-jog 2, 2, -1": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 99942",
+        "setPlayPosition 0 99944",
+        "setPlayPosition 0 99943"
+      ],
+      "soon": "FRAME | 27:45.72 | PAUSED #9de6b3332bee",
+      "atRest": "FRAME | 27:45.72 | PAUSED #9de6b3332bee"
+    },
+    "lap 1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 105140",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "LAP | 9/15 | 29:12 #3f73f9f3a384",
+      "atRest": "LAP | 8/15 | 29:11 #49ba18b5df62"
+    },
+    "lap -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 99740",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "LAP | 8/15 | 27:42 #d66965c0d68c",
+      "atRest": "LAP | 7/15 | 27:41 #234ca4382f30"
+    },
+    "lap 3": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 115940",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "LAP | 11/15 | 32:12 #a12d37947057",
+      "atRest": "LAP | 10/15 | 32:11 #35806b1d8f87"
+    },
+    "lap -3": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 88940",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "LAP | 6/15 | 24:42 #42ed9b249be5",
+      "atRest": "LAP | 5/15 | 24:41 #be1692d2833e"
+    },
+    "lap 1, 1, 1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 110540",
+        "setPlayPosition 0 115940",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "LAP | 11/15 | 32:12 #a12d37947057",
+      "atRest": "LAP | 10/15 | 32:11 #35806b1d8f87"
+    },
+    "lap 2, 2, -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 121340",
+        "setPlayPosition 0 115940",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "LAP | 11/15 | 32:12 #a12d37947057",
+      "atRest": "LAP | 10/15 | 32:11 #35806b1d8f87"
+    },
+    "session 1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "nextSession",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "SESSION | RACE | 8/15 #d9e59a777b88",
+      "atRest": "SESSION | RACE | 15/15 #36ee5bc2b7e3"
+    },
+    "session -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 60120",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "SESSION | RACE | --/15 #d87b30fa5534",
+      "atRest": "SESSION | RACE | --/15 #a879b3678024"
+    },
+    "session 3": {
+      "sent": [
+        "setPlaySpeed 0",
+        "nextSession",
+        "nextSession",
+        "nextSession",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "SESSION | RACE | +2 #fb002687b011",
+      "atRest": "SESSION | RACE | 15/15 #36ee5bc2b7e3"
+    },
+    "session -3": {
+      "sent": [
+        "setPlaySpeed 0",
+        "setPlayPosition 0 120",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "SESSION | PRACTICE | -- #5ca15ae2f954",
+      "atRest": "SESSION | PRACTICE | -- #2e7b7108c0eb"
+    },
+    "session 1, 1, 1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "nextSession",
+        "nextSession",
+        "nextSession",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "SESSION | RACE | +2 #fb002687b011",
+      "atRest": "SESSION | RACE | 15/15 #36ee5bc2b7e3"
+    },
+    "session 2, 2, -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "nextSession",
+        "nextSession",
+        "nextSession",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "SESSION | RACE | +2 #fb002687b011",
+      "atRest": "SESSION | RACE | 15/15 #36ee5bc2b7e3"
+    },
+    "incident 1": {
+      "sent": [
+        "nextIncident",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "INCIDENT | 27:45 #6905d6731bd5",
+      "atRest": "INCIDENT | 30:14 #64b0d4cfd695"
+    },
+    "incident -1": {
+      "sent": [
+        "prevIncident",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "INCIDENT | 27:45 #6905d6731bd5",
+      "atRest": "INCIDENT | 25:14 #35ec46296a99"
+    },
+    "incident 3": {
+      "sent": [
+        "nextIncident",
+        "setPlaySpeed 0",
+        "nextIncident",
+        "nextIncident",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "INCIDENT | 27:45 | +2 #9d86e63e5833",
+      "atRest": "INCIDENT | 35:14 #2b8512227654"
+    },
+    "incident -3": {
+      "sent": [
+        "prevIncident",
+        "setPlaySpeed 0",
+        "prevIncident",
+        "prevIncident",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "INCIDENT | 27:45 | -2 #f921991119b6",
+      "atRest": "INCIDENT | 20:14 #96610f891358"
+    },
+    "incident 1, 1, 1": {
+      "sent": [
+        "nextIncident",
+        "setPlaySpeed 0",
+        "nextIncident",
+        "nextIncident",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "INCIDENT | 27:45 | +2 #0d303f2c9a1c",
+      "atRest": "INCIDENT | 35:14 #2b8512227654"
+    },
+    "incident 2, 2, -1": {
+      "sent": [
+        "nextIncident",
+        "setPlaySpeed 0",
+        "nextIncident",
+        "nextIncident",
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "INCIDENT | 27:45 | +2 #0d303f2c9a1c",
+      "atRest": "INCIDENT | 35:14 #2b8512227654"
+    },
+    "track-order 1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order -1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order 3": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order -3": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f6",
+        "camera noteCarKeyTapped",
+        "key f6",
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order 1, 1, 1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order 2, 2, -1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "car-number 1": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "soon": "CAR # | #30 | #1 | #29 #fb833fc7d16c",
+      "atRest": "CAR # | #30 | #1 | #29 #fb833fc7d16c"
+    },
+    "car-number -1": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "soon": "CAR # | #2 | #3 | #1 #402cf6e84027",
+      "atRest": "CAR # | #2 | #3 | #1 #402cf6e84027"
+    },
+    "car-number 3": {
+      "sent": [
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "car-number -3": {
+      "sent": [
+        "camera switchNum 4 0 0"
+      ],
+      "soon": "CAR # | #4 | #5 | #3 #ef0169f7075c",
+      "atRest": "CAR # | #4 | #5 | #3 #ef0169f7075c"
+    },
+    "car-number 1, 1, 1": {
+      "sent": [
+        "camera switchNum 30 0 0",
+        "camera switchNum 29 0 0",
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "car-number 2, 2, -1": {
+      "sent": [
+        "camera switchNum 29 0 0",
+        "camera switchNum 27 0 0",
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "race-position 1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position -1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position 3": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position -3": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position 1, 1, 1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position 2, 2, -1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    }
+  },
+  "a recorded session's replay, pressed from paused": {
+    "mode-default": {
+      "press": {
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | MY CAR #998364746712",
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "play-pause": {
+      "press": {
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | ► 1x #558abb2946de",
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "set-1x-play": {
+      "press": {
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | ► 1x #558abb2946de",
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "reverse": {
+      "press": {
+        "sent": [],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | ► 1x #558abb2946de",
+        "sent": [],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "jump-to-live": {
+      "press": {
+        "sent": [
+          "goToEnd"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | LIVE #c037a71591ee",
+        "sent": [
+          "goToEnd"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "jump-to-race-start": {
+      "press": {
+        "sent": [
+          "setPlayPosition 0 61700"
+        ],
+        "soon": "TRK ORD | #1 #45d0396fb14b",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | START #00ff157db430",
+        "sent": [
+          "setPlayPosition 0 61700"
+        ],
+        "soon": "TRK ORD | #1 #45d0396fb14b",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "jump-to-my-car": {
+      "press": {
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | MY CAR #998364746712",
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "focus-on-leader": {
+      "press": {
+        "sent": [
+          "camera focusOnLeader 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 #ad199ac21ef9",
+        "sent": [
+          "camera focusOnLeader 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "focus-on-incident": {
+      "press": {
+        "sent": [
+          "camera focusOnIncident 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 #ad199ac21ef9",
+        "sent": [
+          "camera focusOnIncident 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "focus-on-most-exciting": {
+      "press": {
+        "sent": [
+          "camera focusOnMostExciting 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 #ad199ac21ef9",
+        "sent": [
+          "camera focusOnMostExciting 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    }
+  },
+  "a recorded session's replay, pressed from 1x": {
+    "mode-default": {
+      "press": {
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | MY CAR #998364746712",
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "play-pause": {
+      "press": {
+        "sent": [
+          "pause"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | PAUSE #4e26000209de",
+        "sent": [
+          "pause"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "set-1x-play": {
+      "press": {
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | ► 1x #558abb2946de",
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "reverse": {
+      "press": {
+        "sent": [
+          "setPlaySpeed -1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | ◄ 1x #19bcf1ad2bea",
+        "sent": [
+          "setPlaySpeed -1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "jump-to-live": {
+      "press": {
+        "sent": [
+          "goToEnd"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | LIVE #c037a71591ee",
+        "sent": [
+          "goToEnd"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "jump-to-race-start": {
+      "press": {
+        "sent": [
+          "setPlaySpeed 0",
+          "setPlayPosition 0 61700",
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #45d0396fb14b",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | START #00ff157db430",
+        "sent": [
+          "setPlaySpeed 0",
+          "setPlayPosition 0 61700",
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #45d0396fb14b",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "jump-to-my-car": {
+      "press": {
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | MY CAR #998364746712",
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "focus-on-leader": {
+      "press": {
+        "sent": [
+          "camera focusOnLeader 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 #ad199ac21ef9",
+        "sent": [
+          "camera focusOnLeader 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "focus-on-incident": {
+      "press": {
+        "sent": [
+          "camera focusOnIncident 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 #ad199ac21ef9",
+        "sent": [
+          "camera focusOnIncident 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "focus-on-most-exciting": {
+      "press": {
+        "sent": [
+          "camera focusOnMostExciting 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 #ad199ac21ef9",
+        "sent": [
+          "camera focusOnMostExciting 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    }
+  },
+  "a recorded session's replay, pressed from -1/4x": {
+    "mode-default": {
+      "press": {
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | MY CAR #998364746712",
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "play-pause": {
+      "press": {
+        "sent": [
+          "pause"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | PAUSE #4e26000209de",
+        "sent": [
+          "pause"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "set-1x-play": {
+      "press": {
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | ► 1x #558abb2946de",
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "reverse": {
+      "press": {
+        "sent": [
+          "setPlaySpeed 4 true"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | ► 1/4x #ed19ca1cd5d3",
+        "sent": [
+          "setPlaySpeed 4 true"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "jump-to-live": {
+      "press": {
+        "sent": [
+          "goToEnd"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | LIVE #c037a71591ee",
+        "sent": [
+          "goToEnd"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "jump-to-race-start": {
+      "press": {
+        "sent": [
+          "setPlaySpeed 0",
+          "setPlayPosition 0 61700",
+          "setPlaySpeed -4 true"
+        ],
+        "soon": "TRK ORD | #1 #45d0396fb14b",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | START #00ff157db430",
+        "sent": [
+          "setPlaySpeed 0",
+          "setPlayPosition 0 61700",
+          "setPlaySpeed -4 true"
+        ],
+        "soon": "TRK ORD | #1 #45d0396fb14b",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "jump-to-my-car": {
+      "press": {
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | MY CAR #998364746712",
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "focus-on-leader": {
+      "press": {
+        "sent": [
+          "camera focusOnLeader 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 #ad199ac21ef9",
+        "sent": [
+          "camera focusOnLeader 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "focus-on-incident": {
+      "press": {
+        "sent": [
+          "camera focusOnIncident 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 #ad199ac21ef9",
+        "sent": [
+          "camera focusOnIncident 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "focus-on-most-exciting": {
+      "press": {
+        "sent": [
+          "camera focusOnMostExciting 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 #ad199ac21ef9",
+        "sent": [
+          "camera focusOnMostExciting 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    }
+  },
+  "a replay with no record, turned from 1x": {
+    "speed 1": {
+      "sent": [
+        "setPlaySpeed 2 false"
+      ],
+      "soon": "SPEED | 2x #cb01fe13fe32",
+      "atRest": "SPEED | 2x #cb01fe13fe32"
+    },
+    "speed -1": {
+      "sent": [
+        "setPlaySpeed 2 true"
+      ],
+      "soon": "SPEED | 1/2x #ae742829d917",
+      "atRest": "SPEED | 1/2x #ae742829d917"
+    },
+    "speed 3": {
+      "sent": [
+        "setPlaySpeed 8 false"
+      ],
+      "soon": "SPEED | 8x #d0b7a5ee91d2",
+      "atRest": "SPEED | 8x #d0b7a5ee91d2"
+    },
+    "speed -3": {
+      "sent": [
+        "pause"
+      ],
+      "soon": "SPEED | PAUSED | ► 1x #cffb18d22e43",
+      "atRest": "SPEED | PAUSED | ► 1x #cffb18d22e43"
+    },
+    "speed 1, 1, 1": {
+      "sent": [
+        "setPlaySpeed 2 false",
+        "setPlaySpeed 4 false",
+        "setPlaySpeed 8 false"
+      ],
+      "soon": "SPEED | 8x #d0b7a5ee91d2",
+      "atRest": "SPEED | 8x #d0b7a5ee91d2"
+    },
+    "speed 2, 2, -1": {
+      "sent": [
+        "setPlaySpeed 4 false",
+        "setPlaySpeed 8 false",
+        "setPlaySpeed 4 false"
+      ],
+      "soon": "SPEED | 4x #db9805bad083",
+      "atRest": "SPEED | 4x #db9805bad083"
+    },
+    "frame-jog 1": {
+      "sent": [
+        "pause",
+        "nextFrame"
+      ],
+      "soon": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0",
+      "atRest": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0"
+    },
+    "frame-jog -1": {
+      "sent": [
+        "pause",
+        "prevFrame"
+      ],
+      "soon": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0",
+      "atRest": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0"
+    },
+    "frame-jog 3": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100243"
+      ],
+      "soon": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0",
+      "atRest": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0"
+    },
+    "frame-jog -3": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100237"
+      ],
+      "soon": "FRAME | 27:50.62 | PAUSED #c765687751be",
+      "atRest": "FRAME | 27:50.62 | PAUSED #c765687751be"
+    },
+    "frame-jog 1, 1, 1": {
+      "sent": [
+        "pause",
+        "nextFrame",
+        "nextFrame",
+        "nextFrame"
+      ],
+      "soon": "FRAME | 27:50.73 | PAUSED #feb658433b76",
+      "atRest": "FRAME | 27:50.73 | PAUSED #feb658433b76"
+    },
+    "frame-jog 2, 2, -1": {
+      "sent": [
+        "pause",
+        "setPlayPosition 0 100242",
+        "setPlayPosition 0 100244",
+        "setPlayPosition 0 100243"
+      ],
+      "soon": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0",
+      "atRest": "FRAME | 27:50.72 | PAUSED #0e8cfedeb6a0"
+    },
+    "lap 1": {
+      "sent": [
+        "nextLap"
+      ],
+      "soon": "LAP | --/15 | 27:50 #651936034991",
+      "atRest": "LAP | --/15 | 29:17 #0088c78de690"
+    },
+    "lap -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "prevLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "LAP | --/15 | -1 #69e322140d30",
+      "atRest": "LAP | --/15 | 26:30 #2adffacfb58c"
+    },
+    "lap 3": {
+      "sent": [
+        "nextLap",
+        "setPlaySpeed 0",
+        "nextLap",
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "LAP | --/15 | +2 #7802be090fd5",
+      "atRest": "LAP | --/15 | 32:03 #3245ea89c95b"
+    },
+    "lap -3": {
+      "sent": [
+        "setPlaySpeed 0",
+        "prevLap",
+        "prevLap",
+        "prevLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "LAP | --/15 | -3 #c3b1e5bf4c94",
+      "atRest": "LAP | --/15 | 23:43 #fb10d5b7c39f"
+    },
+    "lap 1, 1, 1": {
+      "sent": [
+        "nextLap",
+        "setPlaySpeed 0",
+        "nextLap",
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "LAP | --/15 | +2 #7802be090fd5",
+      "atRest": "LAP | --/15 | 32:03 #3245ea89c95b"
+    },
+    "lap 2, 2, -1": {
+      "sent": [
+        "nextLap",
+        "setPlaySpeed 0",
+        "nextLap",
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "LAP | --/15 | +2 #0aa122476714",
+      "atRest": "LAP | --/15 | 32:03 #3245ea89c95b"
+    },
+    "session 1": {
+      "sent": [
+        "nextSession"
+      ],
+      "soon": "SESSION | RACE | --/15 #ac85f6579f1b",
+      "atRest": "SESSION | RACE | --/15 #41c76654eacb"
+    },
+    "session -1": {
+      "sent": [
+        "setPlaySpeed 0",
+        "prevSession",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SESSION | RACE | --/15 #ac85f6579f1b",
+      "atRest": "SESSION | PRACTICE | -- #222e72ba2b5b"
+    },
+    "session 3": {
+      "sent": [
+        "nextSession",
+        "setPlaySpeed 0",
+        "nextSession",
+        "nextSession",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SESSION | RACE | +2 #cf4bce631ab3",
+      "atRest": "SESSION | RACE | --/15 #41c76654eacb"
+    },
+    "session -3": {
+      "sent": [
+        "setPlaySpeed 0",
+        "prevSession",
+        "prevSession",
+        "setPlayPosition 0 1",
+        "prevSession",
+        "prevSession"
+      ],
+      "soon": "SESSION | RACE | -2 #e63864aa277c",
+      "atRest": "SESSION | PRACTICE | -- #a66a52191bfd"
+    },
+    "session 1, 1, 1": {
+      "sent": [
+        "nextSession",
+        "setPlaySpeed 0",
+        "nextSession",
+        "nextSession",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SESSION | RACE | +2 #cf4bce631ab3",
+      "atRest": "SESSION | RACE | --/15 #41c76654eacb"
+    },
+    "session 2, 2, -1": {
+      "sent": [
+        "nextSession",
+        "setPlaySpeed 0",
+        "nextSession",
+        "nextSession",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SESSION | RACE | +2 #cf4bce631ab3",
+      "atRest": "SESSION | RACE | --/15 #41c76654eacb"
+    },
+    "incident 1": {
+      "sent": [
+        "nextIncident"
+      ],
+      "soon": "INCIDENT | 27:50 #d2f9608494f4",
+      "atRest": "INCIDENT | 30:24 #bf1aaac00386"
+    },
+    "incident -1": {
+      "sent": [
+        "prevIncident"
+      ],
+      "soon": "INCIDENT | 27:50 #d2f9608494f4",
+      "atRest": "INCIDENT | 25:24 #a8540e673725"
+    },
+    "incident 3": {
+      "sent": [
+        "nextIncident",
+        "setPlaySpeed 0",
+        "nextIncident",
+        "nextIncident",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "INCIDENT | 27:50 | +2 #c70f43c49db9",
+      "atRest": "INCIDENT | 35:23 #c8c212b92698"
+    },
+    "incident -3": {
+      "sent": [
+        "prevIncident",
+        "setPlaySpeed 0",
+        "prevIncident",
+        "prevIncident",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "INCIDENT | 27:50 | -2 #22ae10f2246e",
+      "atRest": "INCIDENT | 20:23 #f6c157143bee"
+    },
+    "incident 1, 1, 1": {
+      "sent": [
+        "nextIncident",
+        "setPlaySpeed 0",
+        "nextIncident",
+        "nextIncident",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "INCIDENT | 27:50 | +2 #b156b28a9610",
+      "atRest": "INCIDENT | 35:23 #c8c212b92698"
+    },
+    "incident 2, 2, -1": {
+      "sent": [
+        "nextIncident",
+        "setPlaySpeed 0",
+        "nextIncident",
+        "nextIncident",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "INCIDENT | 27:50 | +2 #b156b28a9610",
+      "atRest": "INCIDENT | 35:23 #c8c212b92698"
+    },
+    "track-order 1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order -1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order 3": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order -3": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f6",
+        "camera noteCarKeyTapped",
+        "key f6",
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order 1, 1, 1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "track-order 2, 2, -1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "car-number 1": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "soon": "CAR # | #30 | #1 | #29 #fb833fc7d16c",
+      "atRest": "CAR # | #30 | #1 | #29 #fb833fc7d16c"
+    },
+    "car-number -1": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "soon": "CAR # | #2 | #3 | #1 #402cf6e84027",
+      "atRest": "CAR # | #2 | #3 | #1 #402cf6e84027"
+    },
+    "car-number 3": {
+      "sent": [
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "car-number -3": {
+      "sent": [
+        "camera switchNum 4 0 0"
+      ],
+      "soon": "CAR # | #4 | #5 | #3 #ef0169f7075c",
+      "atRest": "CAR # | #4 | #5 | #3 #ef0169f7075c"
+    },
+    "car-number 1, 1, 1": {
+      "sent": [
+        "camera switchNum 30 0 0",
+        "camera switchNum 29 0 0",
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "car-number 2, 2, -1": {
+      "sent": [
+        "camera switchNum 29 0 0",
+        "camera switchNum 27 0 0",
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "race-position 1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position -1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position 3": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position -3": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position 1, 1, 1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "race-position 2, 2, -1": {
+      "sent": [],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    }
+  },
+  "a replay with no record, pressed from 1x": {
+    "mode-default": {
+      "press": {
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | MY CAR #998364746712",
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "play-pause": {
+      "press": {
+        "sent": [
+          "pause"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | PAUSE #4e26000209de",
+        "sent": [
+          "pause"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "set-1x-play": {
+      "press": {
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | ► 1x #558abb2946de",
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "reverse": {
+      "press": {
+        "sent": [
+          "setPlaySpeed -1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | ◄ 1x #19bcf1ad2bea",
+        "sent": [
+          "setPlaySpeed -1 false"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "jump-to-live": {
+      "press": {
+        "sent": [
+          "goToEnd"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | LIVE #c037a71591ee",
+        "sent": [
+          "goToEnd"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "jump-to-race-start": {
+      "press": {
+        "sent": [
+          "pause",
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #45d0396fb14b",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | START #00ff157db430",
+        "sent": [
+          "pause",
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 #45d0396fb14b",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "jump-to-my-car": {
+      "press": {
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | MY CAR #998364746712",
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "focus-on-leader": {
+      "press": {
+        "sent": [
+          "camera focusOnLeader 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 #ad199ac21ef9",
+        "sent": [
+          "camera focusOnLeader 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "focus-on-incident": {
+      "press": {
+        "sent": [
+          "camera focusOnIncident 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 #ad199ac21ef9",
+        "sent": [
+          "camera focusOnIncident 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    },
+    "focus-on-most-exciting": {
+      "press": {
+        "sent": [
+          "camera focusOnMostExciting 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 #ad199ac21ef9",
+        "sent": [
+          "camera focusOnMostExciting 9 2"
+        ],
+        "soon": "TRK ORD | #1 #ad199ac21ef9",
+        "atRest": "TRK ORD | #1 #ad199ac21ef9"
+      }
+    }
+  },
+  "a saved replay, turned from paused": {
+    "speed 1": {
+      "sent": [
+        "setPlaySpeed 4 true"
+      ],
+      "soon": "SPEED | 1/4x #5b9aae6c6afe",
+      "atRest": "SPEED | 1/4x #5b9aae6c6afe"
+    },
+    "speed -1": {
+      "sent": [
+        "setPlaySpeed -4 true"
+      ],
+      "soon": "SPEED | -1/4x #7d16552387b9",
+      "atRest": "SPEED | -1/4x #7d16552387b9"
+    },
+    "speed 3": {
+      "sent": [
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SPEED | 1x #733ec5e4e24d",
+      "atRest": "SPEED | 1x #733ec5e4e24d"
+    },
+    "speed -3": {
+      "sent": [
+        "setPlaySpeed -1 false"
+      ],
+      "soon": "SPEED | -1x #5b9f50952133",
+      "atRest": "SPEED | -1x #5b9f50952133"
+    },
+    "speed 1, 1, 1": {
+      "sent": [
+        "setPlaySpeed 4 true",
+        "setPlaySpeed 2 true",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SPEED | 1x #733ec5e4e24d",
+      "atRest": "SPEED | 1x #733ec5e4e24d"
+    },
+    "speed 2, 2, -1": {
+      "sent": [
+        "setPlaySpeed 2 true",
+        "setPlaySpeed 2 false",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SPEED | 1x #733ec5e4e24d",
+      "atRest": "SPEED | 1x #733ec5e4e24d"
+    },
+    "frame-jog 1": {
+      "sent": [
+        "nextFrame"
+      ],
+      "soon": "FRAME | 27:46.68 | PAUSED #b1fd36aa4281",
+      "atRest": "FRAME | 27:46.68 | PAUSED #b1fd36aa4281"
+    },
+    "frame-jog -1": {
+      "sent": [
+        "prevFrame"
+      ],
+      "soon": "FRAME | 27:46.65 | PAUSED #4990a992d650",
+      "atRest": "FRAME | 27:46.65 | PAUSED #4990a992d650"
+    },
+    "frame-jog 3": {
+      "sent": [
+        "setPlayPosition 0 100003"
+      ],
+      "soon": "FRAME | 27:46.72 | PAUSED #83fa903298d8",
+      "atRest": "FRAME | 27:46.72 | PAUSED #83fa903298d8"
+    },
+    "frame-jog -3": {
+      "sent": [
+        "setPlayPosition 0 99997"
+      ],
+      "soon": "FRAME | 27:46.62 | PAUSED #625137582ad7",
+      "atRest": "FRAME | 27:46.62 | PAUSED #625137582ad7"
+    },
+    "frame-jog 1, 1, 1": {
+      "sent": [
+        "nextFrame",
+        "nextFrame",
+        "nextFrame"
+      ],
+      "soon": "FRAME | 27:46.72 | PAUSED #83fa903298d8",
+      "atRest": "FRAME | 27:46.72 | PAUSED #83fa903298d8"
+    },
+    "frame-jog 2, 2, -1": {
+      "sent": [
+        "setPlayPosition 0 100002",
+        "setPlayPosition 0 100004",
+        "setPlayPosition 0 100003"
+      ],
+      "soon": "FRAME | 27:46.72 | PAUSED #83fa903298d8",
+      "atRest": "FRAME | 27:46.72 | PAUSED #83fa903298d8"
+    },
+    "lap 1": {
+      "sent": [
+        "nextLap"
+      ],
+      "soon": "LAP | 10/15 | 27:46 #a59da92ed708",
+      "atRest": "LAP | 10/15 | 29:10 #c2323dd4b41a"
+    },
+    "lap -1": {
+      "sent": [
+        "prevLap"
+      ],
+      "soon": "LAP | 10/15 | 27:46 #a59da92ed708",
+      "atRest": "LAP | 10/15 | 26:23 #cb735129f456"
+    },
+    "lap 3": {
+      "sent": [
+        "nextLap",
+        "nextLap",
+        "nextLap"
+      ],
+      "soon": "LAP | 10/15 | +2 #85198fd7b83a",
+      "atRest": "LAP | 10/15 | 31:56 #58f9341f6620"
+    },
+    "lap -3": {
+      "sent": [
+        "prevLap",
+        "prevLap",
+        "prevLap"
+      ],
+      "soon": "LAP | 10/15 | -2 #d78ce6d764d5",
+      "atRest": "LAP | 10/15 | 23:36 #a02d4c01650b"
+    },
+    "lap 1, 1, 1": {
+      "sent": [
+        "nextLap",
+        "nextLap",
+        "nextLap"
+      ],
+      "soon": "LAP | 10/15 | +2 #85198fd7b83a",
+      "atRest": "LAP | 10/15 | 31:56 #58f9341f6620"
+    },
+    "lap 2, 2, -1": {
+      "sent": [
+        "nextLap",
+        "nextLap",
+        "nextLap"
+      ],
+      "soon": "LAP | 10/15 | +2 #85198fd7b83a",
+      "atRest": "LAP | 10/15 | 31:56 #58f9341f6620"
+    },
+    "session 1": {
+      "sent": [
+        "nextSession"
+      ],
+      "soon": "SESSION | RACE | 10/15 #03a22d426ea5",
+      "atRest": "SESSION | RACE | 10/15 #a5a214d938c9"
+    },
+    "session -1": {
+      "sent": [
+        "prevSession"
+      ],
+      "soon": "SESSION | RACE | 10/15 #03a22d426ea5",
+      "atRest": "SESSION | PRACTICE | 10 #ebc89d3bcd5a"
+    },
+    "session 3": {
+      "sent": [
+        "nextSession",
+        "nextSession",
+        "nextSession"
+      ],
+      "soon": "SESSION | RACE | +2 #cf4bce631ab3",
+      "atRest": "SESSION | RACE | 10/15 #a5a214d938c9"
+    },
+    "session -3": {
+      "sent": [
+        "prevSession",
+        "prevSession",
+        "setPlayPosition 0 1",
+        "prevSession",
+        "prevSession"
+      ],
+      "soon": "SESSION | RACE | -2 #e63864aa277c",
+      "atRest": "SESSION | PRACTICE | 10 #595b57bad16f"
+    },
+    "session 1, 1, 1": {
+      "sent": [
+        "nextSession",
+        "nextSession",
+        "nextSession"
+      ],
+      "soon": "SESSION | RACE | +2 #cf4bce631ab3",
+      "atRest": "SESSION | RACE | 10/15 #a5a214d938c9"
+    },
+    "session 2, 2, -1": {
+      "sent": [
+        "nextSession",
+        "nextSession",
+        "nextSession"
+      ],
+      "soon": "SESSION | RACE | +2 #cf4bce631ab3",
+      "atRest": "SESSION | RACE | 10/15 #a5a214d938c9"
+    },
+    "incident 1": {
+      "sent": [
+        "nextIncident"
+      ],
+      "soon": "INCIDENT | 27:46 #2a2ee7d18bdc",
+      "atRest": "INCIDENT | 30:16 #5a760bbb1ab4"
+    },
+    "incident -1": {
+      "sent": [
+        "prevIncident"
+      ],
+      "soon": "INCIDENT | 27:46 #2a2ee7d18bdc",
+      "atRest": "INCIDENT | 25:16 #b7d9d6401ad5"
+    },
+    "incident 3": {
+      "sent": [
+        "nextIncident",
+        "nextIncident",
+        "nextIncident"
+      ],
+      "soon": "INCIDENT | 27:46 | +2 #3c9318857873",
+      "atRest": "INCIDENT | 35:16 #ed4764a7ebd4"
+    },
+    "incident -3": {
+      "sent": [
+        "prevIncident",
+        "prevIncident",
+        "prevIncident"
+      ],
+      "soon": "INCIDENT | 27:46 | -2 #a06570b07409",
+      "atRest": "INCIDENT | 20:16 #2ea0c31fee80"
+    },
+    "incident 1, 1, 1": {
+      "sent": [
+        "nextIncident",
+        "nextIncident",
+        "nextIncident"
+      ],
+      "soon": "INCIDENT | 27:46 | +2 #3c9318857873",
+      "atRest": "INCIDENT | 35:16 #ed4764a7ebd4"
+    },
+    "incident 2, 2, -1": {
+      "sent": [
+        "nextIncident",
+        "nextIncident",
+        "nextIncident"
+      ],
+      "soon": "INCIDENT | 27:46 | +2 #3c9318857873",
+      "atRest": "INCIDENT | 35:16 #ed4764a7ebd4"
+    },
+    "track-order 1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "track-order -1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "track-order 3": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "track-order -3": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f6",
+        "camera noteCarKeyTapped",
+        "key f6",
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "track-order 1, 1, 1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "track-order 2, 2, -1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "car-number 1": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "soon": "CAR # | #30 | #1 | #29 #fb833fc7d16c",
+      "atRest": "CAR # | #30 | #1 | #29 #fb833fc7d16c"
+    },
+    "car-number -1": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "soon": "CAR # | #2 | #3 | #1 #402cf6e84027",
+      "atRest": "CAR # | #2 | #3 | #1 #402cf6e84027"
+    },
+    "car-number 3": {
+      "sent": [
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "car-number -3": {
+      "sent": [
+        "camera switchNum 4 0 0"
+      ],
+      "soon": "CAR # | #4 | #5 | #3 #ef0169f7075c",
+      "atRest": "CAR # | #4 | #5 | #3 #ef0169f7075c"
+    },
+    "car-number 1, 1, 1": {
+      "sent": [
+        "camera switchNum 30 0 0",
+        "camera switchNum 29 0 0",
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "car-number 2, 2, -1": {
+      "sent": [
+        "camera switchNum 29 0 0",
+        "camera switchNum 27 0 0",
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "race-position 1": {
+      "sent": [
+        "camera switchNum 10 0 0"
+      ],
+      "soon": "POS | P9 | P10 | P8 | #10 #b04f8e102a3b",
+      "atRest": "POS | P9 | P10 | P8 | #10 #b04f8e102a3b"
+    },
+    "race-position -1": {
+      "sent": [
+        "camera switchNum 18 0 0"
+      ],
+      "soon": "POS | P11 | P12 | P10 | #18 #c925a126c240",
+      "atRest": "POS | P11 | P12 | P10 | #18 #c925a126c240"
+    },
+    "race-position 3": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "soon": "POS | P7 | P8 | P6 | #2 #d34e92d98191",
+      "atRest": "POS | P7 | P8 | P6 | #2 #d34e92d98191"
+    },
+    "race-position -3": {
+      "sent": [
+        "camera switchNum 17 0 0"
+      ],
+      "soon": "POS | P13 | P14 | P12 | #17 #d3555ec91c88",
+      "atRest": "POS | P13 | P14 | P12 | #17 #d3555ec91c88"
+    },
+    "race-position 1, 1, 1": {
+      "sent": [
+        "camera switchNum 10 0 0",
+        "camera switchNum 6 0 0",
+        "camera switchNum 2 0 0"
+      ],
+      "soon": "POS | P7 | P8 | P6 | #2 #d34e92d98191",
+      "atRest": "POS | P7 | P8 | P6 | #2 #d34e92d98191"
+    },
+    "race-position 2, 2, -1": {
+      "sent": [
+        "camera switchNum 6 0 0",
+        "camera switchNum 7 0 0",
+        "camera switchNum 2 0 0"
+      ],
+      "soon": "POS | P7 | P8 | P6 | #2 #d34e92d98191",
+      "atRest": "POS | P7 | P8 | P6 | #2 #d34e92d98191"
+    }
+  },
+  "a saved replay, pressed from paused": {
+    "mode-default": {
+      "press": {
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | MY CAR #998364746712",
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "play-pause": {
+      "press": {
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | ► 1x | #18 | #14 #3bbd1aa49384",
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "set-1x-play": {
+      "press": {
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | ► 1x | #18 | #14 #3bbd1aa49384",
+        "sent": [
+          "setPlaySpeed 1 false"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "reverse": {
+      "press": {
+        "sent": [],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | ► 1x | #18 | #14 #3bbd1aa49384",
+        "sent": [],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "jump-to-live": {
+      "press": {
+        "sent": [
+          "goToEnd"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #5a76440ea2bc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #6dde29c2c526"
+      },
+      "hold": {
+        "preview": "TRK ORD | LIVE | #18 | #14 #ed3080d89c15",
+        "sent": [],
+        "soon": "TRK ORD | #1 | #18 | #14 #0777cfe7295e",
+        "atRest": "TRK ORD | #1 | #18 | #14 #0777cfe7295e"
+      }
+    },
+    "jump-to-race-start": {
+      "press": {
+        "sent": [
+          "pause"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #5a76440ea2bc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | START #00ff157db430",
+        "sent": [
+          "pause"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #5a76440ea2bc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "jump-to-my-car": {
+      "press": {
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | MY CAR #998364746712",
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "focus-on-leader": {
+      "press": {
+        "sent": [
+          "camera focusOnLeader 9 2"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "sent": [
+          "camera focusOnLeader 9 2"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "focus-on-incident": {
+      "press": {
+        "sent": [
+          "camera focusOnIncident 9 2"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "sent": [
+          "camera focusOnIncident 9 2"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "focus-on-most-exciting": {
+      "press": {
+        "sent": [
+          "camera focusOnMostExciting 9 2"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "sent": [
+          "camera focusOnMostExciting 9 2"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    }
+  },
+  "the live session, turned from paused": {
+    "speed 1": {
+      "sent": [],
+      "soon": "SPEED #3f913568a84f",
+      "atRest": "SPEED #3f913568a84f"
+    },
+    "speed -1": {
+      "sent": [],
+      "soon": "SPEED #3f913568a84f",
+      "atRest": "SPEED #3f913568a84f"
+    },
+    "speed 3": {
+      "sent": [],
+      "soon": "SPEED #3f913568a84f",
+      "atRest": "SPEED #3f913568a84f"
+    },
+    "speed -3": {
+      "sent": [],
+      "soon": "SPEED #3f913568a84f",
+      "atRest": "SPEED #3f913568a84f"
+    },
+    "speed 1, 1, 1": {
+      "sent": [],
+      "soon": "SPEED #3f913568a84f",
+      "atRest": "SPEED #3f913568a84f"
+    },
+    "speed 2, 2, -1": {
+      "sent": [],
+      "soon": "SPEED #3f913568a84f",
+      "atRest": "SPEED #3f913568a84f"
+    },
+    "frame-jog 1": {
+      "sent": [],
+      "soon": "FRAME #f84e97d46cfb",
+      "atRest": "FRAME #f84e97d46cfb"
+    },
+    "frame-jog -1": {
+      "sent": [],
+      "soon": "FRAME #f84e97d46cfb",
+      "atRest": "FRAME #f84e97d46cfb"
+    },
+    "frame-jog 3": {
+      "sent": [],
+      "soon": "FRAME #f84e97d46cfb",
+      "atRest": "FRAME #f84e97d46cfb"
+    },
+    "frame-jog -3": {
+      "sent": [],
+      "soon": "FRAME #f84e97d46cfb",
+      "atRest": "FRAME #f84e97d46cfb"
+    },
+    "frame-jog 1, 1, 1": {
+      "sent": [],
+      "soon": "FRAME #f84e97d46cfb",
+      "atRest": "FRAME #f84e97d46cfb"
+    },
+    "frame-jog 2, 2, -1": {
+      "sent": [],
+      "soon": "FRAME #f84e97d46cfb",
+      "atRest": "FRAME #f84e97d46cfb"
+    },
+    "lap 1": {
+      "sent": [],
+      "soon": "LAP #b17a9f75499d",
+      "atRest": "LAP #b17a9f75499d"
+    },
+    "lap -1": {
+      "sent": [],
+      "soon": "LAP #b17a9f75499d",
+      "atRest": "LAP #b17a9f75499d"
+    },
+    "lap 3": {
+      "sent": [],
+      "soon": "LAP #b17a9f75499d",
+      "atRest": "LAP #b17a9f75499d"
+    },
+    "lap -3": {
+      "sent": [],
+      "soon": "LAP #b17a9f75499d",
+      "atRest": "LAP #b17a9f75499d"
+    },
+    "lap 1, 1, 1": {
+      "sent": [],
+      "soon": "LAP #b17a9f75499d",
+      "atRest": "LAP #b17a9f75499d"
+    },
+    "lap 2, 2, -1": {
+      "sent": [],
+      "soon": "LAP #b17a9f75499d",
+      "atRest": "LAP #b17a9f75499d"
+    },
+    "session 1": {
+      "sent": [],
+      "soon": "SESSION #16658d2d7f4b",
+      "atRest": "SESSION #16658d2d7f4b"
+    },
+    "session -1": {
+      "sent": [],
+      "soon": "SESSION #16658d2d7f4b",
+      "atRest": "SESSION #16658d2d7f4b"
+    },
+    "session 3": {
+      "sent": [],
+      "soon": "SESSION #16658d2d7f4b",
+      "atRest": "SESSION #16658d2d7f4b"
+    },
+    "session -3": {
+      "sent": [],
+      "soon": "SESSION #16658d2d7f4b",
+      "atRest": "SESSION #16658d2d7f4b"
+    },
+    "session 1, 1, 1": {
+      "sent": [],
+      "soon": "SESSION #16658d2d7f4b",
+      "atRest": "SESSION #16658d2d7f4b"
+    },
+    "session 2, 2, -1": {
+      "sent": [],
+      "soon": "SESSION #16658d2d7f4b",
+      "atRest": "SESSION #16658d2d7f4b"
+    },
+    "incident 1": {
+      "sent": [],
+      "soon": "INCIDENT #510126212473",
+      "atRest": "INCIDENT #510126212473"
+    },
+    "incident -1": {
+      "sent": [],
+      "soon": "INCIDENT #510126212473",
+      "atRest": "INCIDENT #510126212473"
+    },
+    "incident 3": {
+      "sent": [],
+      "soon": "INCIDENT #510126212473",
+      "atRest": "INCIDENT #510126212473"
+    },
+    "incident -3": {
+      "sent": [],
+      "soon": "INCIDENT #510126212473",
+      "atRest": "INCIDENT #510126212473"
+    },
+    "incident 1, 1, 1": {
+      "sent": [],
+      "soon": "INCIDENT #510126212473",
+      "atRest": "INCIDENT #510126212473"
+    },
+    "incident 2, 2, -1": {
+      "sent": [],
+      "soon": "INCIDENT #510126212473",
+      "atRest": "INCIDENT #510126212473"
+    },
+    "track-order 1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "track-order -1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "track-order 3": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "track-order -3": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f6",
+        "camera noteCarKeyTapped",
+        "key f6",
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "track-order 1, 1, 1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "track-order 2, 2, -1": {
+      "sent": [
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f6"
+      ],
+      "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "car-number 1": {
+      "sent": [
+        "camera switchNum 30 0 0"
+      ],
+      "soon": "CAR # | #30 | #1 | #29 #fb833fc7d16c",
+      "atRest": "CAR # | #30 | #1 | #29 #fb833fc7d16c"
+    },
+    "car-number -1": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "soon": "CAR # | #2 | #3 | #1 #402cf6e84027",
+      "atRest": "CAR # | #2 | #3 | #1 #402cf6e84027"
+    },
+    "car-number 3": {
+      "sent": [
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "car-number -3": {
+      "sent": [
+        "camera switchNum 4 0 0"
+      ],
+      "soon": "CAR # | #4 | #5 | #3 #ef0169f7075c",
+      "atRest": "CAR # | #4 | #5 | #3 #ef0169f7075c"
+    },
+    "car-number 1, 1, 1": {
+      "sent": [
+        "camera switchNum 30 0 0",
+        "camera switchNum 29 0 0",
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "car-number 2, 2, -1": {
+      "sent": [
+        "camera switchNum 29 0 0",
+        "camera switchNum 27 0 0",
+        "camera switchNum 28 0 0"
+      ],
+      "soon": "CAR # | #28 | #29 | #27 #ba4e06c9494d",
+      "atRest": "CAR # | #28 | #29 | #27 #ba4e06c9494d"
+    },
+    "race-position 1": {
+      "sent": [
+        "camera switchNum 10 0 0"
+      ],
+      "soon": "POS | P9 | P10 | P8 | #10 #b04f8e102a3b",
+      "atRest": "POS | P9 | P10 | P8 | #10 #b04f8e102a3b"
+    },
+    "race-position -1": {
+      "sent": [
+        "camera switchNum 18 0 0"
+      ],
+      "soon": "POS | P11 | P12 | P10 | #18 #c925a126c240",
+      "atRest": "POS | P11 | P12 | P10 | #18 #c925a126c240"
+    },
+    "race-position 3": {
+      "sent": [
+        "camera switchNum 2 0 0"
+      ],
+      "soon": "POS | P7 | P8 | P6 | #2 #d34e92d98191",
+      "atRest": "POS | P7 | P8 | P6 | #2 #d34e92d98191"
+    },
+    "race-position -3": {
+      "sent": [
+        "camera switchNum 17 0 0"
+      ],
+      "soon": "POS | P13 | P14 | P12 | #17 #d3555ec91c88",
+      "atRest": "POS | P13 | P14 | P12 | #17 #d3555ec91c88"
+    },
+    "race-position 1, 1, 1": {
+      "sent": [
+        "camera switchNum 10 0 0",
+        "camera switchNum 6 0 0",
+        "camera switchNum 2 0 0"
+      ],
+      "soon": "POS | P7 | P8 | P6 | #2 #d34e92d98191",
+      "atRest": "POS | P7 | P8 | P6 | #2 #d34e92d98191"
+    },
+    "race-position 2, 2, -1": {
+      "sent": [
+        "camera switchNum 6 0 0",
+        "camera switchNum 7 0 0",
+        "camera switchNum 2 0 0"
+      ],
+      "soon": "POS | P7 | P8 | P6 | #2 #d34e92d98191",
+      "atRest": "POS | P7 | P8 | P6 | #2 #d34e92d98191"
+    }
+  },
+  "the live session, pressed from paused": {
+    "mode-default": {
+      "press": {
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | MY CAR #998364746712",
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "play-pause": {
+      "press": {
+        "sent": [],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "sent": [],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "set-1x-play": {
+      "press": {
+        "sent": [],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "sent": [],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "reverse": {
+      "press": {
+        "sent": [],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "sent": [],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "jump-to-live": {
+      "press": {
+        "sent": [],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "sent": [],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "jump-to-race-start": {
+      "press": {
+        "sent": [],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "sent": [],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "jump-to-my-car": {
+      "press": {
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | MY CAR #998364746712",
+        "sent": [
+          "camera switchNum 1 0 0"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "focus-on-leader": {
+      "press": {
+        "sent": [
+          "camera focusOnLeader 9 2"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "sent": [
+          "camera focusOnLeader 9 2"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "focus-on-incident": {
+      "press": {
+        "sent": [
+          "camera focusOnIncident 9 2"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "sent": [
+          "camera focusOnIncident 9 2"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    },
+    "focus-on-most-exciting": {
+      "press": {
+        "sent": [
+          "camera focusOnMostExciting 9 2"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      },
+      "hold": {
+        "preview": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "sent": [
+          "camera focusOnMostExciting 9 2"
+        ],
+        "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+        "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+      }
+    }
+  },
+  "during a jump": {
+    "speed": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed 2 true"
+      ],
+      "soon": "SPEED | 1/2x #ae742829d917",
+      "atRest": "SPEED | 1/2x #ae742829d917"
+    },
+    "frame-jog": {
+      "sent": [
+        "goToStart"
+      ],
+      "soon": "FRAME | 27:50.65 | PAUSED #0466de70ef16",
+      "atRest": "FRAME | 0:03.40 | 1x #63a433312e5a"
+    },
+    "lap": {
+      "sent": [
+        "goToStart",
+        "nextLap",
+        "setPlaySpeed 0",
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "LAP | 8/15 | 27:50 #471386acba42",
+      "atRest": "LAP | -- | 2:49 #955bbe0cf5e9"
+    },
+    "session": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed 0",
+        "setPlayPosition 0 60120",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SESSION | RACE | 8/15 #fe5010128342",
+      "atRest": "SESSION | RACE | --/15 #a879b3678024"
+    },
+    "incident": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed 0",
+        "nextIncident",
+        "nextIncident",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "INCIDENT | 27:50 | +2 #c70f43c49db9",
+      "atRest": "INCIDENT | 5:02 #fbfdd61469b4"
+    },
+    "track-order": {
+      "sent": [
+        "goToStart",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "camera noteCarKeyTapped",
+        "key f5"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "car-number": {
+      "sent": [
+        "goToStart",
+        "camera switchNum 29 0 0"
+      ],
+      "soon": "CAR # | #1 | #2 | #30 #d52b948ce4c3",
+      "atRest": "CAR # | #29 | #30 | #28 #9478134c84fa"
+    },
+    "race-position": {
+      "sent": [
+        "goToStart"
+      ],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "gesture mode-default": {
+      "sent": [
+        "goToStart",
+        "camera switchNum 1 0 0"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture play-pause": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "TRK ORD | #1 #c5357422b450",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture set-1x-play": {
+      "sent": [
+        "goToStart",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "TRK ORD | #1 #c5357422b450",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture reverse": {
+      "sent": [
+        "goToStart"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture jump-to-live": {
+      "sent": [
+        "goToStart",
+        "goToEnd"
+      ],
+      "soon": "TRK ORD | #1 | #18 | #14 #112483863cfc",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "gesture jump-to-race-start": {
+      "sent": [
+        "goToStart"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture jump-to-my-car": {
+      "sent": [
+        "goToStart",
+        "camera switchNum 1 0 0"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture focus-on-leader": {
+      "sent": [
+        "goToStart",
+        "camera focusOnLeader 9 2"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture focus-on-incident": {
+      "sent": [
+        "goToStart",
+        "camera focusOnIncident 9 2"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture focus-on-most-exciting": {
+      "sent": [
+        "goToStart",
+        "camera focusOnMostExciting 9 2"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    }
+  },
+  "during a search": {
+    "speed": {
+      "sent": [
+        "nextLap",
+        "setPlaySpeed 2 false"
+      ],
+      "soon": "SPEED | 2x #cb01fe13fe32",
+      "atRest": "SPEED | 2x #cb01fe13fe32"
+    },
+    "frame-jog": {
+      "sent": [
+        "nextLap",
+        "pause"
+      ],
+      "soon": "FRAME | 27:50.67 | 1x #9dcfb68bd948",
+      "atRest": "FRAME | 29:14.12 | PAUSED #2cadd66fe3c1"
+    },
+    "lap": {
+      "sent": [
+        "nextLap",
+        "setPlaySpeed 0",
+        "nextLap",
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "LAP | --/15 | +2 #7802be090fd5",
+      "atRest": "LAP | --/15 | 32:03 #3245ea89c95b"
+    },
+    "session": {
+      "sent": [
+        "nextLap",
+        "setPlaySpeed 0",
+        "nextLap",
+        "setPlaySpeed 1 false",
+        "setPlaySpeed 0",
+        "nextSession",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "SESSION | RACE | --/15 #e1e187b380c3",
+      "atRest": "SESSION | RACE | --/15 #41c76654eacb"
+    },
+    "incident": {
+      "sent": [
+        "nextLap",
+        "setPlaySpeed 0",
+        "nextIncident",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "INCIDENT | 27:50 | +1 #40e57ad14b9f",
+      "atRest": "INCIDENT | 31:47 #399e2568702b"
+    },
+    "track-order": {
+      "sent": [
+        "nextLap",
+        "camera noteCarKeyTapped",
+        "key f5",
+        "setPlaySpeed 0",
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "car-number": {
+      "sent": [
+        "nextLap",
+        "camera switchNum 30 0 0",
+        "setPlaySpeed 0",
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "CAR # | #30 | #1 | #29 #fb833fc7d16c",
+      "atRest": "CAR # | #30 | #1 | #29 #fb833fc7d16c"
+    },
+    "race-position": {
+      "sent": [
+        "nextLap",
+        "setPlaySpeed 0",
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "POS | P-- | #1 #438a672d3ed1",
+      "atRest": "POS | P-- | #1 #438a672d3ed1"
+    },
+    "gesture mode-default": {
+      "sent": [
+        "nextLap",
+        "camera switchNum 1 0 0",
+        "setPlaySpeed 0",
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture play-pause": {
+      "sent": [
+        "nextLap",
+        "pause"
+      ],
+      "soon": "TRK ORD | #1 #c5357422b450",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture set-1x-play": {
+      "sent": [
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "TRK ORD | #1 #c5357422b450",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture reverse": {
+      "sent": [
+        "nextLap",
+        "setPlaySpeed -1 false"
+      ],
+      "soon": "TRK ORD | #1 #c5357422b450",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture jump-to-live": {
+      "sent": [
+        "nextLap",
+        "goToEnd"
+      ],
+      "soon": "TRK ORD | #1 #c5357422b450",
+      "atRest": "TRK ORD | #1 | #18 | #14 #112483863cfc"
+    },
+    "gesture jump-to-race-start": {
+      "sent": [
+        "nextLap",
+        "pause",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "TRK ORD | #1 #45d0396fb14b",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture jump-to-my-car": {
+      "sent": [
+        "nextLap",
+        "camera switchNum 1 0 0",
+        "setPlaySpeed 0",
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture focus-on-leader": {
+      "sent": [
+        "nextLap",
+        "camera focusOnLeader 9 2",
+        "setPlaySpeed 0",
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture focus-on-incident": {
+      "sent": [
+        "nextLap",
+        "camera focusOnIncident 9 2",
+        "setPlaySpeed 0",
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    },
+    "gesture focus-on-most-exciting": {
+      "sent": [
+        "nextLap",
+        "camera focusOnMostExciting 9 2",
+        "setPlaySpeed 0",
+        "nextLap",
+        "setPlaySpeed 1 false"
+      ],
+      "soon": "TRK ORD | #1 #ad199ac21ef9",
+      "atRest": "TRK ORD | #1 #ad199ac21ef9"
+    }
+  },
+  "nothing found": {
+    "lap": {
+      "sent": [
+        "nextLap"
+      ],
+      "soon": "LAP | --/15 | +1 #dc12e159556d",
+      "atRest": "LAP | --/15 | 29:50 #9d76c020d423"
+    },
+    "session": {
+      "sent": [
+        "nextSession"
+      ],
+      "soon": "SESSION | RACE | +1 #0c8063ca642f",
+      "atRest": "SESSION | RACE | --/15 #41c76654eacb"
+    },
+    "incident": {
+      "sent": [
+        "nextIncident"
+      ],
+      "soon": "INCIDENT | 27:50 | +1 #40e57ad14b9f",
+      "atRest": "INCIDENT | 29:50 #7c0c0c909fa3"
+    }
+  }
+}

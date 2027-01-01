@@ -1,3 +1,4 @@
+export { createCameraStateGroup, type CameraStateReads } from "./camera-state-group.js";
 export { createIracingCommander } from "./iracing-commander.js";
 export { IRACING_ROUTES } from "./intent-routes.js";
 export { SimIRacingAction } from "./sim-iracing-action.js";
@@ -23,6 +24,7 @@ export {
 } from "./unit-conversion.js";
 export { createElevationCheckSubscriber, type ElevationCheckOptions, hasElevationMismatch } from "./elevation-check.js";
 export { ELEVATION_WARNING_ID, ELEVATION_WARNING_MESSAGE, evaluateElevationWarning } from "./elevation-warning.js";
+export { evaluateSessionStringWarning, SESSION_STRING_WARNING_ID } from "./session-string-warning.js";
 export {
   createReplaySessionSubscriber,
   replaySessionHeaderFromSessionInfo,

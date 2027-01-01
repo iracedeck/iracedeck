@@ -5,7 +5,7 @@
  */
 
 // Main SDK class
-export { IRacingSDK } from "./IRacingSDK.js";
+export { HEALTHY_SESSION_INFO, IRacingSDK, type SessionInfoHealth } from "./IRacingSDK.js";
 
 // SDK Controller (manages connections and subscribers)
 export {
@@ -243,6 +243,7 @@ export {
   getAllCarNumbers,
   isReplayOnlySession,
   foldCameraGroupName,
+  isNameWithLostLetters,
   normalizeCameraGroupName,
   readCameraGroupNames,
   readSubSessionId,

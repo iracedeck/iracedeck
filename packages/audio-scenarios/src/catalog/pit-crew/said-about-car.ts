@@ -32,6 +32,10 @@ export type CarFacts = {
   gap: number;
   /** Whether it is of a slower or a faster class than the player. */
   class: "slower" | "faster";
+  /** That it is the car ahead, said with its name or number (issue #2239). */
+  isAhead: true;
+  /** The same, said by the call after a pass alone, which the briefing on the car waits after. */
+  calledAhead: true;
 };
 
 export type CarFact = keyof CarFacts;

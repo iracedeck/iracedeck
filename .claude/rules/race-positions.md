@@ -4,6 +4,7 @@ paths:
   - "packages/sim-events-iracing/**"
   - "packages/iracing-actions/**"
   - "packages/audio-scenarios/**"
+  - "packages/deck-iracing/**"
 ---
 
 # Race Positions — Single Source of Truth

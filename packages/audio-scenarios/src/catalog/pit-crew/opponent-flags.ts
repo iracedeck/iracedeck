@@ -18,9 +18,11 @@
  * The code below decides WHETHER and WHEN each line fires and how it is
  * scheduled; WHAT is said lives in the active voice's `callouts.json` under
  * the same ids (`scenarios["pit-crew.opponent-flag-black-ahead"]`, …),
- * paired at `setScripts` time. The bundled script names the car by number:
- * each per-car line is the `opponentFlag.carNumber` var (a `car-number` clip,
- * which already says "car forty-two") followed by
+ * paired at `setScripts` time. The bundled script opens with the driver's first
+ * name where the user wants names and the voice records it
+ * (`opponentFlag.hasDriverName`, issue #2231), else with the car's number: the
+ * `opponentFlag.carNumber` var (a `car-number` clip, which already says "car
+ * forty-two"). After either comes
  * `pool:opponent-flags/<subject>-ahead-tail` or `…-behind-tail`; the
  * aggregate is `pool:opponent-flags/others`.
  *
@@ -50,7 +52,7 @@
  * way, so no `where:` branches on it. The field stays in the payload for the
  * harness and any future consumer.
  *
- * **The vars read the fire's own event, never a stash.** Both vars resolve
+ * **The vars read the fire's own event, never a stash.** They all resolve
  * from `ctx.data`, the payload of the `opponentFlag.flagged` event whose fire
  * is expanding (the `gaps.ts` shape). A deferred fire keeps its event, so a
  * later flag event — one that never plays because the pending slot refuses
@@ -60,6 +62,8 @@
  * named the car too, one stash would have been written by eight contracts,
  * and every write by a fire that is then dropped is a wrong car spoken later.
  *
+ * - `opponentFlag.driverName` — the first name of whoever is in the event's
+ *   car as the line is spoken, read from the session.
  * - `opponentFlag.carNumber` — the car's number as the session info spells
  *   it, from the `car-number` group (`09` and `9` are different clips).
  *   `null` when the event carries no number; a number the active voice has
@@ -86,6 +90,7 @@ import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 import { carNumberRef } from "./car-number-clip.js";
+import { defineDriverName, type OtherDriverDeps } from "./other-driver.js";
 import type { LiveCarPositionResolver } from "./position-readout.js";
 
 /** The four penalty-flag subjects this family speaks about (issue #936). */
@@ -161,13 +166,16 @@ function resolveOpponentFlagPosition(ctx: ScenarioContext, getLiveCarPosition: L
 
 /**
  * Register the vocabulary the opponent-flag script references (issue #1065;
- * the car number since #1274). Must run before the contracts are defined so
+ * the car number since #1274, the name since #2231). Must run before the contracts are defined so
  * the first `setScripts` compile sees it.
  */
 export function registerOpponentFlagVocabulary(
-  engine: Pick<IScenarioEngine, "defineVar">,
+  engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "recordedBases">,
+  otherDriver: OtherDriverDeps,
   getLiveCarPosition: LiveCarPositionResolver = () => null,
 ): void {
+  defineDriverName(engine, "opponentFlag", (ctx) => flaggedData(ctx)?.carIdx ?? null, otherDriver);
+
   engine.defineVar(
     "opponentFlag.carNumber",
     resolveOpponentFlagCarNumber,
@@ -288,8 +296,8 @@ export const OPPONENT_FLAG_SCENARIO_IDS: readonly string[] = OPPONENT_FLAG_CONTR
  * `pool:<group>/<base>` the bundled script may write, as a literal list. The
  * completeness tests read it: the bundled voice must ship at least one clip
  * for each, and the bundled script must reference exactly this set. The
- * spoken car number is not a source: it is the `opponentFlag.carNumber` var,
- * drawn from the `car-number` group at speak time.
+ * name and the car number are not sources: they are vars, drawn from the
+ * `names` and `car-number` groups at speak time.
  */
 export const OPPONENT_FLAG_CLIP_SOURCES: readonly { group: "opponent-flags"; base: string }[] = [
   ...SUBJECTS.map((subject) => ({ group: "opponent-flags" as const, base: `${subject}-ahead-tail` })),

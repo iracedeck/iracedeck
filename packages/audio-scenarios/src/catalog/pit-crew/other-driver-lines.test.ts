@@ -1,6 +1,6 @@
 /**
- * The gap, sector and fastest-lap lines about another driver (issue #2230),
- * heard whole in both bundled voices: the real scripts over the real clips,
+ * The gap, sector, fastest-lap (issue #2230) and penalty flag lines (#2231)
+ * about another driver, heard whole in both bundled voices: the real scripts over the real clips,
  * registered as the plugins do.
  */
 import manifestJson from "@iracedeck/audio-assets/manifest.json" with { type: "json" };
@@ -13,6 +13,7 @@ import {
   _resetEventBus,
   type IEventBus,
   initializeEventBus,
+  OpponentPenaltyFlag,
   type SimEventMap,
   type SimEventName,
 } from "@iracedeck/event-bus";
@@ -116,7 +117,14 @@ function sector(side: "ahead" | "behind"): string[] {
   });
 
   resetSectorComparison();
-  sectors = { sectorCount: 2, player: car(0, [30, 40], null), leader: null, ahead: null, behind: null };
+  sectors = {
+    sectorCount: 2,
+    classPosition: 2,
+    player: car(0, [30, 40], null),
+    leader: null,
+    ahead: null,
+    behind: null,
+  };
   sectors = { ...sectors, [side]: car(CAR, side === "ahead" ? [30, 41] : [30, 39], 1) };
   publish("lap.completed", { lap: 5, lapTime: 70, isBest: false, isFirstValid: false, sessionType: "race" } as never);
 
@@ -138,6 +146,33 @@ function fastestLap(tookYours: boolean): string[] {
 
   return heard();
 }
+
+const FLAGS = [
+  ["furled", OpponentPenaltyFlag.Furled],
+  ["black", OpponentPenaltyFlag.Black],
+  ["meatball", OpponentPenaltyFlag.Repair],
+  ["disqualify", OpponentPenaltyFlag.Disqualify],
+] as const;
+
+function penalty(relation: "ahead" | "behind" | "others", flag: OpponentPenaltyFlag): string[] {
+  publish("opponentFlag.flagged", {
+    relation,
+    ...(relation === "others"
+      ? {}
+      : { carIdx: CAR, flag, trigger: "raised", position: 5, carNumber: carNumber ?? undefined }),
+  } as never);
+
+  return heard();
+}
+
+/** The eight penalty lines, in the order of {@link FLAGS}, ahead before behind. */
+const penalties = () =>
+  FLAGS.flatMap(([, flag]) => (["ahead", "behind"] as const).map((relation) => penalty(relation, flag)));
+
+const PENALTY_TAILS = FLAGS.flatMap(([subject]) => [
+  `opponent-flags/${subject}-ahead-tail`,
+  `opponent-flags/${subject}-behind-tail`,
+]);
 
 const near = (gapSeconds: number | null, carIdx = CAR) => ({ carIdx, gapSeconds, lapDelta: 0, trend: null });
 
@@ -187,8 +222,22 @@ describe("the lines with a name", () => {
     ]);
     expect(threshold("ahead")).toEqual(["names/chris", "briefing/is-right-in-front"]);
     expect(threshold("behind")).toEqual(["names/chris", "briefing/is-right-behind"]);
-    expect(sector("ahead")).toEqual(["names/chris", "sector-comparison/ahead-slower", "sector-comparison-sector/2"]);
-    expect(sector("behind")).toEqual(["names/chris", "sector-comparison/behind-quicker", "sector-comparison-sector/2"]);
+    expect(sector("ahead")).toEqual([
+      "names/chris",
+      "sector-comparison/ahead-slower",
+      "sector-comparison-sector/2",
+      "sector-comparison/sector-worth",
+      "lap-time-second/1",
+      "lap-time-decimal/0",
+    ]);
+    expect(sector("behind")).toEqual([
+      "names/chris",
+      "sector-comparison/behind-quicker",
+      "sector-comparison-sector/2",
+      "sector-comparison/sector-worth",
+      "lap-time-second/1",
+      "lap-time-decimal/0",
+    ]);
     expect(fastestLap(false)).toEqual([
       "names/chris",
       "fastest-lap/in",
@@ -213,8 +262,20 @@ describe("the lines with a name", () => {
     ]);
     expect(threshold("ahead")).toEqual(["names/chris", "briefing/is-right-ahead"]);
     expect(threshold("behind")).toEqual(["names/chris", "briefing/right-behind-us"]);
-    expect(sector("ahead")).toEqual(["names/chris", "sector-comparison/ahead-slower", "sector-comparison-sector/2"]);
-    expect(sector("behind")).toEqual(["names/chris", "sector-comparison/behind-quicker", "sector-comparison-sector/2"]);
+    expect(sector("ahead")).toEqual([
+      "names/chris",
+      "sector-comparison/ahead-slower",
+      "sector-comparison-sector/2",
+      "lap-time-second/1",
+      "lap-time-decimal/0",
+    ]);
+    expect(sector("behind")).toEqual([
+      "names/chris",
+      "sector-comparison/behind-quicker",
+      "sector-comparison-sector/2",
+      "lap-time-second/1",
+      "lap-time-decimal/0",
+    ]);
     expect(fastestLap(false)).toEqual(["names/chris", "fastest-lap/has-it", ...TIME]);
     expect(fastestLap(true)).toEqual(["names/chris", "fastest-lap/took-yours", ...TIME]);
   });
@@ -231,7 +292,16 @@ describe.each(["default", "shawn"])("who the lines of voice %s are about", (voic
     sector("behind"),
     fastestLap(false),
     fastestLap(true),
+    ...penalties(),
   ];
+
+  it("the penalty flag lines: the name or the number, then the same words", () => {
+    expect(penalties()).toEqual(PENALTY_TAILS.map((tail) => ["names/chris", tail]));
+
+    by = "number";
+    expect(penalties()).toEqual(PENALTY_TAILS.map((tail) => ["car-number/19", tail]));
+    expect(penalty("others", OpponentPenaltyFlag.Black)).toEqual(["opponent-flags/others"]);
+  });
 
   it.each([
     ["sounds the same", "Geoff", "names/jeff"],
@@ -264,6 +334,7 @@ describe.each(["default", "shawn"])("who the lines of voice %s are about", (voic
     expect(threshold("behind")).toEqual(["gap/threshold-behind"]);
     expect(sector("ahead")).toEqual([]);
     expect(fastestLap(false)).toEqual([]);
+    expect(penalties()).toEqual(PENALTY_TAILS.map(() => []));
   });
 
   it("follows the setting from one call to the next", () => {

@@ -4145,3 +4145,23 @@ describe("the pitCycle slice (#943, #1990)", () => {
     expect(race.state.pitCycle.settled).toMatchObject({ position: 3, causes: new Map() });
   });
 });
+
+describe("two cars ahead of the player (issue #2239)", () => {
+  it("say nothing when they swap places: the player has passed nobody", () => {
+    const state = createInitialState();
+    const { events, emit } = collect();
+    const run = (order: readonly number[], now: number) =>
+      diffOvertakes(state, orderTick(order), PLAYER_IDX, true, false, TRACK_LENGTH_M, now, emit);
+
+    run([1, 2, 0, 3], 0);
+
+    for (let now = 1000; now <= OVERTAKE_HOLD_MS * 3; now += 1000) run([2, 1, 0, 3], now);
+
+    expect(events).toEqual([]);
+
+    // The control: the player passing one of them is told.
+    for (let now = OVERTAKE_HOLD_MS * 4; now <= OVERTAKE_HOLD_MS * 6; now += 1000) run([2, 0, 1, 3], now);
+
+    expect(overtakeEvents(events).map((e) => e.event)).toEqual(["overtake.completed"]);
+  });
+});

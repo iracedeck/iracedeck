@@ -23,5 +23,10 @@ export const OVERTAKE_CALLOUTS = defineCalloutFamily({
      * pass.". Ships on, like all new Race Engineer functionality.
      */
     "pitted-cars": { key: "calloutEnabledOvertakePittedCars", label: "Gained on cars in the pits" },
+    /**
+     * The next car ahead after a pass, when it is less than three seconds away:
+     * "Sam ahead." (issue #2239). Works without `gained`, and the other way round.
+     */
+    "next-ahead": { key: "calloutEnabledOvertakeNextAhead", label: "Car ahead after a pass" },
   },
 });

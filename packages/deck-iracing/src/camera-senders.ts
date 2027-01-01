@@ -5,11 +5,11 @@
  * way. A press with nothing to send never reaches the waiter, so it replaces
  * no switch that waits there. The picks themselves are `car-picks/`.
  */
-import type { BindingGuard } from "@iracedeck/deck-core";
+import { type BindingGuard, getBindingDispatcher } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
 import type { CarWalkDirection } from "@iracedeck/race-model";
-import { requestCameraSwitch } from "@iracedeck/replay-engine";
-import type { SendOptions, SendOptionsFor, SendOutcome } from "@iracedeck/sim-contract";
+import { createReplayMomentReader, isMidSeek, isMoving, requestCameraSwitch } from "@iracedeck/replay-engine";
+import type { CommandOrigin, SendOptions, SendOptionsFor, SendOutcome } from "@iracedeck/sim-contract";
 
 import { CAR_CYCLE_BINDING_KEYS } from "./car-cycle-bindings.js";
 import { noteCameraKeyTap } from "./car-picks/car-cycle-focus.js";
@@ -22,35 +22,50 @@ import {
   FOCUS_ON_SWITCH_NAMES,
   type FocusOnTarget,
   resolveSwitchCarNumberRaw,
+  sendCarNumber,
   sendCarNumberStep,
   sendFocusOn,
   sendMyCar,
   sendSwitchByCarNumber,
   sendSwitchByPosition,
 } from "./car-picks/car-picks.js";
+import { type RaceOrderReading, type RaceOrderTarget, raceOrderTarget } from "./car-picks/race-order-step.js";
+import { cancelTrackOrderSteps, stepTrackOrder } from "./car-picks/track-order-steps.js";
 import { reportFailedPress } from "./command-progress.js";
 import { getController } from "./sdk-singleton.js";
 
 type Sent = SendOutcome | Promise<SendOutcome>;
 type Sender = (options: SendOptions) => Sent;
 
-export function createCameraSenders(logger: ILogger) {
+/** What the camera's commands need of the sim beside the SDK. */
+export interface CameraSenderReads {
+  /** The race order the plugin ranks, by car index, or `null` with none. */
+  readonly racePositions: () => readonly number[] | null;
+}
+
+/** Whether it is a dial being turned: one camera step per detent, which may be many at once. */
+const isTurn = ({ isDial, isRepeat }: CommandOrigin): boolean => isDial === true && isRepeat === true;
+
+export function createCameraSenders(logger: ILogger, { racePositions }: CameraSenderReads) {
   /** Read when a send goes out, never the last tick delivered, since a switch can wait behind a jump. */
   const reads: CarPickReads = {
     logger,
     telemetry: () => getController().getCurrentTelemetry(),
     sessionInfo: () => getController().getSessionInfo(),
   };
+  const moment = createReplayMomentReader();
+  const raceOrder = (): RaceOrderReading => ({ moment: moment(), racePositions: racePositions() });
 
   /**
    * Asks for one switch. On a quiet replay `send` runs before this returns.
    * Behind a jump it is the one switch that waits for the whole plugin, and is
    * dropped if by then it is no longer wanted or the sim has gone. A replay
    * left meanwhile does not drop it: iRacing takes a camera switch live too.
+   * A dial's carries no token of who asked, so its box shows nothing of a wait.
    */
   const requestSwitch = (
     name: string,
-    { origin: { contextId }, isStillWanted = () => true }: SendOptions,
+    { origin: { contextId, isDial = false }, isStillWanted = () => true }: SendOptions,
     send: () => boolean | Promise<SendOutcome>,
   ): Sent => {
     let outcome: Sent = "waiting";
@@ -58,12 +73,12 @@ export function createCameraSenders(logger: ILogger) {
 
     // The waiter logs a send that fails and never rejects for one.
     void requestCameraSwitch(send, {
-      origin: contextId,
+      ...(!isDial && { origin: contextId }),
       by: name,
       label: "Camera",
       name,
       asked: `${name} asked for`,
-      surface: "the key",
+      surface: isDial ? "the dial" : "the key",
       stillValid: () => isStillWanted() && reads.telemetry() !== null,
       onSent: (sending) => {
         const sent = sending.then(
@@ -74,7 +89,7 @@ export function createCameraSenders(logger: ILogger) {
         outcome = sent;
 
         // The answer was `waiting`, so this is the only way left to say it came to nothing.
-        if (hasAnswered) void sent.then((came) => came === "not-sent" && reportFailedPress(contextId));
+        if (hasAnswered && !isDial) void sent.then((came) => came === "not-sent" && reportFailedPress(contextId));
       },
       logger,
     });
@@ -96,26 +111,107 @@ export function createCameraSenders(logger: ILogger) {
   const stepCarNumber =
     (direction: CarWalkDirection): Sender =>
     (options) =>
-      canStepCarNumber(reads)
-        ? requestSwitch(`${direction} car number`, options, () => sendCarNumberStep(direction, reads))
+      canStepCarNumber(reads, options.steps)
+        ? requestSwitch(`${direction} car number`, options, () => sendCarNumberStep(direction, reads, options.steps))
         : "not-sent";
+
+  /** The car so many places on in the race order, worked out as the step by number is. */
+  const stepPosition =
+    (direction: CarWalkDirection): Sender =>
+    (options) => {
+      const target = (): RaceOrderTarget | null => {
+        const found = raceOrderTarget(raceOrder(), direction, options.steps ?? 1);
+
+        if (found === null) logger.debug(`No car to go to by position: ${direction}, steps=${options.steps ?? 1}`);
+
+        return found;
+      };
+      const now = moment();
+
+      // Where the replay is moving, only its landing says what the order is there.
+      if (!isMidSeek(now) && !isMoving(now) && target() === null) return "not-sent";
+
+      return requestSwitch(`${direction} position`, options, () => {
+        const found = target();
+
+        if (found === null) return false;
+
+        logger.debug(`To P${found.position}`);
+
+        return sendCarNumber(found.carNumberRaw);
+      });
+    };
+
+  /**
+   * A dial turned through the cars on the track: a tap of iRacing's key per
+   * detent, added to those of the turns before it (`track-order-steps.ts`).
+   * One whose key is unset still takes back steps owed the other way.
+   */
+  const turnTrackOrder = (
+    direction: CarWalkDirection,
+    { steps = 1, isStillWanted = () => true }: SendOptions,
+    isBound: boolean,
+  ): SendOutcome => {
+    const signedSteps = direction === "next" ? steps : -steps;
+
+    if (!isBound) {
+      cancelTrackOrderSteps(signedSteps);
+      logger.warn("Track order: binding not configured, nothing sent");
+      logger.debug(`Track order: binding=${CAR_CYCLE_BINDING_KEYS[direction]}`);
+
+      return "not-sent";
+    }
+
+    // The steps log what fails and never reject for it, and may wait for as long as a jump takes.
+    void stepTrackOrder(
+      {
+        by: "track order",
+        label: "Track order",
+        logger,
+        tapCarStep: async (towards, isStepWanted) => {
+          const key = CAR_CYCLE_BINDING_KEYS[towards];
+
+          // It may be the other way's than the turn's that asked, or cleared since.
+          if (!getBindingDispatcher().isConfigured(key)) return false;
+
+          noteCameraKeyTap(key);
+
+          return getBindingDispatcher().tap(key, isStepWanted);
+        },
+        stillValid: () => isStillWanted() && reads.telemetry() !== null,
+      },
+      signedSteps,
+      `steps=${signedSteps}`,
+    );
+
+    return "waiting";
+  };
 
   /**
    * iRacing's own Next / Previous Car key, which waits as every switch does.
-   * Only a tap that goes out ends the director focus the SDK keeps (#1656), so
-   * a binding cleared while it waited notes nothing; the note comes before the
-   * tap, so a tap that throws still counts as the driver's pick.
+   * The director focus the SDK keeps (#1656) ends as the tap is handed to the
+   * binding's queue, not at the press: a switch the waiter drops, or a binding
+   * cleared while it waited, notes nothing. The note comes before the tap, so
+   * one that then fails, or is no longer wanted when its turn in that queue
+   * comes, has ended the focus all the same: the cheaper mistake
+   * (`CameraCommand`).
    */
   const tapCarKey =
     (direction: CarWalkDirection): BindingGuard =>
-    (options, { isBound, press }) =>
-      requestSwitch(`${direction} car`, options, async () => {
+    (options, { isBound, press }) => {
+      if (isTurn(options.origin)) return turnTrackOrder(direction, options, isBound());
+
+      // Nothing to wait for: the press says that it is unset.
+      if (!isBound()) return press();
+
+      return requestSwitch(`${direction} car`, options, async () => {
         if (!isBound()) return "not-sent";
 
         noteCameraKeyTap(CAR_CYCLE_BINDING_KEYS[direction]);
 
         return press();
       });
+    };
 
   const switchToPosition = (options: SendOptionsFor<"camera.position">): Sent => {
     const { value: position } = options;
@@ -152,6 +248,8 @@ export function createCameraSenders(logger: ILogger) {
       "camera.myCar": switchToMyCar,
       "camera.nextCarNumber": stepCarNumber("next"),
       "camera.previousCarNumber": stepCarNumber("previous"),
+      "camera.nextPosition": stepPosition("next"),
+      "camera.previousPosition": stepPosition("previous"),
       "camera.leader": focusOn("focus-on-leader"),
       "camera.incident": focusOn("focus-on-incident"),
       "camera.mostExciting": focusOn("focus-on-most-exciting"),

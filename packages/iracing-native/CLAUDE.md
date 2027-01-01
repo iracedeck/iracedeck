@@ -2,7 +2,7 @@
 
 Native Node.js addon (C++/N-API) for iRacing SDK integration and keyboard input.
 
-Over half of the native exports are the SDK data-access half — `startup`, `shutdown`, `isConnected`, `getHeader`, `getData`, `waitForData`, `getSessionInfoStr`, `getVarHeaderEntry`, `varNameToIndex`, `broadcastMsg` — consumed only through `@iracedeck/iracing-sdk` and not documented individually here. The window/keyboard/clipboard/elevation/chat functions documented below are the parts consumed directly by plugins and `deck-core` services (chat is also wrapped by `iracing-sdk`'s `ChatCommand`).
+Over half of the native exports are the SDK data-access half — `startup`, `shutdown`, `isConnected`, `getHeader`, `getData`, `waitForData`, `getSessionInfoBytes`, `getVarHeaderEntry`, `varNameToIndex`, `broadcastMsg` — consumed only through `@iracedeck/iracing-sdk` and not documented individually here. The window/keyboard/clipboard/elevation/chat functions documented below are the parts consumed directly by plugins and `deck-core` services (chat is also wrapped by `iracing-sdk`'s `ChatCommand`).
 
 ## Cross-Platform Architecture
 
@@ -46,6 +46,10 @@ Located in `src/mock-data/`:
 ### When adding new native methods
 
 In addition to the cross-package sync steps below, you must also add the method to `IRacingNativeMock` in `src/mock-impl.ts`.
+
+## Session string encoding (#1916)
+
+iRacing writes its session string as UTF-8 or as Windows-1252, depending on `irsdkUTF8SessionStr` in its `app.ini` (default `0`, Windows-1252). The addon hands over the bytes undecoded, `getSessionInfoBytes()`, and the wrapper's `getSessionInfoStr()` decodes them with `decodeSessionInfoBytes` (`src/session-string.ts`): valid UTF-8 is UTF-8, anything else Windows-1252. The choice lives in TypeScript because the suite never loads the addon. The mock answers `getSessionInfoStr()` with a string.
 
 ## Window Management Functions
 

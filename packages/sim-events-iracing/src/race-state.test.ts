@@ -198,7 +198,7 @@ describe("the driver's place over the recorded race", () => {
     initializeEventBus();
     initializeSimEventsIracing(getEventBus(), controller, silentLogger, { onStepError: "rethrow" });
 
-    const source = createIracingStateSource(silentLogger, { replay: NO_REPLAY });
+    const source = createIracingStateSource(silentLogger, NO_REPLAY);
     const session = {
       ...raceSessionInfo(),
       QualifyResultsInfo: {

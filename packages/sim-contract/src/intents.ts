@@ -3,7 +3,12 @@
  * is wanted, never how a sim does it.
  */
 
-/** Every intent there is. Once one is added here, no sim's table compiles until it answers for it. */
+/**
+ * Every intent there is. Once one is added here, no sim's table compiles until it answers for it.
+ *
+ * `replay.reverse` turns a playing replay round at the same speed; a paused one
+ * stays paused and plays the other way when it is resumed.
+ */
 export const SIM_INTENTS = [
   "tractionControl.toggle",
   "tractionControl.slot1.increase",
@@ -100,6 +105,7 @@ export const SIM_INTENTS = [
   "replay.speedUp",
   "replay.speedDown",
   "replay.setSpeed",
+  "replay.reverse",
   "replay.nextSession",
   "replay.previousSession",
   "replay.nextLap",
@@ -116,6 +122,8 @@ export const SIM_INTENTS = [
   "camera.previousCar",
   "camera.nextCarNumber",
   "camera.previousCarNumber",
+  "camera.nextPosition",
+  "camera.previousPosition",
   "camera.leader",
   "camera.incident",
   "camera.mostExciting",
@@ -147,4 +155,6 @@ export type SteppedIntent =
   | "replay.fastForward"
   | "replay.rewind"
   | "replay.slowMotion"
-  | "replay.slowMotionRewind";
+  | "replay.slowMotionRewind"
+  | Extract<SimIntent, `${"replay.frame" | "replay.next" | "replay.previous"}${string}`>
+  | Extract<SimIntent, `camera.${"next" | "previous"}${string}`>;

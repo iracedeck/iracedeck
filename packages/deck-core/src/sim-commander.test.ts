@@ -374,12 +374,13 @@ describe("a guarded binding", () => {
     expect(await commander.send(UP, { origin })).toBe("waiting");
   });
 
-  it("goes past the guard when the user has not set it, for the dispatcher to say so", async () => {
+  it("is asked for an unset binding too, whose press the dispatcher turns away", async () => {
     dispatcher.isConfigured.mockReturnValue(false);
     dispatcher.tap.mockResolvedValue(false);
+    guard.mockImplementation((_options, guarded) => guarded.press());
 
     expect(await commander.send(UP, { origin })).toBe("not-sent");
-    expect(guard).not.toHaveBeenCalled();
+    expect(guard).toHaveBeenCalledTimes(1);
     expect(dispatcher.tap).toHaveBeenCalledTimes(1);
   });
 

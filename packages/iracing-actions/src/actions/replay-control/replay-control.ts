@@ -3,6 +3,7 @@ import {
   assembleIcon,
   type BusyMark,
   CommonSettings,
+  ConnectionStateAwareAction,
   getGlobalBorderSettings,
   getGlobalGraphicSettings,
   getGlobalTitleSettings,
@@ -22,16 +23,9 @@ import {
   resolveGraphicSettings,
   resolveIconColors,
   resolveTitleSettings,
+  type SimDialView,
   type SimKeyView,
 } from "@iracedeck/deck-core";
-import { SimIRacingAction } from "@iracedeck/deck-iracing";
-import {
-  type CarPickReads,
-  noteCameraKeyTap,
-  resolveMyCar,
-  sendCarNumber,
-  sendMyCar,
-} from "@iracedeck/deck-iracing/car-picks";
 import fastForwardIconSvg from "@iracedeck/icons/replay-control/fast-forward.svg";
 import focusOnIncidentIconSvg from "@iracedeck/icons/replay-control/focus-on-incident.svg";
 import focusOnLeaderIconSvg from "@iracedeck/icons/replay-control/focus-on-leader.svg";
@@ -67,11 +61,8 @@ import speedIncreaseIconSvg from "@iracedeck/icons/replay-control/speed-increase
 import stopIconSvg from "@iracedeck/icons/replay-control/stop.svg";
 import switchByCarNumberIconSvg from "@iracedeck/icons/replay-control/switch-by-car-number.svg";
 import switchByPositionIconSvg from "@iracedeck/icons/replay-control/switch-by-position.svg";
-import { replaySpeedFromTelemetry, type TelemetryData } from "@iracedeck/iracing-sdk";
-import { canJumpToRaceStart, recordStepSource } from "@iracedeck/replay-engine";
 import { getGlobalColors } from "@iracedeck/settings";
-import type { SimState } from "@iracedeck/sim-contract";
-import { getLiveRacePositions } from "@iracedeck/sim-events-iracing";
+import type { CommandOrigin, SendOptionsFor, SendOutcome, SimIntent, SimState } from "@iracedeck/sim-contract";
 import z from "zod";
 
 import { carPickFields } from "../../shared/car-pick-settings.js";
@@ -83,8 +74,9 @@ import { getReplayBusyLook, registerReplayBusySurface } from "../../shared/repla
 import { replayBusyKeyMark } from "../../shared/replay-busy-mark.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import { REPLAY_CONTROL_COMMANDS } from "./replay-control-commands.js";
-import { replayControlDialField } from "./replay-control-dial-settings.js";
-import { ReplayControlDialSurface } from "./replay-control-dial-surface.js";
+import { replayControlDialField, type ReplayControlDialSettings } from "./replay-control-dial-settings.js";
+import { ReplayControlDialSurface, type ReplayDialRequest } from "./replay-control-dial-surface.js";
+import { type ReplayDialLocal, type ReplayDialShown, replayDialView } from "./replay-control-dial-view.js";
 import { replaySwitchTargetTemplateValues } from "./replay-switch-target-value.js";
 
 const REPLAY_CONTROL_MODES = [
@@ -364,13 +356,13 @@ export function drawKey(shown: KeyShown, settings: ReplayControlSettings, look: 
 
 /**
  * Replay Control: the transport, speed, navigation and camera controls of a
- * replay. A key asks the sim for intents and draws from the neutral state
- * (#714, #2141). A dial (#1316) still reads iRacing itself, and routes every
- * event to {@link ReplayControlDialSurface}.
+ * replay. Its keys (#2141) and its dial (#1316, #2143) ask the sim for intents
+ * and draw from the neutral state (#714). A dial's events go to
+ * {@link ReplayControlDialSurface}.
  */
 export const REPLAY_CONTROL_UUID = "com.iracedeck.sd.core.replay-control" as const;
 
-export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
+export class ReplayControl extends ConnectionStateAwareAction<ReplayControlSettings> {
   protected override readonly keyView: SimKeyView = {
     readSettings: (stored) => this.parseSettings(stored),
     // A command outlives the key it was pressed on, so a key coming back shows how far its own has come.
@@ -388,84 +380,32 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
   /** What ends each key's registration with the replay busy indicator (#1437); none for a key that shows no progress. */
   private readonly busyRegistrations = new Map<string, () => void>();
 
-  /**
-   * What the dial's camera gestures read when their send goes out: a fresh
-   * telemetry read and the session info the SDK holds, never the last tick
-   * delivered, since a switch can wait behind a jump.
-   */
-  private readonly carPickReads: CarPickReads = {
-    logger: this.logger,
-    telemetry: () => this.sdkController.getCurrentTelemetry(),
-    sessionInfo: () => this.sdkController.getSessionInfo(),
-  };
-
   /** The dial half of the action (#1316); every dial event routes here. */
   private readonly dialSurface = new ReplayControlDialSurface({
     logger: this.logger,
-    setDialImage: (action, image) => this.setDialImage(action, image),
     setDialNameCard: (action, image) => this.setDialNameCard(action, image),
-    // The controller's debounced state (#1324): raw `IsReplayPlaying` reads
-    // false for ~300 ms after every seek, which would drop detents after one.
-    inReplay: () => this.sdkController.getReplayState().inReplay,
-    // A fresh read every time, never the last tick delivered: a subscriber is
-    // told only when `SessionTick` advances, and a paused or scrubbed replay
-    // changes without it. The surface takes one per entry; a tick brings its own.
-    telemetry: () => this.sdkController.getCurrentTelemetry(),
-    // Both as the keys ask for them, under the dial's own context so its box shows the busy look (#1437).
-    jumpToLive: (origin) => void this.sendIntent("replay.jumpToLive", { origin: { contextId: origin } }),
-    jumpToRaceStart: (origin) => void this.sendIntent("replay.jumpToRaceStart", { origin: { contextId: origin } }),
-    canJumpToRaceStart: () => canJumpToRaceStart(),
-    // The keypad's Jump to My Car switch (#801), the shared my-car send (#1806):
-    // the dial's gesture hands it to the engine's camera-switch waiter, as the
-    // key does (#1467), and its hold preview promises only what that send finds.
-    jumpToMyCar: () => sendMyCar(this.carPickReads),
-    canJumpToMyCar: () => !("miss" in resolveMyCar(this.sdkController.getSessionInfo())),
-    // The Car # and Position modes' switch (#1448), the shared car-number send
-    // (#1806): the dial hands it to the engine's camera-switch waiter, as the
-    // car-number keys do.
-    switchToCarNumber: (carNumberRaw) => sendCarNumber(carNumberRaw),
-    // The Position mode's race order: the canonical live order (race-positions.md).
-    racePositions: () => getLiveRacePositions(),
-    // What the Lap and Session modes step from and through (#801): the same
-    // reads, and the same record source, as the lap and session keys.
-    replayState: (nowMs) => this.sdkController.getReplayState(nowMs),
-    sessionInfo: () => this.sdkController.getSessionInfo(),
-    recordSource: (telemetry) => recordStepSource(telemetry),
-    // The Track Order mode's binding (#801); `isBindingMissing` is stateless.
-    // A Next / Previous Car tap that goes out ends the director focus the SDK
-    // keeps (#1656). The turn checked the binding when it asked, but it can
-    // be cleared while the switch waits behind a jump: then nothing is sent,
-    // and nothing is noted.
-    tapBinding: (settingKey, isStillWanted) => {
-      if (this.isBindingMissing(settingKey)) return Promise.resolve(false);
-
-      noteCameraKeyTap(settingKey);
-
-      return this.tapBinding(settingKey, isStillWanted);
-    },
-    isBindingMissing: (keys) => this.isBindingMissing(keys),
+    getState: () => this.simState(),
+    send: (request, origin, isStillWanted) => this.sendFromDial(request, origin, isStillWanted),
+    setLocal: (contextId, local) => this.setViewLocal(contextId, local),
   });
+
+  protected override readonly dialView: SimDialView = {
+    readSettings: (stored) => this.parseSettings(stored).dial,
+    startingLocal: (contextId, dial) => this.dialSurface.startingLocal(contextId, dial),
+    ...replayDialView,
+  } satisfies SimDialView<ReplayControlDialSettings, ReplayDialShown, ReplayDialLocal>;
 
   override async onWillAppear(ev: IDeckWillAppearEvent<ReplayControlSettings>): Promise<void> {
     await super.onWillAppear(ev);
 
     if (ev.action.isDial()) {
-      await this.showDial(ev);
+      await this.dialSurface.willAppear(ev.action, this.parseSettings(ev.payload.settings).dial);
 
       return;
     }
 
     this.syncBusyRegistration(ev);
     await this.pushDeviceProfiles(ev);
-  }
-
-  private async showDial(ev: IDeckWillAppearEvent<ReplayControlSettings>): Promise<void> {
-    const { id } = ev.action;
-
-    await this.dialSurface.willAppear(ev.action, this.parseSettings(ev.payload.settings).dial);
-    this.sdkController.subscribe(id, (telemetry: TelemetryData | null) =>
-      this.dialSurface.onTick(id, { telemetry, speed: telemetry && replaySpeedFromTelemetry(telemetry) }),
-    );
   }
 
   override async onWillDisappear(ev: IDeckWillDisappearEvent<ReplayControlSettings>): Promise<void> {
@@ -476,7 +416,6 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
     this.busyRegistrations.get(id)?.();
     this.busyRegistrations.delete(id);
     await super.onWillDisappear(ev);
-    this.sdkController.unsubscribe(id);
   }
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<ReplayControlSettings>): Promise<void> {
@@ -608,7 +547,7 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
   }
 
   override async onDialUp(ev: IDeckDialUpEvent<ReplayControlSettings>): Promise<void> {
-    await this.dialSurface.up(ev.action.id);
+    this.dialSurface.up(ev.action.id);
   }
 
   override async onTouchTap(ev: IDeckTouchTapEvent<ReplayControlSettings>): Promise<void> {
@@ -618,6 +557,27 @@ export class ReplayControl extends SimIRacingAction<ReplayControlSettings> {
 
   private parseSettings(settings: unknown): ReplayControlSettings {
     return parseKeepingValidFields(ReplayControlSettings, settings, debugDroppedFields(this.logger));
+  }
+
+  /** Asks the sim for a turn's or a gesture's worth of the dial. */
+  private sendFromDial(
+    request: ReplayDialRequest,
+    origin: CommandOrigin,
+    isStillWanted: () => boolean,
+  ): Promise<SendOutcome> {
+    // One way of asking for every kind of request: the types of `sendIntent` go by a single intent, and
+    // each request has only what its own takes.
+    const { intent, ...asked } = request;
+    const isCameras = intent.startsWith("camera.");
+
+    return this.sendIntent(
+      intent as SimIntent,
+      {
+        ...asked,
+        origin,
+        ...(isCameras ? { isStillWanted } : {}),
+      } as SendOptionsFor<SimIntent>,
+    );
   }
 
   /** Asks the sim for one press's worth of the key's mode. */

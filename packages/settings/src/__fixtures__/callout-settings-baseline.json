@@ -1501,6 +1501,16 @@
     "\"x\"": false,
     "numberRejected": true
   },
+  "calloutEnabledOvertakeNextAhead": {
+    "owner": "overtake/next-ahead",
+    "default": true,
+    "true": true,
+    "\"true\"": true,
+    "false": false,
+    "\"false\"": false,
+    "\"x\"": false,
+    "numberRejected": true
+  },
   "calloutEnabledLimiterEntry": {
     "owner": "pit-limiter/entry",
     "default": true,

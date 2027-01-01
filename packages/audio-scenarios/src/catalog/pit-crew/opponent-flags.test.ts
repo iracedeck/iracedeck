@@ -42,6 +42,7 @@ import {
   resolveOpponentFlagCarNumber,
   SCENARIO_ID_TO_OPPONENT_FLAG_ID,
 } from "./opponent-flags.js";
+import type { OtherDriverDeps } from "./other-driver.js";
 import type { LiveCarPositionQuery } from "./position-readout.js";
 
 const SUBJECTS: readonly OpponentFlagCalloutId[] = ["furled", "black", "meatball", "disqualify"];
@@ -194,10 +195,15 @@ function voicePaths(): string[] {
   return audio._played.filter((p) => p.channel === AudioChannel.Voice).map((p) => p.path);
 }
 
+/** No session names anybody: these tests are about the number. The names are heard in `other-driver-lines.test.ts`. */
+const NAMELESS: OtherDriverDeps = { getCallDriversBy: () => "name", getDriverFirstName: () => null };
+
 function makeVarEngine(): { engine: IScenarioEngine; vars: Map<string, (ctx: ScenarioContext) => string | null> } {
   const vars = new Map<string, (ctx: ScenarioContext) => string | null>();
   const stub = {
     defineVar: vi.fn((name: string, fn: (ctx: ScenarioContext) => string | null) => vars.set(name, fn)),
+    defineCond: vi.fn(),
+    recordedBases: () => new Set(),
   } as unknown as IScenarioEngine;
 
   return { engine: stub, vars };
@@ -216,7 +222,7 @@ beforeEach(() => {
   engine = initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
   // The production order (`registerPitCrew`): vocabulary, contracts, script.
   // The family is registered ALONE, so only its own compile diagnostics appear.
-  registerOpponentFlagVocabulary(engine, (pending) => {
+  registerOpponentFlagVocabulary(engine, NAMELESS, (pending) => {
     liveReads.push(pending);
 
     return livePosition;
@@ -453,7 +459,7 @@ describe("opponentFlag.number (the 3.3.0 position var, kept for third-party pack
   it("resolves the payload position when no live read is wired", () => {
     const { engine: stub, vars } = makeVarEngine();
 
-    registerOpponentFlagVocabulary(stub);
+    registerOpponentFlagVocabulary(stub, NAMELESS);
 
     const resolve = vars.get("opponentFlag.number");
 
@@ -467,7 +473,7 @@ describe("opponentFlag.number (the 3.3.0 position var, kept for third-party pack
     const { engine: stub, vars } = makeVarEngine();
     const seen: LiveCarPositionQuery[] = [];
 
-    registerOpponentFlagVocabulary(stub, (pending) => {
+    registerOpponentFlagVocabulary(stub, NAMELESS, (pending) => {
       seen.push(pending);
 
       return 6;
@@ -484,7 +490,7 @@ describe("opponentFlag.number (the 3.3.0 position var, kept for third-party pack
   it("falls back to the payload position when the live read returns null", () => {
     const { engine: stub, vars } = makeVarEngine();
 
-    registerOpponentFlagVocabulary(stub, () => null);
+    registerOpponentFlagVocabulary(stub, NAMELESS, () => null);
 
     expect(
       vars.get("opponentFlag.number")!(ctxOf(flagged("behind", OpponentPenaltyFlag.Black, { position: 5 }))),
@@ -494,7 +500,7 @@ describe("opponentFlag.number (the 3.3.0 position var, kept for third-party pack
   it("is null without a usable car or position, or outside an opponent-flag fire", () => {
     const { engine: stub, vars } = makeVarEngine();
 
-    registerOpponentFlagVocabulary(stub);
+    registerOpponentFlagVocabulary(stub, NAMELESS);
 
     const resolve = vars.get("opponentFlag.number")!;
 
@@ -557,7 +563,7 @@ describe("opponentFlag.number (the 3.3.0 position var, kept for third-party pack
 });
 
 describe("the published vocabulary", () => {
-  it("publishes the car-number and position vars with descriptions naming their groups, and nothing else", () => {
+  it("publishes the name, the car-number and position vars with descriptions naming their groups, and nothing else", () => {
     const { vars, conds, cases } = engine.vocabulary();
     const carNumber = vars.find((v) => v.name === "opponentFlag.carNumber");
     const number = vars.find((v) => v.name === "opponentFlag.number");
@@ -570,8 +576,10 @@ describe("the published vocabulary", () => {
         .filter((v) => v.name.startsWith("opponentFlag."))
         .map((v) => v.name)
         .sort(),
-    ).toEqual(["opponentFlag.carNumber", "opponentFlag.number"]);
-    expect(conds.filter((c) => c.name.startsWith("opponentFlag."))).toEqual([]);
+    ).toEqual(["opponentFlag.carNumber", "opponentFlag.driverName", "opponentFlag.number"]);
+    expect(conds.map((c) => c.name).filter((name) => name.startsWith("opponentFlag."))).toEqual([
+      "opponentFlag.hasDriverName",
+    ]);
     expect(cases.filter((c) => c.name.startsWith("opponentFlag."))).toEqual([]);
   });
 });
@@ -589,25 +597,29 @@ describe("the bundled script's opponent-flag entries (issue #1065; car numbers s
     }
   });
 
-  it("every per-car entry is the car-number var then its relation's subject tail, as required steps", () => {
+  it("every per-car entry is the name or the car number, then its relation's subject tail, as required steps", () => {
     for (const subject of SUBJECTS) {
       for (const relation of RELATIONS) {
         expect(
           SCRIPT.scenarios[`pit-crew.opponent-flag-${subject}-${relation}`].sequence,
           `${subject}-${relation}`,
         ).toEqual([
-          "{{opponentFlag.carNumber}}",
+          {
+            if: "opponentFlag.hasDriverName",
+            then: ["{{opponentFlag.driverName}}"],
+            else: ["{{opponentFlag.carNumber}}"],
+          },
           `pool:opponent-flags/${subject}-${relation}-tail`,
         ]);
       }
     }
   });
 
-  it("references only the car-number var, no condition, case, fragment or frame", () => {
+  it("references only the name and the car number with their condition, no case, fragment or frame", () => {
     const refs = familyReferences(OPPONENT_FLAG_SCRIPT);
 
-    expect(refs.vars).toEqual(["opponentFlag.carNumber"]);
-    expect(refs.conds).toEqual([]);
+    expect([...refs.vars].sort()).toEqual(["opponentFlag.carNumber", "opponentFlag.driverName"]);
+    expect(refs.conds).toEqual(["opponentFlag.hasDriverName"]);
     expect(refs.cases).toEqual([]);
     expect(refs.includes).toEqual([]);
     expect(refs.frames).toEqual([]);

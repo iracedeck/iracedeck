@@ -89,8 +89,8 @@ const COLUMNS: readonly string[] = ["owner", "default", "true", '"true"', "false
  * alone, and its test then prints the new pin to write in the same change;
  * nothing else ever moves it.
  */
-const RECORD_ROWS = 151;
-const RECORD_SHA256 = "d6cf05ae2cc4d9efa10d76b7ce68056f6624c830edbfa250200c21dfaa9eb8e7";
+const RECORD_ROWS = 152;
+const RECORD_SHA256 = "4690651f2480d9c1d88589f5410d63e3329d11efbf53bf4a793421f572a4a8ab";
 
 /**
  * The columns a written row never changes, so the pin covers them: the default
