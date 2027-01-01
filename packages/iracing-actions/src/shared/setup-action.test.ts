@@ -4,17 +4,18 @@ import type { CarState } from "@iracedeck/sim-contract";
 import { simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
-import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
-import { tcToggleState } from "./setup-traction-dial-surface.js";
-import {
-  drawKey,
-  keyCommands,
-  parseSetupTractionSettings,
-  SetupTraction,
-  type SetupTractionSettings,
-  showKey,
-} from "./setup-traction.js";
+import { SETUP_TRACTION, SetupTraction, type SetupTractionSettings } from "../actions/setup-traction/setup-traction.js";
+import { NeutralDeck } from "./neutral-deck.test-support.js";
+import { OrderedActionHost } from "./ordered-action-host.test-support.js";
+import { setupKeyView } from "./setup-key-view.js";
+
+/**
+ * What every setup action's keys do, and how its settings are written, seen
+ * through Setup Traction. What each action's own tables say is in
+ * `actions/setup-actions.test.ts`.
+ */
+
+const keys = setupKeyView<SetupTractionSettings>(SETUP_TRACTION.key);
 
 let deck: NeutralDeck;
 
@@ -27,7 +28,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const parse = (settings: Record<string, unknown>): SetupTractionSettings => parseSetupTractionSettings(settings);
+const parse = (settings: Record<string, unknown>): SetupTractionSettings => SETUP_TRACTION.parse(settings);
 
 /** A key on the deck, and the images it was sent. */
 function fakeEvent(id: string, settings: Record<string, unknown> = {}) {
@@ -52,13 +53,21 @@ function fakeEvent(id: string, settings: Record<string, unknown> = {}) {
 
 describe("what a key shows", () => {
   const ird = simState({ car: { tractionControlOn: true, tractionControl1: 3, tractionControl2: 0 } });
-  const shown = (settings: Record<string, unknown>) => showKey(ird, parse(settings));
+  const shown = (settings: Record<string, unknown>) => keys.view(ird, parse(settings), undefined);
 
   it("is on, off or neither for the TC Toggle, from slot 1", () => {
-    expect(shown({ setting: "tc-toggle" })).toEqual({ toggle: "on" });
-    expect(tcToggleState(simState({ car: { tractionControlOn: false, tractionControl1: 0 } }))).toBe("off");
-    expect(tcToggleState(simState({ car: { tractionControl2: 3 } }))).toBe("na");
-    expect(tcToggleState(null)).toBe("na");
+    expect(shown({ setting: "tc-toggle" })).toEqual({ toggle: "on", value: null });
+    expect(
+      keys.view(
+        simState({ car: { tractionControlOn: false, tractionControl1: 0 } }),
+        parse({ setting: "tc-toggle" }),
+        undefined,
+      ).toggle,
+    ).toBe("off");
+    expect(
+      keys.view(simState({ car: { tractionControl2: 3 } }), parse({ setting: "tc-toggle" }), undefined).toggle,
+    ).toBe("na");
+    expect(keys.view(null, parse({ setting: "tc-toggle" }), undefined).toggle).toBe("na");
   });
 
   it("is the slot's level for a View key and for a paired style with a value", () => {
@@ -70,7 +79,7 @@ describe("what a key shows", () => {
 
   it("is the same for two levels that are shown the same, so the key is not drawn again", () => {
     for (const mode of [{ setting: "view-tc-slot-1" }, { setting: "tc-slot-1", keyStyle: "split" }]) {
-      const at = (level: number) => showKey(simState({ car: { tractionControl1: level } }), parse(mode));
+      const at = (level: number) => keys.view(simState({ car: { tractionControl1: level } }), parse(mode), undefined);
 
       expect(at(4.3)).toEqual(at(4));
       expect(at(5)).not.toEqual(at(4));
@@ -84,21 +93,23 @@ describe("what a key shows", () => {
 });
 
 describe("what a key needs bound", () => {
+  const needsOf = (settings: SetupTractionSettings) => keys.needs(settings, { value: null });
+
   it("is both steps for a View key, and nothing for one a press does nothing on", () => {
-    expect(keyCommands(parse({ setting: "view-tc-slot-2" }))).toEqual({
+    expect(needsOf(parse({ setting: "view-tc-slot-2" }))).toEqual({
       kind: "all",
       intents: ["tractionControl.slot2.increase", "tractionControl.slot2.decrease"],
     });
-    expect(keyCommands(parse({ setting: "view-tc-slot-2", dualPressEnabled: false }))).toBeNull();
+    expect(needsOf(parse({ setting: "view-tc-slot-2", dualPressEnabled: false }))).toBeNull();
   });
 });
 
-describe("drawKey", () => {
+describe("how a key is drawn", () => {
   const look: KeyLook = { bindingMissing: false };
   const draw = (settings: Record<string, unknown>, car: Partial<CarState> = {}, its: KeyLook = look): string => {
     const parsed = parse(settings);
 
-    return dataUriToSvg(drawKey(showKey(simState({ car: car }), parsed), parsed, its));
+    return dataUriToSvg(keys.draw(keys.view(simState({ car }), parsed, undefined), parsed, its, {}));
   };
 
   it("titles each slot's icon and draws its two directions apart", () => {
@@ -136,7 +147,7 @@ describe("drawKey", () => {
   });
 });
 
-describe("SetupTraction", () => {
+describe("a setup action's key", () => {
   let action: SetupTraction;
 
   beforeEach(() => {
@@ -159,9 +170,6 @@ describe("SetupTraction", () => {
       expect(deck.tap.mock.calls).toEqual([[binding]]);
     });
   });
-
-  // Dial-surface behavior (rotate / press / touch / feedback) is exercised by the
-  // dedicated setup-traction-dial-surface.test.ts (#795).
 
   describe("drawing a key on the deck", () => {
     beforeEach(() => {

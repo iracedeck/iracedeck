@@ -29,6 +29,11 @@ import { describe, expect, it } from "vitest";
  * named allow-list (Camera Controls' delivered-Mode bookkeeping), whose
  * pre-super statements are checked to reach no surface field and draw nothing.
  *
+ * The seven setup actions share one surface and one action class (#714,
+ * {@link SETUP_SURFACE}, {@link SETUP_ACTION}). Those two files are held to
+ * everything above, once, and an action on them to declaring nothing that
+ * would step around them ({@link sharedBaseProblems}).
+ *
  * It reads source text. `scanSource` blanks comments, and the contents of
  * strings, template literals and regex literals, so brackets inside them do
  * not count; what it does not handle is listed there. (It is this file's own
@@ -41,6 +46,11 @@ import { describe, expect, it } from "vitest";
 
 const ACTIONS_DIR = import.meta.dirname;
 const MANIFEST = join(ACTIONS_DIR, "../../../iracing-plugin-stream-deck/com.iracedeck.sd.core.sdPlugin/manifest.json");
+
+/** The dial surface every action that extends `SetupAction` has, and the class that owns it. */
+const SETUP_SURFACE = "shared/setup-dial-surface.ts";
+const SETUP_ACTION = "shared/setup-action.ts";
+const EXTENDS_SETUP_ACTION = /\bclass[ \t]+\w+[ \t]+extends[ \t]+SetupAction[ \t]*</;
 
 const RELEASE_BASE = "ReleaseDialSurfaceBase";
 const PLAIN_BASE = "DialSurfaceBase";
@@ -67,14 +77,6 @@ type LateInputOptOut = "noUp" | "noTouchTap";
  */
 const LATE_INPUT_OPT_OUTS: Readonly<Record<string, { skips: readonly LateInputOptOut[]; reason: string }>> = {
   "audio-controls/audio-dial-surface.ts": { skips: ["noTouchTap"], reason: "it declares no touchTap" },
-  "setup-engine/setup-engine-dial-surface.ts": {
-    skips: ["noUp", "noTouchTap"],
-    reason: "its gesture slots offer only None, so neither a release nor a touch fires anything",
-  },
-  "setup-hybrid/setup-hybrid-dial-surface.ts": {
-    skips: ["noUp", "noTouchTap"],
-    reason: "its gesture slots offer only None, so neither a release nor a touch fires anything",
-  },
 };
 
 const INPUT_MEMBERS = ["rotate", "down", "touchTap"] as const;
@@ -382,9 +384,9 @@ function extendedBase(text: string): SurfaceBase | undefined {
 
   if ("problem" in cls) return undefined;
 
-  if (/^extends ReleaseDialSurfaceBase ?</.test(cls.heritage)) return RELEASE_BASE;
+  if (/^(?:<[^>]*> )?extends ReleaseDialSurfaceBase ?</.test(cls.heritage)) return RELEASE_BASE;
 
-  if (/^extends DialSurfaceBase ?</.test(cls.heritage)) return PLAIN_BASE;
+  if (/^(?:<[^>]*> )?extends DialSurfaceBase ?</.test(cls.heritage)) return PLAIN_BASE;
 
   return undefined;
 }
@@ -628,13 +630,37 @@ function gateProblems(member: InputMember, event: InputMemberName): string[] {
   return problems;
 }
 
+/** The members of a dial action that hand an event on to its surface. */
+const DIAL_EVENT_MEMBERS = [
+  "onWillAppear",
+  "onDidReceiveSettings",
+  "onDialRotate",
+  "onDialDown",
+  "onDialUp",
+  "onTouchTap",
+] as const;
+
+/**
+ * A source of an action on {@link SETUP_ACTION} and {@link SETUP_SURFACE}
+ * declares none of the members those two are checked for: an override would run
+ * unchecked in their place. What such an action adds goes through their hooks.
+ */
+function sharedBaseProblems(text: string): string[] {
+  const { masked } = scanSource(text);
+  const overridden = [...DIAL_EVENT_MEMBERS, ...LIFECYCLE_MEMBERS, ...INPUT_MEMBERS]
+    .filter((name) => declaresMember(masked, name))
+    .map((name) => `declares ${name}, which the setup actions' shared base owns`);
+
+  return [...overridden, ...memberProblems(text), ...lifecycleProblems(text)];
+}
+
 /** The test file beside a surface imports `describeLateInput` from the shared suite and calls it exactly once. */
 function lateInputProblems(testText: string): string[] {
   const { code, masked } = scanSource(testText);
   const problems: string[] = [];
 
   if (
-    !/import\s*\{[^}]*\bdescribeLateInput\b[^}]*\}\s*from\s*["'][^"']*\/shared\/dial-late-input\.test-support\.js["']/.test(
+    !/import\s*\{[^}]*\bdescribeLateInput\b[^}]*\}\s*from\s*["'](?:[^"']*\/shared|\.)\/dial-late-input\.test-support\.js["']/.test(
       code,
     )
   ) {
@@ -862,6 +888,19 @@ interface SurfaceSource {
   testText: string | undefined;
 }
 
+/** A surface by its path from `src/actions/`, or from `src/` for the shared one. */
+function surfaceSource(root: string, file: string): SurfaceSource {
+  const testFile = file.replace(/\.ts$/, ".test.ts");
+  const testPath = join(root, testFile);
+
+  return {
+    file,
+    text: readFileSync(join(root, file), "utf8"),
+    testFile,
+    testText: existsSync(testPath) ? readFileSync(testPath, "utf8") : undefined,
+  };
+}
+
 function dialSurfaces(): SurfaceSource[] {
   const found: SurfaceSource[] = [];
 
@@ -871,19 +910,26 @@ function dialSurfaces(): SurfaceSource[] {
     for (const file of readdirSync(join(ACTIONS_DIR, dir.name))) {
       if (!file.endsWith("-dial-surface.ts")) continue;
 
-      const testName = file.replace(/\.ts$/, ".test.ts");
-      const testPath = join(ACTIONS_DIR, dir.name, testName);
-
-      found.push({
-        file: `${dir.name}/${file}`,
-        text: readFileSync(join(ACTIONS_DIR, dir.name, file), "utf8"),
-        testFile: `${dir.name}/${testName}`,
-        testText: existsSync(testPath) ? readFileSync(testPath, "utf8") : undefined,
-      });
+      found.push(surfaceSource(ACTIONS_DIR, `${dir.name}/${file}`));
     }
   }
 
   return found;
+}
+
+/** The non-test sources of an action folder. */
+function folderSources(folder: string): { file: string; text: string }[] {
+  return readdirSync(join(ACTIONS_DIR, folder))
+    .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !file.includes(".test-"))
+    .map((file) => ({ file: `${folder}/${file}`, text: readFileSync(join(ACTIONS_DIR, folder, file), "utf8") }));
+}
+
+/** The folders whose action extends `SetupAction`, and so has its surface. */
+function setupActionFolders(): string[] {
+  return readdirSync(ACTIONS_DIR, { withFileTypes: true })
+    .filter((dir) => dir.isDirectory())
+    .map((dir) => dir.name)
+    .filter((folder) => folderSources(folder).some(({ text }) => EXTENDS_SETUP_ACTION.test(text)));
 }
 
 function encoderUuids(): string[] {
@@ -940,26 +986,30 @@ function encoderFolderProblem(
  * declare a field holding a `*DialSurface`: the action class owning the dial.
  */
 function dialOwningSources(folder: string): { file: string; text: string }[] {
-  return readdirSync(join(ACTIONS_DIR, folder))
-    .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !file.includes(".test-"))
-    .filter((file) => !file.endsWith("-dial-surface.ts"))
-    .map((file) => ({ file: `${folder}/${file}`, text: readFileSync(join(ACTIONS_DIR, folder, file), "utf8") }))
+  return folderSources(folder)
+    .filter(({ file }) => !file.endsWith("-dial-surface.ts"))
     .filter(({ text }) => dialSurfaceFields(text).length > 0);
 }
 
-const surfaces = dialSurfaces();
+const ownSurfaces = dialSurfaces();
+const onSetupBase = setupActionFolders();
+const surfaces = [...ownSurfaces, surfaceSource(join(ACTIONS_DIR, ".."), SETUP_SURFACE)];
+const setupActionText = readFileSync(join(ACTIONS_DIR, "..", SETUP_ACTION), "utf8");
 const encoders = encoderUuids();
 const encoderFolderMatches = encoders.map((uuid) => [uuid, foldersDeclaringUuid(uuid)] as const);
 const encoderFolders = new Set(encoderFolderMatches.flatMap(([, folders]) => folders));
-const surfaceFolders = new Set(surfaces.map((s) => s.file.split("/")[0]));
-const owningActions = [...encoderFolders].sort().map((folder) => [folder, dialOwningSources(folder)] as const);
+const surfaceFolders = new Set([...ownSurfaces.map((s) => s.file.split("/")[0]), ...onSetupBase]);
+const owningActions = [...encoderFolders]
+  .filter((folder) => !onSetupBase.includes(folder))
+  .sort()
+  .map((folder) => [folder, dialOwningSources(folder)] as const);
 
 describe("dial surface base coverage (#1589)", () => {
   it("finds one dial surface per Encoder action in the Elgato manifest", () => {
     // A floor first, so a moved manifest or a renamed controller cannot read as
     // "0 surfaces for 0 encoders".
     expect(encoders.length).toBeGreaterThanOrEqual(18);
-    expect(surfaces.map((s) => s.file)).toHaveLength(encoders.length);
+    expect([...ownSurfaces.map((s) => s.file), ...onSetupBase]).toHaveLength(encoders.length);
   });
 
   it.each(encoderFolderMatches)("finds the one action folder that declares %s", (uuid, folders) => {
@@ -1028,8 +1078,12 @@ describe("dial surface base coverage (#1589)", () => {
 describe("the owning action calls super before its dial surface (#1813)", () => {
   it("finds the owning action of every Encoder action folder", () => {
     // A floor, so the rule cannot pass over an empty list.
-    expect(owningActions.length).toBeGreaterThanOrEqual(18);
-    expect(owningActions).toHaveLength(encoderFolders.size);
+    expect(owningActions.length).toBeGreaterThanOrEqual(11);
+    expect(owningActions.length + onSetupBase.length).toBe(encoderFolders.size);
+  });
+
+  it("holds the setup actions' base to the same order", () => {
+    expect(superOrderProblems(setupActionText)).toEqual([]);
   });
 
   it("names only owning actions that exist in its pre-super allow-list", () => {
@@ -1054,6 +1108,19 @@ describe("the owning action calls super before its dial surface (#1813)", () => 
       }
     });
   });
+});
+
+describe("the setup actions on their shared surface (#714)", () => {
+  it("finds the seven", () => {
+    expect(onSetupBase).toHaveLength(7);
+  });
+
+  it.each(onSetupBase.flatMap(folderSources).map(({ file, text }) => [file, text] as const))(
+    "%s steps around neither the surface nor its action",
+    (_file, text) => {
+      expect(sharedBaseProblems(text)).toEqual([]);
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -1501,6 +1568,26 @@ describe("dial surface base coverage: positive control", () => {
     expect(encoderFolderProblem("setup-aero", encoderSet, surfaceSet)).toBeUndefined();
     expect(encoderFolderProblem("new-dial", encoderSet, surfaceSet)).toContain("new-dial/");
     expect(encoderFolderProblem("stray", encoderSet, surfaceSet)).toContain("stray/");
+  });
+
+  it("reports an action that overrides what the setup actions share", () => {
+    const action = (...members: string[]) =>
+      `export class Plant extends SetupAction<PlantSettings> {\n${members.join("\n\n")}\n}\n`;
+
+    expect(EXTENDS_SETUP_ACTION.test(action())).toBe(true);
+    expect(
+      sharedBaseProblems(action("  protected override async beforePress(settings: PlantSettings): Promise<void> {}")),
+    ).toEqual([]);
+    expect(sharedBaseProblems(action("  override async onWillAppear(ev: E): Promise<void> {}"))).toEqual([
+      "declares onWillAppear, which the setup actions' shared base owns",
+    ]);
+    expect(sharedBaseProblems(action(ROTATE_OK))).toEqual([
+      "declares rotate, which the setup actions' shared base owns",
+    ]);
+    expect(sharedBaseProblems(action("  protected pressShape(): PressShape {}"))).toHaveLength(1);
+    expect(
+      sharedBaseProblems(action("  protected override gesture(): void {\n    this.ensureContext(a, b);\n  }")),
+    ).toHaveLength(1);
   });
 });
 

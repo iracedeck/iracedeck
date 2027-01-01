@@ -84,6 +84,18 @@ export function fuelFromUnitSystem(amount: number, system: UnitSystem): number {
 }
 
 /**
+ * Converts a length of a few millimeters, such as a change to a spring.
+ * @param meters - Length in meters (internal unit)
+ * @param system - The unit system to display it in
+ * @returns The length in millimeters (metric) or inches (imperial)
+ */
+export function smallLengthToUnitSystem(meters: number, system: UnitSystem): number {
+  const millimeters = meters * 1000;
+
+  return system === "metric" ? millimeters : millimeters / 25.4;
+}
+
+/**
  * Formats a fuel amount in a unit system, with its unit suffix.
  * @param liters - Fuel amount in liters (internal unit)
  * @param system - The unit system to display it in

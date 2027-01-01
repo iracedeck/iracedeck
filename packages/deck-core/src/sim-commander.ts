@@ -260,9 +260,17 @@ export function createRoutedCommander<Table extends SimRouteTable>(
     release: async (contextId) => {
       dropWaitingHold(contextId);
 
+      const ended = async (what: string, end: () => Promise<unknown>): Promise<void> => {
+        try {
+          await end();
+        } catch (error) {
+          logger.warn(`Ending ${what} failed: ${String(error)}`);
+        }
+      };
+
       await Promise.all([
-        getBindingDispatcher().release(contextId),
-        inTurn(contextId, () => endHold(contextId)),
+        ended("a held binding", () => getBindingDispatcher().release(contextId)),
+        ended("a hold", () => inTurn(contextId, () => endHold(contextId))),
       ]);
     },
     progressOf: (contextId) => progress?.progressOf(contextId) ?? NO_PROGRESS,

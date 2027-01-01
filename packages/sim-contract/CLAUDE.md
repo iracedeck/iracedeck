@@ -45,10 +45,10 @@ The build fails until every sim has answered.
 
 ## Moving an action
 
-Setup Traction (`packages/iracing-actions/src/actions/setup-traction/`) is the example; Replay Control's keys show an intent with a value, a mode whose intent a second setting picks (`bySetting`) and a second key image from progress. An action that has not moved works exactly as before; a new one is written this way from the start.
+Setup Traction (`packages/iracing-actions/src/actions/setup-traction/`, on the setup actions' shared base) is the example; Replay Control's keys show an intent with a value, a mode whose intent a second setting picks (`bySetting`) and a second key image from progress. An action that has not moved works exactly as before; a new one is written this way from the start.
 
 1. **Record the images first**, with the action as it is: a replay test over `LiveDeck` and its golden, committed before the change (`setup-traction.replay.test.ts`). Afterwards the same images must come out; a difference is listed in the pull request or it is a defect.
-2. **Declare what each mode asks for** in a module that imports no icon (`setup-traction-slots.ts`), the key and the dial apart. The action's entry in `comms-catalog.ts` becomes `describeModes(<commands>, IRACING_ROUTES)`, and `action-comms.json` must stay the same byte for byte.
+2. **Declare what each mode asks for** in a module that imports no icon (`setup-traction-modes.ts`), the key and the dial apart. The action's entry in `comms-catalog.ts` becomes `describeModes(<commands>, IRACING_ROUTES)`, and `action-comms.json` must stay the same byte for byte.
 3. **Extend `ConnectionStateAwareAction`** and give it a `keyView`, and a `dialView` for a dial:
    - `readSettings` parses the stored settings, and `needs` names the mode's commands, for the missing-binding warning, or a descriptor of its own (`keybind…` in `deck-core`) for a mode only this sim has. A need that depends on the car is read from what the key shows, its second argument.
    - `view(ird, settings, local)` returns the few plain values the image depends on, as they are shown: whole km/h, not the speed. Pure and synchronous, and it can't keep `ird`.
