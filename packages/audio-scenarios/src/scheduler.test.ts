@@ -3009,6 +3009,30 @@ describe("letting a line finish (issue #1998)", () => {
     expect(h.waiting()).toContain("go");
   });
 
+  it("a call past its own max wait is dropped, like one in the queue", () => {
+    const h = playing(600);
+    h.define({ id: "brief", weight: 50, interrupt: true, maxQueueWaitMs: 400 });
+    h.fire("brief");
+    vi.advanceTimersByTime(401);
+    h.finish();
+
+    expect(h.active()).toBeNull();
+    expect(next(h)).toBeNull();
+  });
+
+  it("waiting clips whose completion throws don't keep the engineer from being switched off", () => {
+    const h = playing(600);
+    const onComplete = vi.fn(() => {
+      throw new Error("x");
+    });
+    h.scheduler.playClips("ack", ["ack.mp3"], { weight: 20, whenBusy: "interrupt", onComplete });
+
+    expect(next(h)).toBe("ack");
+    h.scheduler.stopAll();
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(h.active()).toBeNull();
+  });
+
   it("clips that take the place send a queueable call to the queue", () => {
     const h = playing(600);
     h.define({ id: "news", weight: 20, interrupt: true, queueable: true });
