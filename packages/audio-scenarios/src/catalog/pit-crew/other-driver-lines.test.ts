@@ -343,20 +343,20 @@ describe.each(["default", "shawn"])("who the lines of voice %s are about", (voic
     expect(threshold("ahead")).toContain("car-number/19");
   });
 
-  it("a call that waited while the order changed still names the event's driver", () => {
+  it("a call that waited is dropped once its car has left that side", () => {
     getScenarioEngine().defineScenario({
       id: "test.blocker",
       channel: AudioChannel.Voice,
       bus: AudioBus.Voice,
       weight: WEIGHT.NORMAL,
       frame: NO_FRAME,
-      sequence: ["names/adam.mp3"],
+      sequence: [`voice/${voice}/names/adam.mp3`],
     });
     getScenarioEngine().fire("test.blocker");
     publish("gap.thresholdCrossed", { side: "ahead", gapSeconds: 0.9, thresholdSeconds: 1, carIdx: CAR });
-    gaps = { ahead: near(0.8, 9), behind: null } as LiveGaps;
+    gaps = { ahead: near(0.8, 9), behind: near(0.4, CAR) } as LiveGaps;
 
-    expect(heard()).toContain("names/chris");
+    expect(heard()).toEqual(["names/adam"]);
   });
 });
 
