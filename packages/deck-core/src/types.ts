@@ -215,11 +215,11 @@ export interface DeckTriggerDescription {
  * press sound itself.
  *
  * - `tap`     — acts now, no long press: the tap sound (a single bleep) now,
- *               never the long one.
- * - `hold`    — acts now and keeps acting while held: the tap sound now, the
- *               long sound (a double bleep) at `thresholdMs` if still held.
+ *               never the long one. Also for a press that keeps acting while
+ *               held: the long sound would read as "let go now" (#2267).
  * - `release` — decided at release: the tap sound at a short release if
- *               `short`, the long sound at `thresholdMs` if `long`. `short` /
+ *               `short`, the long sound (a double bleep) at `thresholdMs` if
+ *               `long`. `short` /
  *               `long` say whether that outcome does anything; a gesture set
  *               to `none` is `false`.
  * - `long`    — this event is a completed long press (a long touch): the long
@@ -231,7 +231,6 @@ export interface DeckTriggerDescription {
  */
 export type PressShape =
   | { kind: "tap" }
-  | { kind: "hold"; thresholdMs: number }
   | { kind: "release"; thresholdMs: number; short: boolean; long: boolean }
   | { kind: "long" }
   | { kind: "none" };

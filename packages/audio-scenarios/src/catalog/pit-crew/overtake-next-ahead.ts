@@ -41,6 +41,9 @@ export const NEXT_AHEAD_MAX_GAP_SECONDS = 3;
 /** A car called the car ahead this recently is not called again. */
 export const SAME_CAR_AHEAD_MS = 120_000;
 
+const DRIVER_NAME_VAR = "overtakeNextAhead.driverName";
+const CAR_NUMBER_VAR = "overtakeNextAhead.carNumber";
+
 /** The live reads of the line. */
 export type OvertakeNextAheadDeps = CleanRacingDeps &
   OtherDriverDeps & {
@@ -84,7 +87,7 @@ export function registerOvertakeNextAheadVocabulary(
   defineDriverName(engine, "overtakeNextAhead", (ctx) => carOf(ctx, deps), deps);
 
   engine.defineVar(
-    "overtakeNextAhead.carNumber",
+    CAR_NUMBER_VAR,
     (ctx) => {
       const carIdx = carOf(ctx, deps);
 
@@ -117,7 +120,10 @@ export function buildOvertakeNextAheadContract(deps: OvertakeNextAheadDeps): Sce
 
         if (carIdx === null) return false;
 
-        recordSaid(ctx.event, carIdx, { isAhead: true, calledAhead: true }, ctx.now);
+        // A pack's line may say neither, and then the driver was not told who it is.
+        if (ctx.vars[DRIVER_NAME_VAR] || ctx.vars[CAR_NUMBER_VAR]) {
+          recordSaid(ctx.event, carIdx, { isAhead: true, calledAhead: true }, ctx.now);
+        }
 
         return true;
       },

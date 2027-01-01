@@ -222,8 +222,22 @@ describe("the lines with a name", () => {
     ]);
     expect(threshold("ahead")).toEqual(["names/chris", "briefing/is-right-in-front"]);
     expect(threshold("behind")).toEqual(["names/chris", "briefing/is-right-behind"]);
-    expect(sector("ahead")).toEqual(["names/chris", "sector-comparison/ahead-slower", "sector-comparison-sector/2"]);
-    expect(sector("behind")).toEqual(["names/chris", "sector-comparison/behind-quicker", "sector-comparison-sector/2"]);
+    expect(sector("ahead")).toEqual([
+      "names/chris",
+      "sector-comparison/ahead-slower",
+      "sector-comparison-sector/2",
+      "sector-comparison/sector-worth",
+      "lap-time-second/1",
+      "lap-time-decimal/0",
+    ]);
+    expect(sector("behind")).toEqual([
+      "names/chris",
+      "sector-comparison/behind-quicker",
+      "sector-comparison-sector/2",
+      "sector-comparison/sector-worth",
+      "lap-time-second/1",
+      "lap-time-decimal/0",
+    ]);
     expect(fastestLap(false)).toEqual([
       "names/chris",
       "fastest-lap/in",
@@ -248,8 +262,20 @@ describe("the lines with a name", () => {
     ]);
     expect(threshold("ahead")).toEqual(["names/chris", "briefing/is-right-ahead"]);
     expect(threshold("behind")).toEqual(["names/chris", "briefing/right-behind-us"]);
-    expect(sector("ahead")).toEqual(["names/chris", "sector-comparison/ahead-slower", "sector-comparison-sector/2"]);
-    expect(sector("behind")).toEqual(["names/chris", "sector-comparison/behind-quicker", "sector-comparison-sector/2"]);
+    expect(sector("ahead")).toEqual([
+      "names/chris",
+      "sector-comparison/ahead-slower",
+      "sector-comparison-sector/2",
+      "lap-time-second/1",
+      "lap-time-decimal/0",
+    ]);
+    expect(sector("behind")).toEqual([
+      "names/chris",
+      "sector-comparison/behind-quicker",
+      "sector-comparison-sector/2",
+      "lap-time-second/1",
+      "lap-time-decimal/0",
+    ]);
     expect(fastestLap(false)).toEqual(["names/chris", "fastest-lap/has-it", ...TIME]);
     expect(fastestLap(true)).toEqual(["names/chris", "fastest-lap/took-yours", ...TIME]);
   });
@@ -317,20 +343,20 @@ describe.each(["default", "shawn"])("who the lines of voice %s are about", (voic
     expect(threshold("ahead")).toContain("car-number/19");
   });
 
-  it("a call that waited while the order changed still names the event's driver", () => {
+  it("a call that waited is dropped once its car has left that side", () => {
     getScenarioEngine().defineScenario({
       id: "test.blocker",
       channel: AudioChannel.Voice,
       bus: AudioBus.Voice,
       weight: WEIGHT.NORMAL,
       frame: NO_FRAME,
-      sequence: ["names/adam.mp3"],
+      sequence: [`voice/${voice}/names/adam.mp3`],
     });
     getScenarioEngine().fire("test.blocker");
     publish("gap.thresholdCrossed", { side: "ahead", gapSeconds: 0.9, thresholdSeconds: 1, carIdx: CAR });
-    gaps = { ahead: near(0.8, 9), behind: null } as LiveGaps;
+    gaps = { ahead: near(0.8, 9), behind: near(0.4, CAR) } as LiveGaps;
 
-    expect(heard()).toContain("names/chris");
+    expect(heard()).toEqual(["names/adam"]);
   });
 });
 

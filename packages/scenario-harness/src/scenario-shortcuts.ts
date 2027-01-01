@@ -553,7 +553,7 @@ function gainedWithCarAhead(
 ): BusEventShortcut {
   return atRacingSpeed({
     ...shortcut,
-    description: `${shortcut.description} Apply the "race" session preset first.`,
+    description: `${shortcut.description} Apply the "race" session preset first, with the mock SDK CONNECTED.`,
     category: "Overtakes",
     carAhead,
     event: "overtake.completed",

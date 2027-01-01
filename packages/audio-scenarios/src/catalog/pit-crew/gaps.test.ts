@@ -809,7 +809,7 @@ describe("the gap lines through the real script", () => {
     ]);
   });
 
-  it("a queued call still names its own car after the neighbour changed (issue #1172)", () => {
+  it("a queued call is dropped when its car has left that side, and leaves the window free (issue #2230)", () => {
     carNumbers = { 3: "19", 5: "8" };
     currentGaps = liveGaps(0.9, null);
     engine.defineScenario({
@@ -827,11 +827,27 @@ describe("the gap lines through the real script", () => {
     currentGaps = { ahead: { carIdx: 5, gapSeconds: 6.4, lapDelta: 0, trend: null }, behind: null };
     flush(audio);
 
-    expect(voicePaths()).toEqual([
-      "test/blocker.mp3",
-      `voice/${VOICE}/gap/threshold-ahead-intro-01.mp3`,
-      `voice/${VOICE}/car-number/19.mp3`,
-    ]);
+    expect(voicePaths()).toEqual(["test/blocker.mp3"]);
+    expect(canClaimGapCallout(Date.now(), cooldownMs)).toBe(true);
+  });
+
+  it("a queued call is dropped when its car is on the other side and nobody took its place (issue #2230)", () => {
+    carNumbers = { 3: "19" };
+    currentGaps = liveGaps(0.9, null);
+    engine.defineScenario({
+      id: "test.blocker",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      weight: WEIGHT.NORMAL,
+      frame: NO_FRAME,
+      sequence: ["test/blocker.mp3"],
+    });
+    engine.fire("test.blocker");
+    bus.publishEvent("gap.thresholdCrossed", thresholdEvent("ahead").data);
+    currentGaps = { ahead: null, behind: { carIdx: 3, gapSeconds: 0.5, lapDelta: 0, trend: null } };
+    flush(audio);
+
+    expect(voicePaths()).toEqual(["test/blocker.mp3"]);
   });
 
   it("skips the whole call for a number the voice has no clip for, never a readout without its line (issue #1172)", () => {
