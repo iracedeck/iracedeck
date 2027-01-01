@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createInitialState, type TranslatorState } from "../state.js";
 import { createTickStepBoundary, TickSteps } from "../tick-steps.js";
 import { stepCarPitPlaces } from "./car-pit-place.js";
-import { diffOpponentPit } from "./opponent-pit.js";
+import { diffOpponentPit, type OpponentPitRoad } from "./opponent-pit.js";
 import type { PendingEvent } from "./types.js";
 
 const PLAYER = 0;
@@ -74,6 +74,7 @@ function run(
     pace: number | null;
     positions: number[];
     readings: (number | null)[] | null;
+    road: OpponentPitRoad;
   }> = {},
 ): PendingEvent[] {
   const out: PendingEvent[] = [];
@@ -95,6 +96,7 @@ function run(
     (ev) => out.push(ev),
     undefined,
     opts.readings ?? null,
+    opts.road,
   );
 
   return out;
@@ -1125,5 +1127,28 @@ describe("resetOpponentPitForReplay (issues #622, #1926)", () => {
     t.CarIdxTrackSurface[5] = TrkLoc.AproachingPits;
 
     expect(run(wiped, t, 6000)).toEqual([]);
+  });
+
+  describe("a car in front on the road (#1994)", () => {
+    /** One car's trace up to `progress` at 1 s, at 0.01 lap a second. */
+    const traceTo = (progress: number): { progress: number; time: number }[] =>
+      Array.from({ length: 41 }, (_, i) => ({ progress: progress - (40 - i) * 0.0025, time: 1 - (40 - i) * 0.25 }));
+    const pits = (state: TranslatorState, aheadPct: number, traced: boolean): PendingEvent[] => {
+      const t = makeField();
+
+      t.CarIdxLapDistPct[3] = aheadPct;
+      run(state, t, 0);
+      t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
+
+      const traces = traced ? t.CarIdxLapDistPct.map((pct) => traceTo(10 + pct)) : [];
+
+      return run(state, t, 1000, { road: { traces, trackLengthMeters: 5000 } });
+    };
+
+    it("is not called two seconds ahead, and is six seconds ahead or with no trace of it", () => {
+      expect(pits(createInitialState(), 0.42, true)).toEqual([]);
+      expect(pits(createInitialState(), 0.46, true)).toHaveLength(1);
+      expect(pits(createInitialState(), 0.42, false)).toHaveLength(1);
+    });
   });
 });

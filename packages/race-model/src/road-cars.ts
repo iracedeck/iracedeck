@@ -40,7 +40,7 @@ import { type CarRunner, runCarDirectly } from "./car-runner.js";
 import { GAP_READING_MAX_STEP_S, GAP_STABLE_SECONDS } from "./gap-stability.js";
 import { classifyTrendChain, GAP_CHECKPOINT_STEP, resetTrendChain, updateTrendChain } from "./gap-trend.js";
 import { type ReadonlyProgressTrace, recentProgressRate } from "./gap-utils.js";
-import { lapPosition } from "./lap-position.js";
+import { forwardLaps, lapPosition } from "./lap-position.js";
 import { GAP_ETA_LEADER_CRAWL_MPS, GAP_RATE_WINDOW_S, type PairGapReading, readRoadGap } from "./pair-gap.js";
 import {
   type ClassPace,
@@ -242,7 +242,7 @@ function isPlaced(car: RoadCarReading | undefined): car is RoadCarReading & { la
 
 /** Where a car is from the player, the shorter way round. */
 function placeFrom(player: PlayerPlace, lapReading: number): Placement {
-  const forward = lapPosition(lapPosition(lapReading) - player.position);
+  const forward = forwardLaps(player.position, lapReading);
 
   return forward <= 0.5 ? { side: "ahead", separation: forward } : { side: "behind", separation: 1 - forward };
 }

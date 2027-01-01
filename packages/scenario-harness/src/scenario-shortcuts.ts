@@ -2922,17 +2922,38 @@ const APPROACH_RACE_POSITION = 5;
 /** The leader {@link pitStopRaceOrder} puts first: the first car after the pace car. */
 const APPROACH_LEADER_CAR_IDX = 1;
 
-/** Every car on the racing surface but the leader, which reads `surface`, with its pit-road flag as given. */
-function leaderOn(surface: TrkLoc, onPitRoad = false): TelemetryStep["patch"] {
+/** Every car on the racing surface but one, which reads `surface`, with its pit-road flag as given. */
+function carOn(carIdx: number, surface: TrkLoc, onPitRoad = false): TelemetryStep["patch"] {
   const surfaces = new Array<TrkLoc>(RACE_PRESET_FIELD_SIZE).fill(TrkLoc.OnTrack);
   const flags = new Array<boolean>(RACE_PRESET_FIELD_SIZE).fill(false);
 
   surfaces[RACE_PRESET_PACE_CAR_IDX] = TrkLoc.NotInWorld;
-  surfaces[APPROACH_LEADER_CAR_IDX] = surface;
-  flags[APPROACH_LEADER_CAR_IDX] = onPitRoad;
+  surfaces[carIdx] = surface;
+  flags[carIdx] = onPitRoad;
 
   return { CarIdxTrackSurface: surfaces, CarIdxOnPitRoad: flags };
 }
+
+/** {@link carOn} for the leader. */
+const leaderOn = (surface: TrkLoc, onPitRoad = false): TelemetryStep["patch"] =>
+  carOn(APPROACH_LEADER_CAR_IDX, surface, onPitRoad);
+
+/** Takes the race order of an opponent's run out inside a bracket, so it reads as no place gained or lost. */
+const APPROACH_ORDER_TEARDOWN: readonly TelemetryStep[] = [
+  {
+    patch: {
+      IsReplayPlaying: true,
+      ...RACE_ORDER_CLEAR,
+      LapCompleted: null,
+      CarIdxTrackSurface: null,
+      CarIdxOnPitRoad: null,
+      SessionTime: null,
+    },
+    holdMs: AUTO_FUEL_SEED_MS,
+    tick: true,
+  },
+  ...CLOSE_REPLAY_TEARDOWN,
+];
 
 /**
  * `SessionTime` (s) at the start of {@link leaderApproachShortcut}'s run. Every
@@ -2985,20 +3006,7 @@ function leaderApproachShortcut(
         tick: true,
       },
     ],
-    teardownSequence: [
-      {
-        patch: {
-          IsReplayPlaying: true,
-          ...RACE_ORDER_CLEAR,
-          CarIdxTrackSurface: null,
-          CarIdxOnPitRoad: null,
-          SessionTime: null,
-        },
-        holdMs: AUTO_FUEL_SEED_MS,
-        tick: true,
-      },
-      ...CLOSE_REPLAY_TEARDOWN,
-    ],
+    teardownSequence: APPROACH_ORDER_TEARDOWN,
   };
 }
 
@@ -3014,6 +3022,100 @@ const LEADER_ENTRY_SHORTCUT = leaderApproachShortcut(
   "Leader drives into the pits",
   'Drives the TRANSLATOR: the race leader runs through the approach zone, then over the pit-road line. Expect silence in the zone for a second, then "The leader is pitting."',
   leaderOn(TrkLoc.AproachingPits, true),
+);
+
+/** The car one place ahead of a player in {@link APPROACH_RACE_POSITION}, as {@link pitStopRaceOrder} orders the field. */
+const APPROACH_AHEAD_CAR_IDX = 4;
+
+/** How fast the field drives in {@link carAheadPitsShortcut}: an 80 s lap. */
+const ROAD_LAPS_PER_S = 1 / 80;
+
+/** How long (s) the field drives first, so that the gap to the car ahead can be measured: past the longer of the two. */
+const ROAD_RUN_S = 7;
+
+/** One reading of the run every this many seconds of session time, sent faster than that. */
+const ROAD_STEP_S = 0.25;
+const ROAD_STEP_HOLD_MS = 40;
+
+/**
+ * The car ahead turns into the pits while the driver follows it (issue #1994):
+ * the whole field at racing speed, that car `gapS` in front on the road.
+ */
+function carAheadPitsShortcut(id: string, label: string, expects: string, gapS: number): TelemetrySequenceShortcut {
+  /** The order of {@link pitStopRaceOrder}, moved round the lap to where it is `t` seconds into the run. */
+  const fieldAt = (t: number): TelemetryStep["patch"] => {
+    const order = pitStopRaceOrder(APPROACH_RACE_POSITION);
+    const playerAt = order.CarIdxLapDistPct[RACE_PRESET_PLAYER_CAR_IDX];
+    const aheadAt = order.CarIdxLapDistPct[APPROACH_AHEAD_CAR_IDX];
+
+    return {
+      // On the first lap, when the cars this near are not introduced (#1199).
+      LapCompleted: 0,
+      CarIdxLapCompleted: order.CarIdxLapCompleted.map((laps) => Math.min(laps, 0)),
+      CarIdxLapDistPct: order.CarIdxLapDistPct.map((at) => {
+        const fromAhead = at - aheadAt;
+        const offset = at >= aheadAt ? gapS * ROAD_LAPS_PER_S + fromAhead : at - playerAt;
+
+        return 0.5 + offset + t * ROAD_LAPS_PER_S;
+      }),
+      SessionTime: LEADER_RUN_START_S + t,
+    };
+  };
+
+  return {
+    id,
+    category: "Opponent Pit",
+    label,
+    description: `Drives the TRANSLATOR: you follow the car ahead at racing speed, ${gapS} seconds behind it, and it drives into the pits. ${expects} Needs the Race or Race (oval) session preset.`,
+    requires: ["race-preset-roster", "race-session", "sdk-connected"],
+    telemetrySequence: [
+      {
+        patch: {
+          IsReplayPlaying: true,
+          IsOnTrack: true,
+          OnPitRoad: false,
+          PlayerCarInPitStall: false,
+          PlayerTrackSurface: TrkLoc.OnTrack,
+          SessionState: SessionState.Racing,
+          SessionFlags: 0,
+          ...carOn(APPROACH_AHEAD_CAR_IDX, TrkLoc.OnTrack),
+          ...fieldAt(0),
+        },
+        holdMs: AUTO_FUEL_SEED_MS,
+        tick: true,
+      },
+      { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+      SEEDED_TICK,
+      ...Array.from({ length: ROAD_RUN_S / ROAD_STEP_S }, (_, i) => ({
+        patch: fieldAt((i + 1) * ROAD_STEP_S),
+        holdMs: ROAD_STEP_HOLD_MS,
+        tick: true,
+      })),
+      {
+        patch: {
+          ...carOn(APPROACH_AHEAD_CAR_IDX, TrkLoc.AproachingPits, true),
+          ...fieldAt(ROAD_RUN_S + ROAD_STEP_S),
+        },
+        holdMs: APPROACH_LISTEN_MS,
+        tick: true,
+      },
+    ],
+    teardownSequence: APPROACH_ORDER_TEARDOWN,
+  };
+}
+
+const AHEAD_PITS_IN_SIGHT_SHORTCUT = carAheadPitsShortcut(
+  "opponent-pit-ahead-in-sight",
+  "Car ahead pits, 2 s in front (silent)",
+  "Expect NOTHING: you can see it go in.",
+  2,
+);
+
+const AHEAD_PITS_UP_THE_ROAD_SHORTCUT = carAheadPitsShortcut(
+  "opponent-pit-ahead-up-the-road",
+  "Car ahead pits, 6 s in front",
+  'Expect "The car ahead is pitting."',
+  6,
 );
 
 /** How far into the other car's pit call the reminder comes: past the open click, inside a sentence of over a second. */
@@ -5067,6 +5169,8 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // translator-driven buttons (#1728) are the ones that show when it fires.
   LEADER_CLIP_SHORTCUT,
   LEADER_ENTRY_SHORTCUT,
+  AHEAD_PITS_IN_SIGHT_SHORTCUT,
+  AHEAD_PITS_UP_THE_ROAD_SHORTCUT,
   {
     id: "opponent-pit-leader",
     category: "Opponent Pit",

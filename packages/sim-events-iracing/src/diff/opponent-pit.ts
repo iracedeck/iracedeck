@@ -20,6 +20,10 @@
  * never qualifies, even while `isMultiClass` reads false for want of session
  * info (#1274's rule).
  *
+ * **Where a car is on the road (#1994)** is read from the race's own traces
+ * (`stepCarProgress`), which runs later in the tick: they end a tick ago, and
+ * the gap is read on to where the car is now.
+ *
  * **Open in a race, past the green, before the finish** (the `diffPitsOpen`
  * precedent): grid shuffles produce meaningless positions (#647), and the whole
  * field pits after the checkered. No replay term: a replay tick, a saved
@@ -30,8 +34,14 @@
  * on the next one, and the rest of the field is still called.
  */
 import type { SimEventName } from "@iracedeck/event-bus";
-import type { TelemetryData } from "@iracedeck/iracing-sdk";
-import { type OpponentPitState, type OpponentStanding, stepOpponentPit } from "@iracedeck/race-model";
+import { readLapFraction, type TelemetryData } from "@iracedeck/iracing-sdk";
+import {
+  type OpponentPitState,
+  type OpponentRoadPlace,
+  type OpponentStanding,
+  type ReadonlyProgressTrace,
+  stepOpponentPit,
+} from "@iracedeck/race-model";
 
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import type { CarPitPlaceTick } from "./car-pit-place.js";
@@ -42,6 +52,14 @@ import type { EmitFn } from "./types.js";
 /** The events {@link diffOpponentPit} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
 export const OPPONENT_PIT_EVENTS = ["opponentPit.entered"] as const satisfies readonly SimEventName[];
 
+/** What the gap on the road is read from; `traces` by car index, on the scale of the progress readings. */
+export type OpponentPitRoad = {
+  readonly traces: readonly (ReadonlyProgressTrace | undefined)[];
+  readonly trackLengthMeters: number | null;
+};
+
+const NO_ROAD: OpponentPitRoad = { traces: [], trackLengthMeters: null };
+
 /**
  * @param slice - The diff's own slice, `TranslatorState.opponentPit`
  * @param view - The pit-place tracker's view of this tick (`stepCarPitPlaces`); `null` = no arrivals this tick
@@ -49,6 +67,7 @@ export const OPPONENT_PIT_EVENTS = ["opponentPit.entered"] as const satisfies re
  * @param confirmWaitS - The longest a pit entry takes to be confirmed (`pitEntryConfirmWaitS`): a car the player passed within it is not called
  * @param runUnit - Runs each car's part as a unit (#1559): the translator's step runner, so one car's throw costs that car only. Defaults to {@link runUnitsDirectly}, which catches nothing
  * @param readings - The live line-progress step's readings for THIS telemetry (#1742): the in-world screen and the same-lap test read them. `null` or omitted = none, and both read the plain sum through the same core (`carProgressThisTick`)
+ * @param road - The race's traces and the track's length. Omitted = no gap on the road is known, so every entry is called
  */
 export function diffOpponentPit(
   slice: OpponentPitState,
@@ -66,6 +85,7 @@ export function diffOpponentPit(
   emit: EmitFn<(typeof OPPONENT_PIT_EVENTS)[number]>,
   runUnit: UnitRunner = runUnitsDirectly,
   readings: ProgressReadings | null = null,
+  road: OpponentPitRoad = NO_ROAD,
 ): void {
   // The same for every car on a tick: resolved at most once, and only on a tick
   // with an entry. A throw leaves it for the next car to retry.
@@ -82,6 +102,13 @@ export function diffOpponentPit(
     return { position: standing.carPos, placesAhead: standing.reason === null ? standing.placesAhead : null };
   };
 
+  const roadPlaceOf = (carIdx: number): OpponentRoadPlace | null => {
+    const progress = carProgressThisTick(telemetry, carIdx, readings);
+    const lapReading = readLapFraction((telemetry.CarIdxLapDistPct as number[] | undefined)?.[carIdx]);
+
+    return progress === null || lapReading === null ? null : { lapReading, progress, trace: road.traces[carIdx] };
+  };
+
   const calls = stepOpponentPit(
     slice,
     {
@@ -93,6 +120,8 @@ export function diffOpponentPit(
       justPassedS: confirmWaitS,
       positions: frozenPositions,
       standingOf,
+      roadPlaceOf,
+      trackLengthMeters: road.trackLengthMeters,
     },
     (unit) => runUnit(emit, unit),
   );

@@ -134,9 +134,11 @@ export {
   OPPONENT_PIT_AGGREGATE_THRESHOLD,
   OPPONENT_PIT_AGGREGATE_WINDOW_S,
   OPPONENT_PIT_CAR_COOLDOWN_S,
+  OPPONENT_PIT_VISIBLE_AHEAD_S,
   type OpponentPitCall,
   type OpponentPitInput,
   type OpponentPitPlaces,
+  type OpponentRoadPlace,
   type OpponentStanding,
   stepOpponentPit,
 } from "./opponent-pit.js";

@@ -5401,6 +5401,7 @@ function handleOrderSteps(
       emit,
       steps.runUnit,
       liveReadings,
+      { traces: self.state.carProgress.traces, trackLengthMeters },
     ),
   );
 

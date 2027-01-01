@@ -932,9 +932,12 @@ describe("the approach-zone shortcuts (issue #1728)", () => {
     return events;
   }
 
-  it.each(["pit-approach-clip", "opponent-pit-leader-clip"])("%s publishes nothing", (id) => {
-    expect(press(id)).toEqual([]);
-  });
+  it.each(["pit-approach-clip", "opponent-pit-leader-clip", "opponent-pit-ahead-in-sight"])(
+    "%s publishes nothing",
+    (id) => {
+      expect(press(id)).toEqual([]);
+    },
+  );
 
   it("pit-approach-entry asks for the readback at the edge of the zone, and again on a second press", () => {
     const once = [
@@ -1026,6 +1029,15 @@ describe("the approach-zone shortcuts (issue #1728)", () => {
     expect(press("opponent-pit-leader-entry")).toEqual([
       { event: "opponentPit.entered", data: { relation: "leader", carIdx: 1, position: 1, isMultiClass: false } },
     ]);
+  });
+
+  it("opponent-pit-ahead-up-the-road names the car ahead, on every press (#1994)", () => {
+    const entered = {
+      event: "opponentPit.entered",
+      data: { relation: "ahead", carIdx: 4, position: 4, isMultiClass: false },
+    };
+
+    expect(press("opponent-pit-ahead-up-the-road", 2)).toEqual([entered, entered]);
   });
 
   it("opponent-pit-leader-entry names the leader on every press, since each starts the session clock again", () => {
@@ -1986,6 +1998,8 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "limiter-missing",
       "live-view-exit-drops-queued",
       "live-view-exit-keeps-race-result",
+      "opponent-pit-ahead-in-sight",
+      "opponent-pit-ahead-up-the-road",
       "opponent-pit-leader-clip",
       "opponent-pit-leader-entry",
       "overtake-gained-class-retirement",

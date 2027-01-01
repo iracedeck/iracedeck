@@ -1280,7 +1280,8 @@ export type SimEventMap = {
    * longer approach zone the racing line isn't known to run through (#2227), never for a car whose racing line only clips that zone.
    * Announced for the leader plus same-lap cars within ±2 effective positions
    * of the player (class space in multi-class, #588), but never for a car the
-   * player passed in the seconds before, as it slowed for the pits. `position`
+   * player passed in the seconds before, as it slowed for the pits, nor for one
+   * up to 3 s in front on the road, whatever its place (#1994). `position`
    * is the car's effective position at emit time — consumers prefer a live
    * speak-time read and use this as the fallback. `isMultiClass` records the projection the
    * classification ran in; speak-time live reads take their number in the

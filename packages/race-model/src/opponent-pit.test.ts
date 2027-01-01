@@ -11,12 +11,40 @@ import {
   OPPONENT_PIT_CAR_COOLDOWN_S,
   type OpponentPitCall,
   type OpponentPitInput,
+  type OpponentRoadPlace,
   stepOpponentPit,
 } from "./opponent-pit.js";
 
 /** Six cars in the order of their index; car 3, in P4, is the player. */
 const POSITIONS = [1, 2, 3, 4, 5, 6];
 const PLAYER = 3;
+
+const TRACK_M = 5000;
+/** 50 m/s. */
+const LAPS_PER_SECOND = 0.01;
+/** When the cars of {@link onTheRoad} are where they are. */
+const NOW = 1000;
+
+/** The field at racing speed: where the player is on the lap, and how many laps of road each car is ahead of it. */
+function onTheRoad(
+  playerAt: number,
+  ahead: Record<number, number>,
+  lapsUp: Record<number, number> = {},
+): (carIdx: number) => OpponentRoadPlace | null {
+  return (carIdx) => {
+    const offset = carIdx === PLAYER ? 0 : ahead[carIdx];
+
+    if (offset === undefined) return null;
+
+    const progress = 10 + playerAt + offset + (lapsUp[carIdx] ?? 0);
+    const trace = Array.from({ length: 401 }, (_, i) => ({
+      progress: progress - (400 - i) * 0.25 * LAPS_PER_SECOND,
+      time: NOW - (400 - i) * 0.25,
+    }));
+
+    return { lapReading: progress % 1, progress, trace };
+  };
+}
 
 describe("stepOpponentPit", () => {
   let slice: OpponentPitState;
@@ -42,6 +70,8 @@ describe("stepOpponentPit", () => {
       justPassedS: 10,
       positions,
       standingOf: (idx) => ({ position: positions[idx] ?? 0, placesAhead: positions[PLAYER]! - (positions[idx] ?? 0) }),
+      roadPlaceOf: () => null,
+      trackLengthMeters: TRACK_M,
       ...change,
     });
   };
@@ -178,5 +208,57 @@ describe("stepOpponentPit", () => {
     expect(step(100, [2], { isOpen: false })).toEqual([]);
     expect(step(101, [2], { playerCarIdx: -1 })).toEqual([]);
     expect(step(102)).toEqual([]);
+  });
+
+  describe("a car in front on the road (#1994)", () => {
+    const seconds = (s: number): number => s * LAPS_PER_SECOND;
+
+    it.each([
+      ["2.9 s ahead", 2.9, []],
+      ["3.0 s ahead", 2.999, []],
+      ["3.1 s ahead", 3.1, ["ahead"]],
+      ["2 s behind", -2, ["ahead"]],
+    ])("%s", (_name, gap, calls) => {
+      expect(relations(step(NOW, [2], { roadPlaceOf: onTheRoad(0.4, { 2: seconds(gap) }) }))).toEqual(calls);
+    });
+
+    it("is seen across the start/finish line", () => {
+      expect(step(NOW, [2], { roadPlaceOf: onTheRoad(0.995, { 2: seconds(2) }) })).toEqual([]);
+    });
+
+    it("is left out whatever its place, two places up or the leader a lap ahead", () => {
+      const roadPlaceOf = onTheRoad(0.4, { 0: seconds(1), 1: seconds(2) }, { 0: 1 });
+
+      expect(step(NOW, [0, 1], { roadPlaceOf })).toEqual([]);
+    });
+
+    it("is called when it is the leader half a lap away", () => {
+      expect(relations(step(NOW, [0], { roadPlaceOf: onTheRoad(0.4, { 0: 0.5 }) }))).toEqual(["leader"]);
+    });
+
+    it("is called when the gap is not known", () => {
+      const inFront = onTheRoad(0.4, { 2: seconds(2) });
+      const untraced = (carIdx: number): OpponentRoadPlace | null => {
+        const place = inFront(carIdx);
+
+        return place && { ...place, trace: carIdx === PLAYER ? place.trace : undefined };
+      };
+
+      expect(relations(step(NOW, [2], { roadPlaceOf: untraced }))).toEqual(["ahead"]);
+      slice = createOpponentPitState();
+      expect(relations(step(NOW, [2], { roadPlaceOf: (idx) => (idx === PLAYER ? null : inFront(idx)) }))).toEqual([
+        "ahead",
+      ]);
+    });
+
+    it("counts for no pit train, and its stop is not called later", () => {
+      const inFront = onTheRoad(0.4, { 2: seconds(2) });
+
+      step(NOW, [2], { roadPlaceOf: inFront });
+      expect(slice.recentEntries).toEqual([]);
+      expect(relations(step(NOW + 1, [1, 4]))).toEqual(["nearby", "behind"]);
+      expect(step(NOW + OPPONENT_PIT_CAR_COOLDOWN_S - 1, [2])).toEqual([]);
+      expect(relations(step(NOW + OPPONENT_PIT_CAR_COOLDOWN_S, [2]))).toEqual(["ahead"]);
+    });
   });
 });

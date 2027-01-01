@@ -14,6 +14,12 @@
  * now behind that was ahead less than {@link OpponentPitInput.justPassedS} ago is
  * left out.
  *
+ * **Not a car the driver is looking at (#1994).** One in front on the road, at
+ * most {@link OPPONENT_PIT_VISIBLE_AHEAD_S} away, whatever its place: also the
+ * leader lapping the player. It counts for nothing, and its cooldown runs, so
+ * the same stop is not called once the gap has changed. Without a gap the call
+ * is made.
+ *
  * **A pit train is one call.** Entries are counted over the last
  * {@link OPPONENT_PIT_AGGREGATE_WINDOW_S}. Below
  * {@link OPPONENT_PIT_AGGREGATE_THRESHOLD} each is called on its own; the one
@@ -32,7 +38,10 @@
  * (`OpponentPitState.pendingEdges`).
  */
 import { type CarRunner, runCarDirectly } from "./car-runner.js";
+import type { ReadonlyProgressTrace } from "./gap-utils.js";
+import { forwardLaps } from "./lap-position.js";
 import type { OpponentPitState } from "./opponent-pit-state.js";
+import { readRoadGap } from "./pair-gap.js";
 
 /** Over how long (s) near-simultaneous entries are counted. */
 export const OPPONENT_PIT_AGGREGATE_WINDOW_S = 12;
@@ -42,6 +51,9 @@ export const OPPONENT_PIT_AGGREGATE_THRESHOLD = 3;
 
 /** For how long (s) after its entry the same car is not called again. */
 export const OPPONENT_PIT_CAR_COOLDOWN_S = 30;
+
+/** How far (s) in front of the player on the road a car may be for its entry not to be called: the driver can see it. */
+export const OPPONENT_PIT_VISIBLE_AHEAD_S = 3;
 
 /** Where a car is relative to the pits. */
 export type CarPitPlace = "circuit" | "pitLane" | "stall";
@@ -64,6 +76,16 @@ export type OpponentStanding = {
   readonly placesAhead: number | null;
 };
 
+/** Where a car is on the road, and how it got there. */
+export type OpponentRoadPlace = {
+  /** Its lap-distance reading, raw. */
+  readonly lapReading: number;
+  /** How far it has driven, in laps, on a scale its trace shares. */
+  readonly progress: number;
+  /** When it was where; undefined = nothing recorded. */
+  readonly trace: ReadonlyProgressTrace | undefined;
+};
+
 /** What one step is given. */
 export type OpponentPitInput = {
   /** When the positions were read (session time, s); null = the sim gave no time, so the clock stands still; before the first one nothing is called. */
@@ -82,6 +104,9 @@ export type OpponentPitInput = {
   readonly positions: readonly number[];
   /** Where a car with an entry stands; null = not in the world. Asked only then, inside that car's unit. */
   readonly standingOf: (carIdx: number) => OpponentStanding | null;
+  /** Where a car is on the road, the player's too; null = not known. Asked only for an entry that would be called. */
+  readonly roadPlaceOf: (carIdx: number) => OpponentRoadPlace | null;
+  readonly trackLengthMeters: number | null;
 };
 
 /** An entry to call: one car's, or that several others are pitting. */
@@ -217,11 +242,13 @@ function noteAhead(
 /** What to call for one car's entry; null = nothing. */
 function judgeEntry(
   slice: OpponentPitState,
-  { positions, standingOf, justPassedS }: OpponentPitInput,
+  input: OpponentPitInput,
   playerPosition: number,
   now: number,
   carIdx: number,
 ): SingleCall | null {
+  const { positions, standingOf, justPassedS } = input;
+
   if (now < (slice.carCooldownUntil[carIdx] ?? -Infinity)) return null;
 
   // Asked only while the player is ranked, since the leader is called without that.
@@ -235,7 +262,35 @@ function judgeEntry(
 
   const relation = relationOf(standing);
 
-  return relation === null ? null : { relation, carIdx, position: standing.position };
+  if (relation === null) return null;
+
+  if (isInSight(input, now, carIdx)) {
+    slice.carCooldownUntil[carIdx] = now + OPPONENT_PIT_CAR_COOLDOWN_S;
+
+    return null;
+  }
+
+  return { relation, carIdx, position: standing.position };
+}
+
+/** Whether the car is right in front of the player on the road (#1994); false when the gap is not known. */
+function isInSight(
+  { roadPlaceOf, playerCarIdx, trackLengthMeters }: OpponentPitInput,
+  now: number,
+  carIdx: number,
+): boolean {
+  const player = roadPlaceOf(playerCarIdx);
+  const car = player === null ? null : roadPlaceOf(carIdx);
+
+  if (player === null || car === null) return false;
+
+  const ahead = forwardLaps(player.lapReading, car.lapReading);
+
+  if (ahead >= 0.5) return false;
+
+  const { gapSeconds } = readRoadGap(car, player, ahead, now, trackLengthMeters);
+
+  return gapSeconds !== null && gapSeconds <= OPPONENT_PIT_VISIBLE_AHEAD_S;
 }
 
 /** What the car is to the player; null = nobody to hear about. The leader counts on any lap. */
