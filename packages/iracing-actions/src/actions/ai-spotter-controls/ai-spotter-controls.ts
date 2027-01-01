@@ -28,6 +28,7 @@ import weatherReportIconSvg from "@iracedeck/icons/ai-spotter-controls/weather-r
 import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
+import { keepQuietForDamageReport } from "../../audio/spotter-report-quiet.js";
 import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
 import {
   ADJUST_REPEAT_INTERVAL_MS,
@@ -252,7 +253,9 @@ export class AiSpotterControls extends ConnectionStateAwareAction<AiSpotterContr
       return;
     }
 
-    await this.tapBinding(settingKey);
+    const sent = await this.tapBinding(settingKey);
+
+    if (sent && control === "damage-report") keepQuietForDamageReport();
   }
 
   override async onKeyUp(ev: IDeckKeyUpEvent<AiSpotterControlsSettings>): Promise<void> {

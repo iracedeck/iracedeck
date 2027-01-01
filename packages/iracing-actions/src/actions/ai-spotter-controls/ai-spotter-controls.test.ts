@@ -14,6 +14,10 @@ const { mockTapBinding } = vi.hoisted(() => ({
   mockTapBinding: vi.fn().mockResolvedValue(undefined),
 }));
 
+const { mockKeepQuiet } = vi.hoisted(() => ({ mockKeepQuiet: vi.fn() }));
+
+vi.mock("../../audio/spotter-report-quiet.js", () => ({ keepQuietForDamageReport: mockKeepQuiet }));
+
 // The REAL volume-tick module (#1455) over a mocked mixer and sim connection,
 // so the tests see the tick a press actually plays, the connected gate included.
 const tick = vi.hoisted(() => ({
@@ -300,6 +304,22 @@ describe("AiSpotterControls", () => {
 
     beforeEach(() => {
       action = new AiSpotterControls();
+    });
+
+    it("keeps the engineer quiet only for a damage report that was sent (issue #1996)", async () => {
+      const press = async (control: string, sent: boolean): Promise<number> => {
+        mockKeepQuiet.mockClear();
+        mockTapBinding.mockResolvedValueOnce(sent);
+        await action.onKeyDown(fakeEvent("action-1", { control }) as any);
+
+        return mockKeepQuiet.mock.calls.length;
+      };
+
+      expect(await press("damage-report", true)).toBe(1);
+      expect(await press("damage-report", false)).toBe(0);
+
+      for (const control of ["weather-report", "toggle-report-laps", "announce-leader", "silence"])
+        expect(await press(control, true), control).toBe(0);
     });
 
     it("should call tapGlobalBinding on keyDown for damage-report", async () => {

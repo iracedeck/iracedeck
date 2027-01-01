@@ -73,7 +73,8 @@ src/
                                          # voice-sequence player + key-press acknowledgments
                                          # (audio-toggles, playKeyAck, #1698), bus volume steppers (audio-volume) over the
                                          # level readers (audio-levels), the volume step tick
-                                         # (volume-tick, #1455), the press sound player (press-sounds,
+                                         # (volume-tick, #1455), the
+                                         # Damage Report silence (#1996), the press sound player (press-sounds,
                                          # #269), the audio session hold that keeps the device open
                                          # while iRacing runs and a gate is on (audio-session-hold, #1347)
   icons/                                 # status-bar: tri-state (on/off/na) toggle indication shared
