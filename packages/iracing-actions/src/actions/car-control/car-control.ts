@@ -40,10 +40,14 @@ const HELD_CONTROLS: ReadonlySet<CarControlType> = new Set<CarControlType>([
 ]);
 
 /**
- * The held controls the sim acts on only after a hold of its own length. The
- * long-press sound would come partway through it and read as "let go now" (#2267).
+ * The held controls a driver lets go of when the car or the sim has answered.
+ * The long-press sound would come before that and read as "let go now" (#2267).
  */
-const SIM_TIMED_HOLDS: ReadonlySet<CarControlType> = new Set<CarControlType>(["enter-exit-tow", "escape"]);
+const HELD_UNTIL_ANSWERED: ReadonlySet<CarControlType> = new Set<CarControlType>([
+  "starter",
+  "enter-exit-tow",
+  "escape",
+]);
 
 /** How long a press lasts by itself where the user chose auto-hold. */
 const AUTO_HOLD_MS = 1500;
@@ -133,7 +137,7 @@ export class CarControl extends ConnectionStateAwareAction<CarControlSettings> {
       );
     }
 
-    return HELD_CONTROLS.has(control) && !SIM_TIMED_HOLDS.has(control)
+    return HELD_CONTROLS.has(control) && !HELD_UNTIL_ANSWERED.has(control)
       ? { kind: "hold", thresholdMs: getDualPressThresholdMs() }
       : { kind: "tap" };
   }
