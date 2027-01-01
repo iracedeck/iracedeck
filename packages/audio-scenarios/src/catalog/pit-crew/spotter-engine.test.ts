@@ -184,6 +184,7 @@ function makeDeps(overrides: Partial<SpotterDeps> = {}): SpotterDeps {
     getNearestCarGapMeters: () => nearestGap,
     getLatestTelemetry: () => sim.getLatestTelemetry() as TelemetryData | null,
     getSessionClass: () => classifySession(sim.rawSessionType()),
+    getAlwaysCutsIn: () => false,
     logger: mockLogger as never,
     ...overrides,
   };

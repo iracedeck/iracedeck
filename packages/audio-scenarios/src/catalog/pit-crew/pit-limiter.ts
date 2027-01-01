@@ -73,6 +73,8 @@ export const LIMITER_MISSING_DELAY_MS = 2500;
 export const URGENT_LIMITER_LINE = {
   weight: WEIGHT.SAFETY - 1,
   interrupt: true,
+  // A second more without the limiter can be a speeding penalty (#1998).
+  cutsAtOnce: true,
   passes: ["focus", ...HOLDS_FOR_A_COMING_CALL] satisfies readonly HoldKind[],
 } as const satisfies Partial<ScenarioContract>;
 

@@ -335,6 +335,8 @@ type LineSpec = {
   weight: number;
   /** Whether the line cuts a lower-weight line in flight. */
   interrupt: boolean;
+  /** Whether it cuts in even when that line is almost done (#1998): only for a car that is there within two seconds. */
+  cutsAtOnce?: boolean;
   /**
    * How long the line may wait for the bus (module header): {@link TRAFFIC_MAX_QUEUE_WAIT_MS}
    * for a line whose words decay while it waits ({@link TRAFFIC_REJOIN_RIGHT_BEHIND_MAX_QUEUE_WAIT_MS}
@@ -529,6 +531,8 @@ const REJOIN_LINES: Record<RejoinLine, RejoinLineSpec> = {
   "rejoin-right-behind": {
     weight: TRAFFIC_WARNING_WEIGHT,
     interrupt: true,
+    // The car is there within two seconds (#1998).
+    cutsAtOnce: true,
     // A car under two seconds away has arrived two seconds after the line was
     // due: the gate's bound, which also bounds a replay after a cut.
     maxQueueWaitMs: TRAFFIC_REJOIN_RIGHT_BEHIND_MAX_QUEUE_WAIT_MS,
@@ -665,6 +669,8 @@ function pitExitOf(ctx: Pick<ScenarioContext, "event">): TrafficPitExit | null {
 const PIT_EXIT_MERGE_LINE: LineSpec & { gateDescription: string } = {
   weight: TRAFFIC_WARNING_WEIGHT,
   interrupt: true,
+  // The two cars meet within a second or two (#1998).
+  cutsAtOnce: true,
   // Short: a car at the merge within a second or two of the player is there
   // by the time a late line plays.
   maxQueueWaitMs: TRAFFIC_MAX_QUEUE_WAIT_MS,
@@ -779,6 +785,7 @@ function trafficContract(line: TrafficLine, spec: LineSpec): ScenarioContract {
     family: "traffic",
     weight: spec.weight,
     interrupt: spec.interrupt,
+    cutsAtOnce: spec.cutsAtOnce,
     // Queued: the detector says a line once and not again until the picture
     // changes, so a dropped one is lost (module header).
     queueable: true,

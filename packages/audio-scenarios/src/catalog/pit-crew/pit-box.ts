@@ -80,6 +80,8 @@ function pitBoxContract(mark: PitBoxMark): ScenarioContract {
     base: "voice/{voice}",
     weight: PIT_BOX_COUNT_IN_WEIGHT,
     interrupt: true,
+    // A count a second late is wrong (#1998).
+    cutsAtOnce: true,
     queueable: false,
     pendingHoldMs: PIT_BOX_PENDING_HOLD_MS,
     family: "pit-box",

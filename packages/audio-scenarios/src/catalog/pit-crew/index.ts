@@ -1105,6 +1105,8 @@ export type PitCrewDeps = {
   // to `resolveStillThereIntervalMs(spotterStillThereSeconds)`; read live each
   // tick so a slider change takes effect on the next reminder. Default 3 s.
   getSpotterStillThereIntervalMs?: () => number;
+  /** "Spotter calls always cut in" (#1998): a car call then stops a line however little of it is left. */
+  getSpotterAlwaysCutsIn?: () => boolean;
   // Spotter nearest-car gap in meters (issue #651) for the → clear confirmation
   // buffer. Plugins wire this to `getNearestCarGapMeters()` from
   // `@iracedeck/sim-events-iracing`. Default `() => null` disables the buffer.
@@ -1346,6 +1348,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getSetupWarningMismatch: () => false,
   getSpotterTrackDirection: () => "neutral",
   getSpotterStillThereIntervalMs: () => SPOTTER_STILL_THERE_DEFAULT_MS,
+  getSpotterAlwaysCutsIn: () => false,
   getSpotterNearestCarGapMeters: () => null,
   getCornerNameSnapshot: () => null,
   getLiveCarPosition: () => null,
@@ -1534,6 +1537,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     getCarsEnabled: () => getSpotterCalloutEnabled("cars"),
     getStillThereEnabled: () => getSpotterCalloutEnabled("still-there"),
     getStillThereIntervalMs: d.getSpotterStillThereIntervalMs,
+    getAlwaysCutsIn: d.getSpotterAlwaysCutsIn,
     getTrackDirection: d.getSpotterTrackDirection,
     getNearestCarGapMeters: d.getSpotterNearestCarGapMeters,
     getLatestTelemetry: d.getLatestTelemetry,
