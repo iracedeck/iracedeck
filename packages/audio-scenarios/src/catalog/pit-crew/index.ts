@@ -208,7 +208,7 @@ import {
   SCENARIO_ID_TO_LAP_TIME_ID,
 } from "./lap-time.js";
 import { registerLimiterCueEngine } from "./limiter-cue-engine.js";
-import { NO_LIMITER_CONTRACTS, registerNoLimiterVocabulary, SCENARIO_ID_TO_NO_LIMITER_ID } from "./no-limiter.js";
+import { buildNoLimiterContracts, registerNoLimiterVocabulary, SCENARIO_ID_TO_NO_LIMITER_ID } from "./no-limiter.js";
 import {
   OPPONENT_FLAG_CONTRACTS,
   OPPONENT_FLAG_OTHERS_SCENARIO_ID,
@@ -1757,7 +1757,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // brief uses, so the two can never disagree about the number.
   registerNoLimiterVocabulary(engine, d.getSessionStartSnapshot);
 
-  for (const c of NO_LIMITER_CONTRACTS) {
+  for (const c of buildNoLimiterContracts(d)) {
     engine.defineContract(
       wrapWithMaster(
         wrapCalloutScenario(c, SCENARIO_ID_TO_NO_LIMITER_ID, getNoLimiterCalloutEnabled, "no-limiter callout", logger),

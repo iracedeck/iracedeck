@@ -56,10 +56,10 @@
  *
  * **Weights.** The pace-car call sits at `WEIGHT.SAFETY`: pre-start
  * information the driver acts on, not a CRITICAL interrupt like "lights are
- * red". The change call sits one notch below it with NO `family`, exactly as
+ * red". The change call sits below it with NO `family`, exactly as
  * the caution's does. No family, because same-family preemption is wholesale
  * and a change arriving while "Pace car's rolling" plays would cut it
- * mid-word. One notch below, because the bus's queue plays the heavier first
+ * mid-word. Below, because the bus's queue plays the heavier first
  * and drops the lightest when it is full (issue #1185): a change always waits
  * behind a waiting formation call and is the one lost, never it — and losing
  * it costs nothing, since that call reads the lineup live and names the new
@@ -229,10 +229,10 @@ export function buildRollingStartContracts({
     },
     {
       ...rollingStartContract("lineup-changed"),
-      // Outside the family and one notch below the two calls it shares the
+      // Outside the family and below the two calls it shares the
       // formation with — see the module header. Do not "tidy" either back.
       family: undefined,
-      weight: WEIGHT.SAFETY - 1,
+      weight: WEIGHT.SAFETY - 2,
       queueable: true,
       maxQueueWaitMs: ROLLING_START_MAX_QUEUE_WAIT_MS,
       // Wait BEHIND either sibling still waiting, whatever arrives first, so
@@ -249,6 +249,11 @@ export function buildRollingStartContracts({
           formationRunning.admit(ctx) &&
           getPaceLineup() !== null &&
           named.admitChange((formation) => formation.firstFollowCarIdx),
+        // Its own car is the last one named by then, so not the judgement again.
+        readmit: named.naming({
+          description: formationRunning.description,
+          admit: (ctx) => formationRunning.admit(ctx) && getPaceLineup() !== null,
+        }).readmit,
       },
       description:
         "iRacing's pace lineup moves a new car into the slot ahead of you in a rolling-start formation, and 1.5 s later it is not the car last named; a pass that leaves the slots alone is no change.",

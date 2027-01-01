@@ -81,6 +81,7 @@ describe("scenario ids are unchanged by the injected sim reads (issue #1378)", (
   it("PIT_LIMITER_SCENARIO_IDS", () => {
     expect(PIT_LIMITER_SCENARIO_IDS).toEqual([
       "pit-crew.limiter-on-track",
+      "pit-crew.limiter-entry",
       "pit-crew.limiter-missing",
       "pit-crew.limiter-dropped",
       "pit-crew.limiter-speeding",
