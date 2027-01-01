@@ -148,6 +148,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1869-a-line-that-corrects-a-long.md` — **A correction waits out the line it corrects** (#1869): refines #474 — a heavier line takes the max wait of the lighter one it follows, and a `speakGate` keeps it from going stale; refined by #2157.
 - `1999-hold-routine-lines-before-a-coming-call.md` — **Lines held before a coming call** (#1999): extends #651/#1113 — a neutral "it is near" event, a kind of bus hold with a limit, exceptions through `passes`; extended by #1996.
 - `1996-quiet-while-another-voice-talks.md` — **Quiet while another voice talks** (#1996): extends #1999 — a timed hold no weight clears that also cuts the playing line, and keeps a flag that is not `queueable` (`waitsFrom`).
+- `1998-a-cut-waits-for-the-last-words.md` — **A cut waits for the last words** (#1998): refines #652/#867 — a third answer to "may it cut", a place ahead of the queue, and words settled when the call starts.
 
 ## Code-owned audio: SFX cues, key presses and acknowledgments
 
