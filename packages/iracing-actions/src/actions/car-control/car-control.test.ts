@@ -348,21 +348,34 @@ describe("the press sound's shape (#269)", () => {
   beforeEach(() => deck.set({ dualPressThresholdMs: 640 }));
 
   it("is a hold for the controls that last as long as the press", () => {
-    for (const control of ["starter", "headlight-flash", "handbrake", "second-clutch", "enter-exit-tow", "escape"]) {
+    for (const control of ["starter", "headlight-flash", "handbrake", "second-clutch"]) {
       expect(shapeOf({ control })).toEqual(HOLD);
     }
   });
 
-  it("is a tap for the rest, and where a timer ends the hold", () => {
+  it("is a tap for the rest", () => {
     for (const control of ["ignition", "pit-speed-limiter", "pause-sim", "push-to-pass", "drs", "second-up-shift"]) {
       expect(shapeOf({ control })).toEqual(TAP);
     }
+  });
 
+  it("is a tap where the sim decides how long the hold takes, with and without auto-hold (#2267)", () => {
+    expect(shapeOf({ control: "escape" })).toEqual(TAP);
     expect(shapeOf({ control: "escape", autoHold: true })).toEqual(TAP);
 
-    deck.state({ car: { isDriverIn: true, isInPitStall: true } });
-    expect(shapeOf({ control: "enter-exit-tow", autoHoldStates: ["exit-car"] })).toEqual(TAP);
-    expect(shapeOf({ control: "enter-exit-tow", autoHoldStates: ["tow"] })).toEqual(HOLD);
+    const onTrack = { isDriverIn: true, isInPitStall: false };
+    const sims = {
+      "enter-car": { car: { isDriverIn: false } },
+      "exit-car": { car: { isDriverIn: true, isInPitStall: true } },
+      "reset-to-pits": { car: onTrack, session: { kind: "practice" } },
+      tow: { car: onTrack, session: { kind: "race" } },
+    } as const;
+
+    for (const [state, sim] of Object.entries(sims)) {
+      deck.state(sim);
+      expect(shapeOf({ control: "enter-exit-tow" })).toEqual(TAP);
+      expect(shapeOf({ control: "enter-exit-tow", autoHoldStates: [state] })).toEqual(TAP);
+    }
   });
 
   it("follows the car for Wipers and Visor", () => {
