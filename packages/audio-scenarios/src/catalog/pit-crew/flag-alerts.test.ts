@@ -1778,6 +1778,16 @@ describe("flags that waited (issue #1996)", () => {
     expect(spoken()).toHaveLength(1);
   });
 
+  it("a caution that left a local yellow behind is not called", () => {
+    openQuiet();
+    bus.publishEvent("flag.yellow.raised", { scope: "full" }, inCar(Flags.Caution | Flags.Yellow));
+    mockLatestTelemetry.mockReturnValue(inCar(Flags.Yellow));
+    quietOver();
+    flush(audio);
+
+    expect(spoken()).toEqual([]);
+  });
+
   it("a local yellow gives way to the caution that overtook it", () => {
     openQuiet();
     bus.publishEvent("flag.yellow-waving.raised", {}, inCar(Flags.YellowWaving));

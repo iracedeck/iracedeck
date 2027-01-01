@@ -1537,7 +1537,7 @@
       "weightBand": "SAFETY",
       "queueable": false,
       "interrupt": false,
-      "speakGate": "A yellow or caution flag is still being shown when a call that had to wait comes to speak.",
+      "speakGate": "The full-course caution is still being shown when a call that had to wait comes to speak.",
       "endsOn": null,
       "base": "voice/{voice}",
       "comment": "A full-course yellow is out — tells the driver the pace car is being deployed and to close up safely.",
