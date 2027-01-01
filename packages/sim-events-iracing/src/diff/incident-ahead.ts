@@ -104,7 +104,7 @@ import {
 } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import type { RoadRoster } from "./road-roster.js";
-import { isOnCircuitOrApproach, isRacingSurface } from "./track-surface.js";
+import { isOnCircuitOrApproach, isPitLaneSurface, isRacingSurface } from "./track-surface.js";
 import { isFiniteNumber, readLapPosition, trafficCarSpeedMps } from "./traffic-arrival.js";
 import type { EmitFn } from "./types.js";
 
@@ -146,6 +146,9 @@ export const INCIDENT_GETAWAY_S = 5;
 
 /** How long (s) a car that came onto the track from the pits may take to get going before its slowness counts. */
 export const INCIDENT_PIT_EXIT_S = 20;
+
+/** How long (s) after joining the track a car's speed still says how it drove before: a speed can be that old. */
+const INCIDENT_JOIN_SPEED_S = 1;
 
 /** The events {@link diffIncidentAhead} emits (issue #1499). */
 export const INCIDENT_AHEAD_EVENTS = ["incidentAhead.raised"] as const satisfies readonly SimEventName[];
@@ -268,7 +271,11 @@ function followFinish(
 function bridgeGap(slice: IncidentAheadState, now: number): void {
   const gap = slice.lastTickAt === null ? null : now - slice.lastTickAt;
 
-  if (gap === null || gap < 0 || gap > INCIDENT_GAP_KEEP_S) forget(slice);
+  if (gap === null || gap < 0 || gap > INCIDENT_GAP_KEEP_S) {
+    forget(slice);
+    // Who left the pits that long ago has driven since. A car on pit road is back in the list on the next tick.
+    slice.leavingPits = {};
+  }
 
   if (gap === null || gap < 0 || gap > INCIDENT_UNREAD_GRACE_S) {
     slice.slow = {};
@@ -311,19 +318,16 @@ function followPitExits(
 
     if (car === undefined) return;
 
-    if (car.joinedAt === null) {
-      // In the lane behind pit road still, or out of the world for a moment.
-      if (!isRacingSurface(surfaces![idx])) return;
+    // In the lane behind pit road still, or back in it after its edge read as the track.
+    if (isPitLaneSurface(surfaces![idx])) car.joinedAt = null;
+    else if (isRacingSurface(surfaces![idx])) car.joinedAt ??= now;
 
-      car.joinedAt = now;
-    }
+    if (car.joinedAt === null) return;
 
-    // A clock that ran backwards: the session restarted in place.
-    car.joinedAt = Math.min(car.joinedAt, now);
+    const onTrackFor = now - car.joinedAt;
+    const speed = onTrackFor > INCIDENT_JOIN_SPEED_S ? trafficCarSpeedMps(motion, idx, now, trackLengthMeters) : null;
 
-    const speed = trafficCarSpeedMps(motion, idx, now, trackLengthMeters);
-
-    if ((speed !== null && speed >= INCIDENT_CLEAR_MPS) || now - car.joinedAt > INCIDENT_PIT_EXIT_S) {
+    if ((speed !== null && speed >= INCIDENT_CLEAR_MPS) || onTrackFor > INCIDENT_PIT_EXIT_S) {
       delete slice.leavingPits[idx];
     }
   }

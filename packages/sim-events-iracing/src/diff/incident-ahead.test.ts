@@ -14,6 +14,7 @@ import {
 import {
   diffIncidentAhead,
   INCIDENT_CONFIRM_S,
+  INCIDENT_GAP_KEEP_S,
   INCIDENT_GETAWAY_S,
   INCIDENT_LINGER_S,
   INCIDENT_PIT_EXIT_S,
@@ -622,6 +623,31 @@ describe("diffIncidentAhead: when it stays silent", () => {
       cars[1]!.speed = 0;
       expect(run(INCIDENT_PIT_EXIT_S)).toEqual([]);
       expect(run(4)).toMatchObject([{ carIdx: 1 }]);
+    });
+
+    it("is no incident when it slows to join, however fast it drove the lane", () => {
+      leavePitRoad();
+      cars[1]!.speed = 17;
+      run(3);
+      cars[1]!.surface = TrkLoc.OnTrack;
+      cars[1]!.speed = LIMPING;
+      expect(run(8)).toEqual([]);
+    });
+
+    it("is still in the lane when its edge reads as the track for a moment", () => {
+      leavePitRoad();
+      cars[1]!.surface = TrkLoc.OnTrack;
+      run(0.3);
+      cars[1]!.surface = TrkLoc.AproachingPits;
+      cars[1]!.speed = 0;
+      expect(run(INCIDENT_PIT_EXIT_S + 5)).toEqual([]);
+    });
+
+    it("is not one leaving them any more after a long gap in the ticks", () => {
+      leavePitRoad();
+      time += INCIDENT_GAP_KEEP_S + 1;
+      car(1, cars[PLAYER]!.m + 600, 0);
+      expect(run(INCIDENT_GETAWAY_S + 4)).toMatchObject([{ carIdx: 1 }]);
     });
 
     it("is followed through a full-course caution", () => {
