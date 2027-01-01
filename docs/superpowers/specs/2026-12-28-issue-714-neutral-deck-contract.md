@@ -19,10 +19,11 @@ It does not wait for a second sim. #714 did, so as not to guess at a sim we don'
 
 ### State in
 
-3. **State is split into groups**: `race`, `session`, `display`, `replay`, `fuel`, `pit` and `car`. A group is built the first time it is read after its provider says something changed, kept until the next change, and frozen. Updates then cost only what the visible keys read. A key that appears between updates draws from `current()`.
+3. **State is split into groups**: `race`, `session`, `display`, `replay`, `camera`, `fuel`, `pit` and `car`. A group is built the first time it is read after its provider says something changed, kept until the next change, and frozen. Updates then cost only what the visible keys read. A key that appears between updates draws from `current()`.
 4. **`initSim` puts the source together from one provider per group.** The deck and the Race Engineer read the same source: the deck through `deck-core`, the engineer through a member on `SimRuntime`.
-   - The translator (`sim-events-iracing`) provides every group but `replay`. It owns the race order, the finish result and the tick's order of steps. Its change signal is `onTranslatorTick`, so a read inside a listener sees this tick. `unitSystemOf` moves down to `iracing-sdk` so that it can fill `display`.
+   - The translator (`sim-events-iracing`) provides every group but `replay` and `camera`. It owns the race order, the finish result and the tick's order of steps. Its change signal is `onTranslatorTick`, so a read inside a listener sees this tick. `unitSystemOf` moves down to `iracing-sdk` so that it can fill `display`.
    - `replay-engine` provides `replay`, with its own change signal. The speed on screen is the one the engine just sent or holds, and a paused replay may deliver no tick at all.
+   - `deck-iracing` provides `camera`: the car on camera, the camera group and camera in use, and what a step either way leads to, in a replay and live alike.
 5. **A field holds the final answer.** Which source counts in which phase is decided where the field is filled, never by a reader.
 6. **`null` means not available**, either now or on this car. A whole state of `null` means no sim. A reader never sees 0 or a sentinel in place of a missing value.
 7. **Units are fixed:** m/s, metres, litres, °C and seconds, and shares as 0 to 1. Converting for display stays with `app-constants`, driven by `display.unitSystem`. A setting without a unit, such as traction control 5, is the number the car shows.
@@ -47,8 +48,8 @@ It does not wait for a second sim. #714 did, so as not to guess at a sim we don'
 
 ### Commands out
 
-10. **An intent is a name**, such as `tractionControl.slot1.increase` or `replay.playPause`, in one closed list. A few carry a value, such as a playback speed. The name says what the driver wants, never how.
-11. **A sim answers for every intent.** Its route table is a `Record` over the whole list, so adding an intent fails the build until each sim has said `api`, `binding`, `chat` or `none`. iRacing's is in two parts in `deck-iracing`. One is plain data (method and binding keys) that the generator can load. The other holds the functions that send. `deck-iracing` gains a dependency on `replay-engine`, so replay intents go through the engine's gate and never round it. The engine is configured after `initSim`, so the table reaches it at each use.
+10. **An intent is a name**, such as `tractionControl.slot1.increase` or `replay.playPause`, in one closed list. A few carry a value, such as a playback speed or the camera groups to choose among. The name says what the driver wants, never how.
+11. **A sim answers for every intent.** Its route table is a `Record` over the whole list, so adding an intent fails the build until each sim has said `api`, `binding`, `fixed-key`, `chat` or `none`. `fixed-key` is a key of the sim's own that the user can't change, such as Escape, so there is nothing to bind and nothing to warn about. iRacing's is in two parts in `deck-iracing`. One is plain data (method and binding keys) that the generator can load. The other holds the functions that send. `deck-iracing` gains a dependency on `replay-engine`, so replay intents go through the engine's gate and never round it. The engine is configured after `initSim`, so the table reaches it at each use.
 12. **`send(intent, options)` is asynchronous and says what happened**: `sent`, `waiting` or `not-sent`. A press turned away is `not-sent`, since no button treats it differently. `options` holds:
     - a tap, or a hold that is released by a second call for the same key;
     - a number of steps, which the API may send as one command and a binding as that many taps. Only an intent that every sim can step takes one;
@@ -57,7 +58,7 @@ It does not wait for a second sim. #714 did, so as not to guess at a sim we don'
 
     **How far a command has come is told per key, apart from the answer**: whether one waits, when the one under way began, and whether one failed (`progressOf`, `onProgress`). The busy mark is drawn from it, because a jump goes on long after `send` has answered.
 
-    **A hold always ends.** It ends when the key or dial is let go, when it leaves the screen and when the sim goes away, whichever comes first. `BaseAction` sees to all three, so no action has to remember it. Look Left and Right, push-to-talk and the starter are such holds.
+    **A hold always ends.** It ends when the key or dial is let go, when it leaves the screen and when the sim goes away, whichever comes first. `BaseAction` sees to all three, so no action has to remember it. Look Left and Right, push-to-talk and the starter are such holds. A hold can also have a set length, for the keys that hold something on after a tap: letting go doesn't end that one. The next press or the end of its time does, and so do leaving the screen and losing the sim.
 
     The caps on taps and the repeat timer stay in the actions.
 13. **An action declares, per mode, one of two things**, in a module that imports no icon:
@@ -98,7 +99,7 @@ The names here (`view`, `draw`, `look`, `onState`, `shouldUpdate`) are working n
     - If one has changed, `view` runs, at most 10 times a second for a key, on the newest state. The last change always gets its turn.
     - If `view` and `look` are the same as last time, nothing is drawn. Speed changes on every update, but a key that shows whole km/h is drawn only when that number changes.
 
-    New settings, a global setting and a key that has just appeared always draw. A change in `local` skips the first step and the limit.
+    New settings, a global setting and a key that has just appeared always draw. A change in `local` skips the first step, and on a key the limit too. On a dial it keeps to the limit, since a fast spin changes it more often than a dial's screen may be sent an image.
 26. **Noting works on single values.** `view` and `onState` get a reading copy of `ird` that notes each value, a list's length and items, which keys were listed, and whether `ird` was `null`. It stops working when the function returns. Events get the plain, frozen `ird`.
 27. **`BaseAction` resolves templated text**, not only key titles but Telemetry Display's value and Chat's text on the key too, and hands over the result. `ird` names in it are noted like any other read. A text with an older name is resolved again up to 10 times a second, as today. This comes with Work Item 8, since the `ird` names do.
 28. **An action moves by getting a `view`.** One without it works exactly as today. One with it leaves the old title watcher, the old limit and the state key it builds by hand, which 14 actions do for their keys today and most dials do for their strips. The flag overlay, the disconnected look and the deprecation badge stay where they are, on the finished image.
@@ -132,7 +133,7 @@ Progress is the list in `scripts/lib/sim-use-list.mjs`. A file that no longer us
 
 Neutral, in `sim-contract` and `deck-core`: the fields, the intents and the two seams. iRacing's, in `sim-events-iracing`, `replay-engine` and `deck-iracing`: how a field is worked out and how an intent is sent. Template names follow the same line: the `ird` names, their catalog and their formatters are neutral. `telemetry.*`, `sessionInfo.*`, iRating, license and Strength of Field are iRacing's own. The driver namespaces have neutral names and keep being built in `iracing-sdk`; another sim fills the same names itself.
 
-Black boxes, pit macros, chat texts and the camera editor stay in iRacing's actions and need no intent; they use the second form in decision 13. The replay engine stays iRacing's.
+Black boxes, pit macros, chat texts and the camera editor stay in iRacing's actions and need no intent; they use the second form in decision 13. The replay engine stays iRacing's. Replay markers are iRaceDeck's own, so stepping to one, adding one and deleting one are intents, although the last two send the sim nothing.
 
 ## Rejected
 
