@@ -334,7 +334,6 @@ describe("the Starter's flash (#1438)", () => {
 });
 
 describe("the press sound's shape (#269)", () => {
-  const HOLD = { kind: "hold", thresholdMs: 640 };
   const TAP = { kind: "tap" };
 
   const shapeOf = (settings: Record<string, unknown>) => {
@@ -347,35 +346,12 @@ describe("the press sound's shape (#269)", () => {
 
   beforeEach(() => deck.set({ dualPressThresholdMs: 640 }));
 
-  it("is a hold for the controls that last as long as the press", () => {
-    for (const control of ["headlight-flash", "handbrake", "second-clutch"]) {
-      expect(shapeOf({ control })).toEqual(HOLD);
-    }
-  });
-
-  it("is a tap for the rest", () => {
-    for (const control of ["ignition", "pit-speed-limiter", "pause-sim", "push-to-pass", "drs", "second-up-shift"]) {
-      expect(shapeOf({ control })).toEqual(TAP);
-    }
-  });
-
-  it("is a tap where the car or the sim says when to let go, with and without auto-hold (#2267)", () => {
-    expect(shapeOf({ control: "starter" })).toEqual(TAP);
-    expect(shapeOf({ control: "escape" })).toEqual(TAP);
-    expect(shapeOf({ control: "escape", autoHold: true })).toEqual(TAP);
-
-    const onTrack = { isDriverIn: true, isInPitStall: false };
-    const sims = {
-      "enter-car": { car: { isDriverIn: false } },
-      "exit-car": { car: { isDriverIn: true, isInPitStall: true } },
-      "reset-to-pits": { car: onTrack, session: { kind: "practice" } },
-      tow: { car: onTrack, session: { kind: "race" } },
-    } as const;
-
-    for (const [state, sim] of Object.entries(sims)) {
-      deck.state(sim);
-      expect(shapeOf({ control: "enter-exit-tow" })).toEqual(TAP);
-      expect(shapeOf({ control: "enter-exit-tow", autoHoldStates: [state] })).toEqual(TAP);
+  it("is a tap, also for a control that lasts as long as the press (#2267)", () => {
+    for (const control of [
+      ...["ignition", "pit-speed-limiter", "pause-sim", "push-to-pass", "drs", "second-up-shift"],
+      ...["starter", "headlight-flash", "handbrake", "second-clutch", "enter-exit-tow", "escape"],
+    ]) {
+      expect(shapeOf({ control }), control).toEqual(TAP);
     }
   });
 
