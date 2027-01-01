@@ -546,7 +546,7 @@ function carDuringLine(id: string, label: string, leftMs: number, expectation: s
     id,
     category: "Radar",
     label,
-    description: `The red flag's line, with a car on the left ${leftMs / 1000} s before its end (default voice). ${expectation} The Race Engineer settings "Let a Line Finish" and "Spotter calls always cut in" change it. Needs the mock SDK CONNECTED.`,
+    description: `The red flag's line, with a car on the left ${leftMs / 1000} s before its end (default voice). ${expectation} The Race Engineer settings "Let a Line Finish" and "Spotter calls always cut in" change it. Needs the mock SDK CONNECTED, and no Lone Qualify preset, where the spotter is silent.`,
     requires: ["sdk-connected"],
     telemetrySequence: [
       {
