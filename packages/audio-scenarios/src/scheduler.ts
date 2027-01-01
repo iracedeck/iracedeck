@@ -857,7 +857,11 @@ export class Scheduler implements PlaybackListener {
 
     if (active !== null && !(previewYields && active.id === FRAME_PREVIEW_ID)) return `"${active.id}" is playing`;
 
-    const waiting = state.schedule.queue.ordered()[0];
+    const { queue } = state.schedule;
+    // A cut line that only waits for quiet (#1995), and a follower behind it, leave the radio free meanwhile.
+    const waiting = queue
+      .ordered()
+      .find((e) => this.quietLeftMs(state, e.fire) === 0 && !queue.hasLeaderFor(e.id, Date.now()));
 
     if (waiting !== undefined) return `"${waiting.id}" is waiting`;
 
@@ -1375,12 +1379,19 @@ export class Scheduler implements PlaybackListener {
 
   /**
    * Gives up the claim of the bus's playing fire, which is about to be cut
-   * for good. One heard in full, in its frame's close, keeps it.
+   * for good. One heard in full, in its frame's close, keeps it, and so does a
+   * `cutReplay` line of which most was heard (issue #1995).
    */
   private releaseUnheard(state: BusView): void {
     const active = state.transport.active;
 
-    if (active !== null && !active.ended && !wasHeard(active)) this.releaseClaim(active);
+    if (active === null || active.ended || wasHeard(active)) return;
+
+    const comesBack = this.deps.contracts.get(active.id)?.raw.cutReplay !== undefined;
+
+    if (comesBack && this.deps.playback.heardMost(active.bus)) return;
+
+    this.releaseClaim(active);
   }
 
   /** The playing fire is about to be cut: keep it for later, or else give its claim up. */

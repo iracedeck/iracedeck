@@ -448,6 +448,12 @@ type PositionReadoutSpeakGateBaseOptions = {
    * nothing.
    */
   refuses?: (ctx: ScenarioContext) => boolean;
+  /**
+   * Whether a line that is lost unheard gives its turn back (issue #1995). Only
+   * for a `cutReplay` contract: of no other does the scheduler know whether the
+   * driver heard the position before the cut. Default: it keeps it.
+   */
+  givesTurnBack?: boolean;
 };
 
 /**
@@ -507,8 +513,8 @@ export type PositionReadoutSpeakGateOptions =
  *
  * A line that was cut and comes back is asked steps 2 and 3 again (issue
  * #2157), never the window it already holds, and one heard to its end is
- * dropped. One that is lost unheard gives its turn back (issue #1995), unless
- * another line has been admitted since: the next readout need not stay silent
+ * dropped. One that is lost unheard gives its turn back where
+ * `givesTurnBack` says so (issue #1995), unless another line has been admitted since: the next readout need not stay silent
  * for it.
  */
 export function buildPositionReadoutSpeakGate(
@@ -520,6 +526,7 @@ export function buildPositionReadoutSpeakGate(
     description = `${POSITION_READOUT_PIT_ROAD_CLAUSE}, and ${lowerFirst(POSITION_READOUT_SPEAK_GATE_DESCRIPTION)}`,
     refuses = () => false,
     window = () => "claim",
+    givesTurnBack = false,
   } = options;
 
   const isRefused = (ctx: ScenarioContext): boolean =>
@@ -549,7 +556,7 @@ export function buildPositionReadoutSpeakGate(
       return !wasHeard && !isRefused(ctx);
     },
     release: (event) => {
-      if (event === null || lastAdmitted?.gate !== gate || lastAdmitted.line !== event.data) return;
+      if (!givesTurnBack || event === null || lastAdmitted?.gate !== gate || lastAdmitted.line !== event.data) return;
 
       const { announcedAt, announcedPosition, introAt, spokenPosition } = lastAdmitted.before;
 
@@ -926,7 +933,7 @@ export function buildOvertakeGainedPositionContract(
         return canAnnouncePosition();
       },
     },
-    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane),
+    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, { givesTurnBack: true }),
     endsOn: POSITION_READOUT_ENDS_ON,
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
@@ -979,7 +986,7 @@ export function buildOvertakeLostPositionContract(
         return canAnnouncePosition();
       },
     },
-    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane),
+    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, { givesTurnBack: true }),
     endsOn: POSITION_READOUT_ENDS_ON,
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,

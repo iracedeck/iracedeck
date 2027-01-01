@@ -1033,6 +1033,25 @@ describe("a cut line that comes back after a quiet moment (issue #1995)", () => 
     expect(h.active()?.id).toBe("news");
   });
 
+  it("leaves the radio free for what the driver asks for meanwhile", () => {
+    const h = cutNews();
+    expect(h.scheduler.playFramePreview("radio", 100)).toBe("bus-busy");
+    h.finish();
+
+    expect(h.scheduler.playFramePreview("radio", 100)).toBe("playing");
+  });
+
+  it.each([true, false])("keeps what its gate claimed only when it was mostly heard (%s)", (heard) => {
+    const release = vi.fn();
+    const h = harness();
+    h.define({ ...NEWS, speakGate: { description: "d", admit: () => true, release } });
+    h.fire("news");
+    h.heardMost = heard;
+    h.scheduler.stopAll();
+
+    expect(release).toHaveBeenCalledTimes(heard ? 0 : 1);
+  });
+
   it("lets a lighter waiting line past", () => {
     const h = cutNews();
     h.define({ id: "chatter", weight: 25, queueable: true });

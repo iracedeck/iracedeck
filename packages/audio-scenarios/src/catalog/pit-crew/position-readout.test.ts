@@ -1211,7 +1211,7 @@ describe("the overtake position readouts through the real script (issue #1065)",
     const gate = buildPositionReadoutSpeakGate(
       () => ({ IsOnTrack: true, PlayerTrackSurface: TrkLoc.OnTrack }) as never,
       () => false,
-      { description: "test", window: () => "stamp" },
+      { description: "test", window: () => "stamp", givesTurnBack: true },
     );
     const lineOf = (position: number): ScenarioContext => {
       const ctx = { event: { data: {} }, now: 0, vars: {} } as unknown as ScenarioContext;

@@ -600,6 +600,7 @@ export function buildPositionContract(
       description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}; in a race, no full-course caution is out and ${lowerFirst(POSITION_READOUT_SPEAK_GATE_DESCRIPTION)}`,
       refuses: (ctx) => isRaceFire(ctx) && getUnderFullCourseCaution(),
       window: (ctx) => (isRaceFire(ctx) ? "claim" : "none"),
+      givesTurnBack: true,
     }),
     // Ended at pit entry (issue #1722): see `POSITION_READOUT_ENDS_ON`.
     endsOn: POSITION_READOUT_ENDS_ON,
@@ -778,6 +779,7 @@ export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): Scena
       // A line that waited behind the stop's own lines can outlast the race.
       refuses: () => getUnderFullCourseCaution() || getRaceFinishedFired(),
       window: () => "stamp",
+      givesTurnBack: true,
     }),
     endsOn: POSITION_READOUT_ENDS_ON,
     channel: AudioChannel.Voice,
