@@ -10,6 +10,7 @@
  */
 import manifestJson from "@iracedeck/audio-assets/manifest.json" with { type: "json" };
 import defaultScript from "@iracedeck/audio-assets/voice/default/callouts.json" with { type: "json" };
+import shawnScript from "@iracedeck/audio-assets/voice/shawn/callouts.json" with { type: "json" };
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
 import { type CalloutScript } from "@iracedeck/callout-script";
@@ -38,9 +39,11 @@ import {
   resolveHasWear,
   resolveHeaviestSpot,
   resolveHeaviestTread,
+  resolvePattern,
   TIRE_WEAR_CLIP_SOURCES,
   TIRE_WEAR_CONTRACTS,
   TIRE_WEAR_CORNER_KEYS,
+  TIRE_WEAR_PATTERN_KEYS,
   TIRE_WEAR_SCENARIO_IDS,
   TIRE_WEAR_SPOT_KEYS,
   TIRE_WEAR_ZONE_KEYS,
@@ -364,7 +367,7 @@ describe("the tire-wear resolvers read the fire's own event", () => {
 });
 
 describe("registerTireWearVocabulary (issue #1108)", () => {
-  it("publishes the five tread vars, the wear condition and the three heaviest-wear cases, each with a description for a pack author", () => {
+  it("publishes the five tread vars, the wear condition, the pattern case and the three heaviest-wear cases, each with a description for a pack author", () => {
     const { vars, conds, cases } = engine.vocabulary();
     const ours = (name: string) => name.startsWith("tireWear.");
 
@@ -379,6 +382,7 @@ describe("registerTireWearVocabulary (issue #1108)", () => {
       "tireWear.heaviestCorner",
       "tireWear.heaviestSpot",
       "tireWear.heaviestZone",
+      "tireWear.pattern",
     ]);
     expect(conds.filter((c) => ours(c.name)).map((c) => c.name)).toEqual(["tireWear.hasWear"]);
 
@@ -459,29 +463,19 @@ describe("the tire wear report fires through the bundled script (issue #1108)", 
       tw("intro"),
       tw("left-front"),
       num(98),
-      tw("right-front"),
-      num(99),
-      tw("left-rear"),
-      num(99),
-      tw("right-rear"),
+      tw("other-three"),
       num(99),
       tw("heaviest-lf-inside"),
     ]);
   });
 
-  it("reads an untouched set's four numbers and names no heaviest spot — the tie-break's pick is no wear", () => {
+  it("reads an untouched set as one number and names no heaviest spot — the tie-break's pick is no wear", () => {
     bus.publishEvent("tireWear.reported", UNWORN);
     flush(audio);
 
     expect(voiceClipsPlayed()).toEqual([
       tw("intro"),
-      tw("left-front"),
-      num(100),
-      tw("right-front"),
-      num(100),
-      tw("left-rear"),
-      num(100),
-      tw("right-rear"),
+      tw("all"),
       num(100),
     ]);
   });
@@ -587,6 +581,89 @@ describe("the tire wear report fires through the bundled script (issue #1108)", 
   });
 });
 
+/** A report whose four tires read `treads`, left front, right front, left rear, right rear; the heaviest spot is left out. */
+function reportOf(treads: readonly number[]): TireWearReport {
+  const wear = (tread: number) => ({ inside: tread, middle: 100, outside: 100, tread, zone: "inside" });
+  const [lf, rf, lr, rr] = treads.map(wear);
+
+  return { corners: { lf, rf, lr, rr } } as unknown as TireWearReport;
+}
+
+/** Every pattern (issue #2026): the treads that make it, two of them equal only once rounded, and the headings and figures heard. */
+const PATTERNS: readonly [key: string, treads: number[], heard: (string | number)[]][] = [
+  ["all", [95.1, 94.6, 95.4, 95], ["all", 95]],
+  ["fronts-and-rears", [95.1, 94.6, 93.4, 92.5], ["fronts", 95, "rears", 93]],
+  ["lefts-and-rights", [95.1, 93.4, 94.6, 92.5], ["lefts", 95, "rights", 93]],
+  ["diagonals", [95.1, 93.4, 92.5, 94.6], ["lf-rr", 95, "rf-lr", 93]],
+  ["all-but-lf", [93, 95.1, 94.6, 95], ["left-front", 93, "other-three", 95]],
+  ["all-but-rf", [95.1, 93, 94.6, 95], ["right-front", 93, "other-three", 95]],
+  ["all-but-lr", [95.1, 94.6, 93, 95], ["left-rear", 93, "other-three", 95]],
+  ["all-but-rr", [95.1, 94.6, 95, 93], ["right-rear", 93, "other-three", 95]],
+  ["fronts", [95.1, 94.6, 93, 92], ["fronts", 95, "left-rear", 93, "right-rear", 92]],
+  ["rears", [93, 92, 95.1, 94.6], ["left-front", 93, "right-front", 92, "rears", 95]],
+  ["lefts", [95.1, 93, 94.6, 92], ["lefts", 95, "right-front", 93, "right-rear", 92]],
+  ["rights", [93, 95.1, 92, 94.6], ["left-front", 93, "rights", 95, "left-rear", 92]],
+  ["lf-rr", [95.1, 93, 92, 94.6], ["lf-rr", 95, "right-front", 93, "left-rear", 92]],
+  ["rf-lr", [93, 95.1, 94.6, 92], ["left-front", 93, "rf-lr", 95, "right-rear", 92]],
+  // Two treads 0.2 apart that round apart are two figures: no tolerance.
+  ["none", [98.4, 98.6, 97, 96], ["left-front", 98, "right-front", 99, "left-rear", 97, "right-rear", 96]],
+];
+
+describe("tires that read the same share one figure (issue #2026)", () => {
+  it("covers every declared pattern", () => {
+    expect(PATTERNS.map(([key]) => key).sort()).toEqual(Object.keys(TIRE_WEAR_PATTERN_KEYS).sort());
+  });
+
+  it.each(PATTERNS)("names the pattern %s", (key, treads) => {
+    expect(resolvePattern(ctxOf(reportOf(treads)))).toBe(key);
+  });
+
+  it("names none for a fire with no report, or with a tire missing", () => {
+    const report = reportOf([95, 95, 95, 95]);
+
+    expect(resolvePattern(ctxOf(report, null))).toBeNull();
+    expect(resolvePattern(ctxOf(report, "pitService.readbackRequested"))).toBeNull();
+    expect(resolvePattern(ctxOf({ corners: { ...report.corners, rr: {} } }))).toBeNull();
+  });
+
+  describe.each([
+    ["default", SCRIPT],
+    ["shawn", shawnScript as CalloutScript],
+  ])("in the %s voice's script", (_voice, script) => {
+    beforeEach(() => {
+      engine.setScripts(
+        new Map([
+          [
+            VOICE,
+            {
+              ...script,
+              scenarios: Object.fromEntries(TIRE_WEAR_SCENARIO_IDS.map((id) => [id, script.scenarios[id]])),
+              fragments: {},
+            },
+          ],
+        ]),
+      );
+    });
+
+    it.each(PATTERNS)("says %s", (_key, treads, heard) => {
+      bus.publishEvent("tireWear.reported", reportOf(treads));
+      flush(audio);
+
+      expect(voiceClipsPlayed()).toEqual([
+        tw("intro"),
+        ...heard.map((part) => (typeof part === "number" ? num(part) : tw(part))),
+      ]);
+    });
+
+    it("plays nothing, not even the opening, for a fire with no report", () => {
+      engine.fire("pit-crew.tire-wear-report");
+      flush(audio);
+
+      expect(audio._played).toEqual([]);
+    });
+  });
+});
+
 describe("the bundled script's tire-wear entry (issue #1108)", () => {
   const entry = SCRIPT.scenarios["pit-crew.tire-wear-report"];
 
@@ -617,17 +694,22 @@ describe("the bundled script's tire-wear entry (issue #1108)", () => {
       const declared = vocabulary.cases.find((v) => v.name === c.name);
 
       expect(declared, c.name).toBeDefined();
-      expect([...c.keys].sort()).toEqual(Object.keys(declared?.keys ?? {}).sort());
+      // `none` is the one key left to the pattern case's default.
+      const scripted = Object.keys(declared?.keys ?? {}).filter(
+        (key) => c.name !== "tireWear.pattern" || key !== "none",
+      );
+
+      expect([...c.keys].sort()).toEqual(scripted.sort());
     }
 
-    expect(refs.cases.map((c) => c.name)).toEqual(["tireWear.heaviestSpot"]);
+    expect(refs.cases.map((c) => c.name).sort()).toEqual(["tireWear.heaviestSpot", "tireWear.pattern"]);
   });
 
   it("addresses exactly the published clip sources — the slashed form throughout", () => {
     const sources = TIRE_WEAR_CLIP_SOURCES.map(({ group, base }) => `${group}/${base}`).sort();
 
     expect([...familyReferences(REPORT_ONLY_SCRIPT).pools].sort()).toEqual(sources);
-    expect(sources).toHaveLength(17);
+    expect(sources).toHaveLength(25);
 
     for (const { group, base } of TIRE_WEAR_CLIP_SOURCES) {
       const pattern = poolMemberPattern(group, base);

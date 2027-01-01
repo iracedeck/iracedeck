@@ -558,18 +558,119 @@
       ]
     },
     "pit-crew.tire-wear-report": {
-      "comment": "After a pit stop, once the exit readback has played: the remaining tread of all four tires, front to rear, each as the lowest of its three zones in whole percent, then where the wear is heaviest, a sentence left out when every tire still reads one hundred. After a tire change the numbers describe the set that came off.",
+      "comment": "After a pit stop, once the exit readback has played: the remaining tread of all four tires, front to rear, each as the lowest of its three zones in whole percent and tires with the same figure together, then where the wear is heaviest, a sentence left out when every tire still reads one hundred. After a tire change the numbers describe the set that came off.",
       "test": "Harness → Tire Wear → Report after a stop. In-sim: drive into your box, stop, and leave pit road; the report follows the exit readback.",
       "sequence": [
         "pool:tire-wear/intro",
-        "pool:tire-wear/left-front",
-        "{{tireWear.leftFrontTread}}",
-        "pool:tire-wear/right-front",
-        "{{tireWear.rightFrontTread}}",
-        "pool:tire-wear/left-rear",
-        "{{tireWear.leftRearTread}}",
-        "pool:tire-wear/right-rear",
-        "{{tireWear.rightRearTread}}",
+        {
+          "case": "tireWear.pattern",
+          "of": {
+            "all": [
+              "pool:tire-wear/all",
+              "{{tireWear.leftFrontTread}}"
+            ],
+            "fronts-and-rears": [
+              "pool:tire-wear/fronts",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/rears",
+              "{{tireWear.leftRearTread}}"
+            ],
+            "lefts-and-rights": [
+              "pool:tire-wear/lefts",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/rights",
+              "{{tireWear.rightFrontTread}}"
+            ],
+            "diagonals": [
+              "pool:tire-wear/lf-rr",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/rf-lr",
+              "{{tireWear.rightFrontTread}}"
+            ],
+            "all-but-lf": [
+              "pool:tire-wear/left-front",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/other-three",
+              "{{tireWear.rightFrontTread}}"
+            ],
+            "all-but-rf": [
+              "pool:tire-wear/right-front",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/other-three",
+              "{{tireWear.leftFrontTread}}"
+            ],
+            "all-but-lr": [
+              "pool:tire-wear/left-rear",
+              "{{tireWear.leftRearTread}}",
+              "pool:tire-wear/other-three",
+              "{{tireWear.leftFrontTread}}"
+            ],
+            "all-but-rr": [
+              "pool:tire-wear/right-rear",
+              "{{tireWear.rightRearTread}}",
+              "pool:tire-wear/other-three",
+              "{{tireWear.leftFrontTread}}"
+            ],
+            "fronts": [
+              "pool:tire-wear/fronts",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/left-rear",
+              "{{tireWear.leftRearTread}}",
+              "pool:tire-wear/right-rear",
+              "{{tireWear.rightRearTread}}"
+            ],
+            "rears": [
+              "pool:tire-wear/left-front",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/right-front",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/rears",
+              "{{tireWear.leftRearTread}}"
+            ],
+            "lefts": [
+              "pool:tire-wear/lefts",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/right-front",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/right-rear",
+              "{{tireWear.rightRearTread}}"
+            ],
+            "rights": [
+              "pool:tire-wear/left-front",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/rights",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/left-rear",
+              "{{tireWear.leftRearTread}}"
+            ],
+            "lf-rr": [
+              "pool:tire-wear/lf-rr",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/right-front",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/left-rear",
+              "{{tireWear.leftRearTread}}"
+            ],
+            "rf-lr": [
+              "pool:tire-wear/left-front",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/rf-lr",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/right-rear",
+              "{{tireWear.rightRearTread}}"
+            ],
+            "default": [
+              "pool:tire-wear/left-front",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/right-front",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/left-rear",
+              "{{tireWear.leftRearTread}}",
+              "pool:tire-wear/right-rear",
+              "{{tireWear.rightRearTread}}"
+            ]
+          }
+        },
         {
           "optional": [
             {

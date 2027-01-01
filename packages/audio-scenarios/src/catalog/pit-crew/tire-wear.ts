@@ -13,18 +13,19 @@
  * WHAT is said lives in the active voice's `callouts.json` under the same id
  * (`scenarios["pit-crew.tire-wear-report"]`), paired at `setScripts` time.
  * The bundled script opens with `pool:tire-wear/intro` and then reads the
- * four tires front to rear, each as a `pool:tire-wear/<corner>` heading
- * followed by `{{tireWear.<corner>Tread}}` — the number clip says the word
- * "percent" itself, so there is no separate percent step — then, as an
+ * four tires front to rear, tires with the same spoken figure together (the
+ * `tireWear.pattern` case, issue #2026): a heading from `tire-wear` followed
+ * by the `{{tireWear.<corner>Tread}}` of the group's first tire — the number
+ * clip says the word "percent" itself, so there is no separate percent step —
+ * then, as an
  * optional whole clause and only when `tireWear.hasWear` says a tire reads
  * below 100, where the wear is heaviest, through the `tireWear.heaviestSpot`
  * case: one recorded sentence per tire and zone, so the closing clause is
  * never spliced mid-sentence. On an untouched set the heaviest spot is just
  * the tie-break's first pick, which is why the condition exists. In the
- * bundled voice that is: "Tire wear at the pit stop: Left front: ninety-eight
- * percent. Right front: ninety-nine percent. Left rear: ninety-nine percent.
- * Right rear: ninety-nine percent. Wear is heaviest on the left front, inside
- * shoulder."
+ * bundled voice that is: "Remaining tread at the pit stop. Left front.
+ * Ninety-eight percent. The other three. Ninety-nine percent. Wear is heaviest
+ * on the left front, inside shoulder."
  *
  * **Everything is read off the fire's own event.** The payload is the report:
  * the readings do not change again until the next stop, so there is no live
@@ -121,6 +122,56 @@ export const TIRE_WEAR_ZONE_KEYS: Readonly<Record<TireZone, string>> = {
   inside: "The inside shoulder — the edge of the tread nearer the car's centerline.",
   middle: "The middle of the tread.",
   outside: "The outside shoulder — the edge of the tread farther from the car's centerline.",
+};
+
+/**
+ * The declared key set of `tireWear.pattern` — the fifteen ways four figures
+ * can match — each described for the generated reference (#1066).
+ *
+ * @internal Exported for testing.
+ */
+export const TIRE_WEAR_PATTERN_KEYS = {
+  all: "All four tires read the same.",
+  "fronts-and-rears": "The two fronts read the same and the two rears read the same, a different figure.",
+  "lefts-and-rights": "The two left tires read the same and the two right tires read the same, a different figure.",
+  diagonals:
+    "The left front and the right rear read the same, and the right front and the left rear read the same, a different figure.",
+  "all-but-lf": "Every tire but the left front reads the same.",
+  "all-but-rf": "Every tire but the right front reads the same.",
+  "all-but-lr": "Every tire but the left rear reads the same.",
+  "all-but-rr": "Every tire but the right rear reads the same.",
+  fronts: "Only the two fronts read the same.",
+  rears: "Only the two rears read the same.",
+  lefts: "Only the two left tires read the same.",
+  rights: "Only the two right tires read the same.",
+  "lf-rr": "Only the left front and the right rear read the same.",
+  "rf-lr": "Only the right front and the left rear read the same.",
+  none: "No two tires read the same.",
+} as const;
+
+/** The keys of the `tireWear.pattern` case. */
+export type TireWearPatternKey = keyof typeof TIRE_WEAR_PATTERN_KEYS;
+
+/**
+ * Each pattern by its shape: for the four tires in {@link CORNERS} order, the
+ * index of the first tire with the same figure.
+ */
+const PATTERN_BY_SHAPE: Readonly<Record<string, TireWearPatternKey>> = {
+  "0000": "all",
+  "0022": "fronts-and-rears",
+  "0101": "lefts-and-rights",
+  "0110": "diagonals",
+  "0111": "all-but-lf",
+  "0100": "all-but-rf",
+  "0020": "all-but-lr",
+  "0003": "all-but-rr",
+  "0023": "fronts",
+  "0122": "rears",
+  "0103": "lefts",
+  "0121": "rights",
+  "0120": "lf-rr",
+  "0113": "rf-lr",
+  "0123": "none",
 };
 
 function spotDescription(corner: TireCorner, zone: TireZone): string {
@@ -256,6 +307,22 @@ export function resolveHasWear(ctx: ScenarioContext): boolean {
   return treads.length > 0 && Math.min(...treads) < 100;
 }
 
+/**
+ * Which of the four tires read the same, compared as the whole percents the
+ * script speaks, so a shared figure is never wrong for a tire it covers; no
+ * tolerance (issue #2026). `null` when the fire carries no report or a tire
+ * has no figure.
+ *
+ * @internal Exported for testing.
+ */
+export function resolvePattern(ctx: ScenarioContext): TireWearPatternKey | null {
+  const treads = CORNERS.map((corner) => resolveCornerTread(ctx, corner));
+
+  if (treads.includes(null)) return null;
+
+  return PATTERN_BY_SHAPE[treads.map((tread) => treads.indexOf(tread)).join("")] ?? null;
+}
+
 /** A whole percent as its number clip, or nothing. */
 function percentClip(value: number | null): string | null {
   return value === null ? null : poolRef(NUMBER_GROUP, String(value));
@@ -264,8 +331,9 @@ function percentClip(value: number | null): string | null {
 /**
  * Register the vocabulary the tire-wear script references (issue #1108): the
  * four per-tire tread vars and the most-worn tread, the `tireWear.hasWear`
- * condition that says whether there is any wear to name, and three cases
- * naming where the wear is heaviest — the spot, and the tire and the zone on
+ * condition that says whether there is any wear to name, the
+ * `tireWear.pattern` case saying which tires read the same (issue #2026), and
+ * three cases naming where the wear is heaviest — the spot, and the tire and the zone on
  * their own, so a pack can phrase the closing clause as one sentence per spot
  * (as the bundled voice does) or compose it from a tire line and a zone line.
  * Every name reads the fire's own `tireWear.reported` payload. Names and
@@ -300,6 +368,13 @@ export function registerTireWearVocabulary(
     "tireWear.hasWear",
     resolveHasWear,
     "At least one tire in the tire-wear report reads below one hundred percent as a whole number, so a heaviest-wear sentence names real wear rather than a tie-break between untouched tires.",
+  );
+
+  engine.defineCase(
+    "tireWear.pattern",
+    resolvePattern,
+    TIRE_WEAR_PATTERN_KEYS,
+    "Which of the four tires in the tire-wear report have the same remaining tread as a whole percent, so a script can say one figure for them; nothing outside that report.",
   );
 
   engine.defineCase(
@@ -358,7 +433,7 @@ export const TIRE_WEAR_SCENARIO_IDS: readonly string[] = TIRE_WEAR_CONTRACTS.map
 /**
  * The clip sources the tire-wear script draws from directly — every
  * `pool:tire-wear/<base>` the bundled script writes: the opening line, the
- * four tire headings, and one whole sentence per tire and zone for the
+ * four tire headings, the eight headings for tires that read the same, and one whole sentence per tire and zone for the
  * heaviest-wear clause. The spoken numbers are the vars', whose
  * descriptions name their group. The completeness tests read this list: the
  * bundled voice must ship at least one clip for each, and the bundled script
@@ -372,6 +447,14 @@ export const TIRE_WEAR_CLIP_SOURCES: readonly { group: "tire-wear"; base: string
   { group: "tire-wear", base: "right-front" },
   { group: "tire-wear", base: "left-rear" },
   { group: "tire-wear", base: "right-rear" },
+  { group: "tire-wear", base: "all" },
+  { group: "tire-wear", base: "fronts" },
+  { group: "tire-wear", base: "rears" },
+  { group: "tire-wear", base: "lefts" },
+  { group: "tire-wear", base: "rights" },
+  { group: "tire-wear", base: "lf-rr" },
+  { group: "tire-wear", base: "rf-lr" },
+  { group: "tire-wear", base: "other-three" },
   { group: "tire-wear", base: "heaviest-lf-inside" },
   { group: "tire-wear", base: "heaviest-lf-middle" },
   { group: "tire-wear", base: "heaviest-lf-outside" },

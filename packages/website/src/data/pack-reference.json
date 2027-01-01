@@ -6033,11 +6033,13 @@
       "speakGate": null,
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "After a pit stop, once the exit readback has played: the remaining tread of all four tires, front to rear, each as the lowest of its three zones in whole percent, then where the wear is heaviest, a sentence left out when every tire still reads one hundred. After a tire change the numbers describe the set that came off.",
+      "comment": "After a pit stop, once the exit readback has played: the remaining tread of all four tires, front to rear, each as the lowest of its three zones in whole percent and tires with the same figure together, then where the wear is heaviest, a sentence left out when every tire still reads one hundred. After a tire change the numbers describe the set that came off.",
       "test": "Harness → Tire Wear → Report after a stop. In-sim: drive into your box, stop, and leave pit road; the report follows the exit readback.",
       "skip": false,
       "references": {
         "pools": [
+          "tire-wear/all",
+          "tire-wear/fronts",
           "tire-wear/heaviest-lf-inside",
           "tire-wear/heaviest-lf-middle",
           "tire-wear/heaviest-lf-outside",
@@ -6053,8 +6055,14 @@
           "tire-wear/intro",
           "tire-wear/left-front",
           "tire-wear/left-rear",
+          "tire-wear/lefts",
+          "tire-wear/lf-rr",
+          "tire-wear/other-three",
+          "tire-wear/rears",
+          "tire-wear/rf-lr",
           "tire-wear/right-front",
-          "tire-wear/right-rear"
+          "tire-wear/right-rear",
+          "tire-wear/rights"
         ],
         "vars": [
           "tireWear.leftFrontTread",
@@ -6081,6 +6089,25 @@
               "rr-inside",
               "rr-middle",
               "rr-outside"
+            ]
+          },
+          {
+            "name": "tireWear.pattern",
+            "keys": [
+              "all",
+              "all-but-lf",
+              "all-but-lr",
+              "all-but-rf",
+              "all-but-rr",
+              "diagonals",
+              "fronts",
+              "fronts-and-rears",
+              "lefts",
+              "lefts-and-rights",
+              "lf-rr",
+              "rears",
+              "rf-lr",
+              "rights"
             ]
           }
         ],
@@ -8173,6 +8200,30 @@
           "outside": "The outside shoulder — the edge of the tread farther from the car's centerline."
         },
         "usedBy": []
+      },
+      {
+        "name": "tireWear.pattern",
+        "description": "Which of the four tires in the tire-wear report have the same remaining tread as a whole percent, so a script can say one figure for them; nothing outside that report.",
+        "keys": {
+          "all": "All four tires read the same.",
+          "fronts-and-rears": "The two fronts read the same and the two rears read the same, a different figure.",
+          "lefts-and-rights": "The two left tires read the same and the two right tires read the same, a different figure.",
+          "diagonals": "The left front and the right rear read the same, and the right front and the left rear read the same, a different figure.",
+          "all-but-lf": "Every tire but the left front reads the same.",
+          "all-but-rf": "Every tire but the right front reads the same.",
+          "all-but-lr": "Every tire but the left rear reads the same.",
+          "all-but-rr": "Every tire but the right rear reads the same.",
+          "fronts": "Only the two fronts read the same.",
+          "rears": "Only the two rears read the same.",
+          "lefts": "Only the two left tires read the same.",
+          "rights": "Only the two right tires read the same.",
+          "lf-rr": "Only the left front and the right rear read the same.",
+          "rf-lr": "Only the right front and the left rear read the same.",
+          "none": "No two tires read the same."
+        },
+        "usedBy": [
+          "pit-crew.tire-wear-report"
+        ]
       },
       {
         "name": "traffic.pitExitNearestSide",
@@ -91573,6 +91624,30 @@
       "group": "tire-wear",
       "lines": [
         {
+          "base": "all",
+          "texts": [
+            "All around."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "fronts",
+          "texts": [
+            "Fronts."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
           "base": "heaviest-lf-inside",
           "texts": [
             "Wear is heaviest on the left front, inside shoulder."
@@ -91719,7 +91794,7 @@
         {
           "base": "intro",
           "texts": [
-            "Tire wear at the pit stop:"
+            "Remaining tread at the pit stop."
           ],
           "takes": 1,
           "usedBy": [
@@ -91753,6 +91828,66 @@
           "playedBy": null
         },
         {
+          "base": "lefts",
+          "texts": [
+            "Left side."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "lf-rr",
+          "texts": [
+            "Left front and right rear."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "other-three",
+          "texts": [
+            "The other three."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "rears",
+          "texts": [
+            "Rears."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "rf-lr",
+          "texts": [
+            "Right front and left rear."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
           "base": "right-front",
           "texts": [
             "Right front:"
@@ -91768,6 +91903,18 @@
           "base": "right-rear",
           "texts": [
             "Right rear:"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "rights",
+          "texts": [
+            "Right side."
           ],
           "takes": 1,
           "usedBy": [

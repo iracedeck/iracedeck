@@ -277,9 +277,11 @@ The fast-repair line in both readbacks is **damage-aware**: the engineer stays s
 
 ## Tire wear report
 
-A pit stop is the one moment iRacing tells you how your tires held up, and it tells you on a screen you are not looking at while you merge back into traffic. So after a stop the Race Engineer reads it out: once you have left pit road and the *"To confirm: …"* [exit readback](#pit-service-readback) has played, he gives you the tread left on all four tires, front to rear, and then where the wear is heaviest:
+A pit stop is the one moment iRacing tells you how your tires held up, and it tells you on a screen you are not looking at while you merge back into traffic. So after a stop the Race Engineer reads it out: once you have left pit road and the *"To confirm: …"* [exit readback](#pit-service-readback) has played, he gives you the tread left on all four tires and then where the wear is heaviest:
 
-*"Tire wear at the pit stop: Left front: ninety-eight percent. Right front: ninety-nine percent. Left rear: ninety-nine percent. Right rear: ninety-nine percent. Wear is heaviest on the left front, inside shoulder."*
+*"Remaining tread at the pit stop. Left front. Ninety-eight percent. The other three. Ninety-nine percent. Wear is heaviest on the left front, inside shoulder."*
+
+Tires with the same figure share it: *"All around. Ninety-five percent."* when all four match, *"Fronts. Ninety-one percent. Rears. Ninety-four percent."* when they match in pairs, and the same for a left side, a right side or two tires diagonally across the car. When three match, the odd one out comes first. When none do, you hear all four, front to rear. Tires match when their rounded figures are the same, so a shared figure is always right for every tire it covers.
 
 iRacing measures each tire's tread in three zones across its width — the inside shoulder, the middle and the outside shoulder — and the number you hear for a tire is the lowest of its three, rounded to a whole percent and spoken with its unit, because the most-worn zone is the one that ends the tire's life. The closing sentence names the tire and zone with the least tread left on the whole car; when that is the middle, it says so in its own words (*"Wear is heaviest in the middle of the right rear."*). Inside and outside are named from the middle of the car, so the inside shoulder is always the edge nearer the car's centerline, whichever side the tire is on. When every tire still reads one hundred there is no wear to point at, and the closing sentence is left out.
 
@@ -291,7 +293,7 @@ The report waits its turn behind the exit readback rather than talking over it. 
 
 One opt-in lives under **Race Engineer Callouts → Pit Service** in the Settings window, on by default:
 
-- **Tire wear report** — the four tread figures and the heaviest-wear sentence after a stop. Turning the Race Engineer master off silences it too.
+- **Tire wear report** — the tread left on each tire and the heaviest-wear sentence after a stop. Turning the Race Engineer master off silences it too.
 
 ## Damage Heads-Up
 

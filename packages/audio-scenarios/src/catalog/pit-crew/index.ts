@@ -1618,8 +1618,8 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   pitStatus.registerVocabulary(engine);
 
   // The vocabulary the tire-wear script names (issue #1108) — the per-tire
-  // and most-worn `tireWear.*Tread` vars, the `tireWear.hasWear` condition and
-  // the three `tireWear.heaviest*` cases, every one reading the fire's own
+  // and most-worn `tireWear.*Tread` vars, the `tireWear.hasWear` condition, the
+  // `tireWear.pattern` case and the three `tireWear.heaviest*` cases, every one reading the fire's own
   // `tireWear.reported` payload.
   registerTireWearVocabulary(engine);
 

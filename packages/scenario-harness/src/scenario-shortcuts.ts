@@ -2240,6 +2240,32 @@ const TIRE_WEAR_EXIT_LANE_MS = 1500;
 const TIRE_WEAR_LISTEN_MS = TIRE_WEAR_EXIT_SETTLE_MS - TIRE_WEAR_EXIT_LANE_MS + 1000;
 
 /**
+ * A tire-wear report straight to the bus whose tires read `treads` percent,
+ * left front, right front, left rear, right rear (issue #2026): the lowest
+ * zone is the inside one of each tire, and the most-worn tire the first lowest.
+ */
+function tireWearShortcut(id: string, label: string, treads: readonly number[], heard: string): ScenarioShortcut {
+  const [lf, rf, lr, rr] = treads.map((tread) => ({
+    inside: tread,
+    middle: tread + 0.5,
+    outside: tread + 1,
+    tread,
+    zone: "inside" as const,
+  }));
+  const corners = { lf, rf, lr, rr };
+  const corner = (["lf", "rf", "lr", "rr"] as const)[treads.indexOf(Math.min(...treads))];
+
+  return {
+    id: `tire-wear-${id}`,
+    category: "Tire Wear",
+    label,
+    description: `The tire wear of a stop, published straight to the bus, with treads of ${treads.join(", ")} percent (left front, right front, left rear, right rear), which share a figure when they round to the same one — "Remaining tread at the pit stop. ${heard}"`,
+    event: "tireWear.reported",
+    data: { corners, heaviest: { corner, zone: "inside" } },
+  };
+}
+
+/**
  * A pit stop replayed through the TRANSLATOR (issue #1108), modelled on stop 1
  * of the capture above: on the circuit → the approach (`PlayerTrackSurface`
  * AproachingPits) → pit road → the stall surface, on the tick the twelve
@@ -2272,7 +2298,7 @@ const TIRE_WEAR_STOP_SHORTCUT: TelemetrySequenceShortcut = {
   category: "Tire Wear",
   label: "Stop replayed from a capture",
   description:
-    'Drives the TRANSLATOR through a pit stop modelled on one captured on 2026-09-19, about 19 s end to end: the approach, pit road with the limiter on, the box, service, and back out. It needs no preset — its first step puts the car on the circuit from wherever it is. Expect the pit-entry readback, the service in-progress and complete lines (and, with the Limiter on beep switched on, as the harness boots it, the limiter-on beep as the car enters pit road with the limiter on), and — about four and a half seconds after leaving pit road — the exit readback, followed by the tire wear report: "Tire wear at the pit stop: Left front: ninety-eight percent. Right front: ninety-nine percent. Left rear: ninety-nine percent. Right rear: ninety-nine percent. Wear is heaviest on the left front, inside shoulder." The report always follows the exit readback. Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
+    'Drives the TRANSLATOR through a pit stop modelled on one captured on 2026-09-19, about 19 s end to end: the approach, pit road with the limiter on, the box, service, and back out. It needs no preset — its first step puts the car on the circuit from wherever it is. Expect the pit-entry readback, the service in-progress and complete lines (and, with the Limiter on beep switched on, as the harness boots it, the limiter-on beep as the car enters pit road with the limiter on), and — about four and a half seconds after leaving pit road — the exit readback, followed by the tire wear report: "Remaining tread at the pit stop. Left front. Ninety-eight percent. The other three. Ninety-nine percent. Wear is heaviest on the left front, inside shoulder." The report always follows the exit readback. Needs the mock SDK CONNECTED; with it disconnected the translator sees no ticks and the button is silent for the wrong reason.',
   telemetrySequence: [
     {
       patch: {
@@ -4855,10 +4881,34 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Tire Wear",
     label: "Report after a stop",
     description:
-      'The tire wear of a stop, published straight to the bus — "Tire wear at the pit stop: Left front: eighty-nine percent. Right front: ninety-one percent. Left rear: eighty-seven percent. Right rear: eighty-five percent. Wear is heaviest on the right rear, inside shoulder." Skips the translator, so it plays on its own rather than behind the exit readback; "Stop replayed from a capture" drives the real moment.',
+      'The tire wear of a stop, published straight to the bus — "Remaining tread at the pit stop. Left front. Eighty-nine percent. Right front. Ninety-one percent. Left rear. Eighty-seven percent. Right rear. Eighty-five percent. Wear is heaviest on the right rear, inside shoulder." Skips the translator, so it plays on its own rather than behind the exit readback; "Stop replayed from a capture" drives the real moment.',
     event: "tireWear.reported",
     data: TIRE_WEAR_REPORT_EXAMPLE,
   },
+  tireWearShortcut(
+    "all-equal",
+    "All four the same",
+    [94.6, 95.1, 95.4, 95],
+    "All around. Ninety-five percent. Wear is heaviest on the left front, inside shoulder.",
+  ),
+  tireWearShortcut(
+    "two-pairs",
+    "Fronts the same, rears the same",
+    [91.2, 90.8, 94.1, 93.6],
+    "Fronts. Ninety-one percent. Rears. Ninety-four percent. Wear is heaviest on the right front, inside shoulder.",
+  ),
+  tireWearShortcut(
+    "three-equal",
+    "Three the same",
+    [95.3, 94.8, 95, 91.7],
+    "Right rear. Ninety-two percent. The other three. Ninety-five percent. Wear is heaviest on the right rear, inside shoulder.",
+  ),
+  tireWearShortcut(
+    "one-pair",
+    "Only the left side the same",
+    [88.2, 92.4, 87.9, 94.6],
+    "Left side. Eighty-eight percent. Right front. Ninety-two percent. Right rear. Ninety-five percent. Wear is heaviest on the left rear, inside shoulder.",
+  ),
   TIRE_WEAR_STOP_SHORTCUT,
 
   // ── Telemetry Readout (issue #466) ──

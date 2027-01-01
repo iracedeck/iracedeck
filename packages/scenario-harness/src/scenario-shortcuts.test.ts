@@ -1124,6 +1124,25 @@ describe("the two Tire Wear shortcuts (issue #1108)", () => {
     expect(data.heaviest).not.toEqual({ corner: "lf", zone: "inside" });
   });
 
+  it.each([
+    ["tire-wear-all-equal", [95, 95, 95, 95], "lf"],
+    ["tire-wear-two-pairs", [91, 91, 94, 94], "rf"],
+    ["tire-wear-three-equal", [95, 95, 95, 92], "rr"],
+    ["tire-wear-one-pair", [88, 92, 88, 95], "lr"],
+  ])("%s publishes figures that are equal once rounded (issue #2026)", (id, figures, heaviest) => {
+    const shortcut = SCENARIO_SHORTCUTS.find((s) => s.id === id);
+    const data = shortcut?.data as {
+      corners: Record<string, { tread: number; inside: number }>;
+      heaviest: { corner: string };
+    };
+
+    expect(shortcut?.category).toBe("Tire Wear");
+    expect(shortcut?.event).toBe("tireWear.reported");
+    expect(Object.values(data.corners).map((wear) => Math.round(wear.tread))).toEqual(figures);
+    expect(new Set(Object.values(data.corners).map((wear) => wear.tread)).size).toBe(4);
+    expect(data.heaviest.corner).toBe(heaviest);
+  });
+
   it('"Stop replayed from a capture" drives the translator rather than publishing an event', () => {
     expect(stop?.label).toBe("Stop replayed from a capture");
     expect(stop?.category).toBe("Tire Wear");
