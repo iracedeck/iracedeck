@@ -1970,7 +1970,11 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // per-flag opt-ins before anything feeds the aggregation, so the aggregate
   // by construction only describes enabled flags — gating it on one subject's
   // toggle would let a disabled subject silence it (#936 review).
-  registerOpponentFlagVocabulary(engine, d.getLiveCarPosition);
+  registerOpponentFlagVocabulary(
+    engine,
+    { getCallDriversBy: d.getCallDriversBy, getDriverFirstName: d.getDriverFirstName },
+    d.getLiveCarPosition,
+  );
 
   for (const c of OPPONENT_FLAG_CONTRACTS) {
     engine.defineContract(
