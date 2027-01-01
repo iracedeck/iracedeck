@@ -272,8 +272,8 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
 
     if (typeof body.connected !== "boolean") return reply.code(400).send({ error: "connected must be a boolean" });
 
-    ctx.controller.setConnected(body.connected);
     setCarAheadReading(null);
+    ctx.controller.setConnected(body.connected);
 
     return ctx.controller.getState();
   });
@@ -386,8 +386,8 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
       return reply.code(400).send({ error: "snapshot must be an object or null" });
     }
 
-    ctx.controller.setSessionInfo((body.snapshot ?? null) as SessionInfo | null);
     setCarAheadReading(null);
+    ctx.controller.setSessionInfo((body.snapshot ?? null) as SessionInfo | null);
 
     return ctx.controller.getState();
   });
@@ -401,8 +401,8 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
 
     if (!preset) return reply.code(404).send({ error: `unknown preset: ${body.name}` });
 
-    ctx.controller.setSessionInfo(preset.data as unknown as SessionInfo);
     setCarAheadReading(null);
+    ctx.controller.setSessionInfo(preset.data as unknown as SessionInfo);
 
     return ctx.controller.getState();
   });

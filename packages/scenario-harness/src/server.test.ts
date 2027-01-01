@@ -66,7 +66,7 @@ describe("POST /api/bus/publish", () => {
   it.each([
     ["/api/session/preset", { name: "race" }],
     ["/api/session", { snapshot: null }],
-    ["/api/connection", { connected: false }],
+    ["/api/connection", { connected: true }],
   ])("clears the car ahead when %s changes what it was read from (issue #2239)", async (url, payload) => {
     setCarAheadReading({ carIdx: 1, gapSeconds: 1.6 });
     expect((await app.inject({ method: "POST", url, payload })).statusCode).toBe(200);
