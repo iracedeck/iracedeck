@@ -11,7 +11,9 @@
  *
  * The `pit` ones are about the next stop. `pit.requestRefuel` asks for the
  * amount already set, and `pit.cancelRefuel` keeps it; `pit.setRefuelAmount`
- * asks for it too, but for 0, which leaves none set and none asked for.
+ * asks for it too, but for 0, which leaves none asked for. What is set after a
+ * 0 is the least the sim can hold, 1 litre in iRacing, and a
+ * `pit.requestRefuel` that follows asks for that.
  */
 export const SIM_INTENTS = [
   "tractionControl.toggle",
