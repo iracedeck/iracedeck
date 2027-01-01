@@ -25,7 +25,7 @@ import {
   type DamageAlertsDeps,
   damageStillNeedsRepair,
 } from "./damage-alerts.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   _resetLastIncidentPoints,
   INCIDENT_CLIP_SOURCES,
@@ -131,7 +131,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const DAMAGE_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(DAMAGE_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /** The bundled manifest, for the clip-existence half of the sources check. */
@@ -301,7 +301,7 @@ describe("the damage line behind a held or busy bus (issues #1211, #1288)", () =
     scenarios: Object.fromEntries(
       [...DAMAGE_SCENARIO_IDS, ...INCIDENT_SCENARIO_IDS].map((id) => [id, SCRIPT.scenarios[id]]),
     ),
-    fragments: {},
+    fragments: frameFragments(SCRIPT),
   };
 
   beforeEach(() => {

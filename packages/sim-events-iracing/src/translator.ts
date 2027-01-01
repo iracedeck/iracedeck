@@ -171,6 +171,7 @@ import { diffPaceLaps } from "./diff/pace-laps.js";
 import { type PaceLineup, resolvePaceLineup } from "./diff/pace-lineup.js";
 import { diffPitApproach } from "./diff/pit-approach.js";
 import { diffPitBoxCountdown } from "./diff/pit-box-countdown.js";
+import { diffPitEntryAbandoned } from "./diff/pit-entry-abandoned.js";
 import {
   createPitEntryPaceMemory,
   isFirstRacingLapDone,
@@ -301,7 +302,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 93 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 94 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -4712,6 +4713,15 @@ function handleLiveSteps(
       diffPitStopSummary(self.state.pitStopSummary, telemetry, emit, pending, visit),
     );
   }
+
+  // An announced entry the driver does not take (issue #2034): it reads the
+  // `pitLane.approaching` of this tick out of `pending`. After the readback and
+  // the tire wear, which has to follow the readback directly, because the calls
+  // it ends are triggered by both and an end is never published before its
+  // trigger on one tick (#1499).
+  steps.live("diffPitEntryAbandoned", pending, () =>
+    diffPitEntryAbandoned(self.state.pitEntryAbandoned, telemetry, emit, pending),
+  );
 
   // The tire temperatures of the last stop (issue #254) — tracker-only, no
   // events: it reads the values once, on the tick it finds them refreshed with

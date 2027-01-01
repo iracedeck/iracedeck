@@ -23,7 +23,7 @@ import { poolRef } from "../../dsl.js";
 import type { ScenarioContract } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   _resetOpponentPitPending,
   createOpponentPitContracts,
@@ -113,7 +113,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const OPPONENT_PIT_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(OPPONENT_PIT_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 const MANIFEST = manifestJson as AudioAssetsManifest;

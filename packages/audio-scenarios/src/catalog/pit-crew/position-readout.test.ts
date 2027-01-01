@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NO_FRAME, type ScenarioContext, type SpeakGate, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
 import {
   _resetPositionReadoutCooldown,
@@ -862,7 +862,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const READOUT_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(OVERTAKE_POSITION_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 const MANIFEST = manifestJson as AudioAssetsManifest;
@@ -1144,10 +1144,10 @@ describe("the overtake position readouts through the real script (issue #1065)",
   });
 
   it("a readout admitted, cut and replayed whole records the window once, at its first admission (issue #1861)", () => {
-    // The replay re-expands and its number var stashes again, but a fire that
-    // already passed its gate is never asked again (`WaitingFire.admitted`),
-    // so that stash is an orphan no gate takes — the window keeps the number
-    // and time of the first admission (decision 3's second residual).
+    // The replay re-expands and its number var stashes again. A fire that
+    // already passed its gate is asked `readmit`, which takes that stash and
+    // records nothing — the window keeps the number and time of the first
+    // admission.
     engine.defineScenario({
       id: "test.cutter",
       channel: AudioChannel.Voice,
@@ -1176,11 +1176,10 @@ describe("the overtake position readouts through the real script (issue #1065)",
     expect(readPositionReadoutDebugState()).toMatchObject({
       lastPositionAnnouncedAt: admittedAt,
       lastPositionAnnouncedPosition: 5,
-      pendingPosition: 4, // the replay's orphan
+      pendingPosition: null,
     });
 
-    // The next fire's expansion and gate replace and take the slot: the
-    // orphan's 4 is never recorded, and nothing is left behind.
+    // The replay's 4 is never recorded.
     vi.advanceTimersByTime(POSITION_READOUT_COOLDOWN_MS);
     live = { position: 3, classPosition: 3, isMultiClass: false };
     fireLost(3);
@@ -1190,6 +1189,20 @@ describe("the overtake position readouts through the real script (issue #1065)",
       lastPositionAnnouncedPosition: 3,
       pendingPosition: null,
     });
+  });
+
+  it("a readout that was cut stays silent once the car is in the pit lane, or was heard (issue #2157)", () => {
+    let inPitLane = false;
+    const { readmit } = buildPositionReadoutSpeakGate(
+      () => ({ IsOnTrack: true, PlayerTrackSurface: TrkLoc.OnTrack }) as never,
+      () => inPitLane,
+    );
+    const ctx = { event: null, now: 0 } as never;
+
+    expect(readmit?.(ctx, false)).toBe(true);
+    expect(readmit?.(ctx, true)).toBe(false);
+    inPitLane = true;
+    expect(readmit?.(ctx, false)).toBe(false);
   });
 
   it("a readout whose expansion aborts stamps no intro tracker either (issues #835/#1138)", () => {

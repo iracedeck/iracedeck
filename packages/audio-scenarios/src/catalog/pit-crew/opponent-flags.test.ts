@@ -30,7 +30,7 @@ import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   OPPONENT_FLAG_CLIP_SOURCES,
   OPPONENT_FLAG_CONTRACTS,
@@ -139,7 +139,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const OPPONENT_FLAG_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(OPPONENT_FLAG_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 const MANIFEST = manifestJson as AudioAssetsManifest;
@@ -211,7 +211,7 @@ function makeVarEngine(): { engine: IScenarioEngine; vars: Map<string, (ctx: Sce
 
 /** The bundled script with this family's entries replaced — a third-party pack's shape. */
 function packScript(scenarios: CalloutScript["scenarios"]): CalloutScript {
-  return { ...SCRIPT, scenarios, fragments: {} };
+  return { ...SCRIPT, scenarios, fragments: frameFragments(SCRIPT) };
 }
 
 beforeEach(() => {

@@ -37,6 +37,7 @@ import {
   registerBriefingVocabulary,
   resolveBriefingLaps,
 } from "./briefing.js";
+import { frameFragments } from "./family-references.test-util.js";
 import type { LiveGapsResolver } from "./gaps.js";
 import type { CallDriversBy } from "./other-driver.js";
 import { PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
@@ -78,7 +79,10 @@ function briefingScript(bundled: CalloutScript): CalloutScript {
   return {
     ...bundled,
     scenarios: Object.fromEntries(BRIEFING_SCENARIO_IDS.map((id) => [id, bundled.scenarios[id]])),
-    fragments: Object.fromEntries(Object.entries(bundled.fragments ?? {}).filter(([id]) => id.startsWith("briefing-"))),
+    fragments: {
+      ...frameFragments(bundled),
+      ...Object.fromEntries(Object.entries(bundled.fragments ?? {}).filter(([id]) => id.startsWith("briefing-"))),
+    },
   };
 }
 

@@ -101,7 +101,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 
 ## Pit road, pit service and the pit limiter
 
-- `476-pit-readback.md` — **Pit readback** (#476, #481): compositional scenarios (several pools per fire) and the snapshot-at-fire-time pattern.
+- `476-pit-readback.md` — **Pit readback** (#476, #481): compositional scenarios (several pools per fire) and the snapshot-at-fire-time pattern; refined by #2157.
 - `479-pit-service-status.md` — **Pit-service status** (#479): a per-target opt-in across eight subjects and sentinel suppression (`*` → None); extended by #951.
 - `951-repeat-an-uncorrected-state-until-the.md` — **Pit-box positioning nags** (#951): extends #479 — repeat a latched, uncorrected state until fixed, on its own event and NOT in its transition sibling's family.
 - `474-autofuel-announced-when-it-is-switched.md` — **Autofuel switched** (#474): announce at a moment where the cause is knowable instead of guessing who flipped a shared bit; a sibling subject gets its own event; refined by #1869.
@@ -109,11 +109,13 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `600-pit-box-count-in.md` — **Pit-box count-in** (#600): a callout driven by a derived continuous distance, banded thresholds, and entry seeding so joining mid-band never speaks a passed mark; its track-length cache moved by #1758.
 - `634-track-type-conditional-emission.md` — **Track-type-conditional pit entry** (#634): reuse an event but branch the edge the diff emits it on by track type (dirt-oval drive-in vs approach zone); extended by #650, refined by #1728.
 - `650-re-entry-cooldown-on-the-approaching.md` — **Approaching-pits re-entry cooldown** (#650): extends #634 — a time window keeps one physical approach that bounces its edge from re-announcing; refined by #1728.
-- `1728-pit-entries-confirmed.md` — **Confirmed pit entries** (#1728): an ambiguous edge opens an episode; refines #622/#634/#650, extends #943/#1756.
+- `1728-pit-entries-confirmed.md` — **Confirmed pit entries** (#1728): an ambiguous edge opens an episode; refines #622/#634/#650, extends #943/#1756; extended by #2034.
 - `639-capability-gated-callout.md` — **Capability-gated limiter callouts** (#639): gate on a car capability read from the PRESENCE of a `dc*` field; the wording problem was later solved by #1051's second family.
-- `1051-pit-limiter-pit-speed-two-families.md` — **Pit limiter / pit speed families** (#1051): a gate on wording becomes a second family split by remedy; a negated fail-safe predicate fails loud; corrected by #1407, #1548.
-- `1407-limiter-dropped-ends-at-the-pit.md` — **Limiter dropped ends at pit exit** (#1407): corrects #1051 — `endsOn` ends a line only true while a state holds; a frame's `cut` tail abandons it audibly.
+- `1051-pit-limiter-pit-speed-two-families.md` — **Pit limiter / pit speed families** (#1051): a gate on wording becomes a second family split by remedy; a negated fail-safe predicate fails loud; corrected by #1407, #1548; refined by #2157.
+- `1407-limiter-dropped-ends-at-the-pit.md` — **Limiter dropped ends at pit exit** (#1407): corrects #1051 — `endsOn` ends a line only true while a state holds; a frame's `cut` tail abandons it audibly; extended by #2034.
 - `1548-a-gate-reads-the-signal-its.md` — **Limiter gates read the engaged bit** (#1548): corrects #1051 — a gate reads the signal its trigger's emitter reads (`EngineWarnings.PitSpeedLimiter`); extended by #1742.
+- `2157-an-urgent-line-out-of-a-recap.md` — **Limiter reminder out of the readback** (#2157): refines #476/#1051/#1869 — an urgent step gets its own contract, one below the flags with `interrupt`; check what used to wait behind the long line; extended by #2034.
+- `2034-a-call-taken-back-when-you-stay-out.md` — **Pit entry taken back** (#2034): extends #1407/#1728/#2157 — a call made on a guess ends on its own event, silent after a finished line; a frame of its own gives the cut its own words.
 - `1108-tire-wear-report-after-a-pit.md` — **Tire wear after a stop** (#1108): read a box-only value at its settled tick, gate on how the car reached the stall, publish behind another event on the same tick; refined by #1185, extended by #1211.
 - `1180-empty-pit-stop-release.md` — **Empty pit stop release** (#1180): infer a state the sim never reports, bounded to the captured shape; hold a line on the consumer so a one-tick state goes unsaid.
 
@@ -146,7 +148,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1138-a-contract-level-speak-time-gate.md` — **Contract-level speak-time gate** (#1138, #1137): whether to speak at all is the contract's `speakGate`, not a script `if`; a cooldown claim commits only where the line will play.
 - `1185-a-bounded-queue-replaces-the-one.md` — **Bounded queue** (#1185, #1288): replaces #652's pending slot — replacement by `supersedeGroup`, not weight, a max wait, a clear on session change; lists the groups in use; refined by #1681.
 - `1681-a-cut-line-keeps-its-due.md` — **A cut line keeps its due time** (#1681): refines #1185/#758 — one clock for expiry, order and cap; an expired newcomer refused; `dropWhenCut` for a summary that must not replay.
-- `1869-a-line-that-corrects-a-long.md` — **A correction waits out the line it corrects** (#1869): refines #474 — a heavier line takes the max wait of the lighter one it follows, and a `speakGate` keeps it from going stale.
+- `1869-a-line-that-corrects-a-long.md` — **A correction waits out the line it corrects** (#1869): refines #474 — a heavier line takes the max wait of the lighter one it follows, and a `speakGate` keeps it from going stale; refined by #2157.
 - `1999-hold-routine-lines-before-a-coming-call.md` — **Lines held before a coming call** (#1999): extends #651/#1113 — a neutral "it is near" event, a kind of bus hold with a limit, exceptions through `passes`.
 
 ## Code-owned audio: SFX cues, key presses and acknowledgments

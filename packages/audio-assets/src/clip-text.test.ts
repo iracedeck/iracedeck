@@ -28,7 +28,7 @@ const approved = loadApprovedPauseMarks(audioAssetsPath);
 const voiceIds = [...configs.keys()];
 
 // The size of each voice's grandfathered list when the rule landed (#1518). Only ever lowered.
-const GRANDFATHERED_COUNTS: Record<string, number> = { default: 850, shawn: 853 };
+const GRANDFATHERED_COUNTS: Record<string, number> = { default: 849, shawn: 853 };
 
 /** `voice` with each listed entry's text set to the listed one, as if the config already held it. */
 function withListedText(voice: VoiceConfig, listed: Record<string, string>): VoiceConfig {

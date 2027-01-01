@@ -723,11 +723,11 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
   /** The events the button itself produces, in order: what every preset has to end up playing. */
   const BUTTON_EVENTS: Published[] = [
     { event: "pitService.toggled", data: { service: "fuel", on: true } },
+    { event: "carControl.limiterToggled", data: { on: true } },
     { event: "pitLane.approaching", data: {} },
     { event: "pitService.readbackRequested", data: { reason: "entry" } },
     { event: "pitService.autoFuelSwitched", data: { on: true, refuel: false } },
     { event: "pitLane.entered", data: {} },
-    { event: "carControl.limiterToggled", data: { on: true } },
   ];
   /** The two replay-mode bookkeeping steps that bracket the run: the sequence's first and the teardown's. */
   const seedSteps = press.filter((s) => s.patch.IsReplayPlaying === true);
@@ -1122,6 +1122,25 @@ describe("the two Tire Wear shortcuts (issue #1108)", () => {
     expect(data.heaviest).toEqual({ corner: lowest.corner, zone: data.corners[lowest.corner].zone });
     // Not the tie-break's first pick, so the closing sentence is audibly the payload's.
     expect(data.heaviest).not.toEqual({ corner: "lf", zone: "inside" });
+  });
+
+  it.each([
+    ["tire-wear-all-equal", [95, 95, 95, 95], "lf"],
+    ["tire-wear-two-pairs", [91, 91, 94, 94], "rf"],
+    ["tire-wear-three-equal", [95, 95, 95, 92], "rr"],
+    ["tire-wear-one-pair", [88, 92, 88, 95], "lr"],
+  ])("%s publishes figures that are equal once rounded (issue #2026)", (id, figures, heaviest) => {
+    const shortcut = SCENARIO_SHORTCUTS.find((s) => s.id === id);
+    const data = shortcut?.data as {
+      corners: Record<string, { tread: number; inside: number }>;
+      heaviest: { corner: string };
+    };
+
+    expect(shortcut?.category).toBe("Tire Wear");
+    expect(shortcut?.event).toBe("tireWear.reported");
+    expect(Object.values(data.corners).map((wear) => Math.round(wear.tread))).toEqual(figures);
+    expect(new Set(Object.values(data.corners).map((wear) => wear.tread)).size).toBe(4);
+    expect(data.heaviest.corner).toBe(heaviest);
   });
 
   it('"Stop replayed from a capture" drives the translator rather than publishing an event', () => {
@@ -1951,7 +1970,8 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
     // is taken out inside one too (#1925), the four approach-zone buttons
     // (#1728), and since #1952 the three race-lap position buttons and the
     // three older caution buttons, for their race order, and "Limiter off on
-    // pit road", which takes its car off it, and the two retirement buttons, for
+    // pit road" and "Limiter dropped", which take their car off it, "Pit entry,
+    // limiter off, another car's pit call playing" (#2157), and the two retirement buttons, for
     // their race order (#1874), and no other.
     expect(withTeardown.map((s) => s.id).sort()).toEqual([
       "auto-fuel-off-no-refuel",
@@ -1973,8 +1993,11 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "incident-collision-during-spotter-call-qualifying",
       "incident-crash-into-full-course-caution",
       "incident-escalation-while-another-line-plays",
+      "limiter-dropped",
       "limiter-dropped-exit",
       "limiter-dropped-exit-early",
+      "limiter-entry-cuts-pit-call",
+      "limiter-entry-pit-call-waiting",
       "limiter-missing",
       "live-view-exit-drops-queued",
       "live-view-exit-keeps-race-result",
@@ -1986,18 +2009,22 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "overtake-pitted-cars",
       "pit-approach-clip",
       "pit-approach-entry",
+      "pit-entry-abandoned",
       "pit-entry-known-track",
       "pit-entry-pace-entry",
       "pit-entry-pace-long-clip",
       "pit-entry-pace-normal",
       "pit-entry-pace-slow-exit",
       "pit-entry-pace-traffic",
+      "pit-entry-waver",
       "pit-status-empty-stop",
       "position-pit-visit-gained-one",
       "position-pit-visit-gained-two",
-      "position-pit-visit-level-silent",
+      "position-pit-visit-level",
       "position-pit-visit-lost-one",
       "position-pit-visit-lost-three",
+      "position-pit-visit-nobody-behind-silent",
+      "position-pit-visit-uncounted-silent",
       "position-race-improved",
       "race-status-cadence-hit",
       "race-status-leader",

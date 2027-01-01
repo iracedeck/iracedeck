@@ -20,7 +20,7 @@
       "frame": "radio",
       "weight": 50,
       "weightBand": "NORMAL",
-      "queueable": false,
+      "queueable": true,
       "interrupt": false,
       "speakGate": "Dropped if autofuel or the fuel request changed again, or the car reached its pit stall, while the line waited for the radio.",
       "endsOn": null,
@@ -47,7 +47,7 @@
       "frame": "radio",
       "weight": 50,
       "weightBand": "NORMAL",
-      "queueable": false,
+      "queueable": true,
       "interrupt": false,
       "speakGate": "Dropped if autofuel or the fuel request changed again, or the car reached its pit stall, while the line waited for the radio.",
       "endsOn": null,
@@ -74,7 +74,7 @@
       "frame": "radio",
       "weight": 50,
       "weightBand": "NORMAL",
-      "queueable": false,
+      "queueable": true,
       "interrupt": false,
       "speakGate": "Dropped if autofuel or the fuel request changed again, or the car reached its pit stall, while the line waited for the radio.",
       "endsOn": null,
@@ -101,7 +101,7 @@
       "frame": "radio",
       "weight": 50,
       "weightBand": "NORMAL",
-      "queueable": false,
+      "queueable": true,
       "interrupt": false,
       "speakGate": "Dropped if autofuel or the fuel request changed again, or the car reached its pit stall, while the line waited for the radio.",
       "endsOn": null,
@@ -224,7 +224,7 @@
       "event": "caution.gapOpened",
       "description": "Under a full-course caution with the field formed up behind the pace car, the gap to the car you line up behind stays well above the pack's own spacing for a few seconds.",
       "frame": "radio",
-      "weight": 68,
+      "weight": 67,
       "weightBand": null,
       "queueable": true,
       "interrupt": false,
@@ -351,7 +351,7 @@
       "event": "flag.caution-waving.raised",
       "description": "iRacing waves the full-course caution at the field in a race while you are live in the car, and a second later, the field still spread out behind the flag, the pace rows say who you line up behind.",
       "frame": "radio",
-      "weight": 69,
+      "weight": 68,
       "weightBand": null,
       "queueable": true,
       "interrupt": false,
@@ -412,7 +412,7 @@
       "event": "caution.lineup.changed",
       "description": "The car you line up behind under caution changes — a car pitted, or the field re-formed — and two seconds later it is still not the car the engineer last named in this caution.",
       "frame": "radio",
-      "weight": 69,
+      "weight": 68,
       "weightBand": null,
       "queueable": true,
       "interrupt": false,
@@ -555,7 +555,7 @@
       "event": "caution.lastLapCheckpoint",
       "description": "About a third of the way into the last caution lap, off pit road — the one-to-go flag is up and your lap distance passes 35% — your race position from the live order, the number your display shows.",
       "frame": "radio",
-      "weight": 69,
+      "weight": 68,
       "weightBand": null,
       "queueable": true,
       "interrupt": false,
@@ -2308,11 +2308,11 @@
       "event": "limiter.dropped",
       "description": "You switch the pit limiter off while still between the pit cones and moving at more than a crawl, in a car that has one.",
       "frame": "radio",
-      "weight": 50,
-      "weightBand": "NORMAL",
-      "queueable": false,
-      "interrupt": false,
-      "speakGate": null,
+      "weight": 69,
+      "weightBand": null,
+      "queueable": true,
+      "interrupt": true,
+      "speakGate": "The pit limiter is still off on pit road outside the pit stall when the warning comes to speak, in a car that has one.",
       "endsOn": "You leave pit road while the warning is waiting or still being spoken.",
       "base": "pit-crew",
       "comment": "The limiter was switched off while the car is still between the pit cones — turn it back on.",
@@ -2330,15 +2330,44 @@
       }
     },
     {
+      "id": "pit-crew.limiter-entry",
+      "family": "limiter",
+      "event": "pitLane.approaching",
+      "description": "You head into the pit lane with the pit limiter off, in a car that has one.",
+      "frame": "radio",
+      "weight": 69,
+      "weightBand": null,
+      "queueable": true,
+      "interrupt": true,
+      "speakGate": "The pit limiter is still off when the reminder comes to speak, in a car that has one and is not in its pit stall.",
+      "endsOn": "You stay out after all while the call is waiting or still being spoken.",
+      "base": "pit-crew",
+      "comment": "Heading into the pits with the limiter off — the reminder that comes first, before other cars' pit calls and the readback of the stop.",
+      "test": "Harness → Pit Limiter → Pit entry, limiter off, another car's pit call waiting. In-sim: on a car with a pit limiter, drive into the pits without engaging it.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "pit-readback/opener-entry-limiter"
+        ],
+        "vars": [],
+        "conds": [],
+        "cases": [],
+        "includes": [],
+        "frames": [
+          "pit-entry"
+        ]
+      }
+    },
+    {
       "id": "pit-crew.limiter-missing",
       "family": "limiter",
       "event": "limiter.missing",
       "description": "You drive onto pit road, or pull away from your stall, with the pit limiter off, and it is still off two and a half seconds later, in a car that has one.",
       "frame": "radio",
-      "weight": 50,
-      "weightBand": "NORMAL",
+      "weight": 69,
+      "weightBand": null,
       "queueable": true,
-      "interrupt": false,
+      "interrupt": true,
       "speakGate": "The pit limiter is still off on pit road outside the pit stall when the warning comes to speak, in a car that has one.",
       "endsOn": "You leave pit road while the reminder is waiting or still being spoken.",
       "base": "pit-crew",
@@ -2389,10 +2418,10 @@
       "event": "limiter.speeding",
       "description": "You go over the pit speed limit on pit road in a car that has a pit limiter, no more than once every five seconds.",
       "frame": "radio",
-      "weight": 50,
-      "weightBand": "NORMAL",
+      "weight": 69,
+      "weightBand": null,
       "queueable": false,
-      "interrupt": false,
+      "interrupt": true,
       "speakGate": null,
       "endsOn": null,
       "base": "pit-crew",
@@ -2416,12 +2445,12 @@
       "event": "pitLane.approaching",
       "description": "You head into the pit lane in a car that has no pit limiter.",
       "frame": "radio",
-      "weight": 50,
-      "weightBand": "NORMAL",
-      "queueable": false,
-      "interrupt": false,
-      "speakGate": null,
-      "endsOn": null,
+      "weight": 69,
+      "weightBand": null,
+      "queueable": true,
+      "interrupt": true,
+      "speakGate": "The car has no pit limiter and is not in its pit stall.",
+      "endsOn": "You stay out after all while the call is waiting or still being spoken.",
       "base": "pit-crew",
       "comment": "Pit entry on a car with no limiter: a reminder to mind the limit, then the limit itself — intro, number, unit — as one optional clause. The number is the whole point of the clause and a fragment of its sentence, so a limit the voice has no clip for drops the clause entirely rather than speaking the intro into silence; the reminder still stands alone as a complete sentence.",
       "test": "Harness → No Pit Limiter → Pit entry reminder, after Harness → Session Start → Fire Session Start with the Pit speed limit set (the limit clause reads that snapshot; without one only the reminder plays). In-sim: on a car without a pit limiter, enter pit road.",
@@ -2438,7 +2467,9 @@
         "conds": [],
         "cases": [],
         "includes": [],
-        "frames": []
+        "frames": [
+          "pit-entry"
+        ]
       }
     },
     {
@@ -2447,10 +2478,10 @@
       "event": "limiter.speeding",
       "description": "You go over the pit speed limit on pit road in a car that has no pit limiter, no more than once every five seconds.",
       "frame": "radio",
-      "weight": 50,
-      "weightBand": "NORMAL",
+      "weight": 69,
+      "weightBand": null,
       "queueable": false,
-      "interrupt": false,
+      "interrupt": true,
       "speakGate": null,
       "endsOn": null,
       "base": "pit-crew",
@@ -3071,7 +3102,7 @@
       "skip": false,
       "references": {
         "pools": [
-          "position-intro-worse/currently",
+          "position-intro-worse/currently-after",
           "position-overtake/passed-pitted-car",
           "position-overtake/passed-pitted-cars"
         ],
@@ -3389,10 +3420,10 @@
       "queueable": true,
       "interrupt": false,
       "speakGate": null,
-      "endsOn": null,
+      "endsOn": "You stay out after all while the call is waiting or still being spoken.",
       "base": "voice/{voice}",
-      "comment": "Reads back the queued pit service as the car enters the pit lane, and again — without the opener — after the driver changes the queue while still on pit road. A limiter reminder leads on the initial entry when the car has one and it is off; nothing queued collapses the whole recap to the empty-fallback line.",
-      "test": "Harness → Pit Service Readback → Fire Readback, with Reason set to entry (entry-refire for the mid-lane replay) after setting a service snapshot with the Fuel Queued, Tires LF/RF/LR/RR (or the All / Fronts / Rears / Lefts / Rights / None presets), Compound, Fast Repair Queued / Available and Windshield Queued controls; leave Limiter Engaged unchecked for the pre-opener, and set damage on the Engine Warnings panel for the fast-repair slot. In-sim: queue fuel and two tires, then enter the pit lane.",
+      "comment": "Reads back the queued pit service as the car enters the pit lane, and again — without the opener — after the driver changes the queue while still on pit road. Nothing queued collapses the whole recap to the empty-fallback line.",
+      "test": "Harness → Pit Service Readback → Fire Readback, with Reason set to entry (entry-refire for the mid-lane replay) after setting a service snapshot with the Fuel Queued, Tires LF/RF/LR/RR (or the All / Fronts / Rears / Lefts / Rights / None presets), Compound, Fast Repair Queued / Available and Windshield Queued controls, and set damage on the Engine Warnings panel for the fast-repair slot. In-sim: queue fuel and two tires, then enter the pit lane.",
       "skip": false,
       "references": {
         "pools": [
@@ -3404,7 +3435,6 @@
           "pit-readback/fuel-off",
           "pit-readback/fuel-on",
           "pit-readback/opener-entry",
-          "pit-readback/opener-entry-limiter",
           "pit-readback/tires-all",
           "pit-readback/tires-fronts",
           "pit-readback/tires-lefts",
@@ -3430,7 +3460,6 @@
           "readback.fuelQueued",
           "readback.hasAnyService",
           "readback.isFirstEntry",
-          "readback.limiterReminderDue",
           "readback.windshieldQueued"
         ],
         "cases": [
@@ -3461,7 +3490,9 @@
         "includes": [
           "readback-body"
         ],
-        "frames": []
+        "frames": [
+          "pit-entry"
+        ]
       }
     },
     {
@@ -3997,7 +4028,7 @@
       "skip": false,
       "references": {
         "pools": [
-          "position-intro-worse/currently",
+          "position-intro-worse/currently-after",
           "position-invalid-lap/that-lap-didnt-count"
         ],
         "vars": [
@@ -4024,25 +4055,26 @@
       "id": "pit-crew.position-pit-visit",
       "family": null,
       "event": "position.pitVisitSettled",
-      "description": "About ten seconds after you are back on the track from pit road in a race, stop or drive-through, when the visit gained or cost you places; never after a tow or a full-course caution.",
+      "description": "About ten seconds after you are back on track in a race, stop or drive-through: the places gained or lost, or none when that is sure; never after a tow or a full-course caution.",
       "frame": "radio",
       "weight": 10,
       "weightBand": "CHATTER",
       "queueable": true,
       "interrupt": false,
-      "speakGate": "The driver is in the car and off pit road, no full-course caution is out and the race has not finished for the driver; speaking it starts the twenty seconds in which no other position readout speaks.",
+      "speakGate": "The driver is in the car and off pit road, no full-course caution is out, the race is not over for the driver, and a visit that cost no places has cost none since; starts the twenty-second window.",
       "endsOn": "You enter pit road while the position call is waiting or still being spoken.",
       "base": "voice/{voice}",
-      "comment": "What a visit to pit road in a race, a stop or a drive-through, did to your place, once the order has settled about ten seconds after you are back on the track: \"We lost a position during the pit.\" or \"We gained a position during the pit.\" for one place, \"We lost positions during the pit.\" or \"We gained positions during the pit.\" for more, then \"We're currently\" and the position, read live. Silent when the visit changed no places.",
-      "test": "Harness → Position → Pit stop lost one (5 → 6), Pit stop lost three (5 → 8), Pit stop gained one (6 → 5) or Pit stop gained two (7 → 5); Pit stop changed nothing (silent) says nothing. With the race or race-oval preset applied, each is heard at its live position. In-sim: in a race, stop in your pit box or drive through and let cars pass, or come out ahead of cars that stopped too; about ten seconds after you are back on the track the line plays.",
+      "comment": "What a visit to pit road in a race, a stop or a drive-through, did to your place, once the order has settled about ten seconds after you are back on the track: \"We lost a position during the pit.\" or \"We gained a position during the pit.\" for one place, \"We lost positions during the pit.\" or \"We gained positions during the pit.\" for more, then \"We're currently\" and the position, read live. A visit that cost no places and gained none says \"We didn't lose any positions during the pit.\" first, but only when every car of your class that was behind you could be followed and there was one; otherwise it is silent.",
+      "test": "Harness → Position → Pit stop lost one (5 → 6), Pit stop lost three (5 → 8), Pit stop gained one (6 → 5) or Pit stop gained two (7 → 5); Pit stop changed nothing (5 → 5) says so; Pit stop, one car not followed (silent) and Pit stop from last place (silent) say nothing. With the race or race-oval preset applied, each is heard at its live position. In-sim: in a race, stop in your pit box or drive through and let cars pass, or come out ahead of cars that stopped too; about ten seconds after you are back on the track the line plays.",
       "skip": false,
       "references": {
         "pools": [
-          "position-intro-worse/currently",
+          "position-intro-worse/currently-after",
           "position-pit-visit/gained-a-position",
           "position-pit-visit/gained-positions",
           "position-pit-visit/lost-a-position",
-          "position-pit-visit/lost-positions"
+          "position-pit-visit/lost-positions",
+          "position-pit-visit/no-positions-lost"
         ],
         "vars": [
           "positionReadout.number"
@@ -4054,6 +4086,7 @@
             "keys": [
               "gained-one",
               "gained-several",
+              "level",
               "lost-one",
               "lost-several"
             ]
@@ -4577,7 +4610,7 @@
       "skip": false,
       "references": {
         "pools": [
-          "position-intro-worse/currently",
+          "position-intro-worse/currently-after",
           "start-review/gained-many",
           "start-review/gained-several",
           "start-review/gained-some",
@@ -5017,7 +5050,7 @@
       "event": "rollingStart.lineup.changed",
       "description": "iRacing's pace lineup moves a new car into the slot ahead of you in a rolling-start formation, and 1.5 s later it is not the car last named; a pass that leaves the slots alone is no change.",
       "frame": "radio",
-      "weight": 69,
+      "weight": 68,
       "weightBand": null,
       "queueable": true,
       "interrupt": false,
@@ -6031,11 +6064,13 @@
       "speakGate": null,
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "After a pit stop, once the exit readback has played: the remaining tread of all four tires, front to rear, each as the lowest of its three zones in whole percent, then where the wear is heaviest, a sentence left out when every tire still reads one hundred. After a tire change the numbers describe the set that came off.",
+      "comment": "After a pit stop, once the exit readback has played: the remaining tread of all four tires, front to rear, each as the lowest of its three zones in whole percent and tires with the same figure together, then where the wear is heaviest, a sentence left out when every tire still reads one hundred. After a tire change the numbers describe the set that came off.",
       "test": "Harness → Tire Wear → Report after a stop. In-sim: drive into your box, stop, and leave pit road; the report follows the exit readback.",
       "skip": false,
       "references": {
         "pools": [
+          "tire-wear/all",
+          "tire-wear/fronts",
           "tire-wear/heaviest-lf-inside",
           "tire-wear/heaviest-lf-middle",
           "tire-wear/heaviest-lf-outside",
@@ -6051,8 +6086,14 @@
           "tire-wear/intro",
           "tire-wear/left-front",
           "tire-wear/left-rear",
+          "tire-wear/lefts",
+          "tire-wear/lf-rr",
+          "tire-wear/other-three",
+          "tire-wear/rears",
+          "tire-wear/rf-lr",
           "tire-wear/right-front",
-          "tire-wear/right-rear"
+          "tire-wear/right-rear",
+          "tire-wear/rights"
         ],
         "vars": [
           "tireWear.leftFrontTread",
@@ -6079,6 +6120,25 @@
               "rr-inside",
               "rr-middle",
               "rr-outside"
+            ]
+          },
+          {
+            "name": "tireWear.pattern",
+            "keys": [
+              "all",
+              "all-but-lf",
+              "all-but-lr",
+              "all-but-rf",
+              "all-but-rr",
+              "diagonals",
+              "fronts",
+              "fronts-and-rears",
+              "lefts",
+              "lefts-and-rights",
+              "lf-rr",
+              "rears",
+              "rf-lr",
+              "rights"
             ]
           }
         ],
@@ -7699,10 +7759,8 @@
       },
       {
         "name": "readback.limiterReminderDue",
-        "description": "The car has a pit limiter and it is not engaged on the initial pit-lane entry, so a reminder is due before the readback. Never true on a mid-lane refire, on the exit readback, or on a car without a limiter.",
-        "usedBy": [
-          "pit-crew.pit-readback-entry"
-        ]
+        "description": "The car has a pit limiter and it is not engaged on the initial pit-lane entry, so a reminder is due before the readback. Never true on a mid-lane refire, on the exit readback, or on a car without a limiter. The reminder is a callout of its own, pit-crew.limiter-entry, which is heard sooner: a pack that has that entry leaves this out, or the reminder is heard twice.",
+        "usedBy": []
       },
       {
         "name": "readback.windshieldQueued",
@@ -7943,12 +8001,13 @@
       },
       {
         "name": "position.pitVisitChange",
-        "description": "How many places the driver's own visit to pit road cost or gained, a pit stop or a drive-through, counted car by car from just before the pit lane to when the order settled after the car is back on the track, in class in a multi-class race. Resolves only for this callout; the case says nothing for a visit that changed no places.",
+        "description": "How many places the driver's own visit to pit road cost or gained, a pit stop or a drive-through, counted car by car from just before the pit lane to when the order settled after the car is back on the track, in class in a multi-class race. Resolves only for this callout; the case says nothing when it cannot be sure that no place was lost.",
         "keys": {
           "lost-one": "The visit cost one place.",
           "lost-several": "The visit cost two or more places.",
           "gained-one": "The visit gained one place.",
-          "gained-several": "The visit gained two or more places."
+          "gained-several": "The visit gained two or more places.",
+          "level": "The visit cost no places and gained none."
         },
         "usedBy": [
           "pit-crew.position-pit-visit"
@@ -8170,6 +8229,30 @@
           "outside": "The outside shoulder — the edge of the tread farther from the car's centerline."
         },
         "usedBy": []
+      },
+      {
+        "name": "tireWear.pattern",
+        "description": "Which of the four tires in the tire-wear report have the same remaining tread as a whole percent, so a script can say one figure for them; nothing outside that report.",
+        "keys": {
+          "all": "All four tires read the same.",
+          "fronts-and-rears": "The two fronts read the same and the two rears read the same, a different figure.",
+          "lefts-and-rights": "The two left tires read the same and the two right tires read the same, a different figure.",
+          "diagonals": "The left front and the right rear read the same, and the right front and the left rear read the same, a different figure.",
+          "all-but-lf": "Every tire but the left front reads the same.",
+          "all-but-rf": "Every tire but the right front reads the same.",
+          "all-but-lr": "Every tire but the left rear reads the same.",
+          "all-but-rr": "Every tire but the right rear reads the same.",
+          "fronts": "Only the two fronts read the same.",
+          "rears": "Only the two rears read the same.",
+          "lefts": "Only the two left tires read the same.",
+          "rights": "Only the two right tires read the same.",
+          "lf-rr": "Only the left front and the right rear read the same.",
+          "rf-lr": "Only the right front and the left rear read the same.",
+          "none": "No two tires read the same."
+        },
+        "usedBy": [
+          "pit-crew.tire-wear-report"
+        ]
       },
       {
         "name": "traffic.pitExitNearestSide",
@@ -84267,10 +84350,9 @@
           "base": "missing",
           "texts": [
             "The pit limiter is off. Please, turn it on.",
-            "Before you go, turn on the pit limiter.",
             "Pit limiter's still off. Switch it on."
           ],
-          "takes": 3,
+          "takes": 2,
           "usedBy": [
             "pit-crew.limiter-missing"
           ],
@@ -84466,7 +84548,7 @@
           ],
           "takes": 1,
           "usedBy": [
-            "pit-crew.pit-readback-entry"
+            "pit-crew.limiter-entry"
           ],
           "viaVar": [],
           "playedBy": null
@@ -84969,7 +85051,22 @@
           ],
           "takes": 1,
           "usedBy": [
-            "pit-crew.caution-position",
+            "pit-crew.caution-position"
+          ],
+          "viaVar": [
+            "position.intro",
+            "positionReadout.intro",
+            "raceStatus.intro"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "currently-after",
+          "texts": [
+            "We're currently"
+          ],
+          "takes": 1,
+          "usedBy": [
             "pit-crew.overtake-pitted-cars",
             "pit-crew.position-change",
             "pit-crew.position-pit-visit",
@@ -86530,6 +86627,18 @@
           "base": "lost-positions",
           "texts": [
             "We lost positions during the pit."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.position-pit-visit"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "no-positions-lost",
+          "texts": [
+            "We didn't lose any positions during the pit."
           ],
           "takes": 1,
           "usedBy": [
@@ -88434,6 +88543,20 @@
             "Forget it."
           ],
           "takes": 3,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "not-pitting",
+          "texts": [
+            "Oh, you didn't pit. My bad.",
+            "Oh, we're not pitting. Never mind.",
+            "Wait, you're staying out. Forget all that.",
+            "Ah, you stayed out. Scratch that.",
+            "Hang on, that wasn't a pit stop. Carry on."
+          ],
+          "takes": 5,
           "usedBy": [],
           "viaVar": [],
           "playedBy": null
@@ -91543,6 +91666,30 @@
       "group": "tire-wear",
       "lines": [
         {
+          "base": "all",
+          "texts": [
+            "All around."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "fronts",
+          "texts": [
+            "Fronts."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
           "base": "heaviest-lf-inside",
           "texts": [
             "Wear is heaviest on the left front, inside shoulder."
@@ -91689,7 +91836,7 @@
         {
           "base": "intro",
           "texts": [
-            "Tire wear at the pit stop:"
+            "Remaining tread at the pit stop."
           ],
           "takes": 1,
           "usedBy": [
@@ -91723,6 +91870,66 @@
           "playedBy": null
         },
         {
+          "base": "lefts",
+          "texts": [
+            "Left side."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "lf-rr",
+          "texts": [
+            "Left front and right rear."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "other-three",
+          "texts": [
+            "The other three."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "rears",
+          "texts": [
+            "Rears."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "rf-lr",
+          "texts": [
+            "Right front and left rear."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
           "base": "right-front",
           "texts": [
             "Right front:"
@@ -91738,6 +91945,18 @@
           "base": "right-rear",
           "texts": [
             "Right rear:"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.tire-wear-report"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "rights",
+          "texts": [
+            "Right side."
           ],
           "takes": 1,
           "usedBy": [

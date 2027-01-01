@@ -207,7 +207,7 @@ import {
   SCENARIO_ID_TO_LAP_TIME_ID,
 } from "./lap-time.js";
 import { registerLimiterCueEngine } from "./limiter-cue-engine.js";
-import { NO_LIMITER_CONTRACTS, registerNoLimiterVocabulary, SCENARIO_ID_TO_NO_LIMITER_ID } from "./no-limiter.js";
+import { buildNoLimiterContracts, registerNoLimiterVocabulary, SCENARIO_ID_TO_NO_LIMITER_ID } from "./no-limiter.js";
 import {
   OPPONENT_FLAG_CONTRACTS,
   OPPONENT_FLAG_OTHERS_SCENARIO_ID,
@@ -1618,8 +1618,8 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   pitStatus.registerVocabulary(engine);
 
   // The vocabulary the tire-wear script names (issue #1108) — the per-tire
-  // and most-worn `tireWear.*Tread` vars, the `tireWear.hasWear` condition and
-  // the three `tireWear.heaviest*` cases, every one reading the fire's own
+  // and most-worn `tireWear.*Tread` vars, the `tireWear.hasWear` condition, the
+  // `tireWear.pattern` case and the three `tireWear.heaviest*` cases, every one reading the fire's own
   // `tireWear.reported` payload.
   registerTireWearVocabulary(engine);
 
@@ -1780,7 +1780,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // brief uses, so the two can never disagree about the number.
   registerNoLimiterVocabulary(engine, d.getSessionStartSnapshot);
 
-  for (const c of NO_LIMITER_CONTRACTS) {
+  for (const c of buildNoLimiterContracts(d)) {
     engine.defineContract(
       wrapWithMaster(
         wrapCalloutScenario(c, SCENARIO_ID_TO_NO_LIMITER_ID, getNoLimiterCalloutEnabled, "no-limiter callout", logger),
@@ -2427,7 +2427,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // Places gained or lost in the player's own pit visit (issue #1756): spoken
   // on the translator's `position.pitVisitSettled`, about ten seconds after the
   // car rejoined the track, when a stop or a drive-through changed the player's
-  // place. The same race-finished, caution and pit-road reads as the position
+  // place, or surely did not (issue #2027). The same race-finished, caution and pit-road reads as the position
   // call; the number is
   // `positionReadout.number`, read live, and the gate STAMPS the shared window
   // with it (#1861), so the readouts in the twenty seconds after it defer.
@@ -2439,6 +2439,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
           getUnderFullCourseCaution: d.getUnderFullCourseCaution,
           getLatestTelemetry: d.getLatestTelemetry,
           getPlayerInPitLane: d.getPlayerInPitLane,
+          getLivePosition: d.getLivePosition,
         }),
         SCENARIO_ID_TO_POSITION_ID,
         getPositionCalloutEnabled,

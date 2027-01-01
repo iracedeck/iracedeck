@@ -32,6 +32,7 @@ import {
   registerClosingCarVocabulary,
   type RoadNeighbors,
 } from "./closing-car.js";
+import { frameFragments } from "./family-references.test-util.js";
 import { FASTER_CLASS_CONTRACTS } from "./faster-class.js";
 import { PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
 import { _resetSaidAboutCars, lastSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
@@ -60,9 +61,12 @@ const BUNDLED = defaultScript as CalloutScript;
 const SCRIPT: CalloutScript = {
   ...BUNDLED,
   scenarios: Object.fromEntries(CLOSING_CAR_SCENARIO_IDS.map((id) => [id, BUNDLED.scenarios[id]])),
-  fragments: Object.fromEntries(
-    ["closing-car-identity", "closing-car-irating"].map((name) => [name, BUNDLED.fragments![name]]),
-  ),
+  fragments: {
+    ...frameFragments(BUNDLED),
+    ...Object.fromEntries(
+      ["closing-car-identity", "closing-car-irating"].map((name) => [name, BUNDLED.fragments![name]]),
+    ),
+  },
 };
 
 const rating = (overrides: Partial<DriverRating> = {}): DriverRating => ({

@@ -27,7 +27,7 @@ import { WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { type FlagCalloutId, type PitReadbackCalloutId, registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { PIT_BOX_PENDING_HOLD_MS } from "./pit-box.js";
@@ -115,6 +115,8 @@ function flush(audio: FakeAudio, iterations = 60): void {
 }
 
 const VOICE = "luca";
+/** The limiter reminder's clip, in the readback's group although it is a call of its own (issue #2157). */
+const LIMITER_REMINDER = "/pit-readback/opener-entry-limiter.mp3";
 
 const READBACK_CLIP_NAMES = [
   "opener-entry",
@@ -258,7 +260,10 @@ const SCRIPT = defaultScript as CalloutScript;
 const READBACK_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(PIT_READBACK_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: Object.fromEntries(Object.entries(SCRIPT.fragments ?? {}).filter(([name]) => name === "readback-body")),
+  fragments: {
+    ...frameFragments(SCRIPT),
+    ...Object.fromEntries(Object.entries(SCRIPT.fragments ?? {}).filter(([name]) => name === "readback-body")),
+  },
 };
 
 /** The bundled manifest, for the clip-existence half of the sources check. */
@@ -285,9 +290,8 @@ const EMPTY_SNAPSHOT: PitReadbackSnapshot = {
   fastRepair: { queued: false, available: true },
   windshield: { queued: false, available: true },
   limiterEngaged: false,
-  // Default to a limiter-equipped car so the existing limiter pre-opener tests
-  // (which represent the common case) stay valid; the no-limiter path is
-  // covered by explicit `hasPitLimiter: false` cases (issue #639).
+  // A limiter-equipped car, the common case; the one without is covered by
+  // explicit `hasPitLimiter: false` cases (issue #639).
   hasPitLimiter: true,
   hasDamage: false,
 };
@@ -373,38 +377,11 @@ describe("pit readback scenarios", () => {
       expect(paths.some((p) => p.endsWith("/pit-readback/tires-all.mp3"))).toBe(true);
     });
 
-    it("prepends the limiter pre-opener when limiter is not engaged, then plays opener-entry", () => {
+    it("does not open with the limiter reminder, which is a call of its own (issue #2157)", () => {
       fireReadback("entry", snap({ fuel: { queued: true, auto: false }, limiterEngaged: false }));
 
-      const paths = voicePaths();
-      const limiterIdx = paths.findIndex((p) => p.endsWith("/pit-readback/opener-entry-limiter.mp3"));
-      const openerIdx = paths.findIndex((p) => p.endsWith("/pit-readback/opener-entry.mp3"));
-
-      expect(limiterIdx).toBeGreaterThanOrEqual(0);
-      expect(openerIdx).toBeGreaterThanOrEqual(0);
-      expect(limiterIdx).toBeLessThan(openerIdx);
-    });
-
-    it("plays only opener-entry (no limiter pre-opener) when limiter is already engaged", () => {
-      fireReadback("entry", snap({ fuel: { queued: true, auto: false }, limiterEngaged: true }));
-
-      expect(voicePaths().some((p) => p.endsWith("/pit-readback/opener-entry.mp3"))).toBe(true);
-      expect(voicePaths().some((p) => p.endsWith("/pit-readback/opener-entry-limiter.mp3"))).toBe(false);
-    });
-
-    it("omits the limiter pre-opener on a car with no pit limiter, even when not engaged (issue #639)", () => {
-      fireReadback("entry", snap({ fuel: { queued: true, auto: false }, hasPitLimiter: false, limiterEngaged: false }));
-
-      const paths = voicePaths();
-      // The regular opener still plays — only the limiter pre-opener is suppressed.
-      expect(paths.some((p) => p.endsWith("/pit-readback/opener-entry.mp3"))).toBe(true);
-      expect(paths.some((p) => p.endsWith("/pit-readback/opener-entry-limiter.mp3"))).toBe(false);
-    });
-
-    it("keeps the limiter pre-opener on a limiter-equipped car when not engaged (issue #639 regression guard)", () => {
-      fireReadback("entry", snap({ fuel: { queued: true, auto: false }, hasPitLimiter: true, limiterEngaged: false }));
-
-      expect(voicePaths().some((p) => p.endsWith("/pit-readback/opener-entry-limiter.mp3"))).toBe(true);
+      expect(voicePaths()[0]).toBe(`voice/${VOICE}/pit-readback/opener-entry.mp3`);
+      expect(voicePaths().some((p) => p.endsWith(LIMITER_REMINDER))).toBe(false);
     });
 
     it("entry-refire reason fires the entry scenario but skips the opener", () => {
@@ -416,13 +393,6 @@ describe("pit readback scenarios", () => {
       // the carrier sentence already on the initial entry.
       expect(paths.some((p) => p.endsWith("/pit-readback/fuel-on.mp3"))).toBe(true);
       expect(paths.some((p) => p.endsWith("/pit-readback/opener-entry.mp3"))).toBe(false);
-      expect(paths.some((p) => p.endsWith("/pit-readback/opener-entry-limiter.mp3"))).toBe(false);
-    });
-
-    it("entry-refire skips the limiter pre-opener even when limiter is not engaged", () => {
-      fireReadback("entry-refire", snap({ fuel: { queued: true, auto: false }, limiterEngaged: false }));
-
-      expect(voicePaths().some((p) => p.endsWith("/pit-readback/opener-entry-limiter.mp3"))).toBe(false);
     });
 
     it("does not fire the exit scenario", () => {
@@ -449,29 +419,10 @@ describe("pit readback scenarios", () => {
   });
 
   describe("empty snapshot", () => {
-    it("entry empty plays the limiter pre-opener (when not engaged) + fallback, no opener / no slots", () => {
-      fireReadback("entry", snap({ limiterEngaged: false }));
+    it.each([true, false])("entry empty plays only the empty-fallback, limiter engaged: %s", (limiterEngaged) => {
+      fireReadback("entry", snap({ limiterEngaged }));
 
-      const paths = voicePaths();
-      const limiterIdx = paths.findIndex((p) => p.endsWith("/pit-readback/opener-entry-limiter.mp3"));
-      const fallbackIdx = paths.findIndex((p) => p.endsWith("/pit-readback/empty-fallback.mp3"));
-
-      // Limiter pre-opener fires before the empty-fallback so the engineer
-      // still nudges the limiter even when nothing is queued.
-      expect(limiterIdx).toBeGreaterThanOrEqual(0);
-      expect(fallbackIdx).toBeGreaterThan(limiterIdx);
-      expect(paths.some((p) => p.endsWith("/pit-readback/opener-entry.mp3"))).toBe(false);
-      expect(paths.some((p) => p.endsWith("/pit-readback/fuel-on.mp3"))).toBe(false);
-      expect(paths.some((p) => p.endsWith("/pit-readback/fuel-off.mp3"))).toBe(false);
-    });
-
-    it("entry empty with limiter engaged plays only the empty-fallback (no openers)", () => {
-      fireReadback("entry", snap({ limiterEngaged: true }));
-
-      const paths = voicePaths();
-      expect(paths.some((p) => p.endsWith("/pit-readback/empty-fallback.mp3"))).toBe(true);
-      expect(paths.some((p) => p.endsWith("/pit-readback/opener-entry.mp3"))).toBe(false);
-      expect(paths.some((p) => p.endsWith("/pit-readback/opener-entry-limiter.mp3"))).toBe(false);
+      expect(voicePaths()).toEqual([`voice/${VOICE}/pit-readback/empty-fallback.mp3`]);
     });
 
     it("exit keeps the opener around the empty-fallback", () => {
@@ -842,6 +793,78 @@ describe("pit readback scenarios", () => {
   });
 });
 
+// Packs made before the reminder became a call of its own (issue #2157) open
+// their readback with it, on the condition the readback still publishes.
+describe("a script that keeps the limiter reminder in the readback (issue #2157)", () => {
+  const ENTRY_ID = "pit-crew.pit-readback-entry";
+  const OPENER = `voice/${VOICE}/pit-readback/opener-entry.mp3`;
+  const REMINDER = `voice/${VOICE}${LIMITER_REMINDER}`;
+
+  beforeEach(() => {
+    const { "pit-crew.limiter-entry": _reminder, ...scenarios } = SCRIPT.scenarios;
+    const entry = scenarios[ENTRY_ID];
+
+    engine.setScripts(
+      new Map([
+        [
+          VOICE,
+          {
+            ...SCRIPT,
+            scenarios: {
+              ...scenarios,
+              [ENTRY_ID]: {
+                ...entry,
+                sequence: [
+                  { if: "readback.limiterReminderDue", then: ["pool:pit-readback/opener-entry-limiter"] },
+                  ...(entry.sequence ?? []),
+                ],
+              },
+            },
+          },
+        ],
+      ]),
+    );
+  });
+
+  const FUEL = { fuel: { queued: true, auto: false } };
+
+  it("opens with the reminder while the limiter is off", () => {
+    fireReadback("entry", snap({ ...FUEL, limiterEngaged: false }));
+
+    expect(voicePaths().slice(0, 2)).toEqual([REMINDER, OPENER]);
+  });
+
+  it("says it before the empty fallback too", () => {
+    fireReadback("entry", snap({ limiterEngaged: false }));
+
+    expect(voicePaths()).toEqual([REMINDER, `voice/${VOICE}/pit-readback/empty-fallback.mp3`]);
+  });
+
+  it.each<{ name: string; reason: Reason; limiter: Partial<PitReadbackSnapshot> }>([
+    { name: "with the limiter on", reason: "entry", limiter: { limiterEngaged: true } },
+    { name: "on a car with no pit limiter (issue #639)", reason: "entry", limiter: { hasPitLimiter: false } },
+    { name: "when the readback starts over", reason: "entry-refire", limiter: { limiterEngaged: false } },
+  ])("leaves it out $name", ({ reason, limiter }) => {
+    fireReadback(reason, snap({ ...FUEL, ...limiter }));
+
+    expect(voicePaths()).toContain(`voice/${VOICE}/pit-readback/fuel-on.mp3`);
+    expect(voicePaths()).not.toContain(REMINDER);
+  });
+
+  it("the pit entry cuts nothing and says no reminder of its own", () => {
+    currentSnapshot = snap({ ...FUEL, limiterEngaged: false });
+    bus.publishEvent("pitService.readbackRequested", { reason: "entry" });
+    audio.stopChannel.mockClear();
+    bus.publishEvent("pitLane.approaching", {});
+
+    expect(audio.stopChannel).not.toHaveBeenCalled();
+
+    flush(audio);
+
+    expect(voicePaths().filter((p) => p === REMINDER)).toHaveLength(1);
+  });
+});
+
 // Issue #758 (reverses #646): the pit-box count-in outranks the readback and
 // cuts it immediately; the readback never interrupts a count-in; the
 // interrupted readback resumes from the interrupted clip once the count-in is
@@ -939,8 +962,8 @@ describe("the readback's wait covers the count-in train (issue #1681)", () => {
   const MARK_GAP_MS = 1200;
   /** The bundled voice's count-in clips. */
   const MARK_CLIP_MS = 840;
-  /** The bundled voice's limiter pre-opener. */
-  const LIMITER_OPENER_MS = 1620;
+  /** The bundled voice's opener and its fuel line, each. */
+  const OPENING_CLIP_MS = 1450;
   /** When the "five" cuts the readback. */
   const CUT_AT_MS = 3000;
   /** "pit now" at 9 s, its clip, then the marks' pending hold: about 12.34 s after the readback was due. */
@@ -958,16 +981,18 @@ describe("the readback's wait covers the count-in train (issue #1681)", () => {
 
   /**
    * The entry readback plays from 0 s; the count-in's "five" cuts it at 3 s,
-   * in its opener; the marks follow every 1.2 s, each clip ending 0.84 s after
+   * in its tires; the marks follow every 1.2 s, each clip ending 0.84 s after
    * it starts. Returns at the end of "pit now" (9.84 s), the hold armed.
    */
   function cutByTheCountIn(): void {
     currentSnapshot = FULL_SERVICE;
     bus.publishEvent("pitService.readbackRequested", { reason: "entry" });
-    audio._triggerChannelEnd(AudioChannel.SFX); // the frame's open tick → the limiter pre-opener
-    vi.advanceTimersByTime(LIMITER_OPENER_MS);
-    audio._triggerChannelEnd(AudioChannel.Voice); // → opener-entry
-    vi.advanceTimersByTime(CUT_AT_MS - LIMITER_OPENER_MS);
+    audio._triggerChannelEnd(AudioChannel.SFX); // the frame's open tick → opener-entry
+    vi.advanceTimersByTime(OPENING_CLIP_MS);
+    audio._triggerChannelEnd(AudioChannel.Voice); // → fuel-on
+    vi.advanceTimersByTime(OPENING_CLIP_MS);
+    audio._triggerChannelEnd(AudioChannel.Voice); // → tires-all
+    vi.advanceTimersByTime(CUT_AT_MS - 2 * OPENING_CLIP_MS);
 
     for (const [i, mark] of MARKS.entries()) {
       if (i > 0) vi.advanceTimersByTime(MARK_GAP_MS - MARK_CLIP_MS);
@@ -990,12 +1015,13 @@ describe("the readback's wait covers the count-in train (issue #1681)", () => {
     return mockLogger.info.mock.calls.map(([message]) => String(message));
   }
 
-  it("the cut is in the readback's opener, and every mark plays in turn", () => {
+  it("the cut is in the readback's tires, and every mark plays in turn", () => {
     cutByTheCountIn();
 
     expect(voicePaths()).toEqual([
-      `voice/${VOICE}/pit-readback/opener-entry-limiter.mp3`,
       `voice/${VOICE}/pit-readback/opener-entry.mp3`,
+      `voice/${VOICE}/pit-readback/fuel-on.mp3`,
+      `voice/${VOICE}/pit-readback/tires-all.mp3`,
       ...MARKS.map((mark) => `voice/${VOICE}/pit-box/${mark}-01.mp3`),
     ]);
     expect(mockLogger.debug).toHaveBeenCalledWith(`Scenario "${ENTRY_ID}" pending (1 of 1) — stashed (preempted)`);
@@ -1013,10 +1039,8 @@ describe("the readback's wait covers the count-in train (issue #1681)", () => {
 
     flush(audio);
 
-    // From the clip the "five" cut — the limiter pre-opener is not said twice.
+    // From the clip the "five" cut: the opener and the fuel are not said twice.
     expect(heardAfterTheCountIn()).toEqual([
-      "pit-readback/opener-entry.mp3",
-      "pit-readback/fuel-on.mp3",
       "pit-readback/tires-all.mp3",
       "pit-readback/fast-repair-on.mp3",
       "pit-readback/windshield-on.mp3",
@@ -1040,7 +1064,7 @@ describe("the readback's wait covers the count-in train (issue #1681)", () => {
     cutByTheCountIn();
     flush(audio);
 
-    expect(voicePaths()[1]).toBe(`voice/${VOICE}/pit-readback/opener-entry.mp3`);
+    expect(voicePaths()[2]).toBe(`voice/${VOICE}/pit-readback/tires-all.mp3`);
     expect(mockLogger.debug).toHaveBeenCalledWith(
       `Scenario "${DEFAULT_WAIT_ID}" dropped — waited ${RESUME_AT_MS} ms (max 8000 ms)`,
     );
@@ -1077,10 +1101,12 @@ describe("the readback's wait covers the count-in train (issue #1681)", () => {
     function entryCutByTheFive(): void {
       currentSnapshot = FULL_SERVICE;
       bus.publishEvent("pitService.readbackRequested", { reason: "entry" });
-      audio._triggerChannelEnd(AudioChannel.SFX); // the frame's open tick → the limiter pre-opener
-      vi.advanceTimersByTime(LIMITER_OPENER_MS);
-      audio._triggerChannelEnd(AudioChannel.Voice); // → opener-entry
-      vi.advanceTimersByTime(CUT_AT_MS - LIMITER_OPENER_MS);
+      audio._triggerChannelEnd(AudioChannel.SFX); // the frame's open tick → opener-entry
+      vi.advanceTimersByTime(OPENING_CLIP_MS);
+      audio._triggerChannelEnd(AudioChannel.Voice); // → fuel-on
+      vi.advanceTimersByTime(OPENING_CLIP_MS);
+      audio._triggerChannelEnd(AudioChannel.Voice); // → tires-all
+      vi.advanceTimersByTime(CUT_AT_MS - 2 * OPENING_CLIP_MS);
       bus.publishEvent("pitBox.countdown", { mark: "five" });
       expect(mockLogger.debug).toHaveBeenCalledWith(`Scenario "${ENTRY_ID}" pending (1 of 1) — stashed (preempted)`);
       vi.advanceTimersByTime(400);
@@ -1130,7 +1156,7 @@ describe("the readback's wait covers the count-in train (issue #1681)", () => {
       playOut();
 
       expect(infoMessages()).toContain(`Resuming scenario "${ENTRY_ID}"`);
-      expect(heardAfterTheFive()[0]).toBe("pit-readback/opener-entry.mp3");
+      expect(heardAfterTheFive()[0]).toBe("pit-readback/tires-all.mp3");
     });
   });
 
@@ -1146,7 +1172,7 @@ describe("the readback's wait covers the count-in train (issue #1681)", () => {
       spotterCarsEnabled = false;
       currentSnapshot = FULL_SERVICE;
       bus.publishEvent("pitService.readbackRequested", { reason: "entry" });
-      audio._triggerChannelEnd(AudioChannel.SFX); // the frame's open tick → the limiter pre-opener
+      audio._triggerChannelEnd(AudioChannel.SFX); // the frame's open tick → opener-entry
       vi.advanceTimersByTime(500);
       bus.publishEvent("radar.changed", { from: "clear", to: "left" });
       vi.advanceTimersByTime(500);
@@ -1175,7 +1201,7 @@ describe("the readback's wait covers the count-in train (issue #1681)", () => {
         `Scenario "${ENTRY_ID}" dropped — superseded by "pit-crew.pit-readback-exit"`,
       );
       expect(infoMessages()).not.toContain(`Resuming scenario "${ENTRY_ID}"`);
-      expect(voicePaths().filter((p) => p.endsWith("/pit-readback/opener-entry-limiter.mp3"))).toHaveLength(1);
+      expect(voicePaths().filter((p) => p.endsWith("/pit-readback/opener-entry.mp3"))).toHaveLength(1);
       expect(voicePaths()).toContain(`voice/${VOICE}/pit-readback/opener-exit.mp3`);
     });
 
@@ -1208,8 +1234,8 @@ describe("the autofuel line behind the entry readback (issue #1869)", () => {
   const AUTO_FUEL_LINE = "pit-actions/auto-fuel-on-no-refuel-01.mp3";
   /** The switch settles 300 ms after the takeover. */
   const SWITCH_AT_MS = 300;
-  /** Limiter reminder, opener, fuel, tires, fast repair, windshield: everything the readback can say. */
-  const READBACK_CLIPS = 6;
+  /** Opener, fuel, tires, fast repair, windshield: everything the readback can say. */
+  const READBACK_CLIPS = 5;
 
   const PLANNED = snap({
     fuel: { queued: true, auto: false },
@@ -1245,7 +1271,6 @@ describe("the autofuel line behind the entry readback (issue #1869)", () => {
   }
 
   const PLANNED_READBACK = [
-    "pit-readback/opener-entry-limiter.mp3",
     "pit-readback/opener-entry.mp3",
     "pit-readback/fuel-on.mp3",
     "pit-readback/tires-all.mp3",
@@ -1299,12 +1324,11 @@ describe("the autofuel line behind the entry readback (issue #1869)", () => {
     flush(audio);
 
     expect(heard()).toEqual([
-      "pit-readback/opener-entry-limiter.mp3",
+      "pit-readback/opener-entry.mp3",
       "pit-box/pit-now-01.mp3",
-      "pit-readback/opener-entry-limiter.mp3",
       "pit-readback/opener-entry.mp3",
       "pit-readback/fuel-off.mp3",
-      ...PLANNED_READBACK.slice(3),
+      ...PLANNED_READBACK.slice(2),
     ]);
   });
 
@@ -1315,13 +1339,12 @@ describe("the autofuel line behind the entry readback (issue #1869)", () => {
     flush(audio);
 
     expect(heard()).toEqual([
-      "pit-readback/opener-entry-limiter.mp3",
+      "pit-readback/opener-entry.mp3",
       "pit-box/pit-now-01.mp3",
       AUTO_FUEL_LINE,
-      "pit-readback/opener-entry-limiter.mp3",
       "pit-readback/opener-entry.mp3",
       "pit-readback/fuel-off.mp3",
-      ...PLANNED_READBACK.slice(3),
+      ...PLANNED_READBACK.slice(2),
     ]);
   });
 });
@@ -1475,7 +1498,7 @@ describe("the bundled script's readback entries (issue #1065)", () => {
     const vocabulary = engine.vocabulary();
 
     expect(refs.vars).toEqual([]);
-    expect(refs.frames).toEqual([]);
+    expect(refs.frames).toEqual(["pit-entry"]);
     expect(refs.includes).toEqual(["readback-body"]);
     expect(refs.conds).toEqual([
       "readback.fastRepairQueued",
@@ -1483,7 +1506,6 @@ describe("the bundled script's readback entries (issue #1065)", () => {
       "readback.fuelQueued",
       "readback.hasAnyService",
       "readback.isFirstEntry",
-      "readback.limiterReminderDue",
       "readback.windshieldQueued",
     ]);
     expect(refs.cases).toEqual([{ name: "readback.tirePattern", keys: Object.keys(TIRE_PATTERN_KEYS).sort() }]);
@@ -1514,7 +1536,6 @@ describe("the bundled script's readback entries (issue #1065)", () => {
       "pit-readback/fuel-off",
       "pit-readback/fuel-on",
       "pit-readback/opener-entry",
-      "pit-readback/opener-entry-limiter",
       "pit-readback/opener-exit",
       "pit-readback/tires-all",
       "pit-readback/tires-fronts",

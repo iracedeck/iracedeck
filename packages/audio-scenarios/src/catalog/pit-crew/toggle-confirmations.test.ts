@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { READBACK_MAX_QUEUE_WAIT_MS } from "./readback.js";
 import {
   AUTO_FUEL_CLIP_SOURCES,
@@ -129,7 +129,11 @@ const SCRIPT = defaultScript as CalloutScript;
 
 /** The bundled script narrowed to the given entries, and to no fragments — none of them includes one. */
 function narrowScript(ids: readonly string[]): CalloutScript {
-  return { ...SCRIPT, scenarios: Object.fromEntries(ids.map((id) => [id, SCRIPT.scenarios[id]])), fragments: {} };
+  return {
+    ...SCRIPT,
+    scenarios: Object.fromEntries(ids.map((id) => [id, SCRIPT.scenarios[id]])),
+    fragments: frameFragments(SCRIPT),
+  };
 }
 
 /** The family's twenty-four entries — what `TOGGLE_CONFIRMATION_CLIP_SOURCES` is held against. */
@@ -324,7 +328,7 @@ describe("AUTO_FUEL_CONTRACTS (issue #474)", () => {
     for (const id of AUTO_FUEL_SCENARIO_IDS) expect(TOGGLE_CONFIRMATION_SCENARIO_IDS).not.toContain(id);
   });
 
-  it("shares the manual fuel pair's family and scheduling — default weight, no interrupt, not queueable, framed", () => {
+  it("shares the manual fuel pair's family and scheduling — default weight, no interrupt, framed — but waits behind a heavier line (#2157)", () => {
     for (const c of AUTO_FUEL_CONTRACTS) {
       expect(c.family).toBe("pit-service.fuel");
       expect(c.when?.event).toBe("pitService.autoFuelSwitched");
@@ -333,7 +337,8 @@ describe("AUTO_FUEL_CONTRACTS (issue #474)", () => {
       expect(c.base).toBe("voice/{voice}");
       expect(c.weight).toBeUndefined();
       expect(c.interrupt).toBeUndefined();
-      expect(c.queueable).toBeUndefined();
+      expect(c.queueable).toBe(true);
+      expect(c.dropWhenCut).toBeUndefined();
       expect(c.frame).toBeUndefined();
       expect("sequence" in c).toBe(false);
     }

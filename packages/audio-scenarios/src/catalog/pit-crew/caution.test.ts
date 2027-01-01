@@ -76,7 +76,7 @@ import {
   registerCautionVocabulary,
   SCENARIO_ID_TO_CAUTION_ID,
 } from "./caution.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { buildFlagAlerts, CAUTION_MAX_QUEUE_WAIT_MS, WAVING_FLAG_COOLDOWN_MS } from "./flag-alerts.js";
 import { registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
@@ -156,7 +156,7 @@ const EVENT_OF: Record<CautionCalloutId, SimEventName> = {
 };
 
 /**
- * The calls outside the flag family and one notch below it — each shares its
+ * The calls outside the flag family and below it — each shares its
  * moment with a family-mate it must wait behind rather than cut or overtake.
  */
 const BELOW_THE_FAMILY: readonly CautionCalloutId[] = ["follow", "lineup-changed", "position"];
@@ -444,8 +444,8 @@ describe("the caution contracts", () => {
     }
   });
 
-  it("weighs the follow, lineup-change and position calls one notch below the rest, so they wait behind the call they follow and are the ones dropped from a full queue", () => {
-    for (const id of BELOW_THE_FAMILY) expect(contract(id).weight, id).toBe(WEIGHT.SAFETY - 1);
+  it("weighs the follow, lineup-change and position calls below the rest, so they wait behind the call they follow and are the ones dropped from a full queue", () => {
+    for (const id of BELOW_THE_FAMILY) expect(contract(id).weight, id).toBe(WEIGHT.SAFETY - 2);
 
     for (const id of IDS) {
       if (BELOW_THE_FAMILY.includes(id) || CATCH_UP_IDS.includes(id) || id === "restart") continue;
@@ -617,11 +617,11 @@ describe("the lineup-change call and the car last named (#1286)", () => {
     expect(contract("lineup-changed").triggerDelay).toBe(CAUTION_LINEUP_CHANGE_DELAY_MS);
   });
 
-  it("is scheduled to wait, never to cut or overtake: no family, one notch below, queued behind every caution sibling but the restart and the two catch-up calls", () => {
+  it("is scheduled to wait, never to cut or overtake: no family, below the rest, queued behind every caution sibling but the restart and the two catch-up calls", () => {
     const change = contract("lineup-changed");
 
     expect(change.family).toBeUndefined();
-    expect(change.weight).toBe(WEIGHT.SAFETY - 1);
+    expect(change.weight).toBe(WEIGHT.SAFETY - 2);
     expect(change.queueable).toBe(true);
     // Not behind the catch-up calls (#1168): they are lighter and name the
     // same car, so the change speaks first — waiting behind one would have it
@@ -1297,7 +1297,7 @@ describe("the follow call beside the caution flag's own line", () => {
   // Both calls ride the same event, so with the bus held — the capture
   // measured the spotter holding it when the caution came out — both wait in
   // the bus's queue (issue #1185). The queue plays the heavier first: the
-  // safety announcement, then the navigational detail one notch below it.
+  // safety announcement, then the navigational detail below it.
   it("plays both calls in weight order when the bus is held — the caution announcement first", () => {
     const { played, flush } = run({ hogBus: true });
 
@@ -2577,11 +2577,11 @@ describe("the catch-up calls (#1168)", () => {
       for (const id of CATCH_UP_IDS) expect(contract(id).family, id).toBeUndefined();
     });
 
-    it("weighs the first call two notches below the flag family — the lowest caution call but one", () => {
-      expect(contract("catch-up").weight).toBe(WEIGHT.SAFETY - 2);
+    it("weighs the first call three notches below the flag family — the lowest caution call but one", () => {
+      expect(contract("catch-up").weight).toBe(WEIGHT.SAFETY - 3);
 
       for (const id of IDS.filter((x) => !CATCH_UP_IDS.includes(x))) {
-        expect(contract(id).weight ?? WEIGHT.NORMAL, id).toBeGreaterThan(WEIGHT.SAFETY - 2);
+        expect(contract(id).weight ?? WEIGHT.NORMAL, id).toBeGreaterThan(WEIGHT.SAFETY - 3);
       }
     });
 
@@ -2671,6 +2671,17 @@ describe("the catch-up calls (#1168)", () => {
       expect(contract("catch-up").maxQueueWaitMs).toBe(CAUTION_MAX_QUEUE_WAIT_MS);
       // A reminder for the same car is the design; the guard must end before one is due.
       expect(CATCH_UP_REPEAT_GUARD_MS).toBeLessThan(CATCH_UP_REMINDER_MS);
+    });
+
+    it("lets a first call that was cut come back inside its own window, only while the gap is open (#2157)", () => {
+      const built = [contract("catch-up")];
+      const again = (): boolean | undefined =>
+        find(built, "catch-up").speakGate?.readmit?.({ event: null, now: 1500 } as never, false);
+
+      expect(admitsAt(built, "catch-up", 7, 1000)).toBe(true);
+      expect(again()).toBe(true);
+      cautionPhase = "none";
+      expect(again()).toBe(false);
     });
 
     it("says so in the first call's gate, and not in the reminder's", () => {
@@ -2913,7 +2924,7 @@ describe("the catch-up calls (#1168)", () => {
         familyReferences({
           ...BUNDLED_SCRIPT,
           scenarios: { [cautionScenarioId(id)]: BUNDLED_SCRIPT.scenarios[cautionScenarioId(id)] },
-          fragments: {},
+          fragments: frameFragments(BUNDLED_SCRIPT),
         });
 
       for (const id of ["catch-up", "catch-up-reminder"] as const) {
@@ -3272,7 +3283,7 @@ describe("the catch-up calls (#1168)", () => {
       scenarios: Object.fromEntries(
         CATCH_UP_IDS.map((id) => [cautionScenarioId(id), BUNDLED_SCRIPT.scenarios[cautionScenarioId(id)]]),
       ),
-      fragments: {},
+      fragments: frameFragments(BUNDLED_SCRIPT),
     };
 
     /** A lineup whose car the session cannot name: both calls take their numberless wording. */

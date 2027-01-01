@@ -22,6 +22,7 @@ import { type ScenarioContext, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest } from "../../interpreter.js";
 import { _resetAudioScenarios, getScenarioEngine, initializeAudioScenarios } from "../../interpreter.js";
 import { descriptionNamesGroup } from "../../reference/pack-reference.js";
+import { frameFragments } from "./family-references.test-util.js";
 import {
   buildFastestLap,
   FASTEST_LAP_CLIP_SOURCES,
@@ -183,7 +184,7 @@ const TEST_SCRIPT: CalloutScript = {
     "pit-crew.lap-time-best": SCRIPT.scenarios["pit-crew.lap-time-best"],
     "pit-crew.fastest-lap-race": DEFAULT_ENTRY,
   },
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 const manifest: AudioAssetsManifest = {

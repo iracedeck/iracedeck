@@ -38,7 +38,7 @@ import {
 } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
 import { registerCautionVocabulary } from "./caution.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { CAUTION_MAX_QUEUE_WAIT_MS } from "./flag-alerts.js";
 import { registerPitCrew, type RollingStartCalloutId, SCENARIO_ID_TO_ROLLING_START_ID } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
@@ -300,11 +300,11 @@ describe("the rolling-start contracts", () => {
     expect(oneLap.triggerDelay).toBeUndefined();
   });
 
-  it("schedules the change call to wait, never to cut or overtake: no family, one notch below, queued behind both siblings", () => {
+  it("schedules the change call to wait, never to cut or overtake: no family, below the rest, queued behind both siblings", () => {
     const change = contract("lineup-changed");
 
     expect(change.family).toBeUndefined();
-    expect(change.weight).toBe(WEIGHT.SAFETY - 1);
+    expect(change.weight).toBe(WEIGHT.SAFETY - 2);
     expect([...(change.queueBehind ?? [])].sort()).toEqual(NAMING_IDS.map((id) => SCENARIO_OF[id]).sort());
   });
 
@@ -934,7 +934,7 @@ describe("the formation calls through registerPitCrew", () => {
   const FAMILY_SCRIPT: CalloutScript = {
     ...BUNDLED_SCRIPT,
     scenarios: Object.fromEntries(ROLLING_START_SCENARIO_IDS.map((id) => [id, BUNDLED_SCRIPT.scenarios[id]])),
-    fragments: {},
+    fragments: frameFragments(BUNDLED_SCRIPT),
   };
 
   /** A lineup whose car the session cannot name: every call takes its numberless wording. */
@@ -1021,7 +1021,7 @@ describe("the bundled script's rolling-start entries (issues #1065, #1167)", () 
   const FAMILY_SCRIPT: CalloutScript = {
     ...BUNDLED_SCRIPT,
     scenarios: Object.fromEntries(ROLLING_START_SCENARIO_IDS.map((id) => [id, BUNDLED_SCRIPT.scenarios[id]])),
-    fragments: {},
+    fragments: frameFragments(BUNDLED_SCRIPT),
   };
 
   it("scripts every contract with a comment, a Rolling Start harness route and a sequence", () => {

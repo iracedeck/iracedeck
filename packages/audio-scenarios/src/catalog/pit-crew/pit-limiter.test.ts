@@ -35,17 +35,18 @@ import defaultScript from "@iracedeck/audio-assets/voice/default/callouts.json" 
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
 import { type CalloutScript } from "@iracedeck/callout-script";
-import type { IEventBus, SimEventMap, SimEventName, SimEventOf } from "@iracedeck/event-bus";
+import type { IEventBus, PitReadbackSnapshot, SimEventMap, SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import { EngineWarnings, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ScenarioContract } from "../../dsl.js";
+import { WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
+import { PIT_ENTRY_ENDS_ON } from "./pit-entry-end.js";
 import {
   buildPitLimiter,
-  LIMITER_DROPPED,
   LIMITER_MISSING_DELAY_MS,
   LIMITER_ON_TRACK_DELAY_MS,
   LIMITER_SPEEDING,
@@ -64,9 +65,14 @@ const mockLatestTelemetry = vi.fn((): unknown => null);
 // The translator's pit-stall answer (#1742): `null` (the default) is unknown.
 const mockPlayerInPitStall = vi.fn((): boolean | null => null);
 
+// The readback snapshot's two limiter fields, which the entry reminder reads
+// (#2157): `null` (the default) is no snapshot yet.
+let limiterSnapshot: Pick<PitReadbackSnapshot, "hasPitLimiter" | "limiterEngaged"> | null = null;
+
 const PIT_LIMITER = buildPitLimiter({
   getLatestTelemetry: () => mockLatestTelemetry() as TelemetryData | null,
   getPlayerInPitStall: () => mockPlayerInPitStall(),
+  getReadbackSnapshot: () => limiterSnapshot as PitReadbackSnapshot | null,
 });
 const PIT_LIMITER_CONTRACTS = PIT_LIMITER.contracts;
 
@@ -80,6 +86,8 @@ function limiterContract(id: string): ScenarioContract {
 
 const LIMITER_ON_TRACK = limiterContract("pit-crew.limiter-on-track");
 const LIMITER_MISSING = limiterContract("pit-crew.limiter-missing");
+const LIMITER_ENTRY = limiterContract("pit-crew.limiter-entry");
+const LIMITER_DROPPED = limiterContract("pit-crew.limiter-dropped");
 
 const mockLogger = {
   trace: vi.fn(),
@@ -187,6 +195,17 @@ function firesLive(contract: ScenarioContract, event: string, live: Partial<Tele
   return fires(contract, envelope(event, {}, null));
 }
 
+/** Whether the contract's speak-time gate lets it speak, on this live snapshot. */
+function admits(contract: ScenarioContract, live: Partial<TelemetryData> | null): boolean {
+  const gate = contract.speakGate;
+
+  if (!gate) throw new Error(`${contract.id} is expected to have a speakGate`);
+
+  mockLatestTelemetry.mockReturnValue(live);
+
+  return gate.admit({} as never);
+}
+
 const VOICE = "luca";
 
 /**
@@ -220,7 +239,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const PIT_LIMITER_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(PIT_LIMITER_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /** The bundled manifest, for the clip-existence half of the sources check. */
@@ -318,16 +337,6 @@ describe("pit-limiter where: predicates — no-limiter suppression (issue #639)"
 // `dcPitSpeedLimiterToggle` value. Each re-check is the `where:`, the
 // contract's `speakGate` and a published condition, so all three are asserted.
 describe("pit-limiter delayed re-checks read the engaged bit, not the toggle value (issue #1548)", () => {
-  function admits(contract: ScenarioContract, live: Partial<TelemetryData>): boolean {
-    const gate = contract.speakGate;
-
-    if (!gate) throw new Error(`${contract.id} is expected to have a speakGate`);
-
-    mockLatestTelemetry.mockReturnValue(live);
-
-    return gate.admit({} as never);
-  }
-
   it("limiter-on-track: bit clear, toggle on, off pit road — does NOT fire and its gate refuses", () => {
     expect(firesLive(LIMITER_ON_TRACK, "pitLane.exited", TOGGLE_ONLY_OFF_PIT_ROAD)).toBe(false);
     expect(admits(LIMITER_ON_TRACK, TOGGLE_ONLY_OFF_PIT_ROAD)).toBe(false);
@@ -400,10 +409,82 @@ describe("pit-limiter delayed re-checks read the engaged bit, not the toggle val
   });
 });
 
+describe("limiter-entry reads the readback snapshot (issue #2157)", () => {
+  afterEach(() => {
+    limiterSnapshot = null;
+  });
+
+  it.each([
+    { name: "a limiter that is off", snapshot: { hasPitLimiter: true, limiterEngaged: false }, due: true },
+    { name: "a limiter that is on", snapshot: { hasPitLimiter: true, limiterEngaged: true }, due: false },
+    { name: "a car without one", snapshot: { hasPitLimiter: false, limiterEngaged: false }, due: false },
+    { name: "no snapshot yet", snapshot: null, due: false },
+  ])("$name: due $due, and its gate says the same", ({ snapshot, due }) => {
+    limiterSnapshot = snapshot;
+
+    // The envelope's telemetry shows a limiter that is off, which must not decide it.
+    expect(fires(LIMITER_ENTRY, envelope("pitLane.approaching", {}, DISENGAGED_OFF_PIT_ROAD))).toBe(due);
+    expect(admits(LIMITER_ENTRY, DISENGAGED_OFF_PIT_ROAD)).toBe(due);
+  });
+
+  it("is not said to a car standing in its pit stall", () => {
+    limiterSnapshot = { hasPitLimiter: true, limiterEngaged: false };
+    mockPlayerInPitStall.mockReturnValue(true);
+
+    expect(admits(LIMITER_ENTRY, DISENGAGED_OFF_PIT_ROAD)).toBe(false);
+    mockPlayerInPitStall.mockReturnValue(null);
+  });
+});
+
+describe("limiter-dropped is asked again when it speaks (issue #2157)", () => {
+  afterEach(() => {
+    mockPlayerInPitStall.mockReturnValue(null);
+  });
+
+  it.each([
+    { name: "still off on pit road", live: DISENGAGED_ON_PIT_ROAD, said: true },
+    { name: "back on", live: ENGAGED_ON_PIT_ROAD, said: false },
+    { name: "off pit road", live: DISENGAGED_OFF_PIT_ROAD, said: false },
+    { name: "no telemetry", live: null, said: false },
+  ])("$name: said $said", ({ live, said }) => {
+    expect(admits(LIMITER_DROPPED, live)).toBe(said);
+  });
+
+  it("is not said to a car in its stall", () => {
+    mockPlayerInPitStall.mockReturnValue(true);
+    expect(admits(LIMITER_DROPPED, DISENGAGED_ON_PIT_ROAD)).toBe(false);
+  });
+});
+
+describe("a limiter line that was cut and comes back (issue #2157)", () => {
+  it.each([LIMITER_ENTRY, LIMITER_MISSING, LIMITER_DROPPED])(
+    "$id: only while it is still true, and never once heard in full",
+    (contract) => {
+      const readmit = contract.speakGate?.readmit;
+
+      if (!readmit) throw new Error(`${contract.id} is expected to have a readmit`);
+
+      const ctx = { telemetry: null } as unknown as Parameters<typeof readmit>[0];
+
+      limiterSnapshot = { hasPitLimiter: true, limiterEngaged: false };
+      mockLatestTelemetry.mockReturnValue(DISENGAGED_ON_PIT_ROAD);
+      expect(readmit(ctx, false)).toBe(true);
+      expect(readmit(ctx, true)).toBe(false);
+
+      limiterSnapshot = { hasPitLimiter: true, limiterEngaged: true };
+      mockLatestTelemetry.mockReturnValue(ENGAGED_ON_PIT_ROAD);
+      expect(readmit(ctx, false)).toBe(false);
+
+      limiterSnapshot = null;
+    },
+  );
+});
+
 describe("PIT_LIMITER_CONTRACTS structure (issue #1065)", () => {
-  it("defines the four contracts, in the published order", () => {
+  it("defines the five contracts, in the published order", () => {
     expect(PIT_LIMITER_SCENARIO_IDS).toEqual([
       "pit-crew.limiter-on-track",
+      "pit-crew.limiter-entry",
       "pit-crew.limiter-missing",
       "pit-crew.limiter-dropped",
       "pit-crew.limiter-speeding",
@@ -417,23 +498,37 @@ describe("PIT_LIMITER_CONTRACTS structure (issue #1065)", () => {
       expect(c.bus).toBe(AudioBus.Voice);
       expect(c.base).toBe("pit-crew");
       expect(c.family).toBe("limiter");
-      expect(c.weight).toBeUndefined();
-      expect(c.interrupt).toBeUndefined();
       expect(c.frame).toBeUndefined();
       expect("sequence" in c).toBe(false);
     }
 
+    // Every line but the one after the exit is urgent: just below the flags,
+    // cutting in, and past the spotter's hold (issue #2157).
+    for (const c of [LIMITER_ENTRY, LIMITER_MISSING, LIMITER_DROPPED, LIMITER_SPEEDING]) {
+      expect(c.weight, c.id).toBe(WEIGHT.SAFETY - 1);
+      expect(c.interrupt, c.id).toBe(true);
+      expect(c.passes, c.id).toEqual(["focus", "pit-exit"]);
+    }
+
+    expect(LIMITER_ON_TRACK.weight).toBeUndefined();
+    expect(LIMITER_ON_TRACK.interrupt).toBeUndefined();
+
+    expect(LIMITER_ENTRY.triggerDelay).toBeUndefined();
+    expect(LIMITER_ENTRY.queueable).toBe(true);
+    // The later warning replaces a reminder still waiting.
+    expect(LIMITER_ENTRY.supersedeGroup).toBe("limiter-off");
+    expect(LIMITER_MISSING.supersedeGroup).toBe("limiter-off");
     expect(LIMITER_ON_TRACK.triggerDelay).toBe(LIMITER_ON_TRACK_DELAY_MS);
     expect(LIMITER_ON_TRACK.queueable).toBe(true);
     expect(LIMITER_MISSING.triggerDelay).toBe(LIMITER_MISSING_DELAY_MS);
     expect(LIMITER_MISSING.queueable).toBe(true);
     expect(LIMITER_DROPPED.triggerDelay).toBeUndefined();
-    expect(LIMITER_DROPPED.queueable).toBeUndefined();
+    expect(LIMITER_DROPPED.queueable).toBe(true);
     expect(LIMITER_SPEEDING.triggerDelay).toBeUndefined();
     expect(LIMITER_SPEEDING.queueable).toBeUndefined();
   });
 
-  it("limiter-dropped and limiter-missing carry endsOn pitLane.exited, the other two do not (issues #1407, #1993)", () => {
+  it("limiter-dropped and limiter-missing carry endsOn pitLane.exited, the entry reminder ends when the driver stays out, the others never (issues #1407, #1993, #2034)", () => {
     for (const contract of [LIMITER_DROPPED, LIMITER_MISSING]) {
       expect(contract.endsOn?.event, contract.id).toBe("pitLane.exited");
       expect(contract.endsOn?.description, contract.id).toBeTruthy();
@@ -444,6 +539,8 @@ describe("PIT_LIMITER_CONTRACTS structure (issue #1065)", () => {
     // good; the speeding one is left as it is (#1407's spec, Out of scope).
     expect(LIMITER_ON_TRACK.endsOn).toBeUndefined();
     expect(LIMITER_SPEEDING.endsOn).toBeUndefined();
+    // It waits at most the usual eight seconds, short of any pit exit (#2157).
+    expect(LIMITER_ENTRY.endsOn).toBe(PIT_ENTRY_ENDS_ON);
   });
 });
 
@@ -556,6 +653,7 @@ describe("pit-limiter through the engine and the bundled script (issue #1065)", 
       { id: "dropped", event: "limiter.dropped" as const },
       { id: "speeding", event: "limiter.speeding" as const },
     ])("the $id warning plays at once on a limiter-equipped car", ({ id, event }) => {
+      mockLatestTelemetry.mockReturnValue(DISENGAGED_ON_PIT_ROAD);
       bus.publishEvent(event, {} as never, WITH_LIMITER);
       flush(audio);
 
@@ -580,6 +678,10 @@ describe("pit-limiter through the engine and the bundled script (issue #1065)", 
   describe("the dropped warning ends when the car leaves pit road", () => {
     const NEVER_MIND = `voice/${VOICE}/radio/never-mind-01.mp3`;
     const DROPPED = `voice/${VOICE}/pit-limiter/dropped-01.mp3`;
+
+    beforeEach(() => {
+      mockLatestTelemetry.mockReturnValue(DISENGAGED_ON_PIT_ROAD);
+    });
 
     it("cut mid-line: the warning stops, then the never-mind and the close tick", () => {
       bus.publishEvent("limiter.dropped", {} as never, WITH_LIMITER);
@@ -751,24 +853,27 @@ describe("pit-limiter through the engine and the bundled script (issue #1065)", 
         expect(entry.comment?.length ?? 0, `${id}: comment`).toBeGreaterThan(0);
         expect(entry.test, `${id}: test`).toMatch(/^Harness → Pit Limiter → /);
         expect(entry.skip).toBeUndefined();
-        expect(entry.frame).toBeUndefined();
+        // The entry reminder is taken back in words about the pit stop (#2034).
+        expect(entry.frame).toBe(id === "pit-crew.limiter-entry" ? "pit-entry" : undefined);
         expect(entry.sequence?.length ?? 0, `${id}: sequence`).toBeGreaterThan(0);
       }
     });
 
-    it("plays all four plain — the two delayed warnings' re-check is their contract's gate (issue #1138)", () => {
+    it("plays all five plain — a line's re-check is its contract's gate (issue #1138)", () => {
       // Both halves together: the entry says only what is SAID, and the
       // re-check is on the contract. Asserting the bare sequence alone would
       // also pass for a warning whose gate had been dropped entirely.
       expect(SCRIPT.scenarios["pit-crew.limiter-on-track"].sequence).toEqual(["pool:pit-limiter/on-track"]);
+      expect(SCRIPT.scenarios["pit-crew.limiter-entry"].sequence).toEqual(["pool:pit-readback/opener-entry-limiter"]);
       expect(SCRIPT.scenarios["pit-crew.limiter-missing"].sequence).toEqual(["pool:pit-limiter/missing"]);
       expect(SCRIPT.scenarios["pit-crew.limiter-dropped"].sequence).toEqual(["pool:pit-limiter/dropped"]);
       expect(SCRIPT.scenarios["pit-crew.limiter-speeding"].sequence).toEqual(["pool:pit-limiter/speeding"]);
 
       expect(LIMITER_ON_TRACK.speakGate?.description).toBeTruthy();
       expect(LIMITER_MISSING.speakGate?.description).toBeTruthy();
-      // …and only those two: the immediate pair decides everything at `where:`.
-      expect(LIMITER_DROPPED.speakGate).toBeUndefined();
+      expect(LIMITER_ENTRY.speakGate?.description).toBeTruthy();
+      expect(LIMITER_DROPPED.speakGate?.description).toBeTruthy();
+      // …and not the speeding one, which never waits: `where:` decides it.
       expect(LIMITER_SPEEDING.speakGate).toBeUndefined();
     });
 
@@ -779,7 +884,7 @@ describe("pit-limiter through the engine and the bundled script (issue #1065)", 
       expect(refs.vars).toEqual([]);
       expect(refs.cases).toEqual([]);
       expect(refs.includes).toEqual([]);
-      expect(refs.frames).toEqual([]);
+      expect(refs.frames).toEqual(["pit-entry"]);
       expect(refs.conds).toEqual([]);
 
       // Still published, so a pack CAN write the belt-and-braces `if`.
@@ -790,7 +895,13 @@ describe("pit-limiter through the engine and the bundled script (issue #1065)", 
     });
 
     it("addresses exactly the published clip sources — the slashed form, no named pool — and every one has a clip in the bundled voice", () => {
-      const sources = ["pit-limiter/dropped", "pit-limiter/missing", "pit-limiter/on-track", "pit-limiter/speeding"];
+      const sources = [
+        "pit-limiter/dropped",
+        "pit-limiter/missing",
+        "pit-limiter/on-track",
+        "pit-limiter/speeding",
+        "pit-readback/opener-entry-limiter",
+      ];
 
       expect([...familyReferences(PIT_LIMITER_SCRIPT).pools].sort()).toEqual(sources);
       expect(PIT_LIMITER_CLIP_SOURCES.map(({ group, base }) => `${group}/${base}`).sort()).toEqual(sources);
