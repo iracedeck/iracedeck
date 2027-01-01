@@ -436,12 +436,20 @@ export class Scheduler implements PlaybackListener {
 
     if (next === null) return false;
 
+    const expired = next.source === "contract" ? this.expiry(next.fire) : null;
+
+    if (expired !== null) {
+      this.dropNext(next, expired);
+
+      return false;
+    }
+
     const before = state.transport.active;
     this.givingWay = before !== null && heard !== undefined ? { fire: before, heard } : null;
 
     try {
       if (next.source === "contract") this.replayWaiting(next.fire);
-      else if (this.playClips(next.id, next.paths, next.options) === "bus-busy") next.options.onComplete?.();
+      else if (this.playClips(next.id, next.paths, next.options) === "bus-busy") this.complete(next);
     } finally {
       this.givingWay = null;
     }
@@ -477,7 +485,24 @@ export class Scheduler implements PlaybackListener {
     this.logger.debug(`"${nextId(next)}" dropped while waiting for a line to end — ${why}`);
 
     if (next.source === "contract") this.releaseWaiting(next.fire);
-    else next.options.onComplete?.();
+    else this.complete(next);
+  }
+
+  /** Tells the caller of a clip list that never played that it is over. As in playback, one that throws costs only itself. */
+  private complete({ id, options }: Extract<NextCall, { source: "clips" }>): void {
+    try {
+      options.onComplete?.();
+    } catch (err) {
+      this.logger.error(`"${id}" completion callback threw: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /** Why a waiting call is too old to start, by the max wait the queue holds its contract to; `null` = it is not. */
+  private expiry({ id, dueAt }: WaitingFire): string | null {
+    const maxWaitMs = this.deps.contracts.get(id)?.raw.maxQueueWaitMs ?? DEFAULT_MAX_QUEUE_WAIT_MS;
+    const waitedMs = Date.now() - dueAt;
+
+    return waitedMs > maxWaitMs ? dropWords({ kind: "expired", waitedMs, maxWaitMs }) : null;
   }
 
   /** Whether a contract's fire is newer news about what the waiting call says: its family, or its `supersedeGroup`. */

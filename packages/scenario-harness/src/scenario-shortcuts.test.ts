@@ -2059,19 +2059,7 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
     },
   );
 
-  // The two cars alongside before a line ends (#1998) never enter replay mode, so have none to leave.
-  const entersReplay = withTeardown.filter((s) =>
-    [...(s.telemetrySequence ?? []), ...(s.teardownSequence ?? [])].some((step) => "IsReplayPlaying" in step.patch),
-  );
-
-  it("only the buttons of #1998 carry a teardown and never enter replay mode", () => {
-    expect(withTeardown.filter((s) => !entersReplay.includes(s)).map((s) => s.id)).toEqual([
-      "radar-left-long-before-line-end",
-      "radar-left-just-before-line-end",
-    ]);
-  });
-
-  it.each(entersReplay.map((s) => [s.id, s.teardownSequence ?? []] as const))(
+  it.each(withTeardown.map((s) => [s.id, s.teardownSequence ?? []] as const))(
     "%s holds past the replay exit grace on every step that leaves replay mode, a failed run included",
     (_, teardown) => {
       const exits = failedRunTeardown(teardown).filter(leavesReplay);

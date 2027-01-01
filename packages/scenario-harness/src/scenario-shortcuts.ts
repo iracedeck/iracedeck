@@ -546,14 +546,28 @@ function carDuringLine(id: string, label: string, leftMs: number, expectation: s
     id,
     category: "Radar",
     label,
-    description: `The red flag's line, with a car on the left ${leftMs / 1000} s before its end (default voice). ${expectation} The Race Engineer settings "Let a Line Finish" and "Spotter calls always cut in" change it.`,
+    description: `The red flag's line, with a car on the left ${leftMs / 1000} s before its end (default voice). ${expectation} The Race Engineer settings "Let a Line Finish" and "Spotter calls always cut in" change it. Needs the mock SDK CONNECTED.`,
     requires: ["sdk-connected"],
     telemetrySequence: [
-      { patch: { ...AT_RACING_SPEED.patch, OnPitRoad: false, CarLeftRight: CarLeftRight.Clear }, tick: true },
+      {
+        patch: {
+          ...AT_RACING_SPEED.patch,
+          IsReplayPlaying: true,
+          OnPitRoad: false,
+          CarLeftRight: CarLeftRight.Clear,
+        },
+        tick: true,
+      },
+      { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+      SEEDED_TICK,
     ],
     event: "flag.red.raised",
     data: {},
-    teardownSequence: [{ patch: {}, holdMs: RED_FLAG_LINE_MS - leftMs }, ...CAR_LEFT_THEN_CLEAR],
+    teardownSequence: [
+      { patch: {}, holdMs: RED_FLAG_LINE_MS - leftMs },
+      ...CAR_LEFT_THEN_CLEAR,
+      ...CLOSE_REPLAY_TEARDOWN,
+    ],
   };
 }
 
