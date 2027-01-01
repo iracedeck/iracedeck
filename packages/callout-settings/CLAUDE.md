@@ -31,7 +31,7 @@ Every heading carries a `description`, required by the type, and an entry carrie
 
 ## Consumers
 
-- `@iracedeck/settings` builds a `GlobalSettingsSchema` field for every `CalloutSettingKey` with `.default(calloutDefault(key))`, and exports the typed lookup `isCalloutEnabled(key)` and write `setCalloutEnabled(key, enabled)`.
+- `@iracedeck/settings` builds a `GlobalSettingsSchema` field for every `CalloutSettingKey` with `.default(calloutDefault(key))`, and exports the typed lookup `isCalloutEnabled(key)` (`true` for every key while `raceEngineerCalloutTestMode` is on, #2200, so a new callout gets test mode with nothing to add), `isCalloutChosen(key)` for the user's own choice, and the write `setCalloutEnabled(key, enabled)`.
 - `audio-scenarios` derives each family's callout id type with `CalloutIdOf<typeof X_CALLOUTS>` and gates through `isCalloutEnabled(calloutKey(X_CALLOUTS, id))`.
 - `pi-components` renders the settings window's Callouts card from `CALLOUT_PI_SECTIONS` (sections, then headings with their descriptions, then rows with theirs), with `default="true"` exactly where `calloutDefault(key)` is true, leaving out a row whose `requiresFeature` flag the build does not have on.
 

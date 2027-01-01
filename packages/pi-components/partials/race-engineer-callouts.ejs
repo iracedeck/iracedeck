@@ -174,4 +174,11 @@ function calloutSection(section) {
 	'</details>';
 }
 		%>
+		<%# Test mode (#2200): one setting that makes every callout gate answer "on". It never
+		    writes the opt-ins, so the rows and counts below keep showing the user's own choices. %>
+		<sdpi-item label="Test mode">
+			<sdpi-checkbox setting="raceEngineerCalloutTestMode" label="Play every call" global></sdpi-checkbox>
+		</sdpi-item>
+		<div class="ird-supporting-text">Every call plays, whatever is ticked below. Your own choices come back when you turn this off.</div>
+		<ird-callout-test-mode-note hidden>Test mode is on: every call plays.</ird-callout-test-mode-note>
 <%- calloutPiSections.map(calloutSection).join('') %>

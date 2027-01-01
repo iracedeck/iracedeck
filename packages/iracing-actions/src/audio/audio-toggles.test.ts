@@ -83,7 +83,10 @@ const hoisted = vi.hoisted(() => {
     updateGlobalSettings(Object.fromEntries(keys.map((key) => [key, enabled]))),
   );
   // The real lookup reads the parsed cache; here it reads the same mocked settings object.
-  const isCalloutEnabled = vi.fn((key: string) => getGlobalSettings()[key] !== false);
+  const isCalloutChosen = vi.fn((key: string) => getGlobalSettings()[key] !== false);
+  const isCalloutEnabled = vi.fn(
+    (key: string) => getGlobalSettings().raceEngineerCalloutTestMode === true || isCalloutChosen(key),
+  );
   const resolveActiveRaceEngineerVoice = vi.fn(() => "default");
 
   return {
@@ -96,6 +99,7 @@ const hoisted = vi.hoisted(() => {
     setCalloutEnabled,
     setCalloutsEnabled,
     getGlobalSettings,
+    isCalloutChosen,
     isCalloutEnabled,
     resolveActiveRaceEngineerVoice,
     setGlobalSettings: (next: Record<string, unknown>) => {
@@ -116,6 +120,7 @@ vi.mock("@iracedeck/audio-service", () => ({
 
 vi.mock("@iracedeck/settings", () => ({
   getGlobalSettings: hoisted.getGlobalSettings,
+  isCalloutChosen: hoisted.isCalloutChosen,
   isCalloutEnabled: hoisted.isCalloutEnabled,
   updateGlobalSettings: hoisted.updateGlobalSettings,
   setCalloutEnabled: hoisted.setCalloutEnabled,
@@ -292,6 +297,31 @@ describe("audio-toggles", () => {
         expect(vi.mocked(logger.info).mock.calls).toEqual([
           [`Corner and sector callouts ${to ? "enabled" : "disabled"}`],
         ]);
+      });
+    });
+
+    describe("in test mode (#2200)", () => {
+      it.each([
+        { target: "corners", first: { corners: false, sectors: true } },
+        { target: "sectors", first: { corners: true, sectors: false } },
+        { target: "both", first: { corners: false, sectors: false } },
+      ] as const)("$target flips the user's own choice off and on again", ({ target, first }) => {
+        withAck({ raceEngineerCalloutTestMode: true });
+
+        toggleTrackCallouts(target, logger);
+        expect(state()).toEqual(first);
+        expect([isCornerNamesEnabled(), isSectorStartsEnabled()]).toEqual([first.corners, first.sectors]);
+
+        toggleTrackCallouts(target, logger);
+        expect(state()).toEqual({ corners: true, sectors: true });
+      });
+
+      it("plays the acknowledgment though its own opt-in is off", () => {
+        withAck({ raceEngineerCalloutTestMode: true, calloutEnabledToggleCornerNames: false });
+
+        toggleTrackCallouts("corners", logger);
+
+        expect(hoisted.playOnChannel).toHaveBeenCalledWith(0, "voice/default/toggle/corner-names-off-01.mp3");
       });
     });
 
