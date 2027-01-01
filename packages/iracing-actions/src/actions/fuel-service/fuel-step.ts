@@ -24,7 +24,8 @@
  *   instead of restarting a check that never finishes;
  * - any other command sent through the {@link FuelPipeline} (a Clear Fuel or
  *   Set Fuel Amount press, a dial gesture, the fill-to monitor's clear) cancels
- *   the running check and the queued press, so a later escalation cannot undo it.
+ *   the running check and the queued press, so a later escalation cannot undo it;
+ *   autofuel turning on does the same, since the amount is then the sim's to set.
  *
  * A step completes by one of two rules, chosen by the request's form
  * ({@link FuelStepRequest}):
@@ -155,7 +156,7 @@ export type FuelStepRequest = FuelStepMoveRequest | FuelStepFloorRequest;
  * - `unchecked` — sent once without a check (`direction: null`, or the requested amount unreadable).
  * - `skipped` — the resolver asked for nothing (or a floor at or below zero).
  * - `superseded` — a newer press replaced this one in the queue before it ran.
- * - `cancelled` — another fuel command took over the request.
+ * - `cancelled` — another fuel command, or autofuel, took over the request.
  */
 export type FuelStepOutcome = "landed" | "unmoved" | "emptied" | "unchecked" | "skipped" | "superseded" | "cancelled";
 
@@ -383,7 +384,7 @@ export class FuelStepper {
     private readonly pipeline: FuelPipeline,
   ) {
     this.pipeline.setCommandListener(() => {
-      if (!this.ownCommand) this.cancel();
+      if (!this.ownCommand) this.cancel("another fuel command");
     });
   }
 
@@ -438,10 +439,11 @@ export class FuelStepper {
   }
 
   /**
-   * Ends the running check and drops the queued press: another fuel command now
-   * owns the request. Called through the pipeline's command listener.
+   * Ends the running check and drops the queued press: `newOwner` now owns the
+   * request. That is another fuel command, told of through the pipeline's
+   * command listener, or autofuel once it is on.
    */
-  cancel(): void {
+  cancel(newOwner: string): void {
     const queued = this.queued;
     const running = this.running;
     this.queued = null;
@@ -449,7 +451,7 @@ export class FuelStepper {
     if (queued) this.finishPending(queued, "cancelled");
 
     if (running) {
-      this.host.logger.debug("Fuel step: cancelled by another fuel command");
+      this.host.logger.debug(`Fuel step: cancelled by ${newOwner}`);
       this.end(running, "cancelled", requestedLtr(this.host.getState()), false);
     }
   }

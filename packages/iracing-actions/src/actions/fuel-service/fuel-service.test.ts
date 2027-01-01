@@ -329,6 +329,24 @@ describe("Add and Reduce step past the car's fuel step (#1314)", () => {
     expect(asked()).toEqual([12, "off"]);
   });
 
+  it("autofuel turning on during a check ends it and the press queued behind it, and a later press still asks", async () => {
+    bankWholeGallons(3);
+    const key = keyEvent("key-1", ADD);
+    await action.onWillAppear(key);
+
+    const first = tap(action, ADD);
+    await vi.advanceTimersByTimeAsync(100);
+    const second = tap(action, ADD);
+
+    sim.change({ autofuelOn: true });
+    await vi.advanceTimersByTimeAsync(2_000);
+    await Promise.all([first, second]);
+    expect(asked()).toEqual([12]);
+
+    void tap(action, ADD);
+    expect(asked()).toEqual([12, 12]);
+  });
+
   // Fueling reads as on during a check, but only because the check turned it on.
   describe("while fueling is to stay off", () => {
     beforeEach(() => {
