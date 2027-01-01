@@ -228,7 +228,7 @@ export const DIAL_MODES: Readonly<Record<ReplayControlDialMode, ReplayDialMode>>
     turn: steps("race-position"),
     read: ({ camera: { carNumber, position, beside } }) => ({
       // Of the order a turn steps through, as the neighbours are.
-      value: `P${beside.byPosition?.current ?? position ?? "--"}`,
+      value: `P${(beside.byPosition ? beside.byPosition.current : position) ?? "--"}`,
       caption: numbered(carNumber),
       keepsCaptionLine: true,
       sides: { left: beside.byPosition !== null, right: beside.byPosition !== null },

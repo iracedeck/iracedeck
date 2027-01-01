@@ -183,6 +183,11 @@ describe("what each mode reads", () => {
       neighbours: { left: "P5", right: "P3" },
       sides: { left: true, right: true },
     });
+    // A car the order leaves out has no place in it, whatever the standings say.
+    const leftOut = { ...beside, byPosition: { previous: 3, current: null, next: 5 } };
+    expect(read("race-position", inReplay({}, { position: 9, beside: leftOut }))).toMatchObject({ value: "P--" });
+    // With no cars beside it, the place is all there is to go by.
+    expect(read("race-position", inReplay({}, { position: 1 }))).toMatchObject({ value: "P1", neighbours: null });
     expect(read("race-position", inReplay())).toMatchObject({
       value: "P--",
       neighbours: null,
