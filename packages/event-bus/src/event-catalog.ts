@@ -2045,8 +2045,9 @@ export type SimEventMap = {
    * player's class in a multi-class race. It leaves out a car whose slot
    * changed hands, one ranked on only one of the two ticks, and one whose
    * place a replay wipe made unknowable, so the positions are not guaranteed
-   * to differ by exactly `placesLost`. Published for a loss, a gain or no
-   * change alike: the event carries facts, and whether to speak is the
+   * to differ by exactly `placesLost`. A `placesLost` of 0 is therefore known
+   * to be right only when `carsBehindUncounted` is 0 too (issue #2027).
+   * Published for a loss, a gain or no change alike: the event carries facts, and whether to speak is the
    * consumer's. Never for an entry aborted before pit road or a tow to the
    * pits from the circuit, never when a full-course caution was out on a live
    * tick of the visit (the ticks of a replay stretch are not read, so one that
@@ -2062,6 +2063,10 @@ export type SimEventMap = {
     {
       /** Net places lost in the visit, counted car by car: negative for a net gain, 0 for none. */
       placesLost: number;
+      /** Cars behind the player before the visit that `placesLost` compared, in class in a multi-class race. */
+      carsBehindCounted: number;
+      /** Cars behind the player before the visit that may be ahead now but could not be compared. */
+      carsBehindUncounted: number;
       /** Overall race position on the last tick on the circuit before the pit lane (1-based). */
       previousPosition: number;
       /** Overall race position once the order has settled after rejoining (1-based). */
