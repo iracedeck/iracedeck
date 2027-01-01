@@ -197,6 +197,11 @@ export function diffIncidentAhead(
 
   const over = followFinish(slice, telemetry, context, now);
 
+  const gap = slice.lastTickAt === null ? 0 : now - slice.lastTickAt;
+
+  // Who left the pits before a long gap has driven since. Before the silent phases, which take up the clock again.
+  if (gap < 0 || gap > INCIDENT_GAP_KEEP_S) slice.leavingPits = {};
+
   followPitExits(slice, motion, telemetry, context.trackLengthMeters, now, runUnit);
 
   // The flags beside the phase: on a tick whose caution step failed, the phase is the last tick's.
@@ -271,11 +276,7 @@ function followFinish(
 function bridgeGap(slice: IncidentAheadState, now: number): void {
   const gap = slice.lastTickAt === null ? null : now - slice.lastTickAt;
 
-  if (gap === null || gap < 0 || gap > INCIDENT_GAP_KEEP_S) {
-    forget(slice);
-    // Who left the pits that long ago has driven since. A car on pit road is back in the list on the next tick.
-    slice.leavingPits = {};
-  }
+  if (gap === null || gap < 0 || gap > INCIDENT_GAP_KEEP_S) forget(slice);
 
   if (gap === null || gap < 0 || gap > INCIDENT_UNREAD_GRACE_S) {
     slice.slow = {};
