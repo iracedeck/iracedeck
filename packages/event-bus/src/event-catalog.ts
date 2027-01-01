@@ -282,9 +282,9 @@ export type PitReadbackSnapshot = {
    * Whether the player's car HAS a pit limiter at all — derived from the
    * presence of the `dcPitSpeedLimiterToggle` driver-control field via
    * `hasPitLimiter` (issue #637). Distinct from `limiterEngaged` (limiter
-   * currently on). Used by the readback to gate the "don't forget your
-   * limiter" pre-opener so cars without a limiter never hear limiter chatter
-   * (issue #639). Sim-agnostic boolean so future translators can map their
+   * currently on). Used to gate the limiter reminder, a call of its own ahead
+   * of the readback (issue #2157), so cars without a limiter never hear
+   * limiter chatter (issue #639). Sim-agnostic boolean so future translators can map their
    * own capability model onto the same readback shape.
    */
   hasPitLimiter: boolean;

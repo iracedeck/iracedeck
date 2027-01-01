@@ -3,8 +3,8 @@
  *
  * Implements `@iracedeck/sim-events-iracing`'s `TranslatorController`, the
  * members of `SDKController` that `initializeSimEventsIracing` calls
- * (`subscribe`, `unsubscribe`, `getSessionInfo`, `getReplayState`,
- * `onPauseChange`, `getPauseState`). The translator runs unmodified; the harness drives it by mutating the in-memory
+ * (`subscribe`, `unsubscribe`, `getSessionInfo`, `getSessionInfoHealth`,
+ * `getReplayState`, `onPauseChange`, `getPauseState`). The translator runs unmodified; the harness drives it by mutating the in-memory
  * telemetry snapshot and either ticking the loop on a timer or one-shot from
  * the UI.
  *
@@ -65,6 +65,7 @@
  * fails `pnpm typecheck` here rather than at runtime (#1862).
  */
 import {
+  HEALTHY_SESSION_INFO,
   type PauseEdge,
   type PauseState,
   PauseStateTracker,
@@ -72,6 +73,7 @@ import {
   type ReplayState,
   ReplayStateTracker,
   type SessionInfo,
+  type SessionInfoHealth,
   type TelemetryCallback,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
@@ -318,6 +320,11 @@ export class MockSDKController implements TranslatorController {
 
   getSessionInfo(): SessionInfo | null {
     return this.sessionInfo;
+  }
+
+  /** The mock's session info is an object, never a string that needed parsing (#1916). */
+  getSessionInfoHealth(): SessionInfoHealth {
+    return HEALTHY_SESSION_INFO;
   }
 
   /**

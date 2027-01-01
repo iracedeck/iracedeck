@@ -226,34 +226,39 @@ describe("what the pit-stop buttons are heard to do (issue #1756)", () => {
   it.each([
     ["running", true],
     ["paused", false],
-  ])("the buttons pressed one after another each say their own position, with the tick loop %s", (_loop, ticking) => {
-    boot("race", { ticking });
-    apply([{ patch: { Speed: 65 }, tick: true }]);
+  ])(
+    "the buttons pressed one after another each say their own position, with the tick loop %s",
+    (_loop, ticking) => {
+      boot("race", { ticking });
+      apply([{ patch: { Speed: 65 }, tick: true }]);
 
-    const events: string[] = [];
-    const unsubscribes = ALL_EVENT_NAMES.map((name) => getEventBus().subscribe(name, (ev) => events.push(ev.event)));
+      const events: string[] = [];
+      const unsubscribes = ALL_EVENT_NAMES.map((name) => getEventBus().subscribe(name, (ev) => events.push(ev.event)));
 
-    try {
-      for (const [id, line] of [
-        ["position-pit-visit-lost-one", LOST_ONE],
-        ["position-pit-visit-lost-three", LOST_THREE],
-        ["position-pit-visit-gained-one", GAINED_ONE],
-        ["position-pit-visit-gained-two", GAINED_TWO],
-        ["position-pit-visit-level", LEVEL],
-        ["position-pit-visit-uncounted-silent", []],
-        ["position-pit-visit-nobody-behind-silent", []],
-        ["position-pit-visit-lost-one", LOST_ONE],
-      ] as const) {
-        press(id);
+      try {
+        for (const [id, line] of [
+          ["position-pit-visit-lost-one", LOST_ONE],
+          ["position-pit-visit-lost-three", LOST_THREE],
+          ["position-pit-visit-gained-one", GAINED_ONE],
+          ["position-pit-visit-gained-two", GAINED_TWO],
+          ["position-pit-visit-level", LEVEL],
+          ["position-pit-visit-uncounted-silent", []],
+          ["position-pit-visit-nobody-behind-silent", []],
+          ["position-pit-visit-lost-one", LOST_ONE],
+        ] as const) {
+          press(id);
 
-        expect(heardAndCleared(), id).toEqual(line);
+          expect(heardAndCleared(), id).toEqual(line);
+        }
+      } finally {
+        for (const unsubscribe of unsubscribes) unsubscribe();
       }
-    } finally {
-      for (const unsubscribe of unsubscribes) unsubscribe();
-    }
 
-    expect(events.filter((name) => name.startsWith("overtake."))).toEqual([]);
-  });
+      expect(events.filter((name) => name.startsWith("overtake."))).toEqual([]);
+      // Eight presses with the tick loop running are minutes of 14 ms ticks: 1.5 s alone, over the 5 s limit on a busy machine.
+    },
+    20_000,
+  );
 
   it.each(BUTTONS)(
     "%s seeds and deletes its order with no event but the replay bracket's own and the first-on-track one",
