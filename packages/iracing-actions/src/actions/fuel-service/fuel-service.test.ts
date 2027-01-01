@@ -17,13 +17,6 @@ import { FuelSim, type FuelValues } from "./fuel-service.test-support.js";
 /** One US gallon in liters: the MX-5's fuel step. */
 const GALLON = 3.78541;
 
-const simHub = vi.hoisted(() => ({ isReachable: true }));
-
-vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/deck-core")>()),
-  isSimHubReachable: () => simHub.isReachable,
-}));
-
 const logger = { ...silentLogger, info: vi.fn(), warn: vi.fn() };
 let sim: FuelSim;
 let deck: NeutralDeck;
@@ -491,7 +484,7 @@ describe("the Fuel black box (#818)", () => {
 
   it("is tapped key by key when it is a SimHub role (#962)", async () => {
     deck.bindToSimHub("blackBoxFuel");
-    simHub.isReachable = true;
+    deck.startSimHub();
     await tap(action, { ...ADD, showBlackBox: true });
 
     expect(asked()).toEqual([...BOX, 15]);
@@ -499,7 +492,6 @@ describe("the Fuel black box (#818)", () => {
 
   it("is left out while SimHub can't be reached, and the value still changes (#962)", async () => {
     deck.bindToSimHub("blackBoxFuel");
-    simHub.isReachable = false;
     await tap(action, { ...ADD, showBlackBox: true });
 
     expect(asked()).toEqual([15]);
