@@ -58,6 +58,7 @@ import {
   getCautionEpisode,
   getCautionGap,
   getCautionPhase,
+  getDriverFirstName,
   getDriverSetupName,
   getLastStopTireTemps,
   getLatestTelemetry,
@@ -449,6 +450,43 @@ describe("sim-events-iracing translator", () => {
 
       _resetSimEventsIracing();
       expect(getCarNumber(1)).toBeNull();
+    });
+  });
+
+  describe("getDriverFirstName (issue #2230)", () => {
+    function start(sessionInfo: Record<string, unknown> | null): void {
+      const controller = createMockController();
+
+      controller.__setSessionInfo(sessionInfo);
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+    }
+
+    it("answers the first name of the car asked about, and null for the pace car", () => {
+      start({
+        DriverInfo: {
+          PaceCarIdx: 0,
+          Drivers: [
+            { CarIdx: 0, UserName: "Pace Car", CarIsPaceCar: 1 },
+            { CarIdx: 1, UserName: "Chris Example" },
+          ],
+        },
+      });
+
+      expect(getDriverFirstName(1)).toBe("Chris");
+      expect(getDriverFirstName(0)).toBeNull();
+    });
+
+    it("answers null for a blank name, an unlisted car, no session info and no translator", () => {
+      start({ DriverInfo: { Drivers: [{ CarIdx: 1, UserName: "" }] } });
+      expect(getDriverFirstName(1)).toBeNull();
+      expect(getDriverFirstName(7)).toBeNull();
+
+      _resetSimEventsIracing();
+      start(null);
+      expect(getDriverFirstName(1)).toBeNull();
+
+      _resetSimEventsIracing();
+      expect(getDriverFirstName(1)).toBeNull();
     });
   });
 

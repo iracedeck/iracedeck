@@ -18,7 +18,8 @@
  * nor a gap told within {@link GAP_JUST_SAID_MS}. The gap to a car that just
  * became the neighbor is said only above the driver's gap alert threshold,
  * since closer than that they can see it. A line left with nothing but "Car
- * ahead" is not spoken.
+ * ahead" is not spoken. A car just called after a pass ("Sam ahead.", #2239)
+ * waits {@link BRIEFING_WAIT_AFTER_CALLED_AHEAD_MS} for its briefing.
  *
  * **Who it is about.** The driver's choice (#2248): the first name where the
  * voice records it, "Chris is catching us", or the car number, "Car eighty-five
@@ -35,7 +36,6 @@
  * neighbor on that side and racing itself.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
-import { resolveOtherDriverNameSlug } from "@iracedeck/callout-script";
 import { BRIEFING_CALLOUTS, type CalloutIdOf } from "@iracedeck/callout-settings";
 import type { ClassNeighborOffered, DriverRating, GapSide, SessionClass, SimEventOf } from "@iracedeck/event-bus";
 import type { RacingClassNeighbor, RacingClassNeighbors } from "@iracedeck/race-model";
@@ -44,7 +44,6 @@ import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
 import { carNumberRef } from "./car-number-clip.js";
-import { driverNameRef } from "./driver-name-ref.js";
 import {
   drawsOf,
   IRATING_DRAWS,
@@ -55,6 +54,7 @@ import {
   safetyRatingRef,
 } from "./driver-rating-readout.js";
 import { type CarNumberResolver, type LiveGapsResolver, type SpeakableGap, speakableGap } from "./gaps.js";
+import { type CallDriversBy, otherDriverNameRef } from "./other-driver.js";
 import { cleanRacingAllows, type CleanRacingDeps } from "./overtake-gate.js";
 import { isRaceSession } from "./race-start.js";
 import { driverFactSaidAt, keepSaid, lastSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
@@ -76,6 +76,9 @@ export const BRIEFING_COOLDOWN_MS = 30_000;
 /** A gap another line told this recently is not told again. */
 export const GAP_JUST_SAID_MS = 30_000;
 
+/** How long a car just called after a pass ("Sam ahead.", issue #2239) goes without a briefing. */
+export const BRIEFING_WAIT_AFTER_CALLED_AHEAD_MS = 30_000;
+
 export const BRIEFING_DEFAULT_LAPS = 3;
 
 /** The `raceEngineerBriefingLaps` setting as a whole number of laps from 1 to 20; anything unreadable is the default. */
@@ -93,9 +96,6 @@ export function resolveBriefingLaps(raw: unknown): number {
  * where the event is taken at its word.
  */
 export type RacingClassNeighborsResolver = () => RacingClassNeighbors | null | undefined;
-
-/** How the engineer refers to another driver (issue #2248). */
-export type CallDriversBy = "name" | "number";
 
 /** The live reads of the family. */
 export type BriefingDeps = CleanRacingDeps & {
@@ -159,11 +159,20 @@ function offerOf(ctx: Pick<ScenarioContext, "event">): ClassNeighborOffered | nu
   return ctx.event?.event === "classNeighbor.offered" ? (ctx.event as SimEventOf<"classNeighbor.offered">).data : null;
 }
 
+/** Whether the call after a pass has just named the offered car as the one ahead. */
+function isJustCalled(offer: ClassNeighborOffered, now: number): boolean {
+  const called = offer.side === "ahead" ? lastSaid(offer.carIdx, "calledAhead") : null;
+
+  return called !== null && now - called.at < BRIEFING_WAIT_AFTER_CALLED_AHEAD_MS;
+}
+
 /** Whether it is time for a line about the offered car (module header). */
 function isDue(offer: ClassNeighborOffered, now: number, everyLaps: number): boolean {
   const last = lastBriefing(offer.side);
 
   if (last !== null && now - last.at < BRIEFING_COOLDOWN_MS) return false;
+
+  if (isJustCalled(offer, now)) return false;
 
   const own = briefings[offer.side].get(offer.carIdx);
 
@@ -242,20 +251,7 @@ function hasNews(offer: ClassNeighborOffered, now: number, deps: BriefingDeps): 
   return isRatingToTell(offer, "license") || isRatingToTell(offer, "irating") || gapToTell(offer, now, deps) !== null;
 }
 
-/** Letters that are letters of their own rather than an accented one, so they have to be spelled out. */
-const LETTER_FOLDS: Readonly<Record<string, string>> = { ø: "o", ł: "l", đ: "d", ß: "ss", æ: "ae" };
-
-/** A first name as the name clips are filed: lower case, no accents. Null when it can't be one. */
-export function firstNameSlug(firstName: string | null): string | null {
-  const slug = (firstName ?? "")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[øłđßæ]/g, (letter) => LETTER_FOLDS[letter]);
-
-  return /^[a-z]+$/.test(slug) ? slug : null;
-}
-
+const WHO_VAR = "briefing.who";
 const GAP_SECOND_VAR = "briefing.gapSecond";
 const LICENSE_VAR = "briefing.license";
 const SAFETY_RATING_VAR = "briefing.safetyRating";
@@ -278,13 +274,6 @@ export function registerBriefingVocabulary(
     return offer !== null && isRatingToTell(offer, fact) ? offer.driver : null;
   };
 
-  /** The clips of the driver's first name; null when the voice records none. */
-  const nameRef = (offer: ClassNeighborOffered): string | null => {
-    const slug = firstNameSlug(offer.driverFirstName);
-    const recorded = slug && resolveOtherDriverNameSlug(slug, engine.recordedBases("names"));
-
-    return recorded ? driverNameRef(engine, "names", recorded) : null;
-  };
   /** The clips of the car's number; null when it can't be read or the voice does not record it. */
   const numberRef = (offer: ClassNeighborOffered): string | null => {
     const carNumber = deps.getCarNumber(offer.carIdx);
@@ -297,7 +286,7 @@ export function registerBriefingVocabulary(
 
     if (offer === null) return null;
 
-    return deps.getCallDriversBy() === "number" ? numberRef(offer) : nameRef(offer);
+    return deps.getCallDriversBy() === "number" ? numberRef(offer) : otherDriverNameRef(engine, offer.driverFirstName);
   };
   /** Whether the line tells a gap that moves this way. */
   const isGapMoving = (ctx: ScenarioContext, trend: RacingClassNeighbor["trend"]): boolean => {
@@ -307,7 +296,7 @@ export function registerBriefingVocabulary(
   };
 
   engine.defineVar(
-    "briefing.who",
+    WHO_VAR,
     whoRef,
     'Who the line is about, as the user chose under Call other drivers by. Their first name, drawn from the names group (names/adam): the clips of the name itself, else of a name it sounds the same as, else of a close one. Or their car number, drawn from the car-number group (car-number/42), which already says "car". Many drivers have a name the voice does not record, and there is nothing to say for them, so ask briefing.hasWho first.',
   );
@@ -412,6 +401,7 @@ function recordTold(ctx: ScenarioContext, offer: ClassNeighborOffered, deps: Bri
           : undefined,
       irating: told.irating ? (driver?.irating ?? undefined) : undefined,
       gap: gap ? toSeconds(gap) : undefined,
+      isAhead: (offer.side === "ahead" && Boolean(ctx.vars[WHO_VAR])) || undefined,
     },
     ctx.now,
   );
@@ -476,6 +466,9 @@ function briefingContract(side: GapSide, deps: BriefingDeps): ScenarioContract {
         if (offer === null) return true;
 
         if (wasHeard) keepSaid(ctx.event);
+
+        // The call may have come between, while this one waited after its cut.
+        if (isJustCalled(offer, ctx.now)) return false;
 
         // Said again from the start, so this is when it is heard.
         return cleanRacingAllows(deps) && isStillNeighbor(offer, deps) && recordTold(ctx, offer, deps);

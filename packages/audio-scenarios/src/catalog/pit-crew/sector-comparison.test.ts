@@ -1,9 +1,9 @@
 /**
- * The sector comparison (issue #1572). The pure policy — the reference, the
+ * The sector comparison (issues #1572, #2251). The pure policy — the reference, the
  * thresholds, the pictures, the selection — is pinned function by function,
- * each threshold on both sides of its value; then the three contracts are
+ * each threshold on both sides of its value; then the five contracts are
  * driven through the real scenario engine and the real `registerPitCrew`,
- * over hand-built entries in the shape the spec's decision 9 gives (a test
+ * over hand-built entries in the shape the specs give (a test
  * at the end holds the bundled Default entries to them, with no `skip`) and a
  * manifest of exactly the clips those lines need. The gates, the claim in
  * the gate, the cadence and the order at the line against the lap-time calls
@@ -22,6 +22,7 @@ import { WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest } from "../../interpreter.js";
 import { _resetAudioScenarios, getScenarioEngine, initializeAudioScenarios } from "../../interpreter.js";
 import { descriptionNamesGroup } from "../../reference/pack-reference.js";
+import { GAP_JUST_SAID_MS, type RacingClassNeighborsResolver } from "./briefing.js";
 import { familyGate } from "./callout-gate.test-util.js";
 import type { FastestLapData } from "./fastest-lap.js";
 import { registerPitCrew } from "./index.js";
@@ -30,15 +31,21 @@ import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
 import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
 import { _resetRadarEngine } from "./radar-engine.js";
+import { _resetSaidAboutCars, recordSaid } from "./said-about-car.js";
 import {
   buildSectorComparison,
+  LEADER_CONTEXT_MS,
+  LEADER_FIGHT_PACE_S,
   leaderPicture,
+  leaderShortPicture,
+  neighbourPacePicture,
   neighbourPicture,
   PACE_DRIFT_S,
+  PACE_DRIFT_SHARE,
   PACE_GAP_MAX_S,
   PACE_LEVEL_S,
-  PACE_REPEAT_LAPS,
   paceGapOf,
+  paceLineHolds,
   paceTenths,
   pictureDue,
   readSectorComparisonDebugState,
@@ -52,6 +59,7 @@ import {
   SECTOR_COMPARISON_SCENARIO_IDS,
   SECTOR_COMPARISON_TRIGGER_DELAY_MS,
   SECTOR_DELTA_MIN_S,
+  SECTOR_GAIN_SHAPE_KEYS,
   SECTOR_LOSS_SHAPE_KEYS,
   SECTOR_MOST_SHARE,
   SECTOR_PACE_SHAPE_KEYS,
@@ -63,9 +71,9 @@ import {
   type SectorComparisonInput,
   sectorDeltas,
   type SectorLapInput,
+  type SectorLine,
   type SectorPicture,
   sectorReference,
-  type SectorTarget,
   selectSectorCall,
   type SpokenSectorPicture,
   stillTheNamedCar,
@@ -109,7 +117,15 @@ function player(lap = 5, sectors: readonly number[] = P, lastClean = true): Sect
 }
 
 function input(overrides: Partial<SectorComparisonInput> = {}): SectorComparisonInput {
-  return { sectorCount: P.length, player: player(), leader: null, ahead: null, behind: null, ...overrides };
+  return {
+    sectorCount: P.length,
+    player: player(),
+    classPosition: 3,
+    leader: null,
+    ahead: null,
+    behind: null,
+    ...overrides,
+  };
 }
 
 /** The leader slower picture of the spec's example: most of it in sector two, quicker in sector three (pace 0.5). */
@@ -123,11 +139,35 @@ const AHEAD_SLOW_S2 = car(12, [30, 40.25, 50], { carNumber: "12", gap: 1.5 });
 /** Car seven behind, quicker than the player in sector three by 0.25. */
 const BEHIND_QUICK_S3 = car(7, [30, 40, 49.75], { carNumber: "7", gap: 1.2 });
 
-const EMPTY_MEMORY: SectorCallMemory = { spoken: new Map(), lastCallLap: null };
-const ALL: (t: SectorTarget) => boolean = () => true;
+const EMPTY_MEMORY: SectorCallMemory = { spoken: new Map(), lastCallLap: null, lastLeaderAt: null };
 
-function memory(spoken: Partial<Record<SectorTarget, SpokenSectorPicture>>, lastCallLap: number | null = null) {
-  return { spoken: new Map(Object.entries(spoken) as [SectorTarget, SpokenSectorPicture][]), lastCallLap };
+type Selectable = (line: SectorLine) => boolean;
+
+const ALL: Selectable = () => true;
+/** A voice written before the pace lines (#2251). */
+const WITHOUT_PACE: Selectable = (line) => !line.startsWith("pace-");
+const only =
+  (...lines: SectorLine[]): Selectable =>
+  (line) =>
+    lines.includes(line);
+
+function memory(
+  spoken: Partial<Record<SectorLine, SpokenSectorPicture>>,
+  lastCallLap: number | null = null,
+  lastLeaderAt: number | null = null,
+): SectorCallMemory {
+  return { spoken: new Map(Object.entries(spoken) as [SectorLine, SpokenSectorPicture][]), lastCallLap, lastLeaderAt };
+}
+
+/** The selection with nothing heard that speaks against a line. */
+function select(
+  c: SectorComparisonInput,
+  lap: number,
+  isSelectable: Selectable,
+  m: SectorCallMemory,
+  options: { now?: number; minLaps?: number; holds?: (p: SectorPicture) => boolean } = {},
+): SectorPicture | null {
+  return selectSectorCall(c, lap, { isSelectable, memory: m, now: 0, holds: () => true, ...options });
 }
 
 // ─── The reference ───────────────────────────────────────────────────────────
@@ -316,7 +356,7 @@ describe("the reference (decision 5)", () => {
 
     expect(sectorReference(player(5), 3)).toEqual([...P]);
     expect(sectorReference(stale, 3)).toBeNull();
-    expect(selectSectorCall(input({ player: stale, ahead: AHEAD_SLOW_S2 }), 11, ALL, EMPTY_MEMORY)).toBeNull();
+    expect(select(input({ player: stale, ahead: AHEAD_SLOW_S2 }), 11, ALL, EMPTY_MEMORY)).toBeNull();
   });
 
   it("uses the window sizes the spec sets", () => {
@@ -336,10 +376,11 @@ describe("the reference (decision 5)", () => {
 
 // ─── The pictures and their thresholds ──────────────────────────────────────
 
-describe("the leader's picture (decision 6)", () => {
+describe("the leader's picture", () => {
   const withLeader = (sectors: readonly number[], playerSectors: readonly number[] = P) =>
     leaderPicture({
       sectorCount: playerSectors.length,
+      classPosition: 3,
       player: player(5, playerSectors),
       leader: car(20, sectors, { gap: null }),
       ahead: null,
@@ -348,6 +389,7 @@ describe("the leader's picture (decision 6)", () => {
 
   it("most of it in sector two, quicker in sector three — the spec's example", () => {
     expect(leaderPicture(input({ leader: LEADER_MOST }))).toEqual({
+      line: "leader",
       target: "leader",
       carIdx: 20,
       carNumber: "3",
@@ -355,7 +397,9 @@ describe("the leader's picture (decision 6)", () => {
       pace: 0.5,
       lossShape: "most",
       lossSector: 2,
+      gainShape: null,
       gainSector: 3,
+      sectorDelta: null,
     });
   });
 
@@ -383,7 +427,7 @@ describe("the leader's picture (decision 6)", () => {
       lossSector: null,
       gainSector: null,
     });
-    expect(withLeader([29.9, 39.91, 49.91])).toMatchObject({ shape: "slower", lossShape: "most", lossSector: 1 });
+    expect(withLeader([29.9, 39.91, 49.91])).toMatchObject({ shape: "slower", lossShape: "largest", lossSector: 1 });
   });
 
   it("SECTOR_DELTA_MIN_S on the gain: a sector 0.10 quicker is named, 0.09 is not", () => {
@@ -409,23 +453,22 @@ describe("the leader's picture (decision 6)", () => {
     });
   });
 
-  it("every sector at three sectors, each slower by at least the bar: no sector named, no gain", () => {
+  it("slower in every sector: the worst one is named, and `every` never comes (#2251)", () => {
     expect(leaderPicture(input({ leader: LEADER_EVERY }))).toMatchObject({
       shape: "slower",
-      lossShape: "every",
-      lossSector: null,
+      lossShape: "largest",
+      lossSector: 2,
       gainSector: null,
     });
-    // The positive control: one sector only 0.09 slower is not every sector.
-    expect(withLeader([29.875, 39.75, 49.91])).toMatchObject({ lossShape: "most", lossSector: 2 });
   });
 
-  it("never says every sector on a two-sector track: both halves slower is most of it in the worse", () => {
+  it("on a two-sector track both halves slower is most of it in the worse", () => {
     expect(withLeader([29.75, 39.5], [30, 40])).toMatchObject({ lossShape: "most", lossSector: 2, gainSector: null });
   });
 
   it("quicker than the leader: the shape, the pace and the sector where the leader is quicker", () => {
     expect(leaderPicture(input({ leader: LEADER_SLOWER_THAN_US }))).toEqual({
+      line: "leader",
       target: "leader",
       carIdx: 20,
       carNumber: "3",
@@ -433,7 +476,9 @@ describe("the leader's picture (decision 6)", () => {
       pace: -0.625,
       lossShape: null,
       lossSector: 2,
+      gainShape: null,
       gainSector: null,
+      sectorDelta: null,
     });
   });
 
@@ -452,7 +497,7 @@ describe("the leader's picture (decision 6)", () => {
   });
 });
 
-describe("the neighbours' pictures (decision 6)", () => {
+describe("the neighbours' pictures", () => {
   const ahead = (sectors: readonly number[], gap: number | null = 1) =>
     neighbourPicture(input({ ahead: car(12, sectors, { carNumber: "12", gap }) }), "ahead");
   const behind = (sectors: readonly number[], gap: number | null = 1) =>
@@ -460,6 +505,7 @@ describe("the neighbours' pictures (decision 6)", () => {
 
   it("the car ahead: the sector where it is slower than the player by the most", () => {
     expect(neighbourPicture(input({ ahead: AHEAD_SLOW_S2 }), "ahead")).toEqual({
+      line: "ahead",
       target: "ahead",
       carIdx: 12,
       carNumber: "12",
@@ -467,13 +513,16 @@ describe("the neighbours' pictures (decision 6)", () => {
       pace: null,
       lossShape: null,
       lossSector: null,
+      gainShape: null,
       gainSector: 2,
+      sectorDelta: 0.25,
     });
     expect(ahead([30.25, 40.5, 50])?.gainSector).toBe(2);
   });
 
   it("the car behind: the sector where it is quicker than the player by the most", () => {
     expect(neighbourPicture(input({ behind: BEHIND_QUICK_S3 }), "behind")).toEqual({
+      line: "behind",
       target: "behind",
       carIdx: 7,
       carNumber: "7",
@@ -481,7 +530,9 @@ describe("the neighbours' pictures (decision 6)", () => {
       pace: null,
       lossShape: null,
       lossSector: 3,
+      gainShape: null,
       gainSector: null,
+      sectorDelta: 0.25,
     });
   });
 
@@ -508,115 +559,371 @@ describe("the neighbours' pictures (decision 6)", () => {
   });
 
   it("is silent on a track with one sector", () => {
-    const one = { sectorCount: 1, player: player(5, [30]), leader: null, behind: null };
+    const one = { ...input(), sectorCount: 1, player: player(5, [30]) };
 
     expect(neighbourPicture({ ...one, ahead: car(12, [30.5]) }, "ahead")).toBeNull();
   });
 });
 
+describe("the pace against a neighbour (#2251)", () => {
+  const pace = (side: "ahead" | "behind", sectors: readonly number[], gap: number | null = 20) =>
+    neighbourPacePicture(input({ [side]: car(12, sectors, { gap }) }), side);
+
+  it("a car 20 s away, and one whose gap can't be read: the pace and the sector most of it is in", () => {
+    for (const gap of [20, null]) {
+      expect(pace("ahead", [30, 40.5, 50], gap)).toEqual({
+        line: "pace-ahead",
+        target: "ahead",
+        carIdx: 12,
+        carNumber: "12",
+        shape: "quicker",
+        pace: -0.5,
+        lossShape: null,
+        lossSector: null,
+        gainShape: "most",
+        gainSector: 2,
+        sectorDelta: null,
+      });
+    }
+
+    expect(pace("behind", [30, 39.5, 50])).toMatchObject({
+      line: "pace-behind",
+      shape: "slower",
+      pace: 0.5,
+      lossShape: "most",
+      lossSector: 2,
+      gainShape: null,
+      gainSector: null,
+    });
+  });
+
+  it("names one sector in the direction of the line and no exception to it", () => {
+    // Quicker by 0.5 in sector two, slower by 0.25 in sector one.
+    expect(pace("ahead", [29.75, 40.5, 50])).toMatchObject({ gainSector: 2, lossSector: null });
+    expect(pace("behind", [30.25, 39.5, 50])).toMatchObject({ lossSector: 2, gainSector: null });
+  });
+
+  it("half of the time in one sector is most of it, under half the largest part, in both directions", () => {
+    expect(pace("ahead", [30.25, 40.5, 50.25])).toMatchObject({ gainShape: "most", gainSector: 2 });
+    expect(pace("ahead", [30.25, 40.375, 50.25])).toMatchObject({ gainShape: "largest", gainSector: 2 });
+    expect(pace("behind", [29.75, 39.5, 49.75])).toMatchObject({ lossShape: "most", lossSector: 2 });
+    expect(pace("behind", [29.75, 39.625, 49.75])).toMatchObject({ lossShape: "largest", lossSector: 2 });
+  });
+
+  it("no sector at the bar: the pace alone", () => {
+    expect(pace("ahead", [30.09, 40.09, 50.09])).toMatchObject({ shape: "quicker", gainShape: null, gainSector: null });
+    expect(pace("ahead", [30.1, 40.09, 50.09])).toMatchObject({ gainShape: "largest", gainSector: 1 });
+  });
+
+  it("is level under 0.2 s and too far apart above 5 s", () => {
+    expect(pace("ahead", [30.2, 40, 50])).not.toBeNull();
+    expect(pace("ahead", [30.19, 40, 50])).toBeNull();
+    expect(pace("behind", [25, 40, 50])).not.toBeNull();
+    expect(pace("behind", [24.9, 40, 50])).toBeNull();
+  });
+
+  it("is silent with no such car, a retired one, or one sector", () => {
+    expect(neighbourPacePicture(input(), "ahead")).toBeNull();
+    expect(
+      neighbourPacePicture(input({ ahead: { ...car(12, [31, 40, 50]), lapsCompleted: null } }), "ahead"),
+    ).toBeNull();
+    expect(
+      neighbourPacePicture({ ...input(), sectorCount: 1, player: player(5, [30]), ahead: car(12, [31]) }, "ahead"),
+    ).toBeNull();
+  });
+});
+
 // ─── The selection ───────────────────────────────────────────────────────────
 
-describe("the selection (decision 7)", () => {
+describe("the selection", () => {
   const everyoneDue = input({ leader: LEADER_MOST, ahead: AHEAD_SLOW_S2, behind: BEHIND_QUICK_S3 });
-  const only =
-    (...targets: SectorTarget[]) =>
-    (t: SectorTarget) =>
-      targets.includes(t);
 
-  it("serves ahead, then behind, then the leader", () => {
-    expect(selectSectorCall(everyoneDue, 5, ALL, EMPTY_MEMORY)?.target).toBe("ahead");
-    expect(selectSectorCall(everyoneDue, 5, only("behind", "leader"), EMPTY_MEMORY)?.target).toBe("behind");
-    expect(selectSectorCall(everyoneDue, 5, only("leader"), EMPTY_MEMORY)?.target).toBe("leader");
-    expect(selectSectorCall(everyoneDue, 5, only(), EMPTY_MEMORY)).toBeNull();
+  it("serves ahead, then behind, then the leader, and for one neighbour the sector call before the pace", () => {
+    const order: SectorLine[] = ["ahead", "pace-ahead", "behind", "pace-behind", "leader"];
+
+    order.forEach((line, i) => {
+      expect(select(everyoneDue, 5, only(...order.slice(i)), EMPTY_MEMORY)?.line).toBe(line);
+    });
+    expect(select(everyoneDue, 5, only(), EMPTY_MEMORY)).toBeNull();
   });
 
-  it("skips the leader when it is the car ahead — even when the car ahead has nothing to say", () => {
-    const leaderAhead = input({ leader: LEADER_MOST, ahead: { ...LEADER_MOST, gapSeconds: 1 } });
+  it("the pace line may speak about a car whose sector call has nothing new", () => {
+    const m = memory({ ahead: { picture: neighbourPicture(everyoneDue, "ahead") as SectorPicture, lap: 3 } }, 3);
 
-    expect(selectSectorCall(leaderAhead, 5, ALL, EMPTY_MEMORY)).toBeNull();
-    // The positive control: another car leads.
-    expect(selectSectorCall({ ...leaderAhead, ahead: car(12, P) }, 5, ALL, EMPTY_MEMORY)?.target).toBe("leader");
+    expect(select(everyoneDue, 5, ALL, m)?.line).toBe("pace-ahead");
+    expect(select(everyoneDue, 5, WITHOUT_PACE, m)?.line).toBe("behind");
   });
 
-  it("skips the leader when the player leads the class (no leader)", () => {
-    expect(selectSectorCall(input({ leader: null }), 5, ALL, EMPTY_MEMORY)).toBeNull();
+  it("a voice without the pace contracts keeps the sector calls, and nothing is starved for it", () => {
+    const far = input({ leader: LEADER_MOST, ahead: { ...AHEAD_SLOW_S2, gapSeconds: 20 } });
+
+    expect(select(far, 5, ALL, EMPTY_MEMORY)?.line).toBe("pace-ahead");
+    expect(select(far, 5, WITHOUT_PACE, EMPTY_MEMORY)?.line).toBe("leader");
   });
 
-  it("keeps two laps between calls, whichever target", () => {
+  it("a line that what was just heard speaks against gives way to the next one", () => {
+    const holds = (p: SectorPicture) => p.line !== "pace-ahead";
+    const far = input({ ahead: { ...AHEAD_SLOW_S2, gapSeconds: 20 }, behind: { ...BEHIND_QUICK_S3, gapSeconds: 20 } });
+
+    expect(select(far, 5, ALL, EMPTY_MEMORY)?.line).toBe("pace-ahead");
+    expect(select(far, 5, ALL, EMPTY_MEMORY, { holds })?.line).toBe("pace-behind");
+  });
+
+  it("keeps two laps between calls, whichever line", () => {
     expect(SECTOR_CALL_MIN_LAPS).toBe(2);
     const afterLeader = memory({}, 5);
 
-    expect(selectSectorCall(everyoneDue, 6, ALL, afterLeader)).toBeNull();
-    expect(selectSectorCall(everyoneDue, 7, ALL, afterLeader)?.target).toBe("ahead");
-  });
-
-  it("with the spacing removed, the next lap's due target speaks (the positive control)", () => {
-    expect(selectSectorCall(everyoneDue, 6, ALL, memory({}, 5), 0)?.target).toBe("ahead");
-  });
-
-  it("an unchanged picture is silent; the next due target speaks instead", () => {
-    const spokenAhead = neighbourPicture(everyoneDue, "ahead") as SectorPicture;
-    const m = memory({ ahead: { picture: spokenAhead, lap: 3 } }, 3);
-
-    expect(selectSectorCall(everyoneDue, 5, ALL, m)?.target).toBe("behind");
-  });
-
-  it("a new neighbour with the same sector is due", () => {
-    const spokenAhead = neighbourPicture(everyoneDue, "ahead") as SectorPicture;
-    const m = memory({ ahead: { picture: { ...spokenAhead, carIdx: 99 }, lap: 3 } }, 3);
-
-    expect(selectSectorCall(everyoneDue, 5, ALL, m)?.target).toBe("ahead");
+    expect(select(everyoneDue, 6, ALL, afterLeader)).toBeNull();
+    expect(select(everyoneDue, 7, ALL, afterLeader)?.target).toBe("ahead");
+    // The positive control: with the spacing removed, the next lap's due line speaks.
+    expect(select(everyoneDue, 6, ALL, afterLeader, { minLaps: 0 })?.target).toBe("ahead");
   });
 
   it("an empty selection when nothing is due", () => {
+    const said = (picture: SectorPicture | null) => ({ picture: picture as SectorPicture, lap: 3 });
     const pictures = {
-      ahead: { picture: neighbourPicture(everyoneDue, "ahead") as SectorPicture, lap: 1 },
-      behind: { picture: neighbourPicture(everyoneDue, "behind") as SectorPicture, lap: 1 },
-      leader: { picture: leaderPicture(everyoneDue) as SectorPicture, lap: 3 },
+      ahead: said(neighbourPicture(everyoneDue, "ahead")),
+      "pace-ahead": said(neighbourPacePicture(everyoneDue, "ahead")),
+      behind: said(neighbourPicture(everyoneDue, "behind")),
+      "pace-behind": said(neighbourPacePicture(everyoneDue, "behind")),
+      leader: said(leaderPicture(everyoneDue)),
     };
 
-    expect(selectSectorCall(everyoneDue, 5, ALL, memory(pictures, 3))).toBeNull();
+    expect(select(everyoneDue, 5, ALL, memory(pictures, 3))).toBeNull();
   });
 
   it("is silent on a track with one sector", () => {
     const one: SectorComparisonInput = {
       sectorCount: 1,
+      classPosition: 3,
       player: player(5, [30]),
       leader: car(20, [29]),
       ahead: car(12, [31]),
       behind: car(7, [29]),
     };
 
-    expect(selectSectorCall(one, 5, ALL, EMPTY_MEMORY)).toBeNull();
+    expect(select(one, 5, ALL, EMPTY_MEMORY)).toBeNull();
   });
 });
 
-describe("when a picture is due again (decision 7)", () => {
-  const leader = leaderPicture(input({ leader: LEADER_MOST })) as SectorPicture;
-  const ahead = neighbourPicture(input({ ahead: AHEAD_SLOW_S2 }), "ahead") as SectorPicture;
+describe("when a line is due again", () => {
+  /** The pace line about car 12, 20 s ahead and `pace` s a lap quicker (negative: slower), all in one sector. */
+  const paceAhead = (pace: number, sector = 1, carIdx = 12): SectorPicture =>
+    neighbourPacePicture(
+      input({
+        ahead: car(
+          carIdx,
+          P.map((t, k) => (k === sector - 1 ? t - pace : t)),
+          { gap: 20 },
+        ),
+      }),
+      "ahead",
+    ) as SectorPicture;
+  const due = (picture: SectorPicture, last: SectorPicture) =>
+    pictureDue(picture, 0, memory({ [picture.line]: { picture: last, lap: 1 } }));
 
-  it("never spoken, or a different picture: due", () => {
-    expect(pictureDue(leader, 5, undefined)).toBe(true);
-    expect(pictureDue(leader, 5, { picture: { ...leader, lossSector: 1 }, lap: 4 })).toBe(true);
-    expect(pictureDue(leader, 5, { picture: { ...leader, shape: "quicker" }, lap: 4 })).toBe(true);
+  it("a series of 4.2, 3.1, 2.4 and 1.8 is said at 4.2 and 2.4", () => {
+    const said: number[] = [];
+    let m = EMPTY_MEMORY;
+
+    for (const pace of [4.2, 3.1, 2.4, 1.8]) {
+      const picture = paceAhead(pace);
+
+      if (!pictureDue(picture, 0, m)) continue;
+
+      said.push(pace);
+      m = memory({ "pace-ahead": { picture, lap: 1 } });
+    }
+
+    expect(said).toEqual([4.2, 2.4]);
   });
 
-  it("the leader repeats after PACE_REPEAT_LAPS laps with the picture unchanged, not a lap before", () => {
-    expect(PACE_REPEAT_LAPS).toBe(8);
-    expect(pictureDue(leader, 12, { picture: leader, lap: 5 })).toBe(false);
-    expect(pictureDue(leader, 13, { picture: leader, lap: 5 })).toBe(true);
-  });
-
-  it("the leader is due once its pace has drifted PACE_DRIFT_S, not under it", () => {
+  it("needs both 0.3 s and a third of what was said", () => {
     expect(PACE_DRIFT_S).toBe(0.3);
-    expect(pictureDue({ ...leader, pace: 0.8 }, 6, { picture: leader, lap: 5 })).toBe(true);
-    expect(pictureDue({ ...leader, pace: 0.79 }, 6, { picture: leader, lap: 5 })).toBe(false);
-    expect(pictureDue({ ...leader, pace: 0.2 }, 6, { picture: leader, lap: 5 })).toBe(true);
+    expect(PACE_DRIFT_SHARE).toBeCloseTo(1 / 3);
+    // A third of 0.6 is 0.2: the 0.3 s decides.
+    expect(due(paceAhead(0.9), paceAhead(0.6))).toBe(true);
+    expect(due(paceAhead(0.89), paceAhead(0.6))).toBe(false);
+    // A third of 1.5 is 0.5: the share decides.
+    expect(due(paceAhead(2), paceAhead(1.5))).toBe(true);
+    expect(due(paceAhead(1.99), paceAhead(1.5))).toBe(false);
+    expect(due(paceAhead(1), paceAhead(1.5))).toBe(true);
   });
 
-  it("a neighbour never repeats an unchanged picture, however long ago it was said", () => {
-    expect(pictureDue(ahead, 40, { picture: ahead, lap: 5 })).toBe(false);
-    expect(pictureDue({ ...ahead, gainSector: 3 }, 6, { picture: ahead, lap: 5 })).toBe(true);
+  it("another car or the other direction is news, another sector alone is not", () => {
+    expect(due(paceAhead(0.5), paceAhead(0.5))).toBe(false);
+    expect(due(paceAhead(0.5, 2), paceAhead(0.5, 1))).toBe(false);
+    expect(due(paceAhead(0.5, 1, 14), paceAhead(0.5))).toBe(true);
+    expect(due(paceAhead(0.2), paceAhead(-0.2))).toBe(true);
+  });
+
+  it("the full leader comparison goes by the same rule and never repeats unchanged", () => {
+    const leader = leaderPicture(input({ leader: LEADER_MOST })) as SectorPicture;
+
+    expect(due(leader, leader)).toBe(false);
+    expect(due({ ...leader, lossSector: 1 }, leader)).toBe(false);
+    expect(due({ ...leader, pace: 0.8 }, leader)).toBe(true);
+  });
+
+  it("a sector call is due for another car or another sector, never for its size", () => {
+    const ahead = neighbourPicture(input({ ahead: AHEAD_SLOW_S2 }), "ahead") as SectorPicture;
+
+    expect(due(ahead, ahead)).toBe(false);
+    expect(due({ ...ahead, sectorDelta: 2 }, ahead)).toBe(false);
+    expect(due({ ...ahead, gainSector: 3 }, ahead)).toBe(true);
+    expect(due({ ...ahead, carIdx: 99 }, ahead)).toBe(true);
+  });
+
+  it("a gap moving back and forth over 3 s repeats neither line", () => {
+    const near = input({ ahead: AHEAD_SLOW_S2 });
+    const far = input({ ahead: { ...AHEAD_SLOW_S2, gapSeconds: 3.5 } });
+    const spoken: Partial<Record<SectorLine, SpokenSectorPicture>> = {};
+    const heard: (SectorLine | null)[] = [];
+
+    [near, far, near, far, near].forEach((c, i) => {
+      const lap = 5 + 2 * i;
+      // The cars keep their five recorded laps: only the gap moves here.
+      const picture = select(c, lap, ALL, memory(spoken));
+
+      heard.push(picture?.line ?? null);
+
+      if (picture !== null) spoken[picture.line] = { picture, lap };
+    });
+
+    expect(heard).toEqual(["ahead", "pace-ahead", null, null, null]);
+  });
+});
+
+describe("the leader (#2251, decision 3)", () => {
+  /** The leader `pace` s a lap quicker, half in sector one and half in sector two. */
+  const leaderBy = (pace: number, carIdx = 20) => car(carIdx, [30 - pace / 2, 40 - pace / 2, 50], { gap: null });
+  const at = (classPosition: number | null, pace = 0.5, overrides: Partial<SectorComparisonInput> = {}) =>
+    input({ classPosition, leader: leaderBy(pace), ...overrides });
+  const line = (c: SectorComparisonInput, isSelectable = ALL, m = EMPTY_MEMORY, now = 0) =>
+    select(c, 5, isSelectable, m, { now })?.line ?? null;
+
+  it("P1 hears nothing", () => {
+    expect(line(at(1))).toBeNull();
+    expect(line(at(1, 0.5, { leader: null }))).toBeNull();
+  });
+
+  it("P2 hears nothing extra while a car ahead call is available, whichever of the two", () => {
+    const p2 = at(2, 0.5, { ahead: { ...leaderBy(0.5), gapSeconds: 1 } });
+
+    expect(line(p2)).toBe("pace-ahead");
+    expect(line(p2, only("ahead", "leader", "leader-short"))).toBeNull();
+    expect(line(p2, only("leader", "leader-short"))).toBe("leader");
+  });
+
+  it("P3 within a second a lap hears it in full, just above only the pace", () => {
+    expect(LEADER_FIGHT_PACE_S).toBe(1);
+    expect(line(at(3, 1))).toBe("leader");
+    expect(line(at(3, 1.01))).toBe("leader-short");
+    expect(line(at(3, -1))).toBe("leader");
+  });
+
+  it("P4, and an unknown position, hear the pace alone, without a sector", () => {
+    for (const position of [4, 16, null]) {
+      expect(select(at(position), 5, ALL, EMPTY_MEMORY)).toMatchObject({
+        line: "leader-short",
+        shape: "slower",
+        pace: 0.5,
+        lossShape: null,
+        lossSector: null,
+        gainSector: null,
+      });
+    }
+  });
+
+  it("says being quicker than the leader too", () => {
+    expect(leaderShortPicture(input({ leader: LEADER_SLOWER_THAN_US }))).toMatchObject({
+      shape: "quicker",
+      pace: -0.625,
+      lossSector: null,
+    });
+  });
+
+  it("the short line waits 15 minutes after the last leader line of either kind", () => {
+    expect(LEADER_CONTEXT_MS).toBe(900_000);
+    const said = memory({ leader: { picture: leaderPicture(at(3)) as SectorPicture, lap: 1 } }, null, 1000);
+
+    expect(line(at(4), ALL, said, 1000 + LEADER_CONTEXT_MS - 1)).toBeNull();
+    expect(line(at(4), ALL, said, 1000 + LEADER_CONTEXT_MS)).toBe("leader-short");
+  });
+
+  it("neither a moved pace, a new leader nor a lost place makes it due sooner", () => {
+    const said = memory({ "leader-short": { picture: leaderShortPicture(at(4)) as SectorPicture, lap: 1 } }, null, 0);
+
+    expect(line(at(4, 3), ALL, said, 60_000)).toBeNull();
+    expect(line(at(4, 0.5, { leader: leaderBy(0.5, 21) }), ALL, said, 60_000)).toBeNull();
+    // Third within a second: the full comparison is its own line, and due. Fourth again: silence.
+    expect(line(at(3), ALL, said, 60_000)).toBe("leader");
+    expect(line(at(4), ALL, said, 120_000)).toBeNull();
+  });
+
+  it("gives way to a neighbour and stays due", () => {
+    const c = at(4, 0.5, { ahead: { ...AHEAD_SLOW_S2, gapSeconds: 20 } });
+
+    expect(line(c)).toBe("pace-ahead");
+    const m = memory({ "pace-ahead": { picture: neighbourPacePicture(c, "ahead") as SectorPicture, lap: 3 } }, 3);
+
+    expect(line(c, ALL, m)).toBe("leader-short");
+  });
+});
+
+describe("what was just heard about a neighbour (#2251, decision 2)", () => {
+  const NOW = 1_000_000;
+  const picture = (side: "ahead" | "behind", shape: "slower" | "quicker") =>
+    neighbourPacePicture(
+      input({ [side]: car(12, shape === "slower" ? [29.5, 40, 50] : [30.5, 40, 50]) }),
+      side,
+    ) as SectorPicture;
+  const racing =
+    (side: "ahead" | "behind", trend: "closing" | "opening" | "steady" | null, carIdx = 12) =>
+    (): ReturnType<RacingClassNeighborsResolver> => ({ ahead: null, behind: null, [side]: { carIdx, trend } });
+
+  beforeEach(() => _resetSaidAboutCars());
+  afterEach(() => _resetSaidAboutCars());
+
+  it.each([
+    ["ahead", "quicker", "opening", "closing"],
+    ["ahead", "slower", "closing", "opening"],
+    ["behind", "slower", "opening", "closing"],
+    ["behind", "quicker", "closing", "opening"],
+  ] as const)("a car %s we are %s than: a gap %s disagrees, a gap %s does not", (side, shape, against, along) => {
+    expect(paceLineHolds(picture(side, shape), NOW, racing(side, against))).toBe(false);
+    expect(paceLineHolds(picture(side, shape), NOW, racing(side, along))).toBe(true);
+    expect(paceLineHolds(picture(side, shape), NOW, racing(side, "steady"))).toBe(true);
+    expect(paceLineHolds(picture(side, shape), NOW, racing(side, null))).toBe(true);
+  });
+
+  it("a car that is not racing, in the pits say, gets no pace line; a reader that can't say allows it", () => {
+    expect(paceLineHolds(picture("ahead", "quicker"), NOW, () => ({ ahead: null, behind: null }))).toBe(false);
+    expect(paceLineHolds(picture("ahead", "quicker"), NOW, racing("ahead", null, 31))).toBe(false);
+    expect(paceLineHolds(picture("ahead", "quicker"), NOW, () => null)).toBe(false);
+    expect(paceLineHolds(picture("ahead", "quicker"), NOW, () => undefined)).toBe(true);
+  });
+
+  it("a gap told 29 s ago keeps the line back, one told 31 s ago or about another car does not", () => {
+    const event = { event: "lap.completed", timestamp: 0, telemetry: null, data: {} } as never;
+    const holds = () => paceLineHolds(picture("ahead", "quicker"), NOW, () => undefined);
+
+    expect(GAP_JUST_SAID_MS).toBe(30_000);
+    recordSaid(event, 12, { gap: 4 }, NOW - 31_000);
+    expect(holds()).toBe(true);
+    recordSaid(event, 12, { gap: 4 }, NOW - 29_000);
+    expect(holds()).toBe(false);
+    recordSaid(event, 31, { gap: 4 }, NOW - 29_000);
+    expect(holds()).toBe(true);
+  });
+
+  it("never keeps a sector call or a leader line back", () => {
+    const pits = () => ({ ahead: null, behind: null });
+
+    expect(paceLineHolds(neighbourPicture(input({ ahead: AHEAD_SLOW_S2 }), "ahead") as SectorPicture, NOW, pits)).toBe(
+      true,
+    );
+    expect(paceLineHolds(leaderPicture(input({ leader: LEADER_MOST })) as SectorPicture, NOW, pits)).toBe(true);
   });
 });
 
@@ -665,7 +972,7 @@ function createMockBus(): IEventBus & { publishEvent: (name: SimEventName, data:
   };
 }
 
-/** The Default voice's entries as the spec's decision 9 draws them; the bundled ones must equal them (the last test). */
+/** The Default voice's entries as the specs draw them; the bundled ones must equal them (the last test). */
 const LEADER_ENTRY: CalloutScriptEntry = {
   comment: "Pace check against the class leader.",
   test: "Harness → Sectors → Leader pace, most of it with a gain.",
@@ -698,13 +1005,23 @@ const LEADER_ENTRY: CalloutScriptEntry = {
   ],
 };
 
+/** The driver by first name, else the car by number (#2230). */
+const WHO = {
+  if: "sectorComparison.hasDriverName",
+  then: ["{{sectorComparison.driverName}}"],
+  else: ["{{sectorComparison.carNumber}}"],
+};
+
 const AHEAD_ENTRY: CalloutScriptEntry = {
   comment: "The car ahead is slower in one sector.",
   test: "Harness → Sectors → Chance on the car ahead.",
   sequence: [
-    "{{sectorComparison.carNumber}}",
+    WHO,
     "pool:sector-comparison/ahead-slower",
     "{{sectorComparison.gainSector}}",
+    "pool:sector-comparison/sector-worth",
+    "{{sectorComparison.sectorSeconds}}",
+    "{{sectorComparison.sectorDecimal}}",
   ],
 };
 
@@ -712,16 +1029,61 @@ const BEHIND_ENTRY: CalloutScriptEntry = {
   comment: "The car behind is quicker in one sector.",
   test: "Harness → Sectors → Car behind quicker.",
   sequence: [
-    "{{sectorComparison.carNumber}}",
+    WHO,
     "pool:sector-comparison/behind-quicker",
     "{{sectorComparison.lossSector}}",
+    "pool:sector-comparison/sector-worth",
+    "{{sectorComparison.sectorSeconds}}",
+    "{{sectorComparison.sectorDecimal}}",
   ],
 };
 
+/** A pace line: the car, which way and by how much, and the one sector that contributes the most. */
+function paceEntry(slower: string, quicker: string, test: string): CalloutScriptEntry {
+  const branch = (tail: string, shape: string, largest: string, sector: string) => [
+    `pool:sector-comparison/${tail}`,
+    "{{sectorComparison.paceSeconds}}",
+    "{{sectorComparison.paceDecimal}}",
+    {
+      case: `sectorComparison.${shape}`,
+      of: {
+        most: ["pool:sector-comparison/loss-most", `{{sectorComparison.${sector}}}`],
+        largest: [`pool:sector-comparison/${largest}`, `{{sectorComparison.${sector}}}`],
+      },
+    },
+  ];
+
+  return {
+    comment: "The pace against a neighbour.",
+    test,
+    sequence: [
+      WHO,
+      {
+        case: "sectorComparison.paceShape",
+        of: {
+          slower: branch(slower, "lossShape", "loss-largest", "lossSector"),
+          quicker: branch(quicker, "gainShape", "gain-most", "gainSector"),
+        },
+      },
+    ],
+  };
+}
+
+const PACE_AHEAD_ENTRY = paceEntry(
+  "pace-ahead-quicker",
+  "pace-ahead-slower",
+  "Harness → Sectors → Pace, car ahead slower.",
+);
+const PACE_BEHIND_ENTRY = paceEntry(
+  "pace-behind-quicker",
+  "pace-behind-slower",
+  "Harness → Sectors → Pace, car behind quicker.",
+);
+
 const SCRIPT = defaultScript as CalloutScript;
 
-/** The bundled frames, the three lap-time lines the sector call follows, and the three sector entries. */
-function testScript(sectorEntries: Partial<Record<SectorTarget, CalloutScriptEntry>>): CalloutScript {
+/** The bundled frames, the three lap-time lines the sector call follows, and the sector entries. */
+function testScript(sectorEntries: Partial<Record<SectorLine, CalloutScriptEntry>>): CalloutScript {
   const scenarios: Record<string, CalloutScriptEntry> = {
     "pit-crew.fastest-lap-race": SCRIPT.scenarios["pit-crew.fastest-lap-race"],
     "pit-crew.lap-time-best": SCRIPT.scenarios["pit-crew.lap-time-best"],
@@ -730,13 +1092,15 @@ function testScript(sectorEntries: Partial<Record<SectorTarget, CalloutScriptEnt
   };
 
   for (const [target, entry] of Object.entries(sectorEntries)) {
-    scenarios[SECTOR_COMPARISON_CONTRACT_IDS[target as SectorTarget]] = entry;
+    scenarios[SECTOR_COMPARISON_CONTRACT_IDS[target as SectorLine]] = entry;
   }
 
   return { ...SCRIPT, scenarios, fragments: {} };
 }
 
-const ALL_ENTRIES = { leader: LEADER_ENTRY, ahead: AHEAD_ENTRY, behind: BEHIND_ENTRY };
+/** A voice written before the pace lines (#2251): it keeps its neighbour calls. */
+const WITHOUT_PACE_ENTRIES = { leader: LEADER_ENTRY, ahead: AHEAD_ENTRY, behind: BEHIND_ENTRY };
+const ALL_ENTRIES = { ...WITHOUT_PACE_ENTRIES, "pace-ahead": PACE_AHEAD_ENTRY, "pace-behind": PACE_BEHIND_ENTRY };
 
 const manifest: AudioAssetsManifest = {
   clips: [
@@ -774,6 +1138,8 @@ let latestLap: LapCompletedSnapshot | null;
 let sectorOff: Set<CalloutIdOf<typeof SECTOR_COMPARISON_CALLOUTS>>;
 /** Whether the every-lap lap-time call is on; off unless a test puts it on. */
 let everyLap: boolean;
+/** The class neighbours racing now, as the catalog reads them. */
+let racing: ReturnType<RacingClassNeighborsResolver>;
 /** How many times the catalog has read the comparison. */
 let comparisonReads: number;
 
@@ -785,7 +1151,10 @@ function familyDeps(isSelectable: SectorComparisonDeps["isSelectable"]): SectorC
     getUnderFullCourseCaution: () => underCaution,
     getRaceFinishedFired: () => raceFinished,
     getLapCompletedSnapshot: () => latestLap,
+    getRacingClassNeighbors: () => racing,
     isSelectable,
+    getCallDriversBy: () => "name",
+    getDriverFirstName: () => null,
   };
 }
 
@@ -835,7 +1204,7 @@ function lapDone(lap: number, c: Partial<SectorComparisonInput> = {}, payload: P
   flush();
 }
 
-function setScript(entries: Partial<Record<SectorTarget, CalloutScriptEntry>> = ALL_ENTRIES): void {
+function setScript(entries: Partial<Record<SectorLine, CalloutScriptEntry>> = ALL_ENTRIES): void {
   getScenarioEngine().setScripts(new Map([[VOICE, testScript(entries)]]));
 }
 
@@ -851,6 +1220,7 @@ beforeEach(() => {
   sectorOff = new Set();
   everyLap = false;
   comparisonReads = 0;
+  racing = undefined;
   bus = createMockBus();
   audio = createFakeAudio();
   initializeAudioScenarios(bus, audio, manifest, mockLogger as never, () => VOICE);
@@ -863,6 +1233,7 @@ beforeEach(() => {
     getUnderFullCourseCaution: () => underCaution,
     getRaceFinishedFired: () => raceFinished,
     getLapCompletedSnapshot: () => latestLap,
+    getRacingClassNeighbors: () => racing,
     getSectorComparison: () => {
       comparisonReads++;
 
@@ -877,7 +1248,7 @@ beforeEach(() => {
     weight: WEIGHT.TRANSIENT,
     family: "test-holder",
   });
-  setScript();
+  setScript(WITHOUT_PACE_ENTRIES);
 });
 
 afterEach(() => {
@@ -892,7 +1263,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("the lines (decision 9, the Default shape)", () => {
+/** What a sector 0.25 s apart is worth, as the sector calls end. */
+const WORTH = ["sector-comparison/sector-worth", "lap-time-second/0", "lap-time-decimal/3"];
+
+describe("the lines (the Default shape)", () => {
   it("leader, slower: the pace, most of it in sector two, quicker in sector three", () => {
     lapDone(5, { leader: LEADER_MOST });
 
@@ -925,14 +1299,15 @@ describe("the lines (decision 9, the Default shape)", () => {
     ]);
   });
 
-  it("leader, slower in every sector: no sector named and no gain clause", () => {
+  it("leader, slower in every sector: the worst one, and no gain clause", () => {
     lapDone(5, { leader: LEADER_EVERY });
 
     expect(line()).toEqual([
       "sector-comparison/leader-slower",
       "lap-time-second/0",
       "lap-time-decimal/6",
-      "sector-comparison/loss-every",
+      "sector-comparison/loss-largest",
+      "sector-comparison-sector/2",
     ]);
   });
 
@@ -948,20 +1323,26 @@ describe("the lines (decision 9, the Default shape)", () => {
     ]);
   });
 
-  it("ahead: the car and the sector it is slower in, and nothing after the sector", () => {
+  it("ahead: the car, the sector it is slower in and what that is worth", () => {
     lapDone(5, { ahead: AHEAD_SLOW_S2 });
 
     expect(line()).toEqual([
       "car-number/12",
       "sector-comparison/ahead-slower",
       "sector-comparison-sector/2",
+      ...WORTH,
     ]);
   });
 
-  it("behind: the car and the sector it is quicker in", () => {
+  it("behind: the car, the sector it is quicker in and what that is worth", () => {
     lapDone(5, { behind: BEHIND_QUICK_S3 });
 
-    expect(line()).toEqual(["car-number/7", "sector-comparison/behind-quicker", "sector-comparison-sector/3"]);
+    expect(line()).toEqual([
+      "car-number/7",
+      "sector-comparison/behind-quicker",
+      "sector-comparison-sector/3",
+      ...WORTH,
+    ]);
   });
 
   it("skips the whole call for a sector with no clip (sector eleven), and speaks sector ten (the positive control)", () => {
@@ -984,6 +1365,7 @@ describe("the lines (decision 9, the Default shape)", () => {
       "car-number/12",
       "sector-comparison/ahead-slower",
       "sector-comparison-sector/10",
+      ...WORTH,
     ]);
   });
 
@@ -994,7 +1376,7 @@ describe("the lines (decision 9, the Default shape)", () => {
   });
 });
 
-describe("the gates at the line (decision 7)", () => {
+describe("the gates at the line", () => {
   it("speaks in a race and not in practice or qualifying", () => {
     session = classifySession("Practice");
     lapDone(5, { ahead: AHEAD_SLOW_S2 });
@@ -1039,17 +1421,17 @@ describe("the gates at the line (decision 7)", () => {
     expect(line()).toEqual([]);
   });
 
-  it("builds the comparison once per lap for the three contracts, and keeps one answer for all three", () => {
+  it("builds the comparison once per lap for the five contracts, and keeps one answer for all", () => {
     lapDone(5, { leader: LEADER_MOST, ahead: AHEAD_SLOW_S2, behind: BEHIND_QUICK_S3 });
 
-    // One build decides for all three contracts; the one call that speaks
+    // One build decides for all five contracts; the one call that speaks
     // reads it once more at its gate, to check the named car is still there.
     expect(comparisonReads).toBe(2);
     expect(readSectorComparisonDebugState().pendingSelections).toBe(1);
     expect(sectorLine()[0]).toBe("car-number/12");
   });
 
-  it("keeps a refused lap's answer too, so the other two contracts read it without building the comparison again", () => {
+  it("keeps a refused lap's answer too, so the other contracts read it without building the comparison again", () => {
     comparison = input({ player: player(5, P, false), ahead: AHEAD_SLOW_S2 });
     latestLap = lapPayload(5);
     bus.publishEvent("lap.completed", latestLap);
@@ -1092,11 +1474,16 @@ describe("the gates at the line (decision 7)", () => {
     sectorOff.add("ahead");
     lapDone(5, { leader: LEADER_MOST, ahead: AHEAD_SLOW_S2, behind: BEHIND_QUICK_S3 });
 
-    expect(sectorLine()).toEqual(["car-number/7", "sector-comparison/behind-quicker", "sector-comparison-sector/3"]);
+    expect(sectorLine()).toEqual([
+      "car-number/7",
+      "sector-comparison/behind-quicker",
+      "sector-comparison-sector/3",
+      "sector-comparison/sector-worth",
+    ]);
   });
 });
 
-describe("the cadence (decision 7)", () => {
+describe("the cadence", () => {
   const all = { leader: LEADER_MOST, ahead: AHEAD_SLOW_S2, behind: BEHIND_QUICK_S3 };
 
   it("serves ahead, behind and the leader on every other lap, in that order", () => {
@@ -1105,6 +1492,7 @@ describe("the cadence (decision 7)", () => {
       "car-number/12",
       "sector-comparison/ahead-slower",
       "sector-comparison-sector/2",
+      "sector-comparison/sector-worth",
     ]);
 
     audio._played.length = 0;
@@ -1112,7 +1500,12 @@ describe("the cadence (decision 7)", () => {
     expect(sectorLine()).toEqual([]);
 
     lapDone(7, all);
-    expect(sectorLine()).toEqual(["car-number/7", "sector-comparison/behind-quicker", "sector-comparison-sector/3"]);
+    expect(sectorLine()).toEqual([
+      "car-number/7",
+      "sector-comparison/behind-quicker",
+      "sector-comparison-sector/3",
+      "sector-comparison/sector-worth",
+    ]);
 
     audio._played.length = 0;
     lapDone(8, all);
@@ -1136,25 +1529,30 @@ describe("the cadence (decision 7)", () => {
       "car-number/20",
       "sector-comparison/ahead-slower",
       "sector-comparison-sector/2",
+      "sector-comparison/sector-worth",
     ]);
   });
 
-  it("repeats the leader's unchanged picture eight laps on", () => {
+  it("never repeats the leader's unchanged pace", () => {
     lapDone(5, { leader: LEADER_MOST });
+    expect(sectorLine()[0]).toBe("sector-comparison/leader-slower");
     audio._played.length = 0;
 
-    lapDone(12, { leader: LEADER_MOST });
-    expect(sectorLine()).toEqual([]);
-
     lapDone(13, { leader: LEADER_MOST });
-    expect(sectorLine()[0]).toBe("sector-comparison/leader-slower");
+    lapDone(40, { leader: LEADER_MOST });
+    expect(sectorLine()).toEqual([]);
   });
 
-  it("a voice that scripts only the behind call hears it on the lap it is due, while the other two would be due", () => {
+  it("a voice that scripts only the behind call hears it on the lap it is due, while the others would be due", () => {
     setScript({ behind: BEHIND_ENTRY });
     lapDone(5, all);
 
-    expect(sectorLine()).toEqual(["car-number/7", "sector-comparison/behind-quicker", "sector-comparison-sector/3"]);
+    expect(sectorLine()).toEqual([
+      "car-number/7",
+      "sector-comparison/behind-quicker",
+      "sector-comparison-sector/3",
+      "sector-comparison/sector-worth",
+    ]);
     expect(Object.keys(readSectorComparisonDebugState().spokenPictures)).toEqual(["behind"]);
   });
 
@@ -1166,6 +1564,8 @@ describe("the cadence (decision 7)", () => {
     expect(readSectorComparisonDebugState()).toEqual({
       spokenPictures: {},
       lastCallLap: null,
+      lastLeaderAt: null,
+      unheard: [],
       pendingSelections: 0,
     });
 
@@ -1265,7 +1665,7 @@ describe("the claim is the gate's (#1137, #1138)", () => {
   });
 
   it("the gate admits one call per lap: a second admission for the same lap is turned away", () => {
-    const [, ahead] = buildSectorComparison(familyDeps(() => true)).contracts;
+    const [, ahead] = buildSectorComparison(familyDeps(WITHOUT_PACE)).contracts;
 
     comparison = input({ ahead: AHEAD_SLOW_S2 });
     latestLap = lapPayload(5);
@@ -1283,6 +1683,216 @@ describe("the claim is the gate's (#1137, #1138)", () => {
     expect(ahead.speakGate?.admit(ctx)).toBe(false);
     // An imperative fire carries no lap and was never selected.
     expect(ahead.speakGate?.admit({ event: null, now: 0 } as never)).toBe(false);
+  });
+});
+
+describe("the pace lines through the engine (#2251)", () => {
+  const FAR_AHEAD = { ...AHEAD_SLOW_S2, gapSeconds: 20 };
+
+  beforeEach(() => {
+    _resetSaidAboutCars();
+    setScript(ALL_ENTRIES);
+  });
+
+  it("a slower car ahead: the pace over a lap and the sector most of it is in", () => {
+    lapDone(5, { ahead: FAR_AHEAD });
+
+    expect(line()).toEqual([
+      "car-number/12",
+      "sector-comparison/pace-ahead-slower",
+      "lap-time-second/0",
+      "lap-time-decimal/3",
+      "sector-comparison/loss-most",
+      "sector-comparison-sector/2",
+    ]);
+  });
+
+  it("a quicker car ahead, and both ways behind", () => {
+    lapDone(5, { ahead: car(12, [29.75, 39.625, 49.75], { gap: 20 }) });
+    expect(sectorLine()).toEqual([
+      "car-number/12",
+      "sector-comparison/pace-ahead-quicker",
+      "sector-comparison/loss-largest",
+      "sector-comparison-sector/2",
+    ]);
+
+    audio._played.length = 0;
+    lapDone(7, { behind: car(7, [30, 40, 49.5], { gap: 20, lastLap: 7 }) });
+    expect(sectorLine()).toEqual([
+      "car-number/7",
+      "sector-comparison/pace-behind-quicker",
+      "sector-comparison/loss-most",
+      "sector-comparison-sector/3",
+    ]);
+
+    audio._played.length = 0;
+    lapDone(9, { behind: car(7, [30.25, 40.375, 50.25], { gap: 20, lastLap: 9 }) });
+    expect(sectorLine()).toEqual([
+      "car-number/7",
+      "sector-comparison/pace-behind-slower",
+      "sector-comparison/gain-most",
+      "sector-comparison-sector/2",
+    ]);
+  });
+
+  it("no sector at the bar: the pace alone", () => {
+    lapDone(5, { ahead: car(12, [30.09, 40.09, 50.09], { gap: 20 }) });
+
+    expect(line()).toEqual([
+      "car-number/12",
+      "sector-comparison/pace-ahead-slower",
+      "lap-time-second/0",
+      "lap-time-decimal/3",
+    ]);
+  });
+
+  it("the ahead switch covers both lines, and an old voice says nothing about a car far away", () => {
+    sectorOff.add("ahead");
+    lapDone(5, { ahead: FAR_AHEAD });
+    expect(line()).toEqual([]);
+
+    sectorOff.clear();
+    setScript(WITHOUT_PACE_ENTRIES);
+    lapDone(5, { ahead: FAR_AHEAD });
+    expect(line()).toEqual([]);
+  });
+
+  it("the short leader line speaks the pace alone, and again 15 minutes later", () => {
+    const leader = { classPosition: 8, leader: LEADER_MOST };
+    const SHORT = ["sector-comparison/leader-slower", "lap-time-second/0", "lap-time-decimal/5"];
+
+    lapDone(5, leader);
+    expect(line()).toEqual(SHORT);
+
+    audio._played.length = 0;
+    lapDone(7, leader);
+    expect(line()).toEqual([]);
+
+    vi.advanceTimersByTime(LEADER_CONTEXT_MS);
+    lapDone(9, { ...leader, leader: { ...LEADER_MOST, lapsCompleted: 5 } });
+    expect(line()).toEqual(SHORT);
+  });
+
+  it("a line the voice can't say lets the others go first, and is tried again after them", () => {
+    const eleven = Array.from({ length: 11 }, () => 20);
+    const at = (k: number, by: number) => eleven.map((t, i) => (i === k ? t + by : t));
+    const c = (lap: number) => ({
+      sectorCount: 11,
+      classPosition: 8,
+      player: player(lap, eleven),
+      // Sector eleven has no clip.
+      ahead: car(12, at(10, 0.5), { gap: 20, lastLap: lap }),
+      behind: car(7, at(10, -0.5), { gap: 20, lastLap: lap }),
+      leader: car(20, at(0, -0.5), { gap: null, lastLap: lap }),
+    });
+
+    lapDone(5, c(5));
+    lapDone(6, c(6));
+    expect(line()).toEqual([]);
+    expect(readSectorComparisonDebugState().unheard).toEqual(["pace-ahead", "pace-behind"]);
+
+    lapDone(7, c(7));
+    expect(sectorLine()).toEqual(["sector-comparison/leader-slower"]);
+    expect(readSectorComparisonDebugState().unheard).toEqual([]);
+  });
+
+  it("lines tried and not heard take turns, so one the voice can say again is heard", () => {
+    const eleven = Array.from({ length: 11 }, () => 20);
+    const at = (k: number, by: number) => eleven.map((t, i) => (i === k ? t + by : t));
+    const c = (lap: number, behindSector: number) => ({
+      sectorCount: 11,
+      classPosition: 1,
+      player: player(lap, eleven),
+      ahead: car(12, at(10, 0.5), { gap: 20, lastLap: lap }),
+      behind: car(7, at(behindSector, -0.5), { gap: 20, lastLap: lap }),
+    });
+
+    lapDone(5, c(5, 10));
+    lapDone(6, c(6, 10));
+    lapDone(7, c(7, 2));
+    expect(line()).toEqual([]);
+
+    lapDone(8, c(8, 2));
+    expect(sectorLine()[0]).toBe("car-number/7");
+  });
+
+  it("begins anew when the laps count from an earlier one: a race started again from the pits", () => {
+    const leader = { classPosition: 8, leader: LEADER_MOST };
+
+    lapDone(8, { classPosition: 8, leader: car(20, [29.5, 40, 50], { gap: null, lastLap: 8 }) });
+    expect(sectorLine()).toHaveLength(1);
+    lapDone(5, leader);
+    expect(sectorLine()).toHaveLength(2);
+  });
+
+  it("a leader line cut before its end is due again; heard whole, it waits its 15 minutes", () => {
+    const leader = { classPosition: 8, leader: LEADER_MOST };
+
+    getScenarioEngine().defineContract({
+      id: "test.holder",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      base: "voice/{voice}",
+      weight: WEIGHT.SAFETY,
+      interrupt: true,
+      family: "test-holder",
+    });
+    comparison = input(leader);
+    latestLap = lapPayload(5);
+    bus.publishEvent("lap.completed", latestLap);
+    vi.advanceTimersByTime(SECTOR_COMPARISON_TRIGGER_DELAY_MS + 10);
+    // Past the opening beep, into the first words.
+    audio._triggerChannelEnd(AudioChannel.SFX);
+    expect(readSectorComparisonDebugState().lastLeaderAt).not.toBeNull();
+
+    getScenarioEngine().fire("test.holder");
+    flush();
+    expect(readSectorComparisonDebugState()).toMatchObject({
+      spokenPictures: {},
+      lastCallLap: 5,
+      lastLeaderAt: null,
+      unheard: ["leader-short"],
+    });
+
+    audio._played.length = 0;
+    lapDone(7, leader);
+    expect(sectorLine()).toEqual(["sector-comparison/leader-slower"]);
+    lapDone(9, leader);
+    expect(sectorLine()).toHaveLength(1);
+  });
+
+  it("begins anew when the race is started again", () => {
+    lapDone(6, { ahead: FAR_AHEAD });
+    expect(readSectorComparisonDebugState().lastCallLap).toBe(6);
+
+    bus.publishEvent("position.startSettled", {});
+    expect(readSectorComparisonDebugState()).toMatchObject({ spokenPictures: {}, lastCallLap: null });
+  });
+
+  it.each([
+    ["the gap turned", () => void (racing = { ahead: { carIdx: 12, trend: "opening" }, behind: null })],
+    ["the car went into the pits", () => void (racing = { ahead: null, behind: null })],
+    [
+      "its gap was told",
+      () => recordSaid({ event: "lap.completed", data: {} } as never, 12, { gap: 20 }, Date.now()),
+    ],
+  ])("%s while the line waited: refused, and still due", (_name, change) => {
+    getScenarioEngine().fire("test.holder");
+    comparison = input({ ahead: FAR_AHEAD });
+    latestLap = lapPayload(5);
+    bus.publishEvent("lap.completed", latestLap);
+    vi.advanceTimersByTime(SECTOR_COMPARISON_TRIGGER_DELAY_MS + 10);
+    expect(readSectorComparisonDebugState().pendingSelections).toBe(1);
+
+    change();
+    flush(3);
+    expect(sectorLine()).toEqual([]);
+    expect(readSectorComparisonDebugState()).toMatchObject({ spokenPictures: {}, lastCallLap: null });
+
+    racing = undefined;
+    vi.advanceTimersByTime(GAP_JUST_SAID_MS);
+    lapDone(6, { ahead: FAR_AHEAD });
+    expect(sectorLine()).toContain("sector-comparison/pace-ahead-slower");
   });
 });
 
@@ -1317,6 +1927,7 @@ describe("at the line, after the lap-time calls (decision 8)", () => {
       "car-number/12",
       "sector-comparison/ahead-slower",
       "sector-comparison-sector/2",
+      ...WORTH,
     ]);
   });
 
@@ -1400,17 +2011,27 @@ describe("at the line, after the lap-time calls (decision 8)", () => {
 });
 
 describe("stillTheNamedCar", () => {
-  const picture = (target: "leader" | "ahead" | "behind", carIdx: number) =>
-    ({
-      target,
-      carIdx,
-      carNumber: null,
-      shape: null,
-      pace: null,
-      lossShape: null,
-      lossSector: null,
-      gainSector: 2,
-    }) as const;
+  const picture = (line: SectorLine, carIdx: number): SectorPicture => ({
+    line,
+    target: line === "ahead" || line === "pace-ahead" ? "ahead" : "leader",
+    carIdx,
+    carNumber: null,
+    shape: null,
+    pace: line === "ahead" ? null : 0.5,
+    lossShape: null,
+    lossSector: null,
+    gainShape: null,
+    gainSector: 2,
+    sectorDelta: null,
+  });
+
+  it("holds for a pace line's car at any distance, and not once it is out of the world", () => {
+    const far = { ...AHEAD_SLOW_S2, gapSeconds: 40 };
+
+    expect(stillTheNamedCar(picture("pace-ahead", 12), input({ ahead: far }))).toBe(true);
+    expect(stillTheNamedCar(picture("pace-ahead", 12), input({ ahead: { ...far, lapsCompleted: null } }))).toBe(false);
+    expect(stillTheNamedCar(picture("pace-ahead", 12), input({ ahead: { ...far, carIdx: 31 } }))).toBe(false);
+  });
 
   it("holds for the same car on its side, the leader at any distance", () => {
     expect(stillTheNamedCar(picture("ahead", 12), input({ ahead: AHEAD_SLOW_S2 }))).toBe(true);
@@ -1466,11 +2087,13 @@ describe("the contracts", () => {
     for (const id of built.contracts[0].queueBehind ?? []) expect(ids.has(id), id).toBe(true);
   });
 
-  it("map their scenarios to the registry's three callouts", () => {
+  it("map their scenarios to the registry's three callouts, a neighbour's two to one", () => {
     expect(SCENARIO_ID_TO_SECTOR_COMPARISON_ID).toEqual({
       "pit-crew.sector-comparison-leader": "leader",
       "pit-crew.sector-comparison-ahead": "ahead",
       "pit-crew.sector-comparison-behind": "behind",
+      "pit-crew.pace-comparison-ahead": "ahead",
+      "pit-crew.pace-comparison-behind": "behind",
     });
     expect(Object.keys(SECTOR_COMPARISON_CALLOUTS.callouts)).toEqual(["leader", "ahead", "behind"]);
     expect(Object.values(SECTOR_COMPARISON_CALLOUTS.callouts).map((e) => e.key)).toEqual([
@@ -1496,34 +2119,44 @@ describe("paceTenths", () => {
 });
 
 describe("the vocabulary", () => {
-  it("publishes every name decision 9 lists, each described, each var naming its clip group", () => {
+  it("publishes every name the specs list, each described, each var naming its clip group", () => {
     const { vars, conds, cases } = getScenarioEngine().vocabulary();
     const ours = (name: string) => name.startsWith("sectorComparison.");
 
     expect(vars.filter((v) => ours(v.name)).map((v) => v.name)).toEqual([
       "sectorComparison.carNumber",
+      "sectorComparison.driverName",
       "sectorComparison.gainSector",
       "sectorComparison.lossSector",
       "sectorComparison.paceDecimal",
       "sectorComparison.paceSeconds",
+      "sectorComparison.sectorDecimal",
+      "sectorComparison.sectorSeconds",
     ]);
 
     const description = (name: string) => vars.find((v) => v.name === name)?.description ?? "";
 
     expect(descriptionNamesGroup(description("sectorComparison.paceSeconds"), "lap-time-second")).toBe(true);
     expect(descriptionNamesGroup(description("sectorComparison.paceDecimal"), "lap-time-decimal")).toBe(true);
+    expect(descriptionNamesGroup(description("sectorComparison.sectorSeconds"), "lap-time-second")).toBe(true);
+    expect(descriptionNamesGroup(description("sectorComparison.sectorDecimal"), "lap-time-decimal")).toBe(true);
     expect(descriptionNamesGroup(description("sectorComparison.lossSector"), "sector-comparison-sector")).toBe(true);
     expect(descriptionNamesGroup(description("sectorComparison.gainSector"), "sector-comparison-sector")).toBe(true);
     expect(descriptionNamesGroup(description("sectorComparison.carNumber"), "car-number")).toBe(true);
     // The positive control: a group a var does not draw from is not named.
     expect(descriptionNamesGroup(description("sectorComparison.carNumber"), "sector-comparison-sector")).toBe(false);
 
-    expect(conds.filter((c) => ours(c.name)).map((c) => c.name)).toEqual(["sectorComparison.hasGain"]);
+    expect(conds.filter((c) => ours(c.name)).map((c) => c.name)).toEqual([
+      "sectorComparison.hasDriverName",
+      "sectorComparison.hasGain",
+    ]);
 
     const caseKeys = (name: string) => Object.keys(cases.find((c) => c.name === name)?.keys ?? {});
 
     expect(caseKeys("sectorComparison.paceShape")).toEqual(["slower", "quicker"]);
     expect(caseKeys("sectorComparison.lossShape")).toEqual(["most", "largest", "every"]);
+    expect(caseKeys("sectorComparison.gainShape")).toEqual(["most", "largest"]);
+    expect(Object.keys(SECTOR_GAIN_SHAPE_KEYS)).toEqual(["most", "largest"]);
     expect(Object.keys(SECTOR_PACE_SHAPE_KEYS)).toEqual(["slower", "quicker"]);
     expect(Object.keys(SECTOR_LOSS_SHAPE_KEYS)).toEqual(["most", "largest", "every"]);
 
@@ -1548,15 +2181,17 @@ describe("the vocabulary", () => {
   it("lists as clip sources exactly the sector-comparison bases the drafted entries address", () => {
     const refs = (entry: CalloutScriptEntry) =>
       collectScriptReferences({ ...SCRIPT, scenarios: { id: entry }, fragments: {}, frames: {} }).pools;
-    const addressed = [...new Set([LEADER_ENTRY, AHEAD_ENTRY, BEHIND_ENTRY].flatMap(refs))].sort();
+    const addressed = [...new Set(Object.values(ALL_ENTRIES).flatMap(refs))].sort();
 
     expect(SECTOR_COMPARISON_CLIP_SOURCES.map(({ group, base }) => `${group}/${base}`).sort()).toEqual(addressed);
   });
 
   it("the bundled Default entries are the drafted ones this file plays", () => {
-    expect(SCRIPT.scenarios["pit-crew.sector-comparison-leader"]?.sequence).toEqual(LEADER_ENTRY.sequence);
-    expect(SCRIPT.scenarios["pit-crew.sector-comparison-ahead"]?.sequence).toEqual(AHEAD_ENTRY.sequence);
-    expect(SCRIPT.scenarios["pit-crew.sector-comparison-behind"]?.sequence).toEqual(BEHIND_ENTRY.sequence);
+    for (const [line, entry] of Object.entries(ALL_ENTRIES)) {
+      const id = SECTOR_COMPARISON_CONTRACT_IDS[line as SectorLine];
+
+      expect(SCRIPT.scenarios[id]?.sequence, id).toEqual(entry.sequence);
+    }
 
     for (const id of SECTOR_COMPARISON_SCENARIO_IDS) expect(SCRIPT.scenarios[id]?.skip, id).toBeUndefined();
   });

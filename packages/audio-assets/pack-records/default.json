@@ -1,10 +1,10 @@
 {
   "id": "default",
   "version": "2.2.0",
-  "sha256": "29d11283832c85ced33f64f4efecb01162620d0c5f65ce732d82801c37f160b1",
+  "sha256": "93d53327038b868ecf2e4fff5664fe406e24ab16d782efb3400b144f8c37c485",
   "packedOn": {
     "platform": "linux-x64",
-    "sha256": "29d11283832c85ced33f64f4efecb01162620d0c5f65ce732d82801c37f160b1"
+    "sha256": "93d53327038b868ecf2e4fff5664fe406e24ab16d782efb3400b144f8c37c485"
   },
   "inputs": {
     "pipeline": "ba964e9eb7218fb1969db4ef74b08ae4c7bca6dd5fcb4da1aed87b5dde18a09f",
@@ -12,9 +12,9 @@
     "manifest": "e8d564c4f1a4e77e8534cafc6729f9c305d97243bba9fda13360b948ed85e3de",
     "voices": {
       "default": {
-        "clips": 5385,
-        "clipsSha256": "aec70651677a9802c36a6cc83cd73e8df7ac2e97f0e7bebf9019c6c0ce9d186b",
-        "script": "ae8f3c6d3ef4e97054deb673dfedf3cd380d102077a7ad422d066ad9855b4d57"
+        "clips": 5388,
+        "clipsSha256": "fac3d443f998faa134a5061600f14dbb283e104f59e3d6bfd3b1807ad44956d2",
+        "script": "5e300486fac56bf0b03aee7dcc53d36a2f225845c3806e257c638b845617171b"
       }
     }
   },
