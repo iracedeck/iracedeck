@@ -17785,14 +17785,6 @@
       "generatedAt": "2026-09-20T12:01:24.256Z",
       "requestId": "218TPYZG2u4xE6JoU04M"
     },
-    "voice/default/tire-wear/intro-01.mp3": {
-      "hash": "47de22b09117564e",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Tire wear at the pit stop:",
-      "generatedAt": "2026-11-15T17:09:48.230Z",
-      "requestId": "WGbtxdLreaJ02ijjApDP"
-    },
     "voice/default/numbers-percent/0.mp3": {
       "hash": "ca8ef8c27689ffc2",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -39400,14 +39392,6 @@
       "textPreview": "Right rear:",
       "generatedAt": "2026-11-15T17:35:33.958Z",
       "requestId": "JrnsAX1vw8Z5hKlZFFxG"
-    },
-    "voice/shawn/tire-wear/intro-01.mp3": {
-      "hash": "070178c5984d69f6",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Tire wear.",
-      "generatedAt": "2026-11-15T17:35:33.902Z",
-      "requestId": "tU2b8NhI2kwfDlCRERFe"
     },
     "voice/shawn/tire-wear/heaviest-lf-inside-01.mp3": {
       "hash": "84dc52c3245f3df6",
@@ -88458,6 +88442,150 @@
           "9B7ONnhqA5qwLLYOQiMi"
         ]
       }
+    },
+    "voice/default/tire-wear/intro-01.mp3": {
+      "hash": "4782fb35fa6a884d",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Remaining tread at the pit stop.",
+      "generatedAt": "2027-01-01T18:18:42.665Z",
+      "requestId": "DcAeI4zFyz2NNH2bOZRK"
+    },
+    "voice/default/tire-wear/all-01.mp3": {
+      "hash": "ab4dea5ea99ba628",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "All around.",
+      "generatedAt": "2027-01-01T18:18:43.430Z",
+      "requestId": "0xovLT8sfuVFfqf5OlsI"
+    },
+    "voice/default/tire-wear/fronts-01.mp3": {
+      "hash": "2a1f41334fbd7409",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fronts.",
+      "generatedAt": "2027-01-01T18:18:44.090Z",
+      "requestId": "1t9agWGHCWBHlIHFNoza"
+    },
+    "voice/default/tire-wear/rears-01.mp3": {
+      "hash": "167da2e6b1fddc8c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Rears.",
+      "generatedAt": "2027-01-01T18:18:44.698Z",
+      "requestId": "eAw2wowsTYAbQiATylML"
+    },
+    "voice/default/tire-wear/lefts-01.mp3": {
+      "hash": "4b9b7255ff4105d1",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Left side.",
+      "generatedAt": "2027-01-01T18:18:45.287Z",
+      "requestId": "B1bzAmAVxMDmHncDeCCV"
+    },
+    "voice/default/tire-wear/rights-01.mp3": {
+      "hash": "a7db4995bd3c363f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Right side.",
+      "generatedAt": "2027-01-01T18:18:45.826Z",
+      "requestId": "NzDqOhek9Xj8e2IglMZz"
+    },
+    "voice/default/tire-wear/lf-rr-01.mp3": {
+      "hash": "d42c8db7c38f7b99",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Left front and right rear.",
+      "generatedAt": "2027-01-01T18:18:46.696Z",
+      "requestId": "DR7jPST3jTx8IVSmTPiV"
+    },
+    "voice/default/tire-wear/rf-lr-01.mp3": {
+      "hash": "c7c12a9e5539e067",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Right front and left rear.",
+      "generatedAt": "2027-01-01T18:18:47.722Z",
+      "requestId": "QJDbFHoKkE7ILcl5Ye05"
+    },
+    "voice/default/tire-wear/other-three-01.mp3": {
+      "hash": "a10872757c13fb9e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "The other three.",
+      "generatedAt": "2027-01-01T18:18:48.461Z",
+      "requestId": "3qy8MBNjaqsM6OjGiEEC"
+    },
+    "voice/shawn/tire-wear/intro-01.mp3": {
+      "hash": "542288337f08d834",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Tread remaining.",
+      "generatedAt": "2027-01-01T18:18:49.246Z",
+      "requestId": "eT6pUvuaYRnbmmS54MXL"
+    },
+    "voice/shawn/tire-wear/all-01.mp3": {
+      "hash": "ab4dea5ea99ba628",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "All around.",
+      "generatedAt": "2027-01-01T18:18:49.319Z",
+      "requestId": "0xovLT8sfuVFfqf5OlsI"
+    },
+    "voice/shawn/tire-wear/fronts-01.mp3": {
+      "hash": "2a1f41334fbd7409",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Fronts.",
+      "generatedAt": "2027-01-01T18:18:49.340Z",
+      "requestId": "1t9agWGHCWBHlIHFNoza"
+    },
+    "voice/shawn/tire-wear/rears-01.mp3": {
+      "hash": "167da2e6b1fddc8c",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Rears.",
+      "generatedAt": "2027-01-01T18:18:49.361Z",
+      "requestId": "eAw2wowsTYAbQiATylML"
+    },
+    "voice/shawn/tire-wear/lefts-01.mp3": {
+      "hash": "4b9b7255ff4105d1",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Left side.",
+      "generatedAt": "2027-01-01T18:18:49.381Z",
+      "requestId": "B1bzAmAVxMDmHncDeCCV"
+    },
+    "voice/shawn/tire-wear/rights-01.mp3": {
+      "hash": "a7db4995bd3c363f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Right side.",
+      "generatedAt": "2027-01-01T18:18:49.402Z",
+      "requestId": "NzDqOhek9Xj8e2IglMZz"
+    },
+    "voice/shawn/tire-wear/lf-rr-01.mp3": {
+      "hash": "d42c8db7c38f7b99",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Left front and right rear.",
+      "generatedAt": "2027-01-01T18:18:49.425Z",
+      "requestId": "DR7jPST3jTx8IVSmTPiV"
+    },
+    "voice/shawn/tire-wear/rf-lr-01.mp3": {
+      "hash": "c7c12a9e5539e067",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "Right front and left rear.",
+      "generatedAt": "2027-01-01T18:18:49.455Z",
+      "requestId": "QJDbFHoKkE7ILcl5Ye05"
+    },
+    "voice/shawn/tire-wear/other-three-01.mp3": {
+      "hash": "a10872757c13fb9e",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "The other three.",
+      "generatedAt": "2027-01-01T18:18:49.474Z",
+      "requestId": "3qy8MBNjaqsM6OjGiEEC"
     }
   }
 }
