@@ -222,8 +222,22 @@ describe("the lines with a name", () => {
     ]);
     expect(threshold("ahead")).toEqual(["names/chris", "briefing/is-right-in-front"]);
     expect(threshold("behind")).toEqual(["names/chris", "briefing/is-right-behind"]);
-    expect(sector("ahead")).toEqual(["names/chris", "sector-comparison/ahead-slower", "sector-comparison-sector/2"]);
-    expect(sector("behind")).toEqual(["names/chris", "sector-comparison/behind-quicker", "sector-comparison-sector/2"]);
+    expect(sector("ahead")).toEqual([
+      "names/chris",
+      "sector-comparison/ahead-slower",
+      "sector-comparison-sector/2",
+      "sector-comparison/sector-worth",
+      "lap-time-second/1",
+      "lap-time-decimal/0",
+    ]);
+    expect(sector("behind")).toEqual([
+      "names/chris",
+      "sector-comparison/behind-quicker",
+      "sector-comparison-sector/2",
+      "sector-comparison/sector-worth",
+      "lap-time-second/1",
+      "lap-time-decimal/0",
+    ]);
     expect(fastestLap(false)).toEqual([
       "names/chris",
       "fastest-lap/in",
@@ -248,8 +262,20 @@ describe("the lines with a name", () => {
     ]);
     expect(threshold("ahead")).toEqual(["names/chris", "briefing/is-right-ahead"]);
     expect(threshold("behind")).toEqual(["names/chris", "briefing/right-behind-us"]);
-    expect(sector("ahead")).toEqual(["names/chris", "sector-comparison/ahead-slower", "sector-comparison-sector/2"]);
-    expect(sector("behind")).toEqual(["names/chris", "sector-comparison/behind-quicker", "sector-comparison-sector/2"]);
+    expect(sector("ahead")).toEqual([
+      "names/chris",
+      "sector-comparison/ahead-slower",
+      "sector-comparison-sector/2",
+      "lap-time-second/1",
+      "lap-time-decimal/0",
+    ]);
+    expect(sector("behind")).toEqual([
+      "names/chris",
+      "sector-comparison/behind-quicker",
+      "sector-comparison-sector/2",
+      "lap-time-second/1",
+      "lap-time-decimal/0",
+    ]);
     expect(fastestLap(false)).toEqual(["names/chris", "fastest-lap/has-it", ...TIME]);
     expect(fastestLap(true)).toEqual(["names/chris", "fastest-lap/took-yours", ...TIME]);
   });
