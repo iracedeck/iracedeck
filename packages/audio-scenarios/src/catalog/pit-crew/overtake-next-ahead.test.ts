@@ -245,6 +245,30 @@ describe("the call after a pass", () => {
 
   beforeEach(() => start("default"));
 
+  it("counts as said only when the script says who it is", () => {
+    const script = SCRIPTS.default;
+
+    getScenarioEngine().setScripts(
+      new Map([
+        [
+          "default",
+          {
+            ...script,
+            scenarios: {
+              ...script.scenarios,
+              "pit-crew.overtake-next-ahead": { sequence: ["pool:briefing/who-ahead"] },
+            },
+          },
+        ],
+      ]),
+    );
+    expect(pass()).toEqual(["briefing/who-ahead"]);
+
+    getScenarioEngine().setScripts(new Map([["default", script]]));
+    expect(pass()).toEqual(SAM_AHEAD);
+    expect(pass()).toEqual([]);
+  });
+
   it("has a switch of its own", () => {
     switchedOff = ["calloutEnabledOvertakeNextAhead"];
     _setReactionRandom(() => 0.99);
