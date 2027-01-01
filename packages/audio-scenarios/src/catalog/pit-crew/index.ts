@@ -221,6 +221,7 @@ import {
 } from "./opponent-pit.js";
 import type { CallDriversBy, DriverFirstNameResolver } from "./other-driver.js";
 import { type OvertakeGateResolver, PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
+import { buildOvertakeNextAheadContract, registerOvertakeNextAheadVocabulary } from "./overtake-next-ahead.js";
 import {
   buildOvertakeGainedContract,
   buildOvertakeLostContract,
@@ -669,6 +670,11 @@ export {
   overtakeGainIsAnnounceable,
   overtakeLossIsAnnounceable,
 } from "./overtake.js";
+export {
+  NEXT_AHEAD_MAX_GAP_SECONDS,
+  OVERTAKE_NEXT_AHEAD_CLIP_SOURCES,
+  SAME_CAR_AHEAD_MS,
+} from "./overtake-next-ahead.js";
 export {
   _resetPositionReadoutCooldown,
   _setReactionRandom,
@@ -2609,7 +2615,19 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // the voice script's: the gained reaction branches on the
   // `overtake.gainedReaction` case, the lost reaction says `driver.name`, and
   // the readouts speak the `positionReadout.*` vars.
+  const nextAheadDeps = {
+    getRacingClassNeighbors: d.getRacingClassNeighbors,
+    getLiveGaps: d.getLiveGaps,
+    getCarNumber: d.getCarNumber,
+    getDriverFirstName: d.getDriverFirstName,
+    getCallDriversBy: d.getCallDriversBy,
+    getRaceFinishedFired: d.getRaceFinishedFired,
+    getUnderFullCourseCaution: d.getUnderFullCourseCaution,
+    getOvertakeGate: d.getOvertakeGate,
+  };
+
   registerOvertakeVocabulary(engine, d.getDriverName);
+  registerOvertakeNextAheadVocabulary(engine, nextAheadDeps);
   registerPositionReadoutVocabulary(engine, d.getLivePosition);
 
   for (const c of [
@@ -2625,6 +2643,9 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
       d.getLatestTelemetry,
       d.getPlayerInPitLane,
     ),
+    // Who is next ahead (issue #2239). Before the position readouts below: on
+    // an idle radio the first one registered speaks first.
+    buildOvertakeNextAheadContract(nextAheadDeps),
   ]) {
     engine.defineContract(
       wrapWithMaster(

@@ -34151,6 +34151,18 @@
         "{{positionReadout.number}}"
       ]
     },
+    "pit-crew.overtake-next-ahead": {
+      "comment": "Who is next after a pass you hold: the driver in the next car ahead in your class, by first name or by car number, when that car is less than three seconds away. \"Sam ahead.\" or \"Car eighty-five ahead.\", after the reaction to the pass and before the position. The driver is called by first name where the voice records it and the user chose names. Said about the same car at most once in two minutes, and not said at all when neither the name nor the number can be spoken.",
+      "test": "Harness → Overtakes → Gained, Adrian close ahead (silent again within two minutes), Gained, Greta close ahead (no recorded name, so the number) and Gained, next car far ahead (silent here), with the race session preset applied. In-sim: pass a car in a race with another one of your class just in front of it, and hold the place.",
+      "sequence": [
+        {
+          "if": "overtakeNextAhead.hasDriverName",
+          "then": ["{{overtakeNextAhead.driverName}}"],
+          "else": ["{{overtakeNextAhead.carNumber}}"]
+        },
+        "pool:briefing/number-ahead"
+      ]
+    },
     "pit-crew.overtake-pitted-cars": {
       "comment": "Places gained on cars in their pit box or the pit lane, said once per pass of the pits after you are past the pit lane: \"Gained a place on a pitted car.\" for one place or \"Gained places on pitted cars.\" for more, then \"We're currently\" and the live position, always said.",
       "test": "Harness → Overtakes → Gained on a pitted car (P6 → P5) or Gained on pitted cars (P8 → P5). With the race or race-oval preset applied, each is heard at its live position, P5. In-sim: stay out in a race while other cars make their stops, pass them in their boxes or in the pit lane, and listen once you are past the pit exit.",

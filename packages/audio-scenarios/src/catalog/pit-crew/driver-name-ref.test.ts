@@ -35,6 +35,7 @@ const CTX: ScenarioContext = { event: null, telemetry: null, data: null, now: 0,
 const EVENTS: Readonly<Record<string, { event: string; data: unknown }>> = {
   "gap.driverName": { event: "gap.trendChanged", data: { side: "ahead", direction: "closing", carIdx: 3 } },
   "fastestLap.driverName": { event: "fastestLap.set", data: { carIdx: 3 } },
+  "overtakeNextAhead.driverName": { event: "overtake.completed", data: {} },
 };
 const BRIEFING_EVENT = { event: "classNeighbor.offered", data: { driverFirstName: "Geoff" } };
 
@@ -262,6 +263,8 @@ describe("every var that speaks a driver-name group resolves an alias (#1580)", 
       getRaceFinishedSnapshot: () => named,
       getDriverName: () => "geoff",
       getDriverFirstName: () => "Geoff",
+      getRacingClassNeighbors: () => ({ ahead: { carIdx: 3, trend: null }, behind: null }),
+      getLiveGaps: () => ({ ahead: { carIdx: 3, gapSeconds: 1, lapDelta: 0, trend: null }, behind: null }),
     });
 
     return new Map(

@@ -32339,6 +32339,11 @@
         "name": "is-right-behind-01",
         "text": "is right behind us.",
         "previous_request_ids": ["names/chris"]
+      },
+      {
+        "name": "who-ahead-01",
+        "text": "ahead.",
+        "previous_request_ids": ["names/chris"]
       }
     ],
     "closing-car": [
@@ -34517,6 +34522,18 @@
           "optional": ["{{positionReadout.intro}}"]
         },
         "{{positionReadout.number}}"
+      ]
+    },
+    "pit-crew.overtake-next-ahead": {
+      "comment": "Who is next after a pass you hold: the driver in the next car ahead in your class, by first name or by car number, when that car is less than three seconds away. \"Sam ahead.\" or \"Car eighty-five ahead.\", after the reaction to the pass and before the position. The driver is called by first name where the voice records it and the user chose names. Said about the same car at most once in two minutes, and not said at all when neither the name nor the number can be spoken.",
+      "test": "Harness → Overtakes → Gained, Adrian close ahead (silent again within two minutes), Gained, Greta close ahead (no recorded name, so the number) and Gained, next car far ahead (silent here), with the race session preset applied. In-sim: pass a car in a race with another one of your class just in front of it, and hold the place.",
+      "sequence": [
+        {
+          "if": "overtakeNextAhead.hasDriverName",
+          "then": ["{{overtakeNextAhead.driverName}}"],
+          "else": ["{{overtakeNextAhead.carNumber}}"]
+        },
+        "pool:briefing/who-ahead"
       ]
     },
     "pit-crew.overtake-pitted-cars": {

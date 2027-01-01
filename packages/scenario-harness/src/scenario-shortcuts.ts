@@ -63,6 +63,7 @@ import {
   YELLOW_CLEARED_HOLD_MS,
 } from "@iracedeck/sim-events-iracing";
 
+import type { CarAheadReading } from "./car-ahead-reading.js";
 import { TIRE_WEAR_REPORT_EXAMPLE } from "./event-names.js";
 import type { BitsPatch, TelemetryPatch } from "./mock-sdk-controller.js";
 import {
@@ -234,6 +235,12 @@ export type BusEventShortcut = ScenarioShortcutBase & {
    */
   sectorComparisonSnapshot?: SectorComparisonInput;
   /**
+   * Optional car ahead and its gap (issue #2239), for a line that reads them as
+   * it is spoken. Unlike the snapshots above the server sets it at the
+   * shortcut's start, and clears it at the start of any without one.
+   */
+  carAhead?: CarAheadReading;
+  /**
    * Optional telemetry patch applied BEFORE publishing `event` (issue #1051),
    * same push-before-fire ordering as the two snapshots above: the UI POSTs
    * `/api/telemetry` with `{ patch }` and awaits it.
@@ -345,6 +352,7 @@ export type TelemetrySequenceShortcut = ScenarioShortcutBase & {
   qualifyingInvalidationSnapshot?: QualifyingInvalidationSnapshot;
   raceStartSnapshot?: never;
   sectorComparisonSnapshot?: never;
+  carAhead?: never;
 };
 
 export type ScenarioShortcut = BusEventShortcut | TelemetrySequenceShortcut;
@@ -515,6 +523,36 @@ function raceOnlyAtRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
     description: `${shortcut.description} Apply the "race", "race-oval" or "race-multi-class" session preset first, with the mock SDK CONNECTED.`,
     requires: ["race-session"],
   });
+}
+
+/** A place gained with this car next ahead (issue #2239), on track at racing speed. */
+function gainedWithCarAhead(
+  carAhead: CarAheadReading,
+  shortcut: Pick<BusEventShortcut, "id" | "label" | "description">,
+): BusEventShortcut {
+  return atRacingSpeed({
+    ...shortcut,
+    description: `${shortcut.description} Apply the "race" session preset first, with the mock SDK CONNECTED.`,
+    category: "Overtakes",
+    carAhead,
+    event: "overtake.completed",
+    data: { carIdx: 0, sustained: 3000, position: 6, previousPosition: 7, gapBehindMeters: 15, isLeader: false },
+  });
+}
+
+/** A `classNeighbor.offered` for a car that has just become the one ahead. */
+function neighborAhead(carIdx: number, driverFirstName: string): Record<string, unknown> {
+  return {
+    side: "ahead",
+    carIdx,
+    reason: "new",
+    lapsCompleted: 5,
+    driver: { licenseClass: "b", safetyRatingHundredths: 320, irating: 1500 },
+    driverFirstName,
+    approachId: null,
+    gapSeconds: 1.8,
+    trend: null,
+  };
 }
 
 /**
@@ -7019,6 +7057,44 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapBehindMeters: 15,
       isLeader: false,
     },
+  }),
+  // The next car ahead after a pass (issue #2239). Each button has a car of its
+  // own, which no other button names, so none of them silences another.
+  gainedWithCarAhead(
+    { carIdx: 1, gapSeconds: 1.6 },
+    {
+      id: "overtake-next-ahead-close",
+      label: "Gained, Adrian close ahead",
+      description:
+        '"Adrian ahead.", after "Nice pass." when that is said. On Car number: "Car ninety-nine ahead." Silent for two minutes after it.',
+    },
+  ),
+  gainedWithCarAhead(
+    { carIdx: 8, gapSeconds: 1.6 },
+    {
+      id: "overtake-next-ahead-numbered",
+      label: "Gained, Greta close ahead",
+      description:
+        '"Car twenty-three ahead.", since no voice records Greta. After "Nice pass." when that is said. Silent for two minutes after it.',
+    },
+  ),
+  gainedWithCarAhead(
+    { carIdx: 6, gapSeconds: 4.2 },
+    {
+      id: "overtake-next-ahead-distant",
+      label: "Gained, next car far ahead",
+      description: 'Felix is 4.2 seconds ahead, too far to be called. At most "Nice pass." is heard.',
+    },
+  ),
+  raceOnlyAtRacingSpeed({
+    id: "briefing-cars-ahead-swap",
+    category: "Overtakes",
+    label: "Two cars ahead swap places",
+    description:
+      'Jonas is one place ahead, then Felix passes Jonas. You passed nobody, so no call after a pass. The briefing speaks once, "Jonas is ahead of us. …", and not about Felix, who comes within its thirty seconds.',
+    precedingEvents: [{ event: "classNeighbor.offered", data: neighborAhead(11, "Jonas") }],
+    event: "classNeighbor.offered",
+    data: neighborAhead(6, "Felix"),
   }),
   gainedOnRetirement({
     id: "overtake-gained-retirement",

@@ -201,7 +201,7 @@ let currentDriverName: string | null;
 let currentLive: Live | null;
 let currentGate: Gate | null;
 let raceFinished: boolean;
-let overtakeEnabled: Record<"gained" | "lost" | "pitted-cars", boolean>;
+let overtakeEnabled: Record<"gained" | "lost" | "pitted-cars" | "next-ahead", boolean>;
 /** The latest tick the registration reads (#1722); `null` = none, which never refuses. */
 let currentTelemetry: Partial<TelemetryData> | null;
 /** The translator's pit-lane answer (#1926); `null` = unknown, which never refuses. */
@@ -240,7 +240,7 @@ beforeEach(() => {
   currentLive = { position: 5, classPosition: 5, isMultiClass: false };
   currentGate = { ...CLEAR_GATE };
   raceFinished = false;
-  overtakeEnabled = { gained: true, lost: true, "pitted-cars": true };
+  overtakeEnabled = { gained: true, lost: true, "pitted-cars": true, "next-ahead": true };
   currentTelemetry = null;
   currentInPitLane = null;
   underCaution = false;
@@ -1082,7 +1082,7 @@ describe("places gained on pitted cars (issue #943)", () => {
     firePitted();
     expect(voicePaths()).toEqual([]);
 
-    overtakeEnabled = { gained: false, lost: false, "pitted-cars": true };
+    overtakeEnabled = { gained: false, lost: false, "pitted-cars": true, "next-ahead": true };
     firePitted();
     expect(voicePaths()).toEqual([PITTED_ONE, CURRENTLY, number(5)]);
   });

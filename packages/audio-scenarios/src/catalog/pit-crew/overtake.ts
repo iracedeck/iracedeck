@@ -408,7 +408,7 @@ export type OvertakeCalloutId = CalloutIdOf<typeof OVERTAKE_CALLOUTS>;
 
 // Both the reaction AND the position-readout contract id for each direction map
 // to the same opt-in, so one toggle silences both; the pitted-cars line (#943)
-// has its own. `as const` powers the compile-time completeness check on
+// and the next car ahead (#2239) have their own. `as const` powers the compile-time completeness check on
 // `SCENARIO_ID_TO_OVERTAKE_ID`.
 export const OVERTAKE_SCENARIO_IDS = [
   "pit-crew.overtake-gained",
@@ -416,6 +416,7 @@ export const OVERTAKE_SCENARIO_IDS = [
   "pit-crew.overtake-gained-position",
   "pit-crew.overtake-lost-position",
   "pit-crew.overtake-pitted-cars",
+  "pit-crew.overtake-next-ahead",
 ] as const;
 
 export const SCENARIO_ID_TO_OVERTAKE_ID: Record<(typeof OVERTAKE_SCENARIO_IDS)[number], OvertakeCalloutId> = {
@@ -424,6 +425,7 @@ export const SCENARIO_ID_TO_OVERTAKE_ID: Record<(typeof OVERTAKE_SCENARIO_IDS)[n
   "pit-crew.overtake-gained-position": "gained",
   "pit-crew.overtake-lost-position": "lost",
   "pit-crew.overtake-pitted-cars": "pitted-cars",
+  "pit-crew.overtake-next-ahead": "next-ahead",
 };
 
 /**
