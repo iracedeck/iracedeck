@@ -670,6 +670,18 @@ describe("diffIncidentAhead: when it stays silent", () => {
       expect(run(INCIDENT_GETAWAY_S + 4)).toEqual([]);
     });
 
+    it("is one when it stalls after the session restarted in place, the player having finished", () => {
+      context = { finished: true };
+      leavePitRoad();
+      cars[1]!.surface = TrkLoc.OnTrack;
+      cars[1]!.speed = 0;
+      run(1);
+      time = 5;
+      motion = createTrafficArrivalState();
+      context = {};
+      expect(run(INCIDENT_PIT_EXIT_S + 4)).toMatchObject([{ carIdx: 1 }]);
+    });
+
     it("is followed through a full-course caution", () => {
       context = { underCaution: true };
       leavePitRoad();

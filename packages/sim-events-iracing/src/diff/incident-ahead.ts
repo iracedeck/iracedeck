@@ -321,7 +321,8 @@ function followPitExits(
 
     // In the lane behind pit road still, or back in it after its edge read as the track.
     if (isPitLaneSurface(surfaces![idx])) car.joinedAt = null;
-    else if (isRacingSurface(surfaces![idx])) car.joinedAt ??= now;
+    // Never in the future: the session may restart in place while nothing else here follows the clock.
+    else if (isRacingSurface(surfaces![idx])) car.joinedAt = Math.min(car.joinedAt ?? now, now);
 
     if (car.joinedAt === null) return;
 
