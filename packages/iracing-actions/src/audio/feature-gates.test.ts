@@ -25,7 +25,10 @@ const hoisted = vi.hoisted(() => {
   });
   const getGlobalSettings = vi.fn(() => globalSettings);
   // The real lookup reads the parsed cache; here it reads the same mocked settings object.
-  const isCalloutEnabled = vi.fn((key: string) => getGlobalSettings()[key] !== false);
+  const isCalloutChosen = vi.fn((key: string) => getGlobalSettings()[key] !== false);
+  const isCalloutEnabled = vi.fn(
+    (key: string) => getGlobalSettings().raceEngineerCalloutTestMode === true || isCalloutChosen(key),
+  );
   const resolveActiveRaceEngineerVoice = vi.fn(() => "default");
 
   return {
@@ -38,6 +41,7 @@ const hoisted = vi.hoisted(() => {
     isBackgroundTestInFlight,
     updateGlobalSettings,
     getGlobalSettings,
+    isCalloutChosen,
     isCalloutEnabled,
     resolveActiveRaceEngineerVoice,
     setGlobalSettings: (next: Record<string, unknown>) => {
@@ -85,6 +89,7 @@ vi.mock("@iracedeck/audio-service", () => ({
 
 vi.mock("@iracedeck/settings", () => ({
   getGlobalSettings: hoisted.getGlobalSettings,
+  isCalloutChosen: hoisted.isCalloutChosen,
   isCalloutEnabled: hoisted.isCalloutEnabled,
   updateGlobalSettings: hoisted.updateGlobalSettings,
   resolveActiveRaceEngineerVoice: hoisted.resolveActiveRaceEngineerVoice,

@@ -5,9 +5,9 @@
  *
  *   pit-crew.sector-comparison-ahead   "Car twelve ahead is slower than us in
  *                                      sector two." Within 3 seconds.
- *   pit-crew.pace-comparison-ahead     "Car twelve ahead is slower than us over
- *                                      a lap by zero point three seconds. Most
- *                                      of it is in sector two." Any distance.
+ *   pit-crew.pace-comparison-ahead     "Car twelve ahead is slower than us by
+ *                                      zero point three seconds. Most of it is
+ *                                      in sector two." Any distance.
  *   pit-crew.sector-comparison-behind  The same two about the car behind.
  *   pit-crew.pace-comparison-behind
  *   pit-crew.sector-comparison-leader  "Pace check. The leader is quicker by
@@ -246,7 +246,8 @@ export type SectorTarget = "ahead" | "behind" | "leader";
 /**
  * The lines there are, in the order a lap's due lines are served: about a
  * neighbour the sector call before the pace, and the leader last, compared in
- * full or by the pace alone.
+ * full or by the pace alone. The neighbour last spoken of goes second
+ * ({@link selectSectorCall}).
  */
 export const SECTOR_LINES = ["ahead", "pace-ahead", "behind", "pace-behind", "leader", "leader-short"] as const;
 
@@ -566,11 +567,18 @@ export type SectorSelectionContext = {
   minLaps?: number;
 };
 
+/** The lap a neighbour was last spoken of in either of its lines; -1 when it was not. */
+function lastSpokenLap({ spoken }: SectorCallMemory, side: "ahead" | "behind"): number {
+  return Math.max(spoken.get(side)?.lap ?? -1, spoken.get(`pace-${side}`)?.lap ?? -1);
+}
+
 /**
  * The one sector call of the player's lap `lap`, or `null`: none within
  * {@link SECTOR_CALL_MIN_LAPS} of the last call; otherwise the first line, in
  * the order of {@link SECTOR_LINES}, that may be selected, has something to
- * say and is due.
+ * say and is due. The car behind goes before the car ahead when the car ahead
+ * was spoken of more recently: in a close fight one car's best sector can
+ * change on every eligible lap, and it would keep the other from being heard.
  */
 export function selectSectorCall(
   input: SectorComparisonInput,
@@ -579,11 +587,11 @@ export function selectSectorCall(
 ): SectorPicture | null {
   if (insideSpacing(lap, memory.lastCallLap, minLaps)) return null;
 
+  const behindFirst = lastSpokenLap(memory, "ahead") > lastSpokenLap(memory, "behind");
+  const sides = behindFirst ? (["behind", "ahead"] as const) : (["ahead", "behind"] as const);
+
   const pictures = [
-    neighbourPicture(input, "ahead"),
-    neighbourPacePicture(input, "ahead"),
-    neighbourPicture(input, "behind"),
-    neighbourPacePicture(input, "behind"),
+    ...sides.flatMap((side) => [neighbourPicture(input, side), neighbourPacePicture(input, side)]),
     leaderLine(input, isSelectable),
   ];
 
@@ -626,8 +634,9 @@ let lastClaim: {
 /**
  * The lines tried since the last call and not heard, oldest first: one whose
  * sector or car the voice has no clip for is dropped before its gate is
- * asked, and one that was cut is released. Each stays due, so it lets the
- * others go first, or it would win lap after lap and nothing else be heard.
+ * asked, one the gate refuses is not said, and one that was cut is released.
+ * Each stays due, so it lets the others go first, or it would win lap after
+ * lap and nothing else be heard.
  */
 let unheard = new Set<SectorLine>();
 
@@ -1001,8 +1010,6 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
         const stashed = selections.get(ctx.event);
 
         if (!stashed?.picture || !isLineOf(id, stashed.picture)) return false;
-
-        unheard.delete(stashed.picture.line);
 
         if (!lapStillCurrent(stashed.lap, deps.getLapCompletedSnapshot())) return false;
 

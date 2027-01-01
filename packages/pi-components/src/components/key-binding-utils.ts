@@ -17,6 +17,9 @@ export const UI_TEXT = {
   SIMHUB_PLACEHOLDER: "Type or select a role...",
   SIMHUB_NOT_REACHABLE: "SimHub not reachable",
   SIMHUB_NO_ROLES: "No roles configured in SimHub",
+  DEFAULT: "Default",
+  NO_DEFAULT: "No default",
+  CLEAR: "Clear",
 } as const;
 
 /** SDPI theme colors and styles */
@@ -80,6 +83,20 @@ export function formatKeyBinding(value: KeyBindingValue | null): string {
   parts.push(keyDisplay);
 
   return parts.join("+");
+}
+
+/**
+ * Whether two bindings press the same keys: the same physical key and the same
+ * modifiers, in any order. `displayKey` is not compared, since a recorded key
+ * carries one and a default does not. A binding with no `code` cannot be sent
+ * (`canSendByScanCode`), so it is the same as nothing.
+ */
+export function isSameKeyBinding(a: KeyBindingValue | null, b: KeyBindingValue | null): boolean {
+  if (!a?.code || a.code !== b?.code) return false;
+
+  const modifiers = new Set(a.modifiers);
+
+  return modifiers.size === new Set(b.modifiers).size && b.modifiers.every((m) => modifiers.has(m));
 }
 
 /**

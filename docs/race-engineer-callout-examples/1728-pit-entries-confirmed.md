@@ -19,3 +19,5 @@ issue #1728 (refines #622, #634, #650; extends #1756, #943). `pitLane.approachin
 Reach for this pattern when an edge is right most of the time and wrong wherever two behaviours share it: find the later evidence that separates them, and give up the time it costs, but only for the listeners who can spare it.
 
 *Later:* #2066 refined this — at a clipped track the player's own entry is called when they brake where they usually speed up, and before the first racing lap is done no track is called at the zone's edge. #2067 remembers per track that the zone is clipped, so the next visit starts silent. #2227 corrected the 100 m: at Oran Park South the racing line stays in the zone almost to the pit-road line, so no distance confirms an entry where the zone is known to be clipped, and a car the distance confirmed that comes back teaches the track like any other clip.
+
+*Later:* #2034 (`2034-a-call-taken-back-when-you-stay-out.md`) ends the calls made on the way in when the driver stays out, and gives them a frame with its own words.

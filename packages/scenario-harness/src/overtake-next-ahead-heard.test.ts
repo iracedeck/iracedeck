@@ -5,6 +5,7 @@
 import { forgetBriefings } from "@iracedeck/audio-scenarios/pit-crew";
 import { describe, expect, it } from "vitest";
 
+import { setCarAheadReading } from "./car-ahead-reading.js";
 import { type ClipDurations, useHeardRig } from "./heard-rig.test-util.js";
 
 const CLIP_MS: ClipDurations = [
@@ -44,8 +45,8 @@ describe("the car ahead after a pass (issue #2239)", () => {
 
   it("a button pressed next has no car ahead left over", () => {
     boot("race");
-    press("overtake-next-ahead-distant");
-    heardAndCleared();
+    // Close enough to be named, and not named yet, so a reading left over is heard.
+    setCarAheadReading({ carIdx: 1, gapSeconds: 1.6 });
     press("overtake-gained-p5");
 
     expect(withoutReaction()).toEqual([]);

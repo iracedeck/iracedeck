@@ -32,6 +32,7 @@ describe("the settings phase's listeners (#1377)", () => {
         storeReady: stub("storeReady"),
         voicePacks: stub("voicePacks"),
         nativeAddonWarnings: () => nativeAddonWarnings,
+        calloutTestModeLog: stub("calloutTestModeLog"),
       });
     }
 
@@ -43,6 +44,7 @@ describe("the settings phase's listeners (#1377)", () => {
       expect(callLog).toEqual([
         "audioDevices.seedOnFirstArrival",
         "storeReady.runIfReady",
+        "calloutTestModeLog.update",
         "voicePacks.push.raceEngineerVoices",
         "voicePacks.push.driverNames",
         "voicePacks.push.packList",
@@ -85,6 +87,7 @@ describe("the settings phase's listeners (#1377)", () => {
         storeReady: stub("storeReady"),
         voicePacks: stub("voicePacks"),
         nativeAddonWarnings: () => current,
+        calloutTestModeLog: stub("calloutTestModeLog"),
       });
 
       listener(GlobalSettingsSchema.parse({}));

@@ -83,14 +83,10 @@
  * own caution phase (`UnderCautionResolver`), the question the lap-time and
  * position-change contracts already ask.
  *
- * One residual neither check reaches: a gap call that passed its gate under
- * green and is cut while PLAYING by an interrupting call (a spotter proximity
- * call, the meatball, fuel critical, a pit-box mark) is stashed with
- * `admitted: true` and replays whole without being asked again. If a caution
- * is out by then — thrown before the cut, or while the stashed call waited —
- * it is spoken under it. Only `queueable: false` would stop that, and giving up
- * queueing for the whole family would lose ordinary gap calls behind the
- * spotter to cover a rare one — accepted, as `caution.ts` accepts its own.
+ * A gap call that is cut while PLAYING comes back once, after a quiet moment
+ * (`cutReplay`, issue #1995), and is asked both again first (`readmit`): the
+ * caution, whether the car is still on its side, and whether the gap still is
+ * what the line says.
  * The caution announcement itself does not interrupt, so a gap call playing
  * as the flag comes out simply finishes: it began under green.
  */
@@ -99,14 +95,14 @@ import { type CalloutIdOf, GAP_CALLOUTS } from "@iracedeck/callout-settings";
 import type { GapSide, SimEventOf } from "@iracedeck/event-bus";
 import type { LiveGaps } from "@iracedeck/sim-events-iracing";
 
-import { poolRef, WEIGHT } from "../../dsl.js";
+import { CUT_REPLAY, poolRef, WEIGHT } from "../../dsl.js";
 import type { ScenarioContext, ScenarioContract, SpeakGate } from "../../dsl.js";
 import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
 import { carNumberRef } from "./car-number-clip.js";
 import type { UnderCautionResolver } from "./caution.js";
 import { defineDriverName, type OtherDriverDeps } from "./other-driver.js";
 import { overtakeContextAllows, type OvertakeGateResolver } from "./overtake-gate.js";
-import { keepSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
+import { recordSaid, takeBackSaid } from "./said-about-car.js";
 
 const GAP_GROUP = "gap";
 const LAP_TIME_GROUP_SECOND = "lap-time-second";
@@ -476,6 +472,32 @@ function hasLeftItsSide(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver): bo
   return here ? here.carIdx !== fire.carIdx : there?.carIdx === fire.carIdx;
 }
 
+/** How far the gap may have moved against what a cut line says before it is no longer true, in seconds. */
+const GAP_MOVED_MARGIN_S = 0.5;
+
+/**
+ * Whether the gap no longer is what the line says (issue #1995), asked of one
+ * that was cut and comes back seconds later: wider than the alert threshold
+ * again, or moved against the trend it tells. A gap that can't be read refuses
+ * nothing.
+ */
+function hasGapTurned(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver): boolean {
+  const fire = gapFireOf(ctx);
+  const gapS = fire && getLiveGaps()?.[fire.side]?.gapSeconds;
+
+  if (gapS === null || gapS === undefined) return false;
+
+  if (ctx.event?.event === "gap.thresholdCrossed") {
+    const { thresholdSeconds } = ctx.data as SimEventOf<"gap.thresholdCrossed">["data"];
+
+    return gapS > thresholdSeconds + GAP_MOVED_MARGIN_S;
+  }
+
+  const { direction, gapSeconds } = ctx.data as SimEventOf<"gap.trendChanged">["data"];
+
+  return direction === "closing" ? gapS > gapSeconds + GAP_MOVED_MARGIN_S : gapS < gapSeconds - GAP_MOVED_MARGIN_S;
+}
+
 /**
  * The shared gap cooldown as a speak-time gate (issue #1137), built per
  * contract because the cooldown resolver is a builder dep. One sentence, one
@@ -491,7 +513,8 @@ function hasLeftItsSide(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver): bo
  *
  * It also records what was said about the car, and takes that back from a line
  * the driver did not hear; the window stays claimed. A line said again after a
- * cut reads the gap afresh, so it is recorded afresh.
+ * cut is asked whether its gap still is what it says, and reads the gap afresh,
+ * so it is recorded afresh.
  */
 function gapSpeakGate(
   getGapCooldownMs: () => number,
@@ -510,10 +533,10 @@ function gapSpeakGate(
 
       return true;
     },
-    readmit: (ctx, wasHeard) => {
-      if (wasHeard) keepSaid(ctx.event);
-
-      if (hasLeftItsSide(ctx, getLiveGaps)) return false;
+    readmit: (ctx) => {
+      if (getUnderFullCourseCaution() || hasLeftItsSide(ctx, getLiveGaps) || hasGapTurned(ctx, getLiveGaps)) {
+        return false;
+      }
 
       recordTold(ctx, getLiveGaps);
 
@@ -554,6 +577,7 @@ export function buildGapTrendContract(
     base: "voice/{voice}",
     weight: WEIGHT.CHATTER,
     queueable: true,
+    cutReplay: CUT_REPLAY,
     family: "gap",
   };
 }
@@ -586,6 +610,7 @@ export function buildGapThresholdContract(
     base: "voice/{voice}",
     weight: WEIGHT.NORMAL,
     queueable: true,
+    cutReplay: CUT_REPLAY,
     family: "gap",
   };
 }

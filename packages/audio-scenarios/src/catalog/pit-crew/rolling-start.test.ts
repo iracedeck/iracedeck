@@ -38,7 +38,7 @@ import {
 } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
 import { registerCautionVocabulary } from "./caution.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { CAUTION_MAX_QUEUE_WAIT_MS } from "./flag-alerts.js";
 import { registerPitCrew, type RollingStartCalloutId, SCENARIO_ID_TO_ROLLING_START_ID } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
@@ -934,7 +934,7 @@ describe("the formation calls through registerPitCrew", () => {
   const FAMILY_SCRIPT: CalloutScript = {
     ...BUNDLED_SCRIPT,
     scenarios: Object.fromEntries(ROLLING_START_SCENARIO_IDS.map((id) => [id, BUNDLED_SCRIPT.scenarios[id]])),
-    fragments: {},
+    fragments: frameFragments(BUNDLED_SCRIPT),
   };
 
   /** A lineup whose car the session cannot name: every call takes its numberless wording. */
@@ -1021,7 +1021,7 @@ describe("the bundled script's rolling-start entries (issues #1065, #1167)", () 
   const FAMILY_SCRIPT: CalloutScript = {
     ...BUNDLED_SCRIPT,
     scenarios: Object.fromEntries(ROLLING_START_SCENARIO_IDS.map((id) => [id, BUNDLED_SCRIPT.scenarios[id]])),
-    fragments: {},
+    fragments: frameFragments(BUNDLED_SCRIPT),
   };
 
   it("scripts every contract with a comment, a Rolling Start harness route and a sequence", () => {

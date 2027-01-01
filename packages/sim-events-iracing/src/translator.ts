@@ -68,6 +68,7 @@ import {
 import { type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger";
 import {
   isRacingSpreadOut,
+  type OpponentPitCarCall,
   type RacingClassNeighbors,
   readPairGap,
   resetOpponentPitForReplay,
@@ -171,6 +172,7 @@ import { diffPaceLaps } from "./diff/pace-laps.js";
 import { type PaceLineup, resolvePaceLineup } from "./diff/pace-lineup.js";
 import { diffPitApproach } from "./diff/pit-approach.js";
 import { diffPitBoxCountdown } from "./diff/pit-box-countdown.js";
+import { diffPitEntryAbandoned } from "./diff/pit-entry-abandoned.js";
 import {
   createPitEntryPaceMemory,
   isFirstRacingLapDone,
@@ -301,7 +303,7 @@ const SUBSCRIPTION_ID = "__sim-events-iracing__";
  * one step's first error. `tick-steps.source.test.ts` counts the ids in both
  * `handleTick`s and fails until this number matches; a new step changes it.
  */
-export const TRANSLATOR_REPORTER_MAX_KEYS = 93 * TICK_STEP_KEYS_PER_ID;
+export const TRANSLATOR_REPORTER_MAX_KEYS = 94 * TICK_STEP_KEYS_PER_ID;
 
 /** The step name every {@link onTranslatorTick} listener is called under: one id, `translator:onTranslatorTick`. */
 const TICK_LISTENER_STEP = "onTranslatorTick";
@@ -654,6 +656,8 @@ type TranslatorInstance = {
   opponentFlagResolvers: OpponentFlagResolvers;
   /** Scoped logger for the opponent-flag debug lines (issue #1273). */
   opponentFlagLogger: ILogger;
+  /** See {@link SimEventsIracingSettingsOptions.getOpponentPitCalloutEnabled}. */
+  getOpponentPitCalloutEnabled: (relation: OpponentPitCarCall["relation"]) => boolean;
   /** Scoped logger for the start-settled diff (issue #1924): its two info lines and the debug numbers behind them. */
   startSettledLogger: ILogger;
   /** Scoped logger for the race distance diff (issue #1974): an info line per event and the numbers behind it at debug. */
@@ -722,6 +726,12 @@ export type SimEventsIracingSettingsOptions = {
    * global settings. Default: everything enabled.
    */
   getOpponentFlagCalloutEnabled?: (flag: OpponentPenaltyFlag) => boolean;
+  /**
+   * Live-read opt-in for the pit-entry callouts by what the car is to the
+   * player (issue #1995): a car whose call is off is in no wave. Default:
+   * everything enabled.
+   */
+  getOpponentPitCalloutEnabled?: (relation: OpponentPitCarCall["relation"]) => boolean;
   /**
    * Live-read race-gap range (seconds) for the opponent penalty-flag
    * callouts (issue #1274) — only a same-class car this close ahead or
@@ -959,6 +969,7 @@ export function initializeSimEventsIracing(
       getRangeSeconds: options.getOpponentFlagRangeSeconds ?? (() => OPPONENT_FLAG_DEFAULT_RANGE_SECONDS),
     },
     opponentFlagLogger: logger.createScope("OpponentFlags"),
+    getOpponentPitCalloutEnabled: options.getOpponentPitCalloutEnabled ?? (() => true),
     startSettledLogger: logger.createScope("StartSettled"),
     raceDistanceLogger: logger.createScope("RaceDistance"),
     incidentAheadLogger: logger.createScope("IncidentAhead"),
@@ -1172,6 +1183,19 @@ export function getPlayerInPitStall(): boolean | null {
   if (!telemetry) return null;
 
   return isPlayerInPitStall(telemetry);
+}
+
+/**
+ * Whether another car is in the pits, its pit lane or its stall, as of the
+ * latest tick (issue #1995): where the pit-place tracker last saw it, so a car
+ * blinking out of the world is still there, and one whose entry is not
+ * confirmed (#1728) is still on the circuit. `null` for a car not seen yet,
+ * with no translator, before its first tick, and after a disconnect.
+ */
+export function isCarInPitLane(carIdx: number): boolean | null {
+  const place = instance?.latestTelemetry ? (instance.state.carPitPlace.places[carIdx] ?? null) : null;
+
+  return place === null ? null : place !== "circuit";
 }
 
 /**
@@ -3676,10 +3700,10 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // halfway was published, by `resetRaceDistanceForReplay`.
     raceDistance: resetRaceDistanceForReplay(self.state.raceDistance),
     // The opponent-pit episode state (issue #622): glancing at the incident
-    // replay mid-caution-pit-train must not reset the aggregation window,
-    // the once-per-episode aggregate flag, or the per-car cooldowns — the
-    // wipe would make cars still streaming into the pits re-announce
-    // individually after the aggregate already covered them. Which part, and
+    // replay mid-caution-pit-train must not reset the count of calls made in
+    // the window or the per-car cooldowns — the wipe would make cars still
+    // streaming into the pits re-announce after their wave was already
+    // called (issue #1995). Which part, and
     // why, is `resetOpponentPitForReplay`'s (issue #1926, under #1588's
     // convention). The pit-place tracker it reads (`carPitPlace`) is not
     // kept: it deliberately re-seeds — replay-timeline surface values are
@@ -4713,6 +4737,15 @@ function handleLiveSteps(
     );
   }
 
+  // An announced entry the driver does not take (issue #2034): it reads the
+  // `pitLane.approaching` of this tick out of `pending`. After the readback and
+  // the tire wear, which has to follow the readback directly, because the calls
+  // it ends are triggered by both and an end is never published before its
+  // trigger on one tick (#1499).
+  steps.live("diffPitEntryAbandoned", pending, () =>
+    diffPitEntryAbandoned(self.state.pitEntryAbandoned, telemetry, emit, pending),
+  );
+
   // The tire temperatures of the last stop (issue #254) — tracker-only, no
   // events: it reads the values once, on the tick it finds them refreshed with
   // the car standing in its box after a run — a stop, a tow or a reset alike,
@@ -5415,6 +5448,8 @@ function handleOrderSteps(
       emit,
       steps.runUnit,
       liveReadings,
+      { traces: self.state.carProgress.traces, trackLengthMeters },
+      self.getOpponentPitCalloutEnabled,
     ),
   );
 

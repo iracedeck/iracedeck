@@ -30,6 +30,7 @@ export {
   LOAD_RETRY_DELAY_MS,
   LOAD_ATTEMPTS,
   getGlobalSettings,
+  isCalloutChosen,
   isCalloutEnabled,
   setCalloutEnabled,
   setCalloutsEnabled,
@@ -46,6 +47,7 @@ export {
   hostMirrorPayload,
   DEFAULT_RACE_ENGINEER_VOICE,
   frameOptionsFromSettings,
+  letLineFinishMsFromSettings,
   type RadioFrameSwitches,
   resolveActiveDriverName,
   resolveActiveRaceEngineerVoice,
@@ -65,9 +67,11 @@ export {
   migrateGlobalSettingsKeys,
   migrateRaceEngineerVoiceId,
   migrateSwappedBindingDefaults,
+  restoreUnreadableBindingDefaults,
   seedBindingDefaultsIfAbsent,
   SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY,
   type SwappedBindingPair,
+  UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY,
 } from "./global-settings-migrations.js";
 
 // Per-feature startup policy for the Race Engineer / Radar gates (issue #1007)

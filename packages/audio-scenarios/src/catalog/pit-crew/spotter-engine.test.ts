@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NO_FRAME, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest } from "../../interpreter.js";
 import { _resetAudioScenarios, getScenarioEngine, initializeAudioScenarios } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   _resetSpotterEngine,
   readSpotterDebugState,
@@ -98,7 +98,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const SPOTTER_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(SPOTTER_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 const SCRIPT_VOICES = ["luca", "elena"] as const;
 
@@ -184,6 +184,7 @@ function makeDeps(overrides: Partial<SpotterDeps> = {}): SpotterDeps {
     getNearestCarGapMeters: () => nearestGap,
     getLatestTelemetry: () => sim.getLatestTelemetry() as TelemetryData | null,
     getSessionClass: () => classifySession(sim.rawSessionType()),
+    getAlwaysCutsIn: () => false,
     logger: mockLogger as never,
     ...overrides,
   };
@@ -395,6 +396,7 @@ describe("oval mapping (inside / outside)", () => {
     bus.publishRadar("left");
     expect(lastVoicePath()).toBe(`${BASE}car-inside.mp3`);
 
+    audio._triggerChannelEnd(AudioChannel.Voice);
     bus.publishRadar("clear", "left");
     bus.publishRadar("right");
     expect(lastVoicePath()).toBe(`${BASE}car-outside.mp3`);
@@ -463,6 +465,7 @@ describe("focus gate", () => {
   it("releases focus on the transition to clear", () => {
     const releaseSpy = vi.spyOn(getScenarioEngine(), "releaseFocus");
     bus.publishRadar("left");
+    audio._triggerChannelEnd(AudioChannel.Voice);
 
     bus.publishRadar("clear", "left");
     expect(releaseSpy).toHaveBeenCalledWith(AudioBus.Voice, SPOTTER_FOCUS_OWNER);

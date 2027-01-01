@@ -238,6 +238,7 @@ Always include both scripts in PI HTML files:
 - A dropdown lets users switch between Keyboard and SimHub modes
 - Keyboard mode stores: `{"type":"keyboard","key":"f1","modifiers":[]}`
 - SimHub mode stores: `{"type":"simhub","role":"My Role Name"}`
+- The Default and Clear buttons restore the default and store `""`, which stays empty (`keyboard-shortcuts.md`, #967)
 
 **`ird-audio-test`** - Preview-playback trigger button. Sends `sendToPlugin { event: "audioPreview", kind }`; the plugin runs the preview itself (`runAudioPreview` in `iracing-actions/src/audio/audio-previews.ts`). Settings-window only since #1003 — the Race Engineer audio controls it serves live there, and a PI's `sendToPlugin` goes to its action instead of the window command handler.
 
@@ -300,6 +301,8 @@ Persistence is by stable device id, not by enumeration index, so unplugging or r
 **`ird-label-width`** - Settings-window-only wrapper that widens the `sdpi-item` label column inside it (`width`, default 140 px; the vendored column is a fixed 95 px in `sdpi-item`'s shadow DOM, with no custom property or part to change it). It appends one `<style>` to each held item's shadow root, using a selector more specific than the vendored `.grid` because Lit's adopted stylesheets win a tie, and moves the `.ird-supporting-text` indent to match. Wraps the Profiles pane, whose template labels would otherwise wrap.
 
 **`ird-auto-switch-note`** - Settings-window-only orange note on the *Automatically switch to profile* card (#1111), shown while `profileAutoSwitchEnabled` is off and at least one `profileForSessionKind*` row names a profile, since those picks then do nothing. It watches the card's own controls through sdpi's `valuechange` event rather than the settings stream, because the window's server never echoes a write back to the page that made it.
+
+**`ird-callout-test-mode-note`** - Settings-window-only orange note on the Race Engineer Callouts card (#2200), shown while `raceEngineerCalloutTestMode` is ticked. It follows the checkbox's `valuechange` like `ird-auto-switch-note`; its look is in `settings-window.ejs`.
 
 **`ird-auto-switch-decks`** - Settings-window-only list on the same card (#1969): one `sdpi-checkbox` per deck, reading and writing `profileAutoSwitchExcludedDecks` itself, since the boxes share one key. `device-types` names the types a bundled profile exists for; a deck of another type is not listed.
 

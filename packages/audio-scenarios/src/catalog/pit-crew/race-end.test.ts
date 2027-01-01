@@ -19,7 +19,7 @@ import { WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios } from "../../interpreter.js";
 import { registerDriverNameVocabulary } from "./driver-name-ref.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   buildRaceEndContract,
   RACE_END_CLIP_SOURCES,
@@ -137,7 +137,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const RACE_END_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(RACE_END_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 const BASE_SNAPSHOT: RaceFinishedSnapshot = {

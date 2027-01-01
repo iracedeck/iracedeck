@@ -29,7 +29,6 @@ import { _resetGapCalloutCooldown, readGapsDebugState, tryClaimGapCallout } from
 import { _resetLastIncidentPoints, INCIDENT_CONTRACTS, readIncidentsDebugState } from "./incidents.js";
 import { registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine, readLimiterCueDebugState } from "./limiter-cue-engine.js";
-import { _resetOpponentPitPending, OPPONENT_PIT_CONTRACTS, readOpponentPitDebugState } from "./opponent-pit.js";
 import { _resetPitExitCueEngine, readPitExitCueDebugState } from "./pit-exit-cue-engine.js";
 import { _resetPitSpeedingEngine, readPitSpeedingDebugState } from "./pit-speeding-engine.js";
 import {
@@ -127,7 +126,6 @@ const FAMILY_KEYS = [
   "gaps",
   "incidents",
   "limiterCue",
-  "opponentPit",
   "pitExitCue",
   "pitSpeeding",
   "positionReadout",
@@ -153,7 +151,6 @@ const UNTOUCHED_FAMILIES = {
   gaps: { lastGapCalloutAt: null },
   incidents: { lastIncidentPoints: null },
   limiterCue: { registered: false, lastEdge: null, lastOutcome: null, simPaused: false },
-  opponentPit: { pendingNearby: null },
   pitExitCue: { registered: false, lastOutcome: null, simPaused: false },
   pitSpeeding: { registered: false, ticking: false, episodeActive: false, simPaused: false },
   positionReadout: {
@@ -240,7 +237,6 @@ afterEach(() => {
   _resetFasterClassCalls();
   _resetGapCalloutCooldown();
   _resetLastIncidentPoints();
-  _resetOpponentPitPending();
   _resetSaidAboutCars();
   resetSectorComparison();
   _resetPositionReadoutCooldown();
@@ -663,15 +659,6 @@ describe("the family readers", () => {
     expect(contract?.when?.where?.({ timestamp: 1, data: { type: "off-track", points: 2 } } as never)).toBe(true);
 
     expect(readIncidentsDebugState()).toEqual({ lastIncidentPoints: 2 });
-  });
-
-  it("opponent pit: the car the nearby line is about to name", () => {
-    const contract = OPPONENT_PIT_CONTRACTS.find((c) => c.id === "pit-crew.opponent-pit-nearby");
-    const data = { relation: "nearby", carIdx: 12, position: 4, isMultiClass: false };
-
-    expect(contract?.when?.where?.({ data } as never)).toBe(true);
-
-    expect(readOpponentPitDebugState()).toEqual({ pendingNearby: { carIdx: 12, position: 4, isMultiClass: false } });
   });
 
   it("position readout: the window's time and number, and a pending stash without the fire's context", () => {

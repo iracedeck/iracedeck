@@ -133,14 +133,14 @@ describe.each([
       }
     }
 
-    await deck.deck.setConnected(false);
+    await deck.setConnected(false);
     lines["shown without the sim"] = screens();
     deck.takeSent();
 
     for (const { id } of slots) await press(deck, id);
 
     lines["sent without the sim"] = deck.takeSent();
-    await deck.deck.setConnected(true);
+    await deck.setConnected(true);
     lines["shown once it is back"] = screens();
     golden(name).check(carName, lines);
   });

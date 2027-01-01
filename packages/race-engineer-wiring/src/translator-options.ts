@@ -8,7 +8,7 @@
  * plugin.
  */
 import { OPPONENT_PENALTY_FLAG_TO_CALLOUT_ID, type OpponentFlagCalloutId } from "@iracedeck/audio-scenarios/pit-crew";
-import { calloutKey, OPPONENT_FLAG_CALLOUTS } from "@iracedeck/callout-settings";
+import { calloutKey, OPPONENT_FLAG_CALLOUTS, OPPONENT_PIT_CALLOUTS } from "@iracedeck/callout-settings";
 import type { OpponentPenaltyFlag } from "@iracedeck/event-bus";
 import { getGlobalSettings, isCalloutEnabled } from "@iracedeck/settings";
 import {
@@ -41,6 +41,14 @@ export function isOpponentFlagCalloutEnabled(flag: OpponentPenaltyFlag): boolean
 }
 
 /**
+ * Whether the user has the call for a car going into the pits switched on, by
+ * what the car is to the player, read live (issue #1995).
+ */
+export function isOpponentPitCalloutEnabled(relation: "leader" | "ahead" | "behind" | "nearby"): boolean {
+  return isCalloutEnabled(calloutKey(OPPONENT_PIT_CALLOUTS, relation === "leader" ? "leader" : "nearby"));
+}
+
+/**
  * Every settings-backed option `initializeSimEventsIracing` takes, each a live read over the
  * global settings, sanitized so a malformed persisted value cannot poison the
  * diff that reads it. `Required`, so a new translator option fails
@@ -67,6 +75,9 @@ export function createIracingTranslatorOptions(): Required<SimEventsIracingSetti
     // enabled subject into a collapsed aggregate. The same live lookup the
     // audio layer's gate in registerPitCrew asks.
     getOpponentFlagCalloutEnabled: isOpponentFlagCalloutEnabled,
+    // The pit-entry opt-ins (issue #1995): a car switched off is in no wave, or
+    // the line for the others would follow a line nobody heard.
+    getOpponentPitCalloutEnabled: isOpponentPitCalloutEnabled,
     // Opponent-flag range (issue #1274) — only a same-class car within this
     // race gap, ahead or behind, is announced. Read live per announce so a
     // settings change applies to the next one; clamp mirrors the schema.

@@ -1,12 +1,13 @@
 /**
- * Global-settings migrations, in six shapes: the one-shot key renames of
+ * Global-settings migrations, in seven shapes: the one-shot key renames of
  * issue #953, the idempotent qualification of the Race Engineer voice id of
  * #1144, the seed-if-absent binding defaults of #1277, the marker-free
  * deletion of the retired keys (#1599, `cleanupRetiredSettings`,
  * documented on the function), the move of a changed default's exact old
- * value (#1679, `migrateFuelMarginDefault`), and the same for a pair of binding
+ * value (#1679, `migrateFuelMarginDefault`), the same for a pair of binding
  * defaults that had each other's key (#2192, `migrateSwappedBindingDefaults`,
- * documented on the function).
+ * documented on the function), and the return of a binding default that could
+ * not be read (#2279, `restoreUnreadableBindingDefaults`, likewise).
  *
  * **Renames.** When a persisted global-settings key is renamed (e.g. the Setup
  * Chassis spring binding keys, `setupChassisLeftSpring*` →
@@ -100,6 +101,7 @@ import {
   getSettingsStoreHostDerivation,
   isSettingsStoreReady,
   KeyBindingValueSchema,
+  onGlobalSettingsChange,
   runOnceSettingsStoreReady,
   type SettingsStoreHostDerivation,
   updateGlobalSettings,
@@ -268,17 +270,15 @@ const NOT_SEEDED: Readonly<Record<Exclude<SettingsStoreHostDerivation, "host-der
  * header gives for renames holds here too: a schema-declared key always holds
  * at least its default, so seeding one would do nothing. Any stored value,
  * `""` and `null` included, is kept: a cleared binding is the user's choice.
- * (The Property Inspector field is less strict — it re-saves its default when
- * it mounts over `""` — so a cleared binding lasts only until that panel next
- * opens. This seed does not add a second place that undoes it.)
+ * The Property Inspector field keeps to the same rule (#967).
  *
  * Each default is the short string of `key-bindings.json` (`"V"`,
  * `"Shift+V"`), written as the JSON the binding field saves for it
  * (`defaultBindingStoredValue`, the field's own parser). A default naming no
- * recordable key is skipped with a warning. The field, handed one, saves `""`;
- * the seed deliberately stores nothing instead, because a stored `""` reads as
- * a binding the user cleared, and a key that is no longer absent would never
- * be seeded again once the default is fixed.
+ * recordable key is skipped with a warning. Nothing is stored,
+ * by the field neither, because a stored `""` reads as a binding the user
+ * cleared, and a key that is no longer absent would never be seeded again once
+ * the default is fixed.
  *
  * Runs once per start, at the first moment the store is ready
  * (`runOnceSettingsStoreReady`). It writes only when the store is host-derived
@@ -368,7 +368,8 @@ const NEW_FUEL_MARGIN_DEFAULT_LAPS = 0;
 
 /**
  * Whether a done-marker ({@link FUEL_MARGIN_DEFAULT_MIGRATED_KEY},
- * {@link SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY}) records a run: `true`, or a
+ * {@link SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY},
+ * {@link UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY}) records a run: `true`, or a
  * non-blank version string other than `"false"` — the shape the migration
  * writes. Any other stored value (`false`, `""`, `0`, `null`) is a marker
  * nobody wrote as a record of a run, so the migration runs again.
@@ -645,4 +646,110 @@ export function migrateSwappedBindingDefaults(
 
     logger?.debug(`Swapped binding defaults migration marked done; moved: ${moved.join(", ") || "none"}`);
   });
+}
+
+/**
+ * Passthrough marker recording that {@link restoreUnreadableBindingDefaults} has
+ * run (#2279). Same shape and lifetime as {@link FUEL_MARGIN_DEFAULT_MIGRATED_KEY}:
+ * without it a binding the user clears would get its default back at every start.
+ */
+export const UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY = "_unreadableBindingDefaultsRestored";
+
+/**
+ * Store the default of each binding whose default named a key iRaceDeck did not
+ * know, once (#2279), now or as soon as the stored settings are in.
+ *
+ * The binding field stored `""` for such a default when its panel opened, and
+ * went on doing so at every later opening. Since #967 a stored `""` is a binding
+ * the user cleared, so these would stay empty for good although their default can
+ * be read now. No user's choice is lost: until #967 a cleared binding never
+ * lasted past the next opening of its panel. Only exactly `""` is replaced. A
+ * binding never stored gets its default from its field, as always.
+ *
+ * The marker is {@link migrateFuelMarginDefault}'s. When it runs differs: once
+ * every binding is stored, whatever the store's state, since a binding in the
+ * file wins over anything the host still sends. An absent one may yet arrive from
+ * the host as `""`, so it waits. If the binding is stored while it waits, this
+ * version's field stored it, and an empty one was cleared by the user: the
+ * migration is then marked done and restores only what was empty at the start.
+ *
+ * A panel without a settings channel saves a Clear to the host alone, where it
+ * looks like the old field's `""`. The field therefore stores the marker with an
+ * empty value (`cleared-marker` on `<ird-key-binding>`).
+ *
+ * @param defaults - Map of global-settings key → default binding string
+ * @param pluginVersion - The running plugin version (`getPluginVersion()`)
+ * @param logger - Optional logger for migration reporting
+ * @returns A disposer that cancels a still-pending migration (for tests)
+ */
+export function restoreUnreadableBindingDefaults(
+  defaults: Readonly<Record<string, string>>,
+  pluginVersion: string | undefined,
+  logger?: ILogger,
+): () => void {
+  const bindings = Object.entries(defaults);
+  let stopWaiting: (() => void) | undefined;
+
+  const finish = (emptyKeys: ReadonlySet<string>): void => {
+    const settings = getGlobalSettings();
+    const restored: Record<string, string> = {};
+
+    for (const [key, text] of bindings) {
+      const value = defaultBindingStoredValue(text);
+
+      if (emptyKeys.has(key) && settings[key] === "" && value !== undefined) restored[key] = value;
+    }
+
+    const writes: Record<string, unknown> = {
+      ...restored,
+      [UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY]: pluginVersion?.trim() || true,
+    };
+
+    updateGlobalSettings(writes);
+
+    // `updateGlobalSettings` reports nothing: read back what landed.
+    const stored = getGlobalSettings();
+    const rejected = Object.keys(writes).filter((key) => stored[key] !== writes[key]);
+
+    if (rejected.length > 0) {
+      logger?.warn("Unreadable binding defaults write was rejected");
+      logger?.debug(`Not stored: ${rejected.join(", ")}`);
+
+      return;
+    }
+
+    const keys = Object.keys(restored);
+
+    if (keys.length > 0) logger?.info("Restored key binding defaults that could not be read before");
+
+    logger?.debug(`Unreadable binding defaults marked done; restored: ${keys.join(", ") || "none"}`);
+  };
+
+  const cancel = runOnceSettingsStoreReady(() => {
+    const settings = getGlobalSettings();
+
+    if (isMarkedMigrated(settings[UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY])) return;
+
+    const emptyKeys = new Set(bindings.map(([key]) => key).filter((key) => settings[key] === ""));
+    const allStored = (): boolean => bindings.every(([key]) => getGlobalSettings()[key] !== undefined);
+
+    if (allStored()) {
+      finish(emptyKeys);
+
+      return;
+    }
+
+    logger?.debug("Unreadable binding defaults not restored yet: a binding has not been stored");
+    stopWaiting = onGlobalSettingsChange(() => {
+      if (!allStored()) return;
+
+      stopWaiting?.();
+      finish(emptyKeys);
+    });
+  });
+
+  return () => {
+    cancel();
+    stopWaiting?.();
+  };
 }

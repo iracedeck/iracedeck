@@ -473,14 +473,14 @@ export class Expansion {
               throw new ExpansionAbort(`var {{${step.name}}} → "${value}" is empty for the active voice`);
             }
 
-            this.pushClip(out, pick, defaultChannel, value);
+            this.pushClip(out, pick, defaultChannel, value, true);
 
             break;
           }
 
           const path = this.deps.pools.substituteVoice(value);
           this.assertClipAvailable(path, `var {{${step.name}}}`);
-          this.pushClip(out, path, defaultChannel);
+          this.pushClip(out, path, defaultChannel, undefined, true);
 
           break;
         }
@@ -627,10 +627,10 @@ export class Expansion {
    * the default channel. `pool` is the key the clip was drawn from, given only
    * for a pool-drawn pick — see `ExecOp` and `opsEqual` (issue #1136).
    */
-  private pushClip(out: ExecOp[], path: string, defaultChannel: AudioChannel, pool?: string): void {
+  private pushClip(out: ExecOp[], path: string, defaultChannel: AudioChannel, pool?: string, fromVar?: boolean): void {
     const channel = this.channelForPath(path, defaultChannel);
 
-    out.push({ kind: "play", channel, path, pool });
+    out.push({ kind: "play", channel, path, pool, ...(fromVar === true && { fromVar }) });
   }
 
   private channelForPath(path: string, defaultChannel: AudioChannel): AudioChannel {

@@ -3789,6 +3789,7 @@ describe("bounded pending queue (issue #1185)", () => {
           playingId: null,
           active: null,
           holds: [],
+          next: null,
           pendingHoldArmed: false,
           waiting: [],
         });
@@ -3949,6 +3950,7 @@ describe("bounded pending queue (issue #1185)", () => {
         // One clip, and it is the one in flight: op 0 of 1.
         active: { id: "q.busy", weight: WEIGHT.CRITICAL, opIndex: 0, opCount: 1 },
         holds: [],
+        next: null,
         pendingHoldArmed: false,
         waiting: [
           {

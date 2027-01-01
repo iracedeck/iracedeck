@@ -90,6 +90,7 @@ function fire(
     weight: 50,
     cancelled: false,
     pauseTimer: null,
+    pauseEndsAt: 0,
     usedChannels: new Set(),
     event: null,
     contextGeneration: 0,

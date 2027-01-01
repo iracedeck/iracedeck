@@ -37,6 +37,7 @@ import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 import type { ScenarioContract } from "../../dsl.js";
 import { poolRef } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
+import { PIT_ENTRY_ENDS_ON } from "./pit-entry-end.js";
 import { stillTrueGate, URGENT_LIMITER_LINE } from "./pit-limiter.js";
 
 /**
@@ -129,6 +130,8 @@ const noLimiterEntry = ({ getPlayerInPitStall }: NoLimiterDeps): ScenarioContrac
     "The car has no pit limiter and is not in its pit stall.",
     (ctx) => lacksPitLimiter(ctx.telemetry as TelemetryData | null) && getPlayerInPitStall() !== true,
   ),
+  // The driver stays out after all (issue #2034).
+  endsOn: PIT_ENTRY_ENDS_ON,
 });
 
 export function buildNoLimiterContracts(deps: NoLimiterDeps): readonly ScenarioContract[] {

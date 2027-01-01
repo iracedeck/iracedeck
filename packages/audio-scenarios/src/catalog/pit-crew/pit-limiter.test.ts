@@ -43,7 +43,8 @@ import type { ScenarioContract } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
+import { PIT_ENTRY_ENDS_ON } from "./pit-entry-end.js";
 import {
   buildPitLimiter,
   LIMITER_MISSING_DELAY_MS,
@@ -238,7 +239,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const PIT_LIMITER_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(PIT_LIMITER_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /** The bundled manifest, for the clip-existence half of the sources check. */
@@ -527,7 +528,7 @@ describe("PIT_LIMITER_CONTRACTS structure (issue #1065)", () => {
     expect(LIMITER_SPEEDING.queueable).toBeUndefined();
   });
 
-  it("limiter-dropped and limiter-missing carry endsOn pitLane.exited, the others do not (issues #1407, #1993)", () => {
+  it("limiter-dropped and limiter-missing carry endsOn pitLane.exited, the entry reminder ends when the driver stays out, the others never (issues #1407, #1993, #2034)", () => {
     for (const contract of [LIMITER_DROPPED, LIMITER_MISSING]) {
       expect(contract.endsOn?.event, contract.id).toBe("pitLane.exited");
       expect(contract.endsOn?.description, contract.id).toBeTruthy();
@@ -539,7 +540,7 @@ describe("PIT_LIMITER_CONTRACTS structure (issue #1065)", () => {
     expect(LIMITER_ON_TRACK.endsOn).toBeUndefined();
     expect(LIMITER_SPEEDING.endsOn).toBeUndefined();
     // It waits at most the usual eight seconds, short of any pit exit (#2157).
-    expect(LIMITER_ENTRY.endsOn).toBeUndefined();
+    expect(LIMITER_ENTRY.endsOn).toBe(PIT_ENTRY_ENDS_ON);
   });
 });
 
@@ -852,7 +853,8 @@ describe("pit-limiter through the engine and the bundled script (issue #1065)", 
         expect(entry.comment?.length ?? 0, `${id}: comment`).toBeGreaterThan(0);
         expect(entry.test, `${id}: test`).toMatch(/^Harness → Pit Limiter → /);
         expect(entry.skip).toBeUndefined();
-        expect(entry.frame).toBeUndefined();
+        // The entry reminder is taken back in words about the pit stop (#2034).
+        expect(entry.frame).toBe(id === "pit-crew.limiter-entry" ? "pit-entry" : undefined);
         expect(entry.sequence?.length ?? 0, `${id}: sequence`).toBeGreaterThan(0);
       }
     });
@@ -882,7 +884,7 @@ describe("pit-limiter through the engine and the bundled script (issue #1065)", 
       expect(refs.vars).toEqual([]);
       expect(refs.cases).toEqual([]);
       expect(refs.includes).toEqual([]);
-      expect(refs.frames).toEqual([]);
+      expect(refs.frames).toEqual(["pit-entry"]);
       expect(refs.conds).toEqual([]);
 
       // Still published, so a pack CAN write the belt-and-braces `if`.

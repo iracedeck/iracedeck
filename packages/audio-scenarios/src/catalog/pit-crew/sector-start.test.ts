@@ -27,7 +27,7 @@ import { _resetAudioScenarios, getScenarioEngine, initializeAudioScenarios } fro
 import { descriptionNamesGroup } from "../../reference/pack-reference.js";
 import { familyGate } from "./callout-gate.test-util.js";
 import { buildCornerNameContract, type CornerNameSnapshot, MARKER_CALL_MAX_LAG_MS } from "./corner-name.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { registerPitCrew } from "./index.js";
 import type { LapCompletedSnapshot } from "./lap-time.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
@@ -257,7 +257,7 @@ describe("the sector-start callout alone, through the real script entry", () => 
   const FAMILY_SCRIPT: CalloutScript = {
     ...SCRIPT,
     scenarios: Object.fromEntries(SECTOR_START_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-    fragments: {},
+    fragments: frameFragments(SCRIPT),
   };
 
   let bus: ReturnType<typeof createMockBus>;

@@ -226,6 +226,8 @@ class Field {
 function settledData(placesLost: number, position: number): SimEventOf<"position.pitVisitSettled">["data"] {
   return {
     placesLost,
+    carsBehindCounted: 3,
+    carsBehindUncounted: 0,
     previousPosition: 5,
     position,
     previousClassPosition: 5,
@@ -547,7 +549,7 @@ describe("position.pitVisitSettled through handleTick (issue #1756)", () => {
     field.run(SETTLE_TICKS + 5, "circuit");
 
     expect(settled.map((s) => s.data)).toEqual([
-      settledData(2, 8),
+      { ...settledData(2, 8), carsBehindCounted: 2 },
     ]);
   });
 

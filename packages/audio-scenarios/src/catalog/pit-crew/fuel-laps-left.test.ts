@@ -42,7 +42,7 @@ import {
   poolMemberPattern,
 } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   buildFuelLapsLeftContracts,
   FUEL_LAPS_LEFT_CLIP_SOURCES,
@@ -148,7 +148,7 @@ function fuelEntriesOf(script: CalloutScript): CalloutScript {
   return {
     ...script,
     scenarios: Object.fromEntries(FUEL_LAPS_LEFT_SCENARIO_IDS.map((id) => [id, script.scenarios[id]])),
-    fragments: {},
+    fragments: frameFragments(script),
   };
 }
 

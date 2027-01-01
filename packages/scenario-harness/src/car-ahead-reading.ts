@@ -8,7 +8,9 @@
  *
  * Every shortcut's start sets it, so one without a reading clears it: the
  * briefing buttons need the neighbors unknown again. The raw event injector
- * starts no shortcut and clears it with its publish.
+ * starts no shortcut and clears it with its publish. A session set by hand or
+ * by preset, and a change of the mock's connection, clear it too: the car
+ * index belongs to the session it was read in.
  */
 import type { RacingClassNeighbors } from "@iracedeck/race-model";
 import type { LiveGaps } from "@iracedeck/sim-events-iracing";

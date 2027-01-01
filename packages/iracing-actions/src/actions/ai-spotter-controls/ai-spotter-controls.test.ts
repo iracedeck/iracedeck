@@ -1,6 +1,7 @@
 import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { keepQuietForDamageReport } from "../../audio/spotter-report-quiet.js";
 import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
 import { eventOf, keyContext, lastImage, textsOf } from "../../shared/deck-events.test-support.js";
 import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
@@ -8,6 +9,7 @@ import { OrderedActionHost } from "../../shared/ordered-action-host.test-support
 import { AI_SPOTTER_COMMANDS } from "./ai-spotter-controls-commands.js";
 import { AiSpotterControls, AiSpotterControlsSettings } from "./ai-spotter-controls.js";
 
+vi.mock("../../audio/spotter-report-quiet.js", () => ({ keepQuietForDamageReport: vi.fn() }));
 vi.mock("../../audio/volume-tick.js", () => ({ tickIRacingVolumeStep: vi.fn() }));
 
 // What every control draws and taps is in `moved-actions.replay.test.ts`.
@@ -68,6 +70,25 @@ describe("the tick of a volume step (#1455)", () => {
 
     expect(["louder", "quieter"].map(shapeOf)).toEqual([{ kind: "none" }, { kind: "none" }]);
     expect(REPORTS.map(shapeOf)).toEqual(REPORTS.map(() => ({ kind: "tap" })));
+  });
+});
+
+describe("the engineer's quiet for a damage report (#1996)", () => {
+  async function quietsFor(control: string, sent: boolean): Promise<number> {
+    vi.mocked(keepQuietForDamageReport).mockClear();
+    deck.tap.mockResolvedValue(sent);
+    await action.onKeyDown(eventOf(keyContext(), { control }));
+
+    return vi.mocked(keepQuietForDamageReport).mock.calls.length;
+  }
+
+  it("starts only when the report was sent", async () => {
+    expect(await quietsFor("damage-report", true)).toBe(1);
+    expect(await quietsFor("damage-report", false)).toBe(0);
+  });
+
+  it.each(REPORTS.filter((control) => control !== "damage-report"))("does not start for %s", async (control) => {
+    expect(await quietsFor(control, true)).toBe(0);
   });
 });
 

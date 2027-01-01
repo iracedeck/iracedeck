@@ -20,6 +20,26 @@
       {
         "name": "never-mind-03",
         "text": "Forget it."
+      },
+      {
+        "name": "not-pitting-01",
+        "text": "Not pitting. My bad."
+      },
+      {
+        "name": "not-pitting-02",
+        "text": "Oh, staying out."
+      },
+      {
+        "name": "not-pitting-03",
+        "text": "No stop. Never mind."
+      },
+      {
+        "name": "not-pitting-04",
+        "text": "You stayed out. Scratch that."
+      },
+      {
+        "name": "not-pitting-05",
+        "text": "No pit, then. Carry on."
       }
     ],
     "flags": [
@@ -7164,6 +7184,10 @@
     ],
     "position-pit-visit": [
       {
+        "name": "no-positions-lost-01",
+        "text": "No places lost in the pits."
+      },
+      {
         "name": "lost-a-position-01",
         "text": "Lost a place in the pits.",
         "next_request_ids": [
@@ -7202,6 +7226,13 @@
       {
         "name": "currently-01",
         "text": "We're currently"
+      },
+      {
+        "name": "currently-after-01",
+        "text": "We're currently",
+        "previous_request_ids": [
+          "position-pit-visit/lost-a-position-01"
+        ]
       }
     ],
     "position-intro-pole": [
@@ -18757,7 +18788,7 @@
     "tire-wear": [
       {
         "name": "intro-01",
-        "text": "Tire wear."
+        "text": "Tread remaining."
       },
       {
         "name": "left-front-01",
@@ -18774,6 +18805,38 @@
       {
         "name": "right-rear-01",
         "text": "Right rear:"
+      },
+      {
+        "name": "all-01",
+        "text": "All around."
+      },
+      {
+        "name": "fronts-01",
+        "text": "Fronts."
+      },
+      {
+        "name": "rears-01",
+        "text": "Rears."
+      },
+      {
+        "name": "lefts-01",
+        "text": "Left side."
+      },
+      {
+        "name": "rights-01",
+        "text": "Right side."
+      },
+      {
+        "name": "lf-rr-01",
+        "text": "Left front and right rear."
+      },
+      {
+        "name": "rf-lr-01",
+        "text": "Right front and left rear."
+      },
+      {
+        "name": "other-three-01",
+        "text": "The other three."
       },
       {
         "name": "heaviest-lf-inside-01",
@@ -33147,6 +33210,7 @@
     "pit-crew.pit-readback-entry": {
       "comment": "Reads back the queued pit service as the car enters the pit lane, and again — without the opener — after the driver changes the queue while still on pit road. Nothing queued collapses the whole recap to the empty-fallback line.",
       "test": "Harness → Pit Service Readback → Fire Readback, with Reason set to entry (entry-refire for the mid-lane replay) after setting a service snapshot with the Fuel Queued, Tires LF/RF/LR/RR (or the All / Fronts / Rears / Lefts / Rights / None presets), Compound, Fast Repair Queued / Available and Windshield Queued controls, and set damage on the Engine Warnings panel for the fast-repair slot. In-sim: queue fuel and two tires, then enter the pit lane.",
+      "frame": "pit-entry",
       "sequence": [
         {
           "if": "!readback.hasAnyService",
@@ -33174,18 +33238,116 @@
       ]
     },
     "pit-crew.tire-wear-report": {
-      "comment": "After a pit stop, once the exit readback has played: the remaining tread of all four tires, front to rear, each as the lowest of its three zones in whole percent, then where the wear is heaviest, a sentence left out when every tire still reads one hundred. After a tire change the numbers describe the set that came off.",
+      "comment": "After a pit stop, once the exit readback has played: the remaining tread of all four tires, front to rear, each as the lowest of its three zones in whole percent and tires with the same figure together, then where the wear is heaviest, a sentence left out when every tire still reads one hundred. After a tire change the numbers describe the set that came off.",
       "test": "Harness → Tire Wear → Report after a stop. In-sim: drive into your box, stop, and leave pit road; the report follows the exit readback.",
       "sequence": [
         "pool:tire-wear/intro",
-        "pool:tire-wear/left-front",
-        "{{tireWear.leftFrontTread}}",
-        "pool:tire-wear/right-front",
-        "{{tireWear.rightFrontTread}}",
-        "pool:tire-wear/left-rear",
-        "{{tireWear.leftRearTread}}",
-        "pool:tire-wear/right-rear",
-        "{{tireWear.rightRearTread}}",
+        {
+          "case": "tireWear.pattern",
+          "of": {
+            "all": ["pool:tire-wear/all", "{{tireWear.leftFrontTread}}"],
+            "fronts-and-rears": [
+              "pool:tire-wear/fronts",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/rears",
+              "{{tireWear.leftRearTread}}"
+            ],
+            "lefts-and-rights": [
+              "pool:tire-wear/lefts",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/rights",
+              "{{tireWear.rightFrontTread}}"
+            ],
+            "diagonals": [
+              "pool:tire-wear/lf-rr",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/rf-lr",
+              "{{tireWear.rightFrontTread}}"
+            ],
+            "all-but-lf": [
+              "pool:tire-wear/left-front",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/other-three",
+              "{{tireWear.rightFrontTread}}"
+            ],
+            "all-but-rf": [
+              "pool:tire-wear/right-front",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/other-three",
+              "{{tireWear.leftFrontTread}}"
+            ],
+            "all-but-lr": [
+              "pool:tire-wear/left-rear",
+              "{{tireWear.leftRearTread}}",
+              "pool:tire-wear/other-three",
+              "{{tireWear.leftFrontTread}}"
+            ],
+            "all-but-rr": [
+              "pool:tire-wear/right-rear",
+              "{{tireWear.rightRearTread}}",
+              "pool:tire-wear/other-three",
+              "{{tireWear.leftFrontTread}}"
+            ],
+            "fronts": [
+              "pool:tire-wear/fronts",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/left-rear",
+              "{{tireWear.leftRearTread}}",
+              "pool:tire-wear/right-rear",
+              "{{tireWear.rightRearTread}}"
+            ],
+            "rears": [
+              "pool:tire-wear/left-front",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/right-front",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/rears",
+              "{{tireWear.leftRearTread}}"
+            ],
+            "lefts": [
+              "pool:tire-wear/lefts",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/right-front",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/right-rear",
+              "{{tireWear.rightRearTread}}"
+            ],
+            "rights": [
+              "pool:tire-wear/left-front",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/rights",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/left-rear",
+              "{{tireWear.leftRearTread}}"
+            ],
+            "lf-rr": [
+              "pool:tire-wear/lf-rr",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/right-front",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/left-rear",
+              "{{tireWear.leftRearTread}}"
+            ],
+            "rf-lr": [
+              "pool:tire-wear/left-front",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/rf-lr",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/right-rear",
+              "{{tireWear.rightRearTread}}"
+            ],
+            "default": [
+              "pool:tire-wear/left-front",
+              "{{tireWear.leftFrontTread}}",
+              "pool:tire-wear/right-front",
+              "{{tireWear.rightFrontTread}}",
+              "pool:tire-wear/left-rear",
+              "{{tireWear.leftRearTread}}",
+              "pool:tire-wear/right-rear",
+              "{{tireWear.rightRearTread}}"
+            ]
+          }
+        },
         {
           "optional": [
             {
@@ -33733,6 +33895,7 @@
     "pit-crew.limiter-entry": {
       "comment": "Heading into the pits with the limiter off — the reminder that comes first, before other cars' pit calls and the readback of the stop.",
       "test": "Harness → Pit Limiter → Pit entry, limiter off, another car's pit call waiting. In-sim: on a car with a pit limiter, drive into the pits without engaging it.",
+      "frame": "pit-entry",
       "sequence": ["pool:pit-readback/opener-entry-limiter"]
     },
     "pit-crew.limiter-missing": {
@@ -33838,6 +34001,7 @@
     "pit-crew.no-limiter-entry": {
       "comment": "Pit entry on a car with no limiter: a reminder to mind the limit, then the limit itself — intro, number, unit — as one optional clause. The number is the whole point of the clause and a fragment of its sentence, so a limit the voice has no clip for drops the clause entirely rather than speaking the intro into silence; the reminder still stands alone as a complete sentence.",
       "test": "Harness → No Pit Limiter → Pit entry reminder, after Harness → Session Start → Fire Session Start with the Pit speed limit set (the limit clause reads that snapshot; without one only the reminder plays). In-sim: on a car without a pit limiter, enter pit road.",
+      "frame": "pit-entry",
       "sequence": [
         "pool:pit-limiter/entry",
         {
@@ -34231,7 +34395,7 @@
             "several": ["pool:position-overtake/passed-pitted-cars"]
           }
         },
-        "pool:position-intro-worse/currently",
+        "pool:position-intro-worse/currently-after",
         "{{positionReadout.number}}"
       ]
     },
@@ -34262,7 +34426,7 @@
           "of": {
             "invalid-lap": [
               "pool:position-invalid-lap/that-lap-didnt-count",
-              { "optional": ["pool:position-intro-worse/currently", "{{position.number}}"] }],
+              { "optional": ["pool:position-intro-worse/currently-after", "{{position.number}}"] }],
             "pole": ["{{position.pole}}"],
             "standard": ["{{position.intro}}", "{{position.number}}"]
           }
@@ -34270,8 +34434,8 @@
       ]
     },
     "pit-crew.position-pit-visit": {
-      "comment": "What a visit to pit road in a race, a stop or a drive-through, did to your place, once the order has settled about ten seconds after you are back on the track: \"Lost a place in the pits.\" or \"Gained a place in the pits.\" for one place, \"Lost places in the pits.\" or \"Gained places in the pits.\" for more, then \"We're currently\" and the position, read live. Silent when the visit changed no places.",
-      "test": "Harness → Position → Pit stop lost one (5 → 6), Pit stop lost three (5 → 8), Pit stop gained one (6 → 5) or Pit stop gained two (7 → 5); Pit stop changed nothing (silent) says nothing. With the race or race-oval preset applied, each is heard at its live position. In-sim: in a race, stop in your pit box or drive through and let cars pass, or come out ahead of cars that stopped too; about ten seconds after you are back on the track the line plays.",
+      "comment": "What a visit to pit road in a race, a stop or a drive-through, did to your place, once the order has settled about ten seconds after you are back on the track: \"Lost a place in the pits.\" or \"Gained a place in the pits.\" for one place, \"Lost places in the pits.\" or \"Gained places in the pits.\" for more, then \"We're currently\" and the position, read live. A visit that cost no places and gained none says \"No places lost in the pits.\" first, but only when every car of your class that was behind you could be followed and there was one; otherwise it is silent.",
+      "test": "Harness → Position → Pit stop lost one (5 → 6), Pit stop lost three (5 → 8), Pit stop gained one (6 → 5) or Pit stop gained two (7 → 5); Pit stop changed nothing (5 → 5) says so; Pit stop, one car not followed (silent) and Pit stop from last place (silent) say nothing. With the race or race-oval preset applied, each is heard at its live position. In-sim: in a race, stop in your pit box or drive through and let cars pass, or come out ahead of cars that stopped too; about ten seconds after you are back on the track the line plays.",
       "sequence": [
         {
           "case": "position.pitVisitChange",
@@ -34287,10 +34451,13 @@
             ],
             "gained-several": [
               "pool:position-pit-visit/gained-positions"
+            ],
+            "level": [
+              "pool:position-pit-visit/no-positions-lost"
             ]
           }
         },
-        "pool:position-intro-worse/currently",
+        "pool:position-intro-worse/currently-after",
         "{{positionReadout.number}}"
       ]
     },
@@ -34408,22 +34575,22 @@
           "of": {
             "gainedMany": [
               "pool:start-review/gained-many",
-              "pool:position-intro-worse/currently",
+              "pool:position-intro-worse/currently-after",
               "{{positionReadout.number}}"
             ],
             "gainedSeveral": [
               "pool:start-review/gained-several",
-              "pool:position-intro-worse/currently",
+              "pool:position-intro-worse/currently-after",
               "{{positionReadout.number}}"
             ],
             "gainedSome": [
               "pool:start-review/gained-some",
-              "pool:position-intro-worse/currently",
+              "pool:position-intro-worse/currently-after",
               "{{positionReadout.number}}"
             ],
             "held": [
               "pool:start-review/held",
-              "pool:position-intro-worse/currently",
+              "pool:position-intro-worse/currently-after",
               "{{positionReadout.number}}"
             ],
             "heldLead": [
@@ -34431,7 +34598,7 @@
             ],
             "lostSome": [
               "pool:start-review/lost-some",
-              "pool:position-intro-worse/currently",
+              "pool:position-intro-worse/currently-after",
               "{{positionReadout.number}}",
               {
                 "optional": [
@@ -34454,7 +34621,7 @@
             ],
             "lostMany": [
               "pool:start-review/lost-many",
-              "pool:position-intro-worse/currently",
+              "pool:position-intro-worse/currently-after",
               "{{positionReadout.number}}",
               {
                 "optional": [
@@ -35019,12 +35186,26 @@
   "frames": {
     "radio": {
       "comment": "The walkie-talkie frame: an open tick, the pit-lane ambience bed, a close tick. A line ended mid-word (its condition stopped being true) is abandoned with a short never-mind and the same close.",
-      "open": [{ "clip": "sfx/IRD-tick-open.mp3" }, { "ambient": "start" }, { "ambient": "seek" }],
-      "close": [{ "ambient": "stop" }, { "clip": "sfx/IRD-tick-close.mp3" }],
-      "cut": ["pool:radio/never-mind", { "ambient": "stop" }, { "clip": "sfx/IRD-tick-close.mp3" }]
+      "open": ["@radio-open"],
+      "close": ["@radio-close"],
+      "cut": ["pool:radio/never-mind", "@radio-close"]
+    },
+    "pit-entry": {
+      "comment": "The radio frame of the calls made on the way into the pits. When the driver stays out after all, the call is cut and he takes it back in words about the pit stop.",
+      "open": ["@radio-open"],
+      "close": ["@radio-close"],
+      "cut": ["pool:radio/not-pitting", "@radio-close"]
     }
   },
   "fragments": {
+    "radio-open": {
+      "comment": "How every radio call opens: the open tick and the pit-lane ambience bed.",
+      "sequence": [{ "clip": "sfx/IRD-tick-open.mp3" }, { "ambient": "start" }, { "ambient": "seek" }]
+    },
+    "radio-close": {
+      "comment": "How every radio call closes, one cut short included.",
+      "sequence": [{ "ambient": "stop" }, { "clip": "sfx/IRD-tick-close.mp3" }]
+    },
     "readback-body": {
       "comment": "The service recap both readbacks share: fuel, tires or compound, a beat, then fast repair and windshield only when there is something to say. Each slot is a whole clause, so a slot that resolves to nothing leaves a shorter recap that is still true.",
       "sequence": [

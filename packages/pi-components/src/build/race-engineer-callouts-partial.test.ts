@@ -74,6 +74,27 @@ function fixtureSections(extra: Section[] = []): Section[] {
   return [{ id: "carriers", title: "Carriers", groups: EXTRAS_IDS.map((id) => heading(id)) }, ...extra];
 }
 
+describe("race-engineer-callouts.ejs: test mode (#2200)", () => {
+  it("puts the checkbox first in the card, unticked by default, and its note hidden above the sections", () => {
+    const card = parse(render({ calloutPiSections }));
+    const box = card.querySelector('sdpi-checkbox[setting="raceEngineerCalloutTestMode"]')!;
+    const note = card.querySelector<HTMLElement>("ird-callout-test-mode-note")!;
+
+    expect(card.firstElementChild).toBe(box.closest("sdpi-item"));
+    expect(box.hasAttribute("default")).toBe(false);
+    expect(box.hasAttribute("global")).toBe(true);
+    expect(note.hidden).toBe(true);
+    expect(note.textContent).toBe("Test mode is on: every call plays.");
+    expect(note.nextElementSibling).toBe(card.querySelector("details"));
+  });
+
+  it("stands outside every section, so no count includes it", () => {
+    const card = parse(render({ calloutPiSections }));
+
+    expect(card.querySelector('details [setting="raceEngineerCalloutTestMode"]')).toBeNull();
+  });
+});
+
 describe("race-engineer-callouts.ejs: the registry's keys", () => {
   it("renders every registry key exactly once with every row's flag on (#1350)", () => {
     const html = render({ calloutPiSections, platform: { features: ALL_FEATURES } });

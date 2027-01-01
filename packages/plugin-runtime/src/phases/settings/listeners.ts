@@ -9,6 +9,7 @@ import { type GlobalSettings, migrateRaceEngineerVoiceId } from "@iracedeck/sett
 
 import type { VoicePacks } from "../../types.js";
 import type { AudioDeviceSync } from "./audio-devices.js";
+import type { CalloutTestModeLog } from "./callout-test-mode-log.js";
 import { raiseNativeAddonWarnings } from "./native-addon-warnings.js";
 import type { StoreReadyStep } from "./store-ready.js";
 
@@ -28,6 +29,7 @@ export interface SettingsListenerDeps {
    * until the diagnosis of their causes settles (#1694), then fixed for the run.
    */
   readonly nativeAddonWarnings: () => readonly PiWarning[];
+  readonly calloutTestModeLog: CalloutTestModeLog;
 }
 
 /** The listener the phase registers with `onGlobalSettingsChange`. */
@@ -36,10 +38,12 @@ export function createSettingsListener({
   storeReady,
   voicePacks,
   nativeAddonWarnings,
+  calloutTestModeLog,
 }: SettingsListenerDeps): (settings: GlobalSettings) => void {
   return (settings) => {
     audioDevices.seedOnFirstArrival();
     storeReady.runIfReady();
+    calloutTestModeLog.update(settings);
 
     pushVoicePackLists(voicePacks);
     // A stored bare voice id is qualified with its pack (#1144) — here once the

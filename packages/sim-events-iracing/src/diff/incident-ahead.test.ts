@@ -650,6 +650,38 @@ describe("diffIncidentAhead: when it stays silent", () => {
       expect(run(INCIDENT_GETAWAY_S + 4)).toMatchObject([{ carIdx: 1 }]);
     });
 
+    it("is not one any more when the gap ends under a caution", () => {
+      leavePitRoad();
+      time += INCIDENT_GAP_KEEP_S + 1;
+      context = { underCaution: true };
+      run(1);
+      context = {};
+      car(1, cars[PLAYER]!.m + 600, 0);
+      expect(run(INCIDENT_GETAWAY_S + 4)).toMatchObject([{ carIdx: 1 }]);
+    });
+
+    it("is one leaving them when the gap ends with it on pit road", () => {
+      leavePitRoad();
+      time += INCIDENT_GAP_KEEP_S + 1;
+      telemetry = { CarIdxOnPitRoad: [false, true] };
+      run(DT);
+      telemetry = { CarIdxOnPitRoad: [false, false] };
+      cars[1]!.speed = 0;
+      expect(run(INCIDENT_GETAWAY_S + 4)).toEqual([]);
+    });
+
+    it("is one when it stalls after the session restarted in place, the player having finished", () => {
+      context = { finished: true };
+      leavePitRoad();
+      cars[1]!.surface = TrkLoc.OnTrack;
+      cars[1]!.speed = 0;
+      run(1);
+      time = 5;
+      motion = createTrafficArrivalState();
+      context = {};
+      expect(run(INCIDENT_PIT_EXIT_S + 4)).toMatchObject([{ carIdx: 1 }]);
+    });
+
     it("is followed through a full-course caution", () => {
       context = { underCaution: true };
       leavePitRoad();

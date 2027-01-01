@@ -21,7 +21,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AudioAssetsManifest } from "../../interpreter.js";
 import { poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { REJOIN_SECONDS_VAR, TRAFFIC_CLIP_SOURCES, TRAFFIC_GROUP, TRAFFIC_SCENARIO_IDS } from "./traffic.js";
 
 const FIRST_PARTY: ReadonlyArray<{ voice: string; script: CalloutScript }> = [
@@ -104,7 +104,7 @@ describe.each(FIRST_PARTY)("voice $voice", ({ voice, script }) => {
     const own: CalloutScript = {
       ...script,
       scenarios: Object.fromEntries(TRAFFIC_SCENARIO_IDS.map((id) => [id, script.scenarios[id]])),
-      fragments: {},
+      fragments: frameFragments(script),
     };
     const refs = familyReferences(own);
 

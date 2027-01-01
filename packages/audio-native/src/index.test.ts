@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  callAddonNumberReader,
   callAddonSetDeviceReroutedCallback,
   callAddonSetSessionIdentity,
   getNativeLoadStatus,
@@ -47,6 +48,24 @@ describe("callAddonSetDeviceReroutedCallback (#1330)", () => {
     callAddonSetDeviceReroutedCallback({ setDeviceReroutedCallback }, null);
 
     expect(setDeviceReroutedCallback).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("callAddonNumberReader (#1998)", () => {
+  it("answers null instead of throwing when the loaded binary predates the method", () => {
+    expect(callAddonNumberReader({}, "getFileLengthMs", "a.mp3")).toBeNull();
+  });
+
+  it.each([
+    [1234.5, 1234.5],
+    [0, 0],
+    [null, null],
+    [Number.NaN, null],
+  ])("passes on %s as %s", (answer, expected) => {
+    const getFileLengthMs = vi.fn(() => answer);
+
+    expect(callAddonNumberReader({ getFileLengthMs }, "getFileLengthMs", "a.mp3")).toBe(expected);
+    expect(getFileLengthMs).toHaveBeenCalledWith("a.mp3");
   });
 });
 

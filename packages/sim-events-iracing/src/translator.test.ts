@@ -79,6 +79,7 @@ import {
   getSessionStartConditions,
   getStartingGridPosition,
   initializeSimEventsIracing,
+  isCarInPitLane,
   isDamageRepairNeeded,
   isPlayerFinalLapStarted,
   isPlayerSessionOver,
@@ -826,6 +827,9 @@ describe("sim-events-iracing translator", () => {
         tickAt();
       }
 
+      // Until the train is called (#1995).
+      for (let n = 0; n < 9; n++) tickAt();
+
       // The glance, then the ticks inside the exit grace (#1324), still the replay's.
       tickAt(true);
       tickAt(true);
@@ -834,17 +838,17 @@ describe("sim-events-iracing translator", () => {
 
       pits.add(after);
 
-      for (let n = 0; n < 3; n++) tickAt();
+      for (let n = 0; n < 12; n++) tickAt();
 
       return relations;
     }
 
-    it("re-announces nobody the aggregate covered: a car still streaming in after the glance stays silent", () => {
-      // car2 (P2), car3 (P3) and car4 (P5) enter: the third collapses to the aggregate.
-      expect(trainAcrossGlance([2, 3, 4], 5)).toEqual(["nearby", "ahead", "others"]);
+    it("re-announces nobody the one call covered: a car still streaming in after the glance stays silent", () => {
+      // car2 (P2), car3 (P3) and car4 (P5) enter: one car and the others are called.
+      expect(trainAcrossGlance([2, 3, 4], 5)).toEqual(["ahead", "others"]);
     });
 
-    it("positive control: before the aggregate fired, the same entry after the glance announces individually", () => {
+    it("positive control: after one line, the same entry after the glance announces individually", () => {
       expect(trainAcrossGlance([2], 5)).toEqual(["nearby", "nearby"]);
     });
   });
@@ -2010,6 +2014,33 @@ describe("sim-events-iracing translator", () => {
     });
   });
 
+  describe("isCarInPitLane (issue #1995)", () => {
+    it("says where the pit-place tracker last saw the car, and null when it has not", () => {
+      expect(isCarInPitLane(1)).toBeNull();
+
+      const controller = createMockController();
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+      const surfaces = (car1: number): ReturnType<typeof telemetry> =>
+        telemetry({ CarIdxTrackSurface: [3, car1], CarIdxOnPitRoad: [false, car1 === 1 || car1 === 2] });
+
+      controller.__tick(surfaces(3));
+      expect(isCarInPitLane(1)).toBe(false);
+      expect(isCarInPitLane(5), "never seen").toBeNull();
+
+      controller.__tick(surfaces(1));
+      expect(isCarInPitLane(1), "in its stall").toBe(true);
+
+      controller.__tick(surfaces(-1));
+      expect(isCarInPitLane(1), "blinked out of the world").toBe(true);
+
+      controller.__tick(surfaces(3));
+      expect(isCarInPitLane(1)).toBe(false);
+
+      controller.__tick(null, false);
+      expect(isCarInPitLane(1)).toBeNull();
+    });
+  });
+
   describe("getPlayerInPitStall (issue #1742)", () => {
     it("is null with no translator, before the first tick and after a disconnect", () => {
       expect(getPlayerInPitStall()).toBeNull();
@@ -2796,7 +2827,7 @@ describe("sim-events-iracing translator", () => {
       };
 
       /** A green race, car1 just ahead of the player and car2 just behind, with the flag reading false. */
-      function fieldTick(k: number, o: { car1Flags?: number; car1Surface?: TrkLoc } = {}): TelemetryData {
+      function fieldTick(k: number, o: { car1Flags?: number; car2Surface?: TrkLoc } = {}): TelemetryData {
         const player = 0.3 + 0.01 * k;
 
         return liveTick({
@@ -2804,19 +2835,23 @@ describe("sim-events-iracing translator", () => {
           SessionTime: 100 + k,
           CarIdxLapCompleted: [5, 5, 5],
           CarIdxLapDistPct: [player, player + 0.015, player - 0.005],
-          CarIdxTrackSurface: [TrkLoc.OnTrack, o.car1Surface ?? TrkLoc.OnTrack, TrkLoc.OnTrack],
-          CarIdxOnPitRoad: [false, o.car1Surface === TrkLoc.AproachingPits, false],
+          CarIdxTrackSurface: [TrkLoc.OnTrack, TrkLoc.OnTrack, o.car2Surface ?? TrkLoc.OnTrack],
+          CarIdxOnPitRoad: [false, false, o.car2Surface === TrkLoc.AproachingPits],
           CarIdxClass: [0, 0, 0],
           CarIdxSessionFlags: [0, o.car1Flags ?? 0, 0],
         });
       }
 
-      /** Six green ticks, then car1 takes the meatball, then turns into the pits with it. */
+      /** Six green ticks, then car1 takes the meatball and car2 turns into the pits: a car right in front is not called (#1994). */
       function driveThenFlagAndPit(tick: (t: TelemetryData, times?: number) => void): void {
         for (let k = 0; k < 6; k++) tick(fieldTick(k));
 
         tick(fieldTick(6, { car1Flags: Flags.Repair }));
-        tick(fieldTick(7, { car1Flags: Flags.Repair, car1Surface: TrkLoc.AproachingPits }));
+
+        // Until the wave it opens is complete (#1995).
+        for (let k = 7; k < 18; k++) {
+          tick(fieldTick(k, { car1Flags: Flags.Repair, car2Surface: TrkLoc.AproachingPits }));
+        }
       }
 
       it("publishes nothing for an opponent's flag or pit entry scrubbed through in a saved replay", () => {
@@ -3079,10 +3114,13 @@ describe("sim-events-iracing translator", () => {
       drive(24, TrkLoc.AproachingPits);
       expect(heard).toEqual([]);
       drive(4, TrkLoc.AproachingPits);
+      expect(heard).toEqual(["pitLane.approaching", "pitService.readbackRequested"]);
+      // Once the wave is complete (#1995).
+      drive(22, TrkLoc.AproachingPits);
       expect(heard).toEqual([
         "pitLane.approaching",
         "pitService.readbackRequested",
-        "opponentPit.entered",
+        // The car behind; the one right in front is seen going in (#1994).
         "opponentPit.entered",
       ]);
     });

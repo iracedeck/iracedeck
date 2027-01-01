@@ -45,6 +45,7 @@ import { type HoldKind, HOLDS_FOR_A_COMING_CALL } from "../../bus-holds.js";
 import type { ScenarioContract, SpeakGate } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
+import { PIT_ENTRY_ENDS_ON } from "./pit-entry-end.js";
 
 /**
  * Delay before re-checking that the limiter is STILL engaged after leaving pit
@@ -73,6 +74,8 @@ export const LIMITER_MISSING_DELAY_MS = 2500;
 export const URGENT_LIMITER_LINE = {
   weight: WEIGHT.SAFETY - 1,
   interrupt: true,
+  // A second more without the limiter can be a speeding penalty (#1998).
+  cutsAtOnce: true,
   passes: ["focus", ...HOLDS_FOR_A_COMING_CALL] satisfies readonly HoldKind[],
 } as const satisfies Partial<ScenarioContract>;
 
@@ -244,6 +247,8 @@ const limiterEntry = (offAtEntry: () => boolean): ScenarioContract => ({
     "The pit limiter is still off when the reminder comes to speak, in a car that has one and is not in its pit stall.",
     offAtEntry,
   ),
+  // The driver stays out after all (issue #2034).
+  endsOn: PIT_ENTRY_ENDS_ON,
 });
 
 const limiterOnTrack = (stillEngagedOffPitRoad: () => boolean): ScenarioContract => ({

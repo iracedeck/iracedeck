@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lapPosition } from "./lap-position.js";
+import { forwardLaps, lapPosition } from "./lap-position.js";
 
 describe("lapPosition", () => {
   it("keeps a reading on the lap exactly", () => {
@@ -22,5 +22,18 @@ describe("lapPosition", () => {
 
   it("never answers 1, however little a reading is under 0", () => {
     expect(lapPosition(-1e-20)).toBe(0);
+  });
+});
+
+describe("forwardLaps", () => {
+  it.each([
+    [0.2, 0.5, 0.3],
+    [0.5, 0.2, 0.7],
+    [0.9, 0.1, 0.2],
+    [0.99, 1.01, 0.02],
+    [-0.01, 0.01, 0.02],
+    [0.4, 0.4, 0],
+  ])("from %f forward to %f is %f", (from, to, laps) => {
+    expect(forwardLaps(from, to)).toBeCloseTo(laps, 12);
   });
 });

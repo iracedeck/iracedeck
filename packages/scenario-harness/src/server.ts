@@ -8,9 +8,10 @@
  */
 import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
+import { getScenarioEngine, SPOTTER_REPORT_QUIET_MS } from "@iracedeck/audio-scenarios";
 import { canAnnouncePosition } from "@iracedeck/audio-scenarios/pit-crew";
-import type { AudioBus, IAudioService } from "@iracedeck/audio-service";
-import { AudioChannel } from "@iracedeck/audio-service";
+import type { IAudioService } from "@iracedeck/audio-service";
+import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { IEventBus, PitReadbackSnapshot, SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import type { SessionInfo, TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
@@ -272,6 +273,7 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
 
     if (typeof body.connected !== "boolean") return reply.code(400).send({ error: "connected must be a boolean" });
 
+    setCarAheadReading(null);
     ctx.controller.setConnected(body.connected);
 
     return ctx.controller.getState();
@@ -385,6 +387,7 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
       return reply.code(400).send({ error: "snapshot must be an object or null" });
     }
 
+    setCarAheadReading(null);
     ctx.controller.setSessionInfo((body.snapshot ?? null) as SessionInfo | null);
 
     return ctx.controller.getState();
@@ -399,6 +402,7 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
 
     if (!preset) return reply.code(404).send({ error: `unknown preset: ${body.name}` });
 
+    setCarAheadReading(null);
     ctx.controller.setSessionInfo(preset.data as unknown as SessionInfo);
 
     return ctx.controller.getState();
@@ -543,6 +547,13 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
     if (typeof input === "string") return reply.code(400).send({ error: input });
 
     setHarnessSectorComparison(input);
+
+    return reply.code(204).send();
+  });
+
+  // What a Damage Report key does to the engineer (#1996).
+  app.post("/api/quiet-window", async (_req, reply) => {
+    getScenarioEngine().openQuietWindow(AudioBus.Voice, SPOTTER_REPORT_QUIET_MS);
 
     return reply.code(204).send();
   });

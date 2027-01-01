@@ -26,9 +26,13 @@
  * written, it must not use this filter, and that is a design decision to argue
  * rather than a flag to add.
  *
- * THE FIRST DELIVERY IS NEVER SKIPPED. One consumer depends on it:
- * `ird-key-binding` settles a `default` attribute into the stored setting the
- * first time it is told the setting is empty. The initial value is compared
+ * IT COMPARES WITH WHAT WAS DELIVERED, NOT WITH WHAT WAS SAVED. A page gets no
+ * echo of its own save, so a control that saves and must also show the old value
+ * restored from elsewhere needs its own comparison, as `ird-key-binding` has
+ * (#967, `createSettingHandler`).
+ *
+ * THE FIRST DELIVERY IS NEVER SKIPPED, empty or not: a control may act on being
+ * told that its setting holds nothing. The initial value is compared
  * against a sentinel that no setting value can equal, rather than against `""`
  * or `undefined` — both of which ARE real values sdpi delivers, and either of
  * which would have swallowed that first call.

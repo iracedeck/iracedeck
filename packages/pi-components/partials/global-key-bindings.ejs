@@ -8,7 +8,8 @@
   Parameters:
     - keyBindings: Array with objects containing id, label, default, setting,
       and an optional `class` applied to the row's sdpi-item (e.g. to let a
-      template show a row only on one surface)
+      template show a row only on one surface) and an optional
+      `clearedMarker`, the setting stored as "true" with an empty binding (#2279)
 -->
 <%- include('accordion', {
   title: 'Related Key Bindings',
@@ -16,7 +17,7 @@
   content: keyBindings.map(function(binding) {
     return `
     <sdpi-item label="${binding.label}"${binding.class ? ` class="${binding.class}"` : ''}>
-      <ird-key-binding setting="${binding.setting}" default="${binding.default}" global></ird-key-binding>
+      <ird-key-binding setting="${binding.setting}" default="${binding.default}"${binding.clearedMarker ? ` cleared-marker="${binding.clearedMarker}"` : ''} global></ird-key-binding>
     </sdpi-item>`;
   }).join('')
 }) %>

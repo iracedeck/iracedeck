@@ -25,7 +25,7 @@ import type { ScenarioContract } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   buildNoLimiterContracts,
   lacksPitLimiter,
@@ -142,7 +142,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const NO_LIMITER_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(NO_LIMITER_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /** The bundled manifest, for the clip-existence half of the sources check. */
@@ -377,7 +377,8 @@ describe("no-limiter through the engine and the bundled script (issue #1065)", (
         expect(entry.comment?.length ?? 0, `${id}: comment`).toBeGreaterThan(0);
         expect(entry.test, `${id}: test`).toMatch(/^Harness → No Pit Limiter → /);
         expect(entry.skip).toBeUndefined();
-        expect(entry.frame).toBeUndefined();
+        // The entry line is taken back in words about the pit stop (#2034).
+        expect(entry.frame).toBe(id === "pit-crew.no-limiter-entry" ? "pit-entry" : undefined);
       }
     });
 
@@ -391,14 +392,14 @@ describe("no-limiter through the engine and the bundled script (issue #1065)", (
       ]);
     });
 
-    it("references only the three vars the family registers — no condition, case, fragment or frame", () => {
+    it("references only the three vars the family registers — no condition, case or fragment, and no frame but the pit entry's (#2034)", () => {
       const refs = familyReferences(NO_LIMITER_SCRIPT);
       const vocabulary = engine.vocabulary();
 
       expect(refs.conds).toEqual([]);
       expect(refs.cases).toEqual([]);
       expect(refs.includes).toEqual([]);
-      expect(refs.frames).toEqual([]);
+      expect(refs.frames).toEqual(["pit-entry"]);
       expect(refs.vars).toEqual(["pitSpeed.limitIntro", "pitSpeed.limitNumber", "pitSpeed.limitUnit"]);
 
       for (const v of refs.vars) {

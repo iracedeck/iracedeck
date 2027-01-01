@@ -99,6 +99,12 @@ describe("evaluateSetupWarning", () => {
     );
   });
 
+  it("is true on a mismatch in test mode, though the opt-in is disabled (#2200)", () => {
+    const settings = settingsOf({ calloutEnabledSetupWarning: false, raceEngineerCalloutTestMode: true });
+    expect(evaluateSetupWarning("race", settings, "qualifying.sto")).toBe(true);
+    expect(evaluateSetupWarning("race", settings, "race.sto")).toBe(false);
+  });
+
   it("is true on a mismatch with the opt-in unset (default on)", () => {
     expect(evaluateSetupWarning("race", settingsOf({}), "qualifying.sto")).toBe(true);
     expect(evaluateSetupWarning("qualifying", settingsOf({}), "race.sto")).toBe(true);

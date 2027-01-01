@@ -35,14 +35,14 @@ import type {
 } from "@iracedeck/event-bus";
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { classifySession } from "@iracedeck/sim-events-iracing";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { NO_FRAME, WEIGHT } from "../../dsl.js";
+import { CUT_REPLAY, NO_FRAME, WEIGHT } from "../../dsl.js";
 import type { ScenarioContext } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { _resetPositionReadoutCooldown, canAnnouncePosition, registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
@@ -139,6 +139,7 @@ const manifest: AudioAssetsManifest = {
     "sfx/IRD-ambient-pit.mp3",
     `voice/${VOICE}/position-intro-better/that-puts-us-to-01.mp3`,
     `voice/${VOICE}/position-intro-worse/currently-01.mp3`,
+    `voice/${VOICE}/position-intro-worse/currently-after-01.mp3`,
     `voice/${VOICE}/position-intro-pole/that-puts-us-on-pole-01.mp3`,
     `voice/${VOICE}/position-invalid-lap/that-lap-didnt-count-01.mp3`,
     ...NUMBER_NAMES.map((n) => `voice/${VOICE}/position-number/${n}.mp3`),
@@ -155,7 +156,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const POSITION_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(POSITION_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 const MANIFEST = manifestJson as AudioAssetsManifest;
@@ -252,6 +253,7 @@ beforeEach(() => {
       getUnderFullCourseCaution: () => underCaution,
       getLatestTelemetry: () => telemetry,
       getPlayerInPitLane: () => inPitLane,
+      getLivePosition: liveFromSnapshot,
     }),
   );
   engine.defineContract(
@@ -1018,6 +1020,8 @@ describe("position-change contract — silent on pit road and out of the car (is
     });
 
     it("a readout cut and stashed on track is dropped at pit entry, and never plays on pit road", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => void vi.useRealTimers());
       startSpeaking();
       expect(voicePaths()).toEqual([CURRENTLY]);
 
@@ -1028,13 +1032,19 @@ describe("position-change contract — silent on pit road and out of the car (is
       inPitLane = true;
       bus.publishEvent("pitLane.entered", {});
       flush(audio);
+      vi.advanceTimersByTime(CUT_REPLAY.quietMs);
+      flush(audio);
 
       expect(voicePaths()).toEqual([CURRENTLY, INTERRUPTER]);
     });
 
     it("the same cut on track with no pit entry replays — the positive control", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => void vi.useRealTimers());
       startSpeaking();
       interrupt();
+      flush(audio);
+      vi.advanceTimersByTime(CUT_REPLAY.quietMs);
       flush(audio);
 
       expect(voicePaths()).toEqual([CURRENTLY, INTERRUPTER, CURRENTLY, P3]);
@@ -1195,7 +1205,7 @@ describe("position-change contract — invalid lap (issue #572)", () => {
     );
 
     expect(hasClip("/position-invalid-lap/that-lap-didnt-count-01.mp3")).toBe(true);
-    expect(hasClip("/position-intro-worse/currently-01.mp3")).toBe(true);
+    expect(hasClip("/position-intro-worse/currently-after-01.mp3")).toBe(true);
     expect(hasClip("/position-intro-better/that-puts-us-to-01.mp3")).toBe(false);
     expect(hasClip("/position-number/5.mp3")).toBe(true);
   });
@@ -1214,7 +1224,7 @@ describe("position-change contract — invalid lap (issue #572)", () => {
     );
 
     expect(hasClip("/position-invalid-lap/that-lap-didnt-count-01.mp3")).toBe(true);
-    expect(hasClip("/position-intro-worse/currently-01.mp3")).toBe(true);
+    expect(hasClip("/position-intro-worse/currently-after-01.mp3")).toBe(true);
     expect(hasClip("/position-intro-better/that-puts-us-to-01.mp3")).toBe(false);
     expect(hasClip("/position-number/3.mp3")).toBe(true);
   });
@@ -1232,7 +1242,7 @@ describe("position-change contract — invalid lap (issue #572)", () => {
 
     expect(hasClip("/position-intro-pole/that-puts-us-on-pole-01.mp3")).toBe(false);
     expect(hasClip("/position-invalid-lap/that-lap-didnt-count-01.mp3")).toBe(true);
-    expect(hasClip("/position-intro-worse/currently-01.mp3")).toBe(true);
+    expect(hasClip("/position-intro-worse/currently-after-01.mp3")).toBe(true);
     expect(hasClip("/position-number/1.mp3")).toBe(true);
   });
 
@@ -1262,7 +1272,7 @@ describe("position-change contract — invalid lap (issue #572)", () => {
 
     expect(voicePaths()).toEqual([
       `voice/${VOICE}/position-invalid-lap/that-lap-didnt-count-01.mp3`,
-      `voice/${VOICE}/position-intro-worse/currently-01.mp3`,
+      `voice/${VOICE}/position-intro-worse/currently-after-01.mp3`,
       `voice/${VOICE}/position-number/5.mp3`,
     ]);
   });
@@ -1276,7 +1286,7 @@ describe("position-change contract — invalid lap (issue #572)", () => {
 
     expect(voicePaths()).toEqual([
       `voice/${VOICE}/position-invalid-lap/that-lap-didnt-count-01.mp3`,
-      `voice/${VOICE}/position-intro-worse/currently-01.mp3`,
+      `voice/${VOICE}/position-intro-worse/currently-after-01.mp3`,
       `voice/${VOICE}/position-number/7.mp3`,
     ]);
   });
@@ -1409,7 +1419,7 @@ describe("the bundled script's position entry (issue #1065)", () => {
         of: {
           "invalid-lap": [
             "pool:position-invalid-lap/that-lap-didnt-count",
-            { optional: ["pool:position-intro-worse/currently", "{{position.number}}"] },
+            { optional: ["pool:position-intro-worse/currently-after", "{{position.number}}"] },
           ],
           pole: ["{{position.pole}}"],
           standard: ["{{position.intro}}", "{{position.number}}"],
@@ -1434,7 +1444,7 @@ describe("the bundled script's position entry (issue #1065)", () => {
     expect(refs.includes).toEqual([]);
     expect(refs.frames).toEqual([]);
     expect([...refs.cases].sort((a, b) => a.name.localeCompare(b.name))).toEqual([
-      { name: "position.pitVisitChange", keys: ["gained-one", "gained-several", "lost-one", "lost-several"] },
+      { name: "position.pitVisitChange", keys: ["gained-one", "gained-several", "level", "lost-one", "lost-several"] },
       { name: "position.readoutShape", keys: ["invalid-lap", "pole", "standard"] },
     ]);
 
@@ -1448,12 +1458,13 @@ describe("the bundled script's position entry (issue #1065)", () => {
 
   it("addresses exactly the fixed lines as pools — the slashed form — and every one has a clip in the bundled voice", () => {
     const sources = [
-      "position-intro-worse/currently",
+      "position-intro-worse/currently-after",
       "position-invalid-lap/that-lap-didnt-count",
       "position-pit-visit/gained-a-position",
       "position-pit-visit/gained-positions",
       "position-pit-visit/lost-a-position",
       "position-pit-visit/lost-positions",
+      "position-pit-visit/no-positions-lost",
     ];
 
     expect([...familyReferences(POSITION_SCRIPT).pools].sort()).toEqual(sources);

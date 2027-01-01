@@ -40,7 +40,7 @@ export type FakeAudio = { [K in keyof IAudioService]: Mock<IAudioService[K]> } &
 /**
  * A fake audio service with no device: plays succeed and are recorded, a clip
  * never finishes on its own (a test ends it with `_triggerChannelEnd`), and no
- * channel reports itself playing.
+ * channel reports itself playing or knows how long its clip is (#1998).
  *
  * Behaviour a test needs beyond that goes on the one member, through the mock:
  * `audio.isChannelPlaying.mockReturnValue(true)`, or `mockImplementation` for a
@@ -79,6 +79,8 @@ export function createFakeAudio(): FakeAudio {
     setBusVolume: vi.fn(),
     getBusVolume: vi.fn(() => 1.0),
     isChannelPlaying: vi.fn(() => false),
+    getClipLengthMs: vi.fn(() => null),
+    getChannelTimeLeftMs: vi.fn(() => null),
     onChannelComplete: vi.fn((channel: AudioChannel, callback: () => void) => {
       completions.set(channel, callback);
     }),

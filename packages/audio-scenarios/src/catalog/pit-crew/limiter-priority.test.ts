@@ -338,6 +338,7 @@ describe.each(Object.keys(SCRIPTS))("the limiter lines in the %s voice (issue #2
       settle();
       limiter(false);
       cutByTheSpotter();
+      wait(ALL_SAID_MS);
       bus.send("radar.changed", { from: "left", to: "clear" });
       wait(ALL_SAID_MS);
       expect(started.filter((id) => id === ENTRY)).toHaveLength(2);
@@ -373,7 +374,7 @@ describe.each(Object.keys(SCRIPTS))("the limiter lines in the %s voice (issue #2
       snapshot = { ...snapshot, hasPitLimiter };
     });
 
-    it("cuts another car's pit call", () => {
+    it("cuts another car's pit call, which comes back once after a quiet moment (issue #1995)", () => {
       // Sent so that the call is mid-sentence when the line is due.
       if (id === MISSING) {
         bus.send("limiter.missing", {}, WITH_LIMITER);
@@ -388,7 +389,7 @@ describe.each(Object.keys(SCRIPTS))("the limiter lines in the %s voice (issue #2
 
       expect(started).toEqual([AHEAD, id]);
       wait(ALL_SAID_MS);
-      expect(started).toEqual([AHEAD, id]);
+      expect(started).toEqual([AHEAD, id, AHEAD]);
     });
 
     it(waits ? "waits for a flag that is playing" : "is left out while a flag is playing", () => {

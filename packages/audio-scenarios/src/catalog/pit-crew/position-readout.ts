@@ -109,7 +109,7 @@ import type { SimEventOf } from "@iracedeck/event-bus";
 import { TrkLoc } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
-import { poolRef, WEIGHT } from "../../dsl.js";
+import { CUT_REPLAY, poolRef, WEIGHT } from "../../dsl.js";
 import type { EndsOn, ScenarioContext, ScenarioContract, SpeakGate } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 import { overtakeContextAllows, type OvertakeGateResolver } from "./overtake-gate.js";
@@ -226,6 +226,27 @@ export type ReadoutStash = { intro: IntroDecision | null; position: number | nul
  * asks its gate synchronously, with no other expansion in between.
  */
 let pendingReadout: (ReadoutStash & { ctx: ScenarioContext }) | null = null;
+
+/** What the readouts go by: the shared window and the trackers behind the intro. */
+type ReadoutRecord = {
+  announcedAt: number;
+  announcedPosition: number | null;
+  introAt: number;
+  spokenPosition: number;
+};
+
+const readRecord = (): ReadoutRecord => ({
+  announcedAt: lastPositionAnnouncedAt,
+  announcedPosition: lastPositionAnnouncedPosition,
+  introAt: lastIntroAt,
+  spokenPosition: lastSpokenPosition,
+});
+
+/**
+ * The last line a gate admitted, and the record as it was before: what is put
+ * back when the driver does not hear the line (issue #1995).
+ */
+let lastAdmitted: { gate: SpeakGate; line: unknown; before: ReadoutRecord } | null = null;
 
 /**
  * Read-only check of whether the position cooldown window has elapsed — the
@@ -427,6 +448,12 @@ type PositionReadoutSpeakGateBaseOptions = {
    * nothing.
    */
   refuses?: (ctx: ScenarioContext) => boolean;
+  /**
+   * Whether a line that is lost unheard gives its turn back (issue #1995). Only
+   * for a `cutReplay` contract: of no other does the scheduler know whether the
+   * driver heard the position before the cut. Default: it keeps it.
+   */
+  givesTurnBack?: boolean;
 };
 
 /**
@@ -486,7 +513,9 @@ export type PositionReadoutSpeakGateOptions =
  *
  * A line that was cut and comes back is asked steps 2 and 3 again (issue
  * #2157), never the window it already holds, and one heard to its end is
- * dropped.
+ * dropped. One that is lost unheard gives its turn back where
+ * `givesTurnBack` says so (issue #1995), unless another line has been admitted since: the next readout need not stay silent
+ * for it.
  */
 export function buildPositionReadoutSpeakGate(
   getLatestTelemetry: LatestTelemetryResolver,
@@ -497,12 +526,13 @@ export function buildPositionReadoutSpeakGate(
     description = `${POSITION_READOUT_PIT_ROAD_CLAUSE}, and ${lowerFirst(POSITION_READOUT_SPEAK_GATE_DESCRIPTION)}`,
     refuses = () => false,
     window = () => "claim",
+    givesTurnBack = false,
   } = options;
 
   const isRefused = (ctx: ScenarioContext): boolean =>
     playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane()) || refuses(ctx);
 
-  return {
+  const gate: SpeakGate = {
     description,
     admit: (ctx) => {
       // Taken first, dropped on any refusal: nothing was said, so nothing is
@@ -511,9 +541,12 @@ export function buildPositionReadoutSpeakGate(
 
       if (isRefused(ctx)) return false;
 
+      const before = readRecord();
+
       if (!takeWindowTurn(window(ctx), stash.position)) return false;
 
       commitIntroDecision(stash.intro);
+      lastAdmitted = ctx.event ? { gate, line: ctx.event.data, before } : null;
 
       return true;
     },
@@ -522,7 +555,20 @@ export function buildPositionReadoutSpeakGate(
 
       return !wasHeard && !isRefused(ctx);
     },
+    release: (event) => {
+      if (!givesTurnBack || event === null || lastAdmitted?.gate !== gate || lastAdmitted.line !== event.data) return;
+
+      const { announcedAt, announcedPosition, introAt, spokenPosition } = lastAdmitted.before;
+
+      lastPositionAnnouncedAt = announcedAt;
+      lastPositionAnnouncedPosition = announcedPosition;
+      lastIntroAt = introAt;
+      lastSpokenPosition = spokenPosition;
+      lastAdmitted = null;
+    },
   };
+
+  return gate;
 }
 
 /**
@@ -696,6 +742,7 @@ export function _resetPositionReadoutCooldown(): void {
   lastIntroAt = 0;
   lastSpokenPosition = 0;
   pendingReadout = null;
+  lastAdmitted = null;
   reactionRandom = Math.random;
 }
 
@@ -886,13 +933,14 @@ export function buildOvertakeGainedPositionContract(
         return canAnnouncePosition();
       },
     },
-    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane),
+    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, { givesTurnBack: true }),
     endsOn: POSITION_READOUT_ENDS_ON,
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
     weight: WEIGHT.CHATTER,
     queueable: true,
+    cutReplay: CUT_REPLAY,
     family: "position-readout",
     supersedeGroup: POSITION_READOUT_SUPERSEDE_GROUP,
   };
@@ -938,13 +986,14 @@ export function buildOvertakeLostPositionContract(
         return canAnnouncePosition();
       },
     },
-    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane),
+    speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, { givesTurnBack: true }),
     endsOn: POSITION_READOUT_ENDS_ON,
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
     weight: WEIGHT.CHATTER,
     queueable: true,
+    cutReplay: CUT_REPLAY,
     family: "position-readout",
     supersedeGroup: POSITION_READOUT_SUPERSEDE_GROUP,
   };

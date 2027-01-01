@@ -21,6 +21,7 @@ import toggleReportLapsIconSvg from "@iracedeck/icons/ai-spotter-controls/toggle
 import weatherReportIconSvg from "@iracedeck/icons/ai-spotter-controls/weather-report.svg";
 import z from "zod";
 
+import { keepQuietForDamageReport } from "../../audio/spotter-report-quiet.js";
 import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
 import { adjustStyleSettingsFields, freshKeyStyleFields } from "../../shared/adjust-styles.js";
 import { stepWhileHeld } from "../../shared/hold-to-repeat.js";
@@ -123,7 +124,7 @@ export class AiSpotterControls extends ConnectionStateAwareAction<AiSpotterContr
     this.repeat.onKeyUp(ev.action.id);
   }
 
-  /** Asks for the control once, and ticks for a step of the volume that went out (#1455). Whether it did. */
+  /** Asks for the control once. A volume step that went out ticks (#1455), a damage report quiets the engineer (#1996). */
   private async press(control: SpotterControl, contextId: string, isRepeat: boolean): Promise<boolean> {
     const outcome = await this.sendIntent(AI_SPOTTER_COMMANDS[control].intent, {
       origin: isRepeat ? { contextId, isRepeat } : { contextId },
@@ -131,6 +132,8 @@ export class AiSpotterControls extends ConnectionStateAwareAction<AiSpotterContr
     const way = VOLUME_STEPS[control];
 
     if (outcome === "sent" && way) tickIRacingVolumeStep(way);
+
+    if (outcome === "sent" && control === "damage-report") keepQuietForDamageReport();
 
     return outcome === "sent";
   }

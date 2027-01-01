@@ -24,7 +24,7 @@ import { type ScenarioContext, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { _resetPositionReadoutCooldown, registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import {
@@ -129,6 +129,7 @@ const OVERTAKE_CLIPS = [
   `voice/${VOICE}/position-overtake/passed-pitted-car-01.mp3`,
   `voice/${VOICE}/position-overtake/passed-pitted-cars-01.mp3`,
   `voice/${VOICE}/position-intro-worse/currently-01.mp3`,
+  `voice/${VOICE}/position-intro-worse/currently-after-01.mp3`,
   `voice/${VOICE}/position-overtake/come-on-01.mp3`,
   `voice/${VOICE}/names/niklas.mp3`,
   `voice/${VOICE}/names/driver.mp3`,
@@ -155,7 +156,7 @@ const REACTION_IDS = ["pit-crew.overtake-gained", "pit-crew.overtake-lost"] as c
 const REACTION_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(REACTION_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /**
@@ -168,7 +169,7 @@ const CLIP_SOURCE_SCRIPT: CalloutScript = {
   scenarios: Object.fromEntries(
     [...REACTION_IDS, "pit-crew.overtake-pitted-cars"].map((id) => [id, SCRIPT.scenarios[id]]),
   ),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 const MANIFEST = manifestJson as AudioAssetsManifest;
@@ -835,7 +836,7 @@ describe("the bundled script's overtake reaction entries (issue #1065)", () => {
 
   it("addresses exactly the published clip sources — the slashed form throughout — and every one has a clip in the bundled voice", () => {
     const sources = [
-      "position-intro-worse/currently",
+      "position-intro-worse/currently-after",
       "position-overtake/come-on",
       "position-overtake/dont-give-up-positions",
       "position-overtake/nice-pass",
@@ -884,7 +885,7 @@ describe("places gained on pitted cars (issue #943)", () => {
 
   const PITTED_ONE = `voice/${VOICE}/position-overtake/passed-pitted-car-01.mp3`;
   const PITTED_SEVERAL = `voice/${VOICE}/position-overtake/passed-pitted-cars-01.mp3`;
-  const CURRENTLY = `voice/${VOICE}/position-intro-worse/currently-01.mp3`;
+  const CURRENTLY = `voice/${VOICE}/position-intro-worse/currently-after-01.mp3`;
   const LEADER = `voice/${VOICE}/position-overtake/nice-pass-leader-01.mp3`;
 
   function number(n: number): string {
@@ -1174,7 +1175,7 @@ describe("places gained on pitted cars (issue #943)", () => {
           several: ["pool:position-overtake/passed-pitted-cars"],
         },
       },
-      "pool:position-intro-worse/currently",
+      "pool:position-intro-worse/currently-after",
       "{{positionReadout.number}}",
     ]);
   });

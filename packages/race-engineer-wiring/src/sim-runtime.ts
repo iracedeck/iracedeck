@@ -53,6 +53,7 @@ import {
   getSessionStartConditions,
   getStandingStart,
   getTrackDirection,
+  isCarInPitLane,
   isDamageRepairNeeded,
   isPitActionsAllowed,
   isPlayerFinalLapStarted,
@@ -130,6 +131,8 @@ export interface SimRuntime {
   isPlayerInPitLane(): boolean | null;
   /** Whether the player's car is in its pit stall on the latest tick (#1742), the translator's one reading of `PlayerCarInPitStall`; `null` before the first tick, with no translator, or once disconnected. The pit-limiter's missing-limiter speak gate reads it in place of the raw telemetry field. */
   isPlayerInPitStall(): boolean | null;
+  /** Whether another car is in its pit lane or stall as of the latest tick (#1995), by the translator's pit-place tracker; `null` for a car not seen yet, before the first tick, with no translator, or once disconnected. */
+  isCarInPitLane(carIdx: number): boolean | null;
   /** Whether the session is over for the player on the latest live tick (#2114): in a race from their own finish on, known at the crossing itself and not when the lap is counted; elsewhere once the session is chequered; `false` with no translator. */
   isPlayerSessionOver(): boolean;
   /** Whether the race has finished for the player this session (#569). */
@@ -183,6 +186,7 @@ export function createIracingSimRuntime(state: SimStateSource): SimRuntime {
     getSessionClass,
     getSessionStartConditions,
     getTrackDirection,
+    isCarInPitLane,
     isDamageRepairNeeded,
     isOvalTrack: getPlayerOnOvalTrack,
     isPitActionsAllowed,

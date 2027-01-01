@@ -19,7 +19,7 @@ import type { ScenarioContract } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   _getFurledRaisedSpoken,
   _setFurledRaisedSpoken,
@@ -27,6 +27,7 @@ import {
   FLAG_CLIP_SOURCES,
   FLAG_SCENARIO_IDS,
   type FlagAlertsDeps,
+  wasBlueFlagSpokenWithin,
   WAVING_FLAG_COOLDOWN_MS,
 } from "./flag-alerts.js";
 import { isRaceSession, sessionCategoryOf } from "./race-start.js";
@@ -180,7 +181,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const FLAG_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(FLAG_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 function flush(audio: FakeAudio, iterations = 30): void {
@@ -1724,5 +1725,144 @@ describe("buildFlagAlerts — the injected sim reads (issue #1378)", () => {
 
   it("FLAG_SCENARIO_IDS lists a build's contracts, in order", () => {
     expect(FLAG_SCENARIO_IDS).toEqual(buildFlagAlerts(reads({})).contracts.map((c) => c.id));
+  });
+});
+
+// A flag that is not `queueable` can still wait: behind a lighter line, or out
+// the silence during a Damage Report, which is how it is made to wait here.
+describe("flags that waited (issue #1996)", () => {
+  const QUIET_MS = 5000;
+  const inCar = (flags: number): unknown => ({ ...IN_CAR, SessionFlags: flags });
+  const local = { scope: "local" } as const;
+  const openQuiet = (): void => engine.openQuietWindow(AudioBus.Voice, QUIET_MS);
+  const quietOver = (): void => void vi.advanceTimersByTime(QUIET_MS);
+  const spoken = (): string[] => voiceClipsPlayed().filter((clip) => clip.includes("/flags/"));
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ["flag.yellow.raised", local, Flags.Yellow],
+    ["flag.yellow.raised", { scope: "full" }, Flags.Caution],
+    ["flag.yellow-waving.raised", {}, Flags.YellowWaving],
+    ["flag.blue.raised", {}, Flags.Blue],
+    ["flag.red.raised", {}, Flags.Red],
+    ["flag.debris.raised", {}, Flags.Debris],
+    ["flag.green-held.raised", {}, Flags.GreenHeld],
+  ] as const)("%s %o speaks only while the flag is still shown", (event, data, flag) => {
+    for (const [now, lines] of [
+      [0, 0],
+      [flag, 1],
+    ] as const) {
+      openQuiet();
+      bus.publishEvent(event, data as never, inCar(flag));
+      mockLatestTelemetry.mockReturnValue(inCar(now));
+      quietOver();
+      flush(audio);
+
+      expect(spoken()).toHaveLength(lines);
+    }
+  });
+
+  it("a flag cut by the silence is asked again before it comes back", () => {
+    mockLatestTelemetry.mockReturnValue(inCar(Flags.Blue));
+    bus.publishEvent("flag.blue.raised", {}, inCar(Flags.Blue));
+    audio._triggerChannelEnd(AudioChannel.SFX);
+    expect(spoken()).toHaveLength(1);
+
+    openQuiet();
+    mockLatestTelemetry.mockReturnValue(inCar(0));
+    quietOver();
+    flush(audio);
+
+    expect(spoken()).toHaveLength(1);
+  });
+
+  it("a caution that left a local yellow behind is not called", () => {
+    openQuiet();
+    bus.publishEvent("flag.yellow.raised", { scope: "full" }, inCar(Flags.Caution | Flags.Yellow));
+    mockLatestTelemetry.mockReturnValue(inCar(Flags.Yellow));
+    quietOver();
+    flush(audio);
+
+    expect(spoken()).toEqual([]);
+  });
+
+  it("a local yellow gives way to the caution that overtook it", () => {
+    openQuiet();
+    bus.publishEvent("flag.yellow-waving.raised", {}, inCar(Flags.YellowWaving));
+    bus.publishEvent("flag.caution-waving.raised", {}, inCar(Flags.CautionWaving));
+    mockLatestTelemetry.mockReturnValue(inCar(Flags.YellowWaving | Flags.CautionWaving));
+    quietOver();
+    flush(audio);
+
+    expect(spoken()).toEqual([expect.stringContaining("caution-waving")]);
+  });
+
+  it.each([
+    ["Race", 11, 0],
+    ["Race", 10, 1],
+    ["Practice", 11, 1],
+  ])("in a %s the white raised on lap 10 and due on lap %i speaks %i times", (session, lap, lines) => {
+    mockSessionType.mockReturnValue(session);
+    openQuiet();
+    bus.publishEvent("flag.white.raised", {}, { ...IN_CAR, Lap: 10 });
+    mockLatestTelemetry.mockReturnValue({ ...IN_CAR, Lap: lap });
+    quietOver();
+    flush(audio);
+
+    expect(spoken()).toHaveLength(lines);
+  });
+
+  it("the last lap replaces a waiting heads-up for it", () => {
+    openQuiet();
+    bus.publishEvent("flag.white.raised", {});
+    bus.publishEvent("flag.white-last-lap.raised", {});
+    quietOver();
+    flush(audio);
+
+    expect(spoken()).toEqual([expect.stringContaining("white-last-lap")]);
+  });
+
+  it("a blue flag said again counts from when it is said again", () => {
+    bus.publishEvent("flag.blue.raised", {});
+    openQuiet();
+    quietOver();
+
+    expect(wasBlueFlagSpokenWithin(1000, Date.now())).toBe(true);
+  });
+
+  it("a yellow raised after a waiting red does not replace it", () => {
+    openQuiet();
+    bus.publishEvent("flag.red.raised", {});
+    bus.publishEvent("flag.yellow.raised", local);
+    quietOver();
+    flush(audio);
+
+    expect(spoken()[0]).toContain("red");
+  });
+
+  it("only the newest state of the track is called", () => {
+    openQuiet();
+    bus.publishEvent("flag.yellow.raised", local);
+    bus.publishEvent("flag.green.raised", {});
+    quietOver();
+    flush(audio);
+
+    expect(spoken()).toEqual([expect.stringContaining("green-race")]);
+  });
+
+  it.each([
+    ["flag.red.raised", {}, "red"],
+    ["flag.yellow.raised", { scope: "full" }, "yellow-full"],
+  ] as const)("%s outlasts a second press", (event, data, clip) => {
+    openQuiet();
+    bus.publishEvent(event, data as never);
+    vi.advanceTimersByTime(4500);
+    openQuiet();
+    quietOver();
+    flush(audio);
+
+    expect(spoken()).toEqual([expect.stringContaining(clip)]);
   });
 });

@@ -27,6 +27,7 @@ vi.mock("@iracedeck/settings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@iracedeck/settings")>()),
   getGlobalSettings: mockGetGlobalSettings,
   getGlobalColors: () => ({}),
+  isCalloutChosen: () => true,
   isCalloutEnabled: () => true,
   onGlobalSettingsChange: vi.fn(() => () => {}),
 }));

@@ -11,6 +11,7 @@ import type { SimEventName, SimEventOf } from "@iracedeck/event-bus";
 
 import type { BusHold } from "./bus-holds.js";
 import type { ResolvedStep, ScenarioContext, ScenarioContract } from "./dsl.js";
+import type { PlayClipsOptions } from "./interpreter.js";
 import type { PendingQueue } from "./pending-queue.js";
 
 export type CompiledScenario = {
@@ -83,6 +84,20 @@ export type WaitingFire = {
   dueAt: number;
 };
 
+/**
+ * The call that starts when the bus's playing line ends (issue #1998): one
+ * that may cut that line, and waits the second or less it still needs. It is
+ * no entry of the queue — it goes ahead of all of it, and the spotter's calls
+ * are not `queueable` at all. At most one per bus, and only while a line plays.
+ */
+export type NextCall = (
+  | { source: "contract"; fire: WaitingFire }
+  | { source: "clips"; id: string; paths: readonly string[]; options: PlayClipsOptions }
+) & {
+  /** Cuts the line if it has not ended by then, so that a call never waits for long. */
+  timer: ReturnType<typeof setTimeout>;
+};
+
 /** Where an interrupted resumable fire left off, for continuation at idle-replay. */
 export type ResumeState = {
   /** The interrupted fire's FULL original expansion. */
@@ -111,21 +126,37 @@ export type ResumeState = {
  */
 export type BusState = {
   /** Written only by playback. */
-  transport: { active: ActiveFire | null };
+  transport: {
+    active: ActiveFire | null;
+    /** When the last fire left the bus, epoch ms (issue #1995); 0 before the first. Read only while none is active. */
+    idleSince: number;
+  };
   /** Written only by the scheduler. */
   schedule: {
     /** The fires waiting to play when the bus next idles (issue #1185). */
     queue: PendingQueue<WaitingFire>;
     /** What holds the bus back (issue #2109), in the order placed; replaced whole, never mutated (`bus-holds.ts`). */
     holds: readonly BusHold[];
+    /** When a hold last left the bus, epoch ms (issue #1995): time under one is not quiet time. 0 before the first. */
+    holdLeftAt: number;
     /**
      * Armed at a fire's finish when the finished scenario declares
      * `pendingHoldMs` and fires are waiting: the drain runs when the timer
-     * expires instead of immediately. Cancelled when a new fire takes the
+     * expires instead of immediately. Armed too on an idle bus where all that
+     * could play waits for a quiet moment (`cutReplay`, issue #1995), for the
+     * rest of it. Cancelled when a new fire takes the
      * bus (it re-arms at that fire's finish), by `stopAll` (issue #758) and
      * by a context-change clear (issue #1185, #1759).
      */
     holdTimer: ReturnType<typeof setTimeout> | null;
+    /**
+     * Lifts the quiet window's hold when its time is up (issue #1996). It may
+     * outlast a hold an edge ended, and then does nothing; the next window
+     * on the bus starts it again.
+     */
+    quietTimer: ReturnType<typeof setTimeout> | null;
+    /** The call waiting for the playing line to end (issue #1998). */
+    next: NextCall | null;
   };
 };
 
@@ -138,7 +169,7 @@ export type BusTransport = Pick<BusState, "transport">;
  * the scheduler owns. The active fire is changed only by calling playback.
  */
 export type BusView = {
-  readonly transport: { readonly active: ActiveFireView | null };
+  readonly transport: { readonly active: ActiveFireView | null; readonly idleSince: number };
   readonly schedule: BusState["schedule"];
 };
 
@@ -204,8 +235,15 @@ export class BusTable implements TransportTable, BusTableView, BusTransportTable
 
     if (!state) {
       state = {
-        transport: { active: null },
-        schedule: { queue: this.createQueue(), holds: [], holdTimer: null },
+        transport: { active: null, idleSince: 0 },
+        schedule: {
+          queue: this.createQueue(),
+          holds: [],
+          holdLeftAt: 0,
+          holdTimer: null,
+          quietTimer: null,
+          next: null,
+        },
       };
       this.states.set(bus, state);
     }
@@ -254,6 +292,8 @@ export type ActiveFire = {
   prerollCount: number;
   cancelled: boolean;
   pauseTimer: ReturnType<typeof setTimeout> | null;
+  /** When the pause in flight ends, for the time left in the line (issue #1998); read only while `pauseTimer` is set. */
+  pauseEndsAt: number;
   /**
    * Channels this fire can touch — computed once from the expanded ops and
    * used by `cancelActiveFire` so we don't stop channels belonging to
@@ -307,6 +347,8 @@ export type ActiveFire = {
    * take back what its gate committed.
    */
   heardBefore?: boolean;
+  /** `true` for a fire back after a cut (`WaitingFire.admitted`): a `cutReplay` line comes back only once (issue #1995). */
+  replayed?: boolean;
   /**
    * `true` once a body clip of this play did not start (the audio engine was
    * not ready, the device or the file failed): the line was not heard whole,
@@ -327,12 +369,12 @@ export type ActiveFire = {
 /**
  * A playing fire as every module but playback sees it (issue #1514): every
  * field read-only, `ops`, `sourceOps` and `cutTail` as `ReadonlyArray`, and
- * without the two transport internals only playback touches (`pauseTimer`,
- * `onSettled`). The scheduler and the line ends read a bus's active fire
+ * without the transport internals only playback touches (`pauseTimer`,
+ * `pauseEndsAt`, `onSettled`). The scheduler and the line ends read a bus's active fire
  * through this and change it only by calling playback.
  */
 export type ActiveFireView = Readonly<
-  Omit<ActiveFire, "ops" | "sourceOps" | "cutTail" | "pauseTimer" | "onSettled">
+  Omit<ActiveFire, "ops" | "sourceOps" | "cutTail" | "pauseTimer" | "pauseEndsAt" | "onSettled">
 > & {
   readonly ops: readonly ExecOp[];
   readonly sourceOps: readonly ExecOp[];
@@ -363,9 +405,13 @@ export type FrameSide = "open" | "close" | "cut";
  * to a path. `opsEqual` compares such an op by that key rather than by the
  * take drawn, since which recording of a slot came up is not part of what a
  * body says (issue #1136).
+ *
+ * `fromVar` marks a play op a `{{var}}` step drew: what the line says about
+ * this moment, such as a number, which a `cutReplay` line has to have begun
+ * before it counts as heard (issue #1995). `opsEqual` ignores it.
  */
 export type ExecOp =
-  | { kind: "play"; channel: AudioChannel; path: string; pool?: string; frame?: FrameSide }
+  | { kind: "play"; channel: AudioChannel; path: string; pool?: string; frame?: FrameSide; fromVar?: true }
   | { kind: "ambient"; action: "start" | "stop" | "seek"; frame?: FrameSide }
   | { kind: "pause"; ms: number; frame?: FrameSide };
 

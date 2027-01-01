@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ScenarioContext, VocabularyResolver } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
 import { poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   _resetFasterClassCalls,
   FASTER_CLASS_CLIP_SOURCES,
@@ -75,6 +75,8 @@ describe("the faster-class contracts (issue #1119)", () => {
   it("cut the background lines only, and never each other", () => {
     for (const contract of FASTER_CLASS_CONTRACTS) {
       expect(contract).toMatchObject({ interrupt: true, weight: WEIGHT.NORMAL });
+      // Only the last call can come so late that a line's last second costs it (#1998).
+      expect(contract.cutsAtOnce).toBe(contract === LAST);
       expect(contract.family).toBeUndefined();
     }
   });
@@ -209,7 +211,7 @@ describe("the last call (issue #1119)", () => {
 /** The faster-class part of the bundled script. */
 const SCRIPT: CalloutScript = {
   ...(defaultScript as unknown as CalloutScript),
-  fragments: {},
+  fragments: frameFragments(defaultScript as unknown as CalloutScript),
   scenarios: Object.fromEntries(
     Object.entries((defaultScript as unknown as CalloutScript).scenarios).filter(([id]) =>
       FASTER_CLASS_SCENARIO_IDS.includes(id),

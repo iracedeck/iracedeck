@@ -27,7 +27,7 @@ import { WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { type FlagCalloutId, type PitReadbackCalloutId, registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { PIT_BOX_PENDING_HOLD_MS } from "./pit-box.js";
@@ -260,7 +260,10 @@ const SCRIPT = defaultScript as CalloutScript;
 const READBACK_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(PIT_READBACK_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: Object.fromEntries(Object.entries(SCRIPT.fragments ?? {}).filter(([name]) => name === "readback-body")),
+  fragments: {
+    ...frameFragments(SCRIPT),
+    ...Object.fromEntries(Object.entries(SCRIPT.fragments ?? {}).filter(([name]) => name === "readback-body")),
+  },
 };
 
 /** The bundled manifest, for the clip-existence half of the sources check. */
@@ -1495,7 +1498,7 @@ describe("the bundled script's readback entries (issue #1065)", () => {
     const vocabulary = engine.vocabulary();
 
     expect(refs.vars).toEqual([]);
-    expect(refs.frames).toEqual([]);
+    expect(refs.frames).toEqual(["pit-entry"]);
     expect(refs.includes).toEqual(["readback-body"]);
     expect(refs.conds).toEqual([
       "readback.fastRepairQueued",

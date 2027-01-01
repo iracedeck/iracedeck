@@ -115,7 +115,7 @@ function row(
 }
 
 function readRow({ camera }: SimState, dial: DialSettings): Row & Pick<CameraDialShown, "position"> {
-  const { group, groups, carNumber, position, beside, subCamera, subCamerasBeside } = camera;
+  const { group, groups, carNumber, beside, subCamera, subCamerasBeside } = camera;
 
   switch (dial.mode) {
     case "camera": {
@@ -149,7 +149,7 @@ function readRow({ camera }: SimState, dial: DialSettings): Row & Pick<CameraDia
         clockwise: String(byPosition.previous),
       };
 
-      return { ...row(carNumber, sides, dial), position: byPosition && position };
+      return { ...row(carNumber, sides, dial), position: byPosition?.current ?? null };
     }
     case "track-order":
       return row(carNumber, null, dial);

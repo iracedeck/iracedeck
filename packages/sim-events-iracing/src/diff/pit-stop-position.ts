@@ -41,9 +41,10 @@
  *   which no capture shows from a box.
  * - **The entry cars** (decision 5a) are resolved when it opens, from the last
  *   racing tick's order: every car it ranked but the player's, with the side
- *   of the player it was on and its session-info identity (`DriverInfo
- *   .Drivers[]`: `TeamID` when non-zero, else `UserID`, and `CarNumberRaw`).
- *   The pace car, spectators and a slot the roster cannot name are left out.
+ *   of the player it was on, its class and its session-info identity
+ *   (`DriverInfo.Drivers[]`: `TeamID` when non-zero, else `UserID`, and
+ *   `CarNumberRaw`). The pace car and spectators are left out, and a slot the
+ *   roster cannot name is kept with no identity (#2027).
  *   This is the one walk of the field per window on the way in; the racing
  *   ticks before it only keep a reference.
  * - **`reachedPitRoad`** latches on any tick of the window, in the car and in
@@ -63,12 +64,15 @@
  *   alike. Then the window closes. When the canonical order does not rank the
  *   player then, or did not on the entry tick, it closes with no event: an
  *   unranked position is not a fact to report.
- * - **The count** (decision 5a), `placesLost`: the entry cars behind the
- *   player that the order ranks ahead now, minus those ahead that it ranks
- *   behind now. A car counts only with the same identity in its slot now,
- *   ranked now, through the class screen (`classScreenMiss`, so only the
- *   player's class in a multi-class race) and not left out by a replay wipe
- *   (below). So the two positions need not differ by exactly `placesLost`: a
+ * - **The count** (decision 5a) is `comparePitVisitPlaces` in `race-model`,
+ *   which this diff hands each entry car's readings at both ends. `placesLost`:
+ *   the entry cars behind the player that the order ranks ahead now, minus
+ *   those ahead that it ranks behind now. A car counts only with the same
+ *   identity in its slot now, ranked now, in the player's class in a
+ *   multi-class race and not left out by a replay wipe (below). Beside it go
+ *   how many of the cars that were behind it compared and how many it could
+ *   not (`carsBehindCounted`, `carsBehindUncounted`, #2027), since a zero is
+ *   only sure when none was missed. So the two positions need not differ by exactly `placesLost`: a
  *   car that joins, leaves or is left out moves them without counting.
  * - **A second pit entry** before the reading continues the window: it keeps
  *   the entry position, the entry cars and `reachedPitRoad`, and its rejoin
@@ -168,18 +172,19 @@
 import type { SimEventMap, SimEventName } from "@iracedeck/event-bus";
 import { Flags, hasFlag, isPreGreen, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
-import type { CarPitPlace } from "@iracedeck/race-model";
+import { type CarPitPlace, comparePitVisitPlaces, type PitVisitPlaces } from "@iracedeck/race-model";
 
 import {
   type CarPitPlaceState,
   createPitStopPositionState,
+  type PitStopCarIdentity,
   type PitStopEntryCar,
   type PitStopPlace,
   type PitStopPositionState,
   resetPitStopPositionForReplay,
 } from "../state.js";
 import type { StallVisit } from "./stall-visit.js";
-import { classScreenMiss, playerLiveStanding } from "./standings.js";
+import { playerLiveStanding } from "./standings.js";
 import { isRacingSurface, playerInPitLane } from "./track-surface.js";
 import type { EmitFn } from "./types.js";
 
@@ -196,8 +201,11 @@ export const PIT_STOP_POSITION_EVENTS = ["position.pitVisitSettled"] as const sa
 /** Why a window closed without publishing; logged at debug. */
 type CloseReason = "not-race" | "pre-green" | "towed" | "caution" | "not-on-pit-road" | "unranked";
 
-/** A car's identity in its slot (decision 5a), as {@link PitStopEntryCar} carries it. */
-type CarIdentity = Pick<PitStopEntryCar, "teamId" | "userId" | "carNumberRaw">;
+/** What the roster says of a slot: who is in it, or that no competitor is. A slot it can't name is absent. */
+type RosterEntry = PitStopCarIdentity | typeof NO_COMPETITOR;
+
+/** The pace car or a spectator. */
+const NO_COMPETITOR = "no-competitor";
 
 /** A roster field that names something: a finite number, else `null` (`replay-incidents.ts`' rule). */
 function readIdentityField(value: unknown): number | null {
@@ -205,14 +213,15 @@ function readIdentityField(value: unknown): number | null {
 }
 
 /**
- * Every car the roster can name, by carIdx (decision 5a): `DriverInfo
- * .Drivers[]` rows found by `CarIdx`, the pace car and spectators left out, as
- * `replay-incidents.ts` reads them. A row names its car with a non-zero
- * `TeamID` (the team car, whoever drives it), else its `UserID`, and in either
- * case its `CarNumberRaw`; a row missing either is left out.
+ * What the roster says of each slot, by carIdx (decision 5a): `DriverInfo
+ * .Drivers[]` rows found by `CarIdx`, the pace car and spectators as no
+ * competitor, as `replay-incidents.ts` reads them. A row names its car with a
+ * non-zero `TeamID` (the team car, whoever drives it), else its `UserID`, and
+ * in either case its `CarNumberRaw`; a row missing either names nobody, so its
+ * slot is absent like one with no row.
  */
-function readRoster(sessionInfo: Record<string, unknown> | null): Map<number, CarIdentity> {
-  const roster = new Map<number, CarIdentity>();
+function readRoster(sessionInfo: Record<string, unknown> | null): Map<number, RosterEntry> {
+  const roster = new Map<number, RosterEntry>();
   const driverInfo = sessionInfo?.DriverInfo as Record<string, unknown> | undefined;
   const drivers = driverInfo?.Drivers;
 
@@ -223,7 +232,10 @@ function readRoster(sessionInfo: Record<string, unknown> | null): Map<number, Ca
 
     if (typeof carIdx !== "number" || !Number.isInteger(carIdx) || carIdx < 0) continue;
 
-    if (row?.CarIsPaceCar === 1 || row?.IsSpectator === 1) continue;
+    if (row?.CarIsPaceCar === 1 || row?.IsSpectator === 1) {
+      roster.set(carIdx, NO_COMPETITOR);
+      continue;
+    }
 
     const teamId = readIdentityField(row?.TeamID);
     const userId = readIdentityField(row?.UserID);
@@ -241,24 +253,37 @@ function readRoster(sessionInfo: Record<string, unknown> | null): Map<number, Ca
   return roster;
 }
 
-/** Whether a slot's identity now is the one the window saw at its entry. */
-function sameIdentity(entry: CarIdentity, now: CarIdentity | undefined): boolean {
-  return (
-    now !== undefined &&
-    now.teamId === entry.teamId &&
-    now.userId === entry.userId &&
-    now.carNumberRaw === entry.carNumberRaw
-  );
+/**
+ * Whether a slot still holds the entrant the window saw at its entry; `null`
+ * when the roster can't name it at either end. A slot with no competitor in it
+ * now holds somebody else.
+ */
+function isSameEntrant(entry: PitStopCarIdentity | null, now: RosterEntry | undefined): boolean | null {
+  if (now === NO_COMPETITOR) return false;
+
+  if (entry === null || now === undefined) return null;
+
+  return now.teamId === entry.teamId && now.userId === entry.userId && now.carNumberRaw === entry.carNumberRaw;
+}
+
+/** A car's class as the sim gives it, a negative one included; `null` when it gives no number. */
+function readClass(carClasses: readonly number[] | undefined, carIdx: number): number | null {
+  const value = carClasses?.[carIdx];
+
+  return typeof value === "number" ? value : null;
 }
 
 /**
- * The entry cars (decision 5a): every car the last racing tick's order ranked,
- * but the player's, that the roster names, with the side of the player it was
- * on. None when that order is unknown or did not rank the player.
+ * The entry cars (decision 5a): every competitor the last racing tick's order
+ * ranked but the player's, with the side of the player it was on and its class
+ * now. One the roster can't name is kept without an identity (#2027): it can't
+ * be compared, and that is worth knowing. None when that order is unknown or
+ * did not rank the player.
  */
 function resolveEntryCars(
   order: readonly number[] | null,
   playerCarIdx: number,
+  carClasses: readonly number[] | undefined,
   sessionInfo: Record<string, unknown> | null,
 ): PitStopEntryCar[] {
   const playerRank = order !== null && playerCarIdx >= 0 ? (order[playerCarIdx] ?? 0) : 0;
@@ -270,53 +295,42 @@ function resolveEntryCars(
 
   for (let carIdx = 0; carIdx < order.length; carIdx++) {
     const rank = order[carIdx] ?? 0;
-    const identity = roster.get(carIdx);
+    const entry = roster.get(carIdx);
 
-    if (carIdx === playerCarIdx || rank <= 0 || identity === undefined) continue;
+    if (carIdx === playerCarIdx || rank <= 0 || entry === NO_COMPETITOR) continue;
 
-    cars.push({ carIdx, ahead: rank < playerRank, ...identity });
+    cars.push({ carIdx, ahead: rank < playerRank, class: readClass(carClasses, carIdx), identity: entry ?? null });
   }
 
   return cars;
 }
 
-/** The count at the reading (decision 5a), with its two sides for the debug line. */
-type PlacesCount = { placesLost: number; lost: number; gained: number };
-
-/**
- * Count the places lost car by car (decision 5a): the entry cars behind the
- * player now ahead, minus those ahead now behind, over the cars with the same
- * identity in their slot, ranked now, through the class screen and not left
- * out by a replay wipe.
- */
-function countPlacesLost(
+/** What the visit did to the player's place (decision 5a): the window's entry cars, read again now, for `race-model` to compare. */
+function comparePlaces(
   window: PitStopPositionState,
   canonicalPositions: readonly number[],
-  carClasses: number[] | undefined,
+  carClasses: readonly number[] | undefined,
   sessionInfo: Record<string, unknown> | null,
   playerCarIdx: number,
   isMultiClass: boolean,
-): PlacesCount {
-  const playerRank = canonicalPositions[playerCarIdx] ?? 0;
+): PitVisitPlaces {
   const roster = readRoster(sessionInfo);
   const excluded = new Set(window.excludedCars);
-  let lost = 0;
-  let gained = 0;
 
-  for (const car of window.entryCars) {
-    if (excluded.has(car.carIdx) || !sameIdentity(car, roster.get(car.carIdx))) continue;
-
-    const rank = canonicalPositions[car.carIdx] ?? 0;
-
-    if (rank <= 0) continue;
-
-    if (classScreenMiss(carClasses, playerCarIdx, car.carIdx, isMultiClass) !== null) continue;
-
-    if (!car.ahead && rank < playerRank) lost++;
-    else if (car.ahead && rank > playerRank) gained++;
-  }
-
-  return { placesLost: lost - gained, lost, gained };
+  return comparePitVisitPlaces({
+    playerPlace: canonicalPositions[playerCarIdx] ?? 0,
+    playerClassBefore: window.entryPlayerClass,
+    playerClassNow: readClass(carClasses, playerCarIdx),
+    isMultiClass,
+    rivals: window.entryCars.map((car) => ({
+      wasBehind: !car.ahead,
+      classBefore: car.class,
+      classNow: readClass(carClasses, car.carIdx),
+      placeNow: canonicalPositions[car.carIdx] ?? 0,
+      sameEntrant: isSameEntrant(car.identity, roster.get(car.carIdx)),
+      followed: !excluded.has(car.carIdx),
+    })),
+  });
 }
 
 /**
@@ -472,7 +486,8 @@ export function diffPitStopPosition(
     next.open = true;
     next.entryPosition = slice.lastRacingPosition;
     next.entryClassPosition = slice.lastRacingClassPosition;
-    next.entryCars = resolveEntryCars(slice.lastRacingOrder, playerCarIdx, sessionInfo);
+    next.entryCars = resolveEntryCars(slice.lastRacingOrder, playerCarIdx, telemetry.CarIdxClass, sessionInfo);
+    next.entryPlayerClass = readClass(telemetry.CarIdxClass, playerCarIdx);
     next.excludedCars = [];
     next.reachedPitRoad = false;
     next.rejoinedAt = null;
@@ -600,7 +615,7 @@ export function diffPitStopPosition(
       return true;
     }
 
-    const count = countPlacesLost(
+    const count = comparePlaces(
       next,
       canonicalPositions,
       telemetry.CarIdxClass,
@@ -610,6 +625,8 @@ export function diffPitStopPosition(
     );
     const data: SimEventMap["position.pitVisitSettled"]["data"] = {
       placesLost: count.placesLost,
+      carsBehindCounted: count.carsBehindCounted,
+      carsBehindUncounted: count.carsBehindUncounted,
       previousPosition: entry.overall,
       position: standing.overall,
       isMultiClass,
@@ -622,7 +639,7 @@ export function diffPitStopPosition(
     emit({ event: "position.pitVisitSettled", data });
     logger.info("Pit stop position settled");
     logger.debug(
-      `settled: P${data.previousPosition}→P${data.position}, class P${data.previousClassPosition ?? "-"}→P${data.classPosition ?? "-"}, placesLost=${count.placesLost} (lost ${count.lost}, gained ${count.gained}, ${next.excludedCars.length} left out), multiClass=${isMultiClass}`,
+      `settled: P${data.previousPosition}→P${data.position}, class P${data.previousClassPosition ?? "-"}→P${data.classPosition ?? "-"}, placesLost=${count.placesLost} (lost ${count.lost}, gained ${count.gained}, ${next.excludedCars.length} left out), behind: ${count.carsBehindCounted} counted, ${count.carsBehindUncounted} not, multiClass=${isMultiClass}`,
     );
     Object.assign(slice, resetWindow(next));
 

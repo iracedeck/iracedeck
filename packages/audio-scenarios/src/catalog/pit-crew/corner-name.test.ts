@@ -24,7 +24,7 @@ import {
   registerCornerNameVocabulary,
   SCENARIO_ID_TO_CORNER_NAME_ID,
 } from "./corner-name.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 
 const mockLogger = {
   trace: vi.fn(),
@@ -105,7 +105,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const CORNER_NAME_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(CORNER_NAME_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 const MANIFEST = manifestJson as AudioAssetsManifest;

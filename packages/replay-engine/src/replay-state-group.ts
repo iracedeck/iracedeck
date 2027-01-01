@@ -22,7 +22,7 @@ export interface ReplayStateReads {
   onTick(listener: () => void): () => void;
 }
 
-/** When the replay can have changed, and all that was known of it then. */
+/** When the replay can have changed, and the reading of it then, without the record of its laps and sessions. */
 export interface ReplaySignal extends StateSignal {
   moment(): ReplayMoment;
 }

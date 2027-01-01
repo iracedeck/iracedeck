@@ -1038,5 +1038,5 @@ export const RACE_START_CLIP_SOURCES: readonly { group: string; base: string }[]
   { group: START_REVIEW_GROUP, base: "lost-some" },
   { group: START_REVIEW_GROUP, base: "lost-many" },
   { group: START_REVIEW_GROUP, base: "plenty-left" },
-  { group: "position-intro-worse", base: "currently" },
+  { group: "position-intro-worse", base: "currently-after" },
 ];

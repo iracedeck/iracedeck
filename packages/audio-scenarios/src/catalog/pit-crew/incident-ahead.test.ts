@@ -19,7 +19,7 @@ import { poolRef, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios } from "../../interpreter.js";
 import { descriptionNamesGroup } from "../../reference/pack-reference.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   buildIncidentAheadContract,
   INCIDENT_AHEAD_CLIP_SOURCES,
@@ -347,7 +347,7 @@ describe.each([
           {
             ...script,
             scenarios: Object.fromEntries(INCIDENT_AHEAD_SCENARIO_IDS.map((id) => [id, script.scenarios[id]])),
-            fragments: {},
+            fragments: frameFragments(script),
           },
         ],
       ]),

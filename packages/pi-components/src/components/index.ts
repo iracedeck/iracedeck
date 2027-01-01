@@ -127,6 +127,9 @@ export { AutoSwitchDecks } from "./auto-switch-decks.js";
 // Callout Count - the "N of M on" count in each Race Engineer Callouts section summary (#1700)
 export { CalloutCount } from "./callout-count.js";
 
+// Callout Test Mode Note - orange note while the Race Engineer's test mode plays every call (#2200)
+export { CalloutTestModeNote } from "./callout-test-mode-note.js";
+
 // Usage data - the General tab's Usage data card body and the one-time ask above the panes (#1814)
 export { UsageData } from "./usage-data.js";
 export { UsageAsk } from "./usage-ask.js";

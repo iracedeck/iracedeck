@@ -1,3 +1,4 @@
+import { _resetAudioScenarios, initializeAudioScenarios } from "@iracedeck/audio-scenarios";
 import { createFakeAudio } from "@iracedeck/audio-service/testing";
 import { _resetEventBus, getEventBus, initializeEventBus } from "@iracedeck/event-bus";
 import { silentLogger } from "@iracedeck/logger";
@@ -60,6 +61,16 @@ describe("POST /api/bus/publish", () => {
 
     setCarAheadReading({ carIdx: 1, gapSeconds: 1.6 });
     expect((await start(plain?.id ?? "")).statusCode).toBe(204);
+    expect(getReadNeighbors()).toBeUndefined();
+  });
+
+  it.each([
+    ["/api/session/preset", { name: "race" }],
+    ["/api/session", { snapshot: null }],
+    ["/api/connection", { connected: true }],
+  ])("clears the car ahead when %s changes what it was read from (issue #2239)", async (url, payload) => {
+    setCarAheadReading({ carIdx: 1, gapSeconds: 1.6 });
+    expect((await app.inject({ method: "POST", url, payload })).statusCode).toBe(200);
     expect(getReadNeighbors()).toBeUndefined();
   });
 
@@ -289,6 +300,39 @@ describe("POST /api/sector-comparison/snapshot", () => {
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({ error: "sectorCount must be a non-negative integer" });
     expect(getHarnessSectorComparison()).toBeNull();
+  });
+});
+
+describe("POST /api/quiet-window (issue #1996)", () => {
+  it("puts the quiet window on the engine's voice bus", async () => {
+    const audio = createFakeAudio();
+    const bus = initializeEventBus(silentLogger);
+    const engine = initializeAudioScenarios(bus, audio, {
+      clips: [],
+      ambientLoop: "loop.mp3",
+      ticks: { open: "open.mp3", close: "close.mp3" },
+    });
+    const app = await createServer({
+      controller: new MockSDKController(),
+      adapter: {} as unknown as MockPlatformAdapter,
+      bus,
+      audio,
+      packageRoot: PACKAGE_ROOT,
+      logger: silentLogger,
+      refreshAudioAssets: async () => {},
+      wipeAudioCache: async () => {},
+    });
+
+    try {
+      const res = await app.inject({ method: "POST", url: "/api/quiet-window", payload: {} });
+
+      expect(res.statusCode).toBe(204);
+      expect(engine.describeState().buses.flatMap(({ holds }) => holds.map(({ kind }) => kind))).toEqual(["quiet"]);
+    } finally {
+      await app.close();
+      _resetAudioScenarios();
+      _resetEventBus();
+    }
   });
 });
 

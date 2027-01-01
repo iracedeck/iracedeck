@@ -63,7 +63,6 @@ import { _setFurledRaisedSpoken } from "./flag-alerts.js";
 import { _resetGapCalloutCooldown } from "./gaps.js";
 import { _resetLastIncidentPoints } from "./incidents.js";
 import {
-  _resetOpponentPitPending,
   _resetPositionReadoutCooldown,
   _setReactionRandom,
   type AutoFuelCalloutId,
@@ -597,7 +596,6 @@ beforeEach(() => {
   ]);
   trafficRejoinAvailable = true;
   liveCarPosition = 4;
-  _resetOpponentPitPending();
   rollingStartEnabled = new Map<RollingStartCalloutId, boolean>([["pace-car", true]]);
   fuelEnabled = new Map<FuelCalloutId, boolean>();
   pitLimiterEnabled = new Map<PitLimiterCalloutId, boolean>();
@@ -3233,6 +3231,7 @@ describe("resolvePitCrewDeps (issue #1378)", () => {
     expect(resolved.getPlayerFinalLapStarted()).toBeNull();
     expect(resolved.getPlayerInPitLane()).toBeNull();
     expect(resolved.getPlayerInPitStall()).toBeNull();
+    expect(resolved.getCarInPitLane(7)).toBeNull();
     expect(resolved.getOvalTrack()).toBeNull();
     expect(resolved.getSpotterTrackDirection()).toBe("neutral");
     // The rejoin warnings are a development flag (#1113): off unless wired on.

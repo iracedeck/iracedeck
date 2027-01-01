@@ -30,7 +30,7 @@ import {
   poolMemberPattern,
 } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
@@ -181,7 +181,7 @@ const manifest: AudioAssetsManifest = {
     // The start review's directly addressed lines (issue #1925), for the
     // fixture half of the clip-source check; the review is heard in
     // `race-start-review.test.ts`.
-    `voice/${VOICE}/position-intro-worse/currently-01.mp3`,
+    `voice/${VOICE}/position-intro-worse/currently-after-01.mp3`,
     ...[
       "gained-many",
       "gained-several",
@@ -227,7 +227,7 @@ const BRIEF_ID = "pit-crew.race-start";
 const RACE_START_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: { [BRIEF_ID]: SCRIPT.scenarios[BRIEF_ID] },
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /**
@@ -238,7 +238,7 @@ const RACE_START_SCRIPT: CalloutScript = {
 const RACE_START_FAMILY_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(RACE_START_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /**
@@ -1309,7 +1309,7 @@ describe("the bundled script's race-start entry (issue #1065)", () => {
     // The brief's seven, then the start review's (issue #1925): its grade
     // lines and generic tail, and the "We're currently" lead-in it borrows.
     const sources = [
-      "position-intro-worse/currently",
+      "position-intro-worse/currently-after",
       "race-start/qualifying-put-us-to",
       "race-start/starting-from-pole",
       "race-start/time-to-race",

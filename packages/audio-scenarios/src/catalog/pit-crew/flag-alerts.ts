@@ -65,6 +65,13 @@
  * up to 30 s for the bus rather than the engine's default (issue #1185). A
  * black→DQ escalation while queued resolves structurally: the three share the
  * `penalty` supersede group, so the DQ fire replaces the waiting black one.
+ *
+ * **Flags that waited (issue #1996).** A flag that is not `queueable` can
+ * still wait: behind a lighter line, or out the silence during a Damage
+ * Report. So a flag that can come down asks at speak time whether it has
+ * ({@link stillShownGate}), the track-state flags share a supersede group
+ * ({@link TRACK_STATE_GROUP}), and a red flag and a full-course yellow wait
+ * longer than the default.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import type { SessionCategory, SessionClass, SimEventName, SimEventOf } from "@iracedeck/event-bus";
@@ -79,7 +86,7 @@ import {
 } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
-import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
+import type { ScenarioContext, ScenarioContract, SpeakGate } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 import { isRaceSession, sessionCategoryOf } from "./race-start.js";
@@ -146,6 +153,7 @@ type FlagGates = {
   rollingFormationOnly: LiveRaceCarGate;
   sessionCategory: () => SessionCategory | null;
   yellowStillClear: () => boolean;
+  whiteStillAhead: (ctx: ScenarioContext) => boolean;
   furledStillUp: () => boolean;
   furledWithdrawnUnspoken: () => boolean;
   furledStillShown: () => boolean;
@@ -179,6 +187,13 @@ function createFlagGates(deps: FlagAlertsDeps): FlagGates {
     // disagree on what counts as a yellow. Missing telemetry reads as clear, so
     // the gate never suppresses on missing data (the #574 precedent).
     yellowStillClear: () => !isYellowFlagActive(deps.getLatestTelemetry()),
+    // Missing telemetry reads as not crossed (the #574 precedent).
+    whiteStillAhead: (ctx) => {
+      const raisedOn = (ctx.telemetry as TelemetryData | null)?.Lap;
+      const lap = deps.getLatestTelemetry()?.Lap;
+
+      return !isRaceSession(deps.getSessionClass()) || raisedOn === undefined || lap === undefined || lap <= raisedOn;
+    },
     furledStillUp: () => furledStillUp(deps),
     furledWithdrawnUnspoken: () => furledWithdrawnUnspoken(deps),
     furledStillShown: () => furledStillShown(deps),
@@ -225,6 +240,60 @@ export function flagContract(id: string): ScenarioContract {
   };
 }
 
+/**
+ * The supersede group of the flags that say what state the track is in
+ * (issue #1996): of those that wait, only the newest is worth saying. The
+ * same rule as `family: "flag"`, which reaches only the line that is playing.
+ * A blue, white or debris flag is beside it: each can be true at once. So is
+ * the red, which no later yellow may cost the driver.
+ */
+const TRACK_STATE_GROUP = "track-state";
+
+/** The supersede group of the white flag's two calls to the player (issue #1996): their last lap replaces the heads-up for it. */
+const WHITE_GROUP = "white";
+
+/** A build's {@link stillShownGate}, over its telemetry read. */
+type ShownGate = (flag: string, isUp: (telemetry: TelemetryData | null) => boolean) => SpeakGate;
+
+const flagUp =
+  (flag: number) =>
+  (telemetry: TelemetryData | null): boolean =>
+    hasFlag(telemetry?.SessionFlags ?? 0, flag);
+
+/** A full-course caution, standing or waving. A local yellow left behind by one that ended does not count. */
+const cautionUp = (telemetry: TelemetryData | null): boolean =>
+  flagUp(Flags.Caution)(telemetry) || flagUp(Flags.CautionWaving)(telemetry);
+
+/**
+ * A local yellow with no full-course caution out: one a caution has overtaken
+ * is no longer worth saying, and the caution's own call waits beside it.
+ */
+const localYellowUp = (telemetry: TelemetryData | null): boolean =>
+  (flagUp(Flags.Yellow)(telemetry) || flagUp(Flags.YellowWaving)(telemetry)) && !cautionUp(telemetry);
+
+/**
+ * The speak-time gate of a flag that can come down while its call waits
+ * (issue #1996): refused once the flag that was up when it was raised is no
+ * longer shown, a call cut and brought back included. Where either reading is
+ * missing, or the event's own does not show the flag (the scenario harness),
+ * nothing says it came down, and it speaks.
+ */
+function stillShownGate(deps: FlagAlertsDeps): ShownGate {
+  return (flag, isUp) => {
+    const stillShown = (ctx: ScenarioContext): boolean => {
+      const latest = deps.getLatestTelemetry();
+
+      return !isUp(ctx.telemetry as TelemetryData | null) || latest?.SessionFlags === undefined || isUp(latest);
+    };
+
+    return {
+      description: `${flag} is still being shown when a call that had to wait comes to speak.`,
+      admit: stillShown,
+      readmit: stillShown,
+    };
+  };
+}
+
 /** How long a blue-flag line is remembered: longer than anyone asks back ({@link wasBlueFlagSpokenWithin}). */
 const BLUE_FLAG_MEMORY_MS = 60_000;
 
@@ -235,30 +304,42 @@ const BLUE_FLAG_MEMORY_MS = 60_000;
  */
 let blueFlagLines: readonly { at: number; event: ScenarioContext["event"] }[] = [];
 
+/** The remembered lines but `event`'s. Only the latest: two fires without an event look the same, and the first was heard. */
+function withoutLatest(event: ScenarioContext["event"]): typeof blueFlagLines {
+  const latest = blueFlagLines.findLastIndex((line) => line.event === event);
+
+  return blueFlagLines.filter((_, i) => i !== latest);
+}
+
 /** When the blue-flag line last took the radio, or null. */
 function blueFlagSpokenAt(): number | null {
   return blueFlagLines.at(-1)?.at ?? null;
 }
 
-const YELLOW_LOCAL: ScenarioContract = {
+const yellowLocal = (shown: ShownGate): ScenarioContract => ({
   ...flagContract("yellow-local"),
+  supersedeGroup: TRACK_STATE_GROUP,
   description:
     "iRacing shows you a standing (not waving) local yellow for an incident in the sector ahead, in any session.",
   when: {
     event: "flag.yellow.raised",
     where: (e) => (e as SimEventOf<"flag.yellow.raised">).data.scope === "local",
   },
-};
+  speakGate: shown("A local yellow, with no full-course caution in its place,", localYellowUp),
+});
 
-const YELLOW_FULL: ScenarioContract = {
+const yellowFull = (shown: ShownGate): ScenarioContract => ({
   ...flagContract("yellow-full"),
+  supersedeGroup: TRACK_STATE_GROUP,
+  maxQueueWaitMs: CAUTION_MAX_QUEUE_WAIT_MS,
   description:
     "iRacing shows you a standing (not waving) full-course caution, putting the whole field under yellow, in any session.",
   when: {
     event: "flag.yellow.raised",
     where: (e) => (e as SimEventOf<"flag.yellow.raised">).data.scope === "full",
   },
-};
+  speakGate: shown("The full-course caution", cautionUp),
+});
 
 // `queueable: true` (issue #671) mirrors the FURLED precedent below: the
 // cleared event is one-shot and the all-clear is a sustained state, so a fire
@@ -283,42 +364,55 @@ const yellowCleared = (g: FlagGates): ScenarioContract => ({
 
 const GREEN: ScenarioContract = {
   ...flagContract("green"),
+  supersedeGroup: TRACK_STATE_GROUP,
   description:
     "The green flag comes out with no start signal from iRacing, as when a practice or qualifying session goes green; a race start and an oval caution restart carry that signal and stay silent here.",
   when: { event: "flag.green.raised" },
 };
 
-const BLUE: ScenarioContract = {
-  ...flagContract("blue"),
-  description:
-    "A faster car is closing to lap you and iRacing shows you the blue flag, in any session; a blue shown together with the green at a start is ignored.",
-  when: { event: "flag.blue.raised" },
-  speakGate: {
-    description: "Always spoken once it reaches the radio; speaking it silences a faster class call due just after it.",
-    // The claim, not a check: only this moment knows that the line was heard.
-    admit: (ctx) => {
-      blueFlagLines = [
-        ...blueFlagLines.filter(({ at }) => ctx.now - at < BLUE_FLAG_MEMORY_MS),
-        { at: ctx.now, event: ctx.event },
-      ];
+const blue = (shown: ShownGate): ScenarioContract => {
+  const stillShown = shown("The blue flag", flagUp(Flags.Blue));
+  // The claim: only the moment it is asked knows that the line was heard. A
+  // line that was cut and comes back is heard then, not when it first started.
+  const claim = (ctx: ScenarioContext, earlier: typeof blueFlagLines): true => {
+    blueFlagLines = [
+      ...earlier.filter(({ at }) => ctx.now - at < BLUE_FLAG_MEMORY_MS),
+      { at: ctx.now, event: ctx.event },
+    ];
 
-      return true;
-    },
-    release: (event) => {
-      // Only the latest: two fires without an event look the same, and the first was heard.
-      const cut = blueFlagLines.findLastIndex((line) => line.event === event);
+    return true;
+  };
 
-      blueFlagLines = blueFlagLines.filter((_, i) => i !== cut);
+  return {
+    ...flagContract("blue"),
+    description:
+      "A faster car is closing to lap you and iRacing shows you the blue flag, in any session; a blue shown together with the green at a start is ignored.",
+    when: { event: "flag.blue.raised" },
+    speakGate: {
+      description: `${stillShown.description} Speaking it silences a faster class call due just after it.`,
+      admit: (ctx) => stillShown.admit(ctx) && claim(ctx, blueFlagLines),
+      readmit: (ctx) => stillShown.admit(ctx) && claim(ctx, withoutLatest(ctx.event)),
+      release: (event) => {
+        blueFlagLines = withoutLatest(event);
+      },
     },
-  },
+  };
 };
 
-const WHITE: ScenarioContract = {
+const white = (g: FlagGates): ScenarioContract => ({
   ...flagContract("white"),
+  supersedeGroup: WHITE_GROUP,
   description:
     "iRacing raises the white flag: in a race while the leader is still approaching the line for the final lap, in practice or qualifying as you begin your own last lap.",
   when: { event: "flag.white.raised" },
-};
+  // In a race the line says the last lap is about to start, so a call that had
+  // to wait past the driver's own crossing (issue #1996) is no longer true.
+  speakGate: {
+    description: "In a race, you have not crossed the line to start that lap since the flag came out.",
+    admit: g.whiteStillAhead,
+    readmit: g.whiteStillAhead,
+  },
+});
 
 // Stage 2 of the two-stage white (issue #772): the player crosses S/F while
 // the white flag flies — the start of THEIR last lap. Race-only BOTH in the
@@ -340,6 +434,7 @@ const WHITE: ScenarioContract = {
 const whiteLastLap = (g: FlagGates): ScenarioContract => ({
   ...flagContract("white-last-lap"),
   queueable: true,
+  supersedeGroup: WHITE_GROUP,
   description:
     "You cross the start/finish line with the white flag flying in a race and begin your own final lap, once per white flag; a crossing that lands while the heads-up is still playing is skipped.",
   when: { event: "flag.white-last-lap.raised", where: () => g.raceOnly() },
@@ -361,11 +456,13 @@ const whiteLeader = (g: FlagGates): ScenarioContract => ({
   when: { event: "flag.white-leader.raised", where: () => g.raceOnly() },
 });
 
-const RED: ScenarioContract = {
+const red = (shown: ShownGate): ScenarioContract => ({
   ...flagContract("red"),
+  maxQueueWaitMs: PENALTY_MAX_QUEUE_WAIT_MS,
   description: "A red flag is thrown and the session is halted, in any session type.",
   when: { event: "flag.red.raised" },
-};
+  speakGate: shown("The red flag", flagUp(Flags.Red)),
+});
 
 // `queueable: true` (issue #923): a directly-issued black flag — pit-lane
 // speeding, a race-admin `!black`, escalation after an ignored meatball —
@@ -395,12 +492,13 @@ const CHECKERED: ScenarioContract = {
   when: { event: "flag.checkered.raised" },
 };
 
-const DEBRIS: ScenarioContract = {
+const debris = (shown: ShownGate): ScenarioContract => ({
   ...flagContract("debris"),
   description:
     "iRacing shows the debris flag for something lying on the track ahead, in any session; only the raise speaks, never the clear.",
   when: { event: "flag.debris.raised" },
-};
+  speakGate: shown("The debris flag", flagUp(Flags.Debris)),
+});
 
 // Meatball is the one flag the driver may genuinely miss — failing to
 // pit on a meatball is a black-flag penalty. Give it `weight: WEIGHT.CRITICAL`
@@ -682,11 +780,13 @@ const crossed = (g: FlagGates): ScenarioContract => ({
 // still running and naming the car to form up behind — so the rolling-start
 // family builds it (`buildRollingStartContracts` in `rolling-start.ts`).
 
-const greenHeld = (g: FlagGates): ScenarioContract => ({
+const greenHeld = (g: FlagGates, shown: ShownGate): ScenarioContract => ({
   ...flagContract("green-held"),
+  supersedeGroup: TRACK_STATE_GROUP,
   description:
     "iRacing holds the green seconds before a rolling start or restart goes green, often while the pace car is still on track, with you live in the car; never on a standing-start grid.",
   when: { event: "flag.green-held.raised", where: g.rollingFormationOnly },
+  speakGate: shown("The held green", flagUp(Flags.GreenHeld)),
 });
 
 /**
@@ -714,13 +814,15 @@ export const CAUTION_MAX_QUEUE_WAIT_MS = 20_000;
 // cooldown (issue #671): the iRacing YellowWaving bit re-raises each time the
 // player re-approaches a persistent incident, which replayed the callout on
 // every pass.
-const YELLOW_WAVING: ScenarioContract = {
+const yellowWaving = (shown: ShownGate): ScenarioContract => ({
   ...flagContract("yellow-waving"),
+  supersedeGroup: TRACK_STATE_GROUP,
   cooldown: WAVING_FLAG_COOLDOWN_MS,
   description:
     "You enter the zone of a fresh incident and iRacing shows you the waving local yellow, in any session; a later pass through the same zone re-raises it, at most once per thirty seconds.",
   when: { event: "flag.yellow-waving.raised" },
-};
+  speakGate: shown("A local yellow, with no full-course caution in its place,", localYellowUp),
+});
 
 // `queueable: true` (issue #1127) — measured, not inferred. In the first
 // session of the 2026-09-17 capture this call fired 0.8 s after the `!yellow`
@@ -753,30 +855,31 @@ const CAUTION_WAVING: ScenarioContract = {
  */
 export function buildFlagAlerts(deps: FlagAlertsDeps): FlagAlertsFamily {
   const g = createFlagGates(deps);
+  const shown = stillShownGate(deps);
 
   return {
     registerVocabulary: (engine) => defineFlagVocabulary(engine, g),
     contracts: [
-      YELLOW_LOCAL,
-      YELLOW_FULL,
+      yellowLocal(shown),
+      yellowFull(shown),
       yellowCleared(g),
       GREEN,
-      BLUE,
-      WHITE,
+      blue(shown),
+      white(g),
       whiteLastLap(g),
       whiteLeader(g),
-      RED,
+      red(shown),
       BLACK,
       CHECKERED,
-      DEBRIS,
+      debris(shown),
       MEATBALL,
       DISQUALIFY,
       furled(g),
       furledCleared(g),
       DQ_SCORING_INVALID,
       crossed(g),
-      greenHeld(g),
-      YELLOW_WAVING,
+      greenHeld(g, shown),
+      yellowWaving(shown),
       CAUTION_WAVING,
     ],
   };

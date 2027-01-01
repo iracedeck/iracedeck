@@ -50,6 +50,13 @@
  * `getTrackDirection()` to swap road (left/right) terminology for oval
  * (inside/outside) terminology.
  *
+ * A call may wait for a line that is almost done (issue #1998), unless the
+ * user has the spotter always cut in. What it says is settled when it starts:
+ * the engine keeps what the driver was last told ({@link toldBeforeWaiting}),
+ * and a change meanwhile takes the waiting call back and words a new one from
+ * there. A car that came and went while it waited is not spoken of at all, and
+ * the still-there reminder skips a beat rather than take the call's words.
+ *
  * Two sim edges reach it on the bus (issue #1759). **A pause**
  * (`sim.pauseChanged → true`) freezes the still-there loop and the → clear
  * confirmation poll and keeps everything else: the state, the pending clear
@@ -162,6 +169,8 @@ export type SpotterDeps = {
    * answer when it was never initialised.
    */
   getSessionClass: () => SessionClass | null;
+  /** "Spotter calls always cut in" (issue #1998): whether a call stops a line that is almost done. */
+  getAlwaysCutsIn: () => boolean;
   logger?: ILogger;
 };
 
@@ -180,6 +189,9 @@ export type SpotterDeps = {
  * must always be heard immediately, cutting even an in-flight CRITICAL line.
  * `queueable: false` stays — a stale proximity call must never replay late;
  * the guarantee comes from winning the bus now.
+ *
+ * `passes: ["quiet"]` on both contracts (issue #1996): a car alongside is
+ * called even while the sim's own spotter reads out a damage report.
  */
 const SPOTTER_CALL_CONTRACT: ScenarioContract = {
   id: SPOTTER_CALL_SCENARIO_ID,
@@ -187,9 +199,11 @@ const SPOTTER_CALL_CONTRACT: ScenarioContract = {
   bus: AudioBus.Voice,
   weight: WEIGHT.PROXIMITY,
   interrupt: true,
+  cutsAtOnce: () => deps.getAlwaysCutsIn(),
   queueable: false,
   family: "spotter",
   focusOwner: SPOTTER_FOCUS_OWNER,
+  passes: ["quiet"],
   frame: NO_FRAME,
   description:
     "The cars alongside you change — one arrives, a second joins it, one of two drops away, or they swap sides — in any session but Lone Qualify, while you are not on pit road.",
@@ -215,9 +229,11 @@ const SPOTTER_INFO_CONTRACT: ScenarioContract = {
   bus: AudioBus.Voice,
   weight: WEIGHT.SAFETY,
   interrupt: true,
+  cutsAtOnce: () => deps.getAlwaysCutsIn(),
   queueable: false,
   family: "spotter-info",
   focusOwner: SPOTTER_FOCUS_OWNER,
+  passes: ["quiet"],
   frame: NO_FRAME,
   description:
     "The last car alongside has truly separated after the radar reads clear, or a car is still alongside when the reminder interval (default three seconds) is due; never in Lone Qualify or on pit road.",
@@ -274,6 +290,12 @@ let pendingClear: { baselineGap: number; elapsedMs: number } | null = null;
 let registeredBus: IEventBus | null = null;
 /** The `pool:spotter/<base>` reference the next fire's `{{spotterClip}}` resolves to. */
 let pendingSpotterClip = "";
+/**
+ * What the driver had been told when the call now waiting for a line to end
+ * was made (issue #1998). Means nothing once that call has started or gone,
+ * which only the scenario engine knows: read it through {@link takeBackWaiting}.
+ */
+let toldBeforeWaiting: RadarState = "clear";
 const stillTherePick: BasePick = { bases: STILL_THERE_BASES, lastIndex: -1 };
 /**
  * The sim's clock has stopped (issue #1759), from `sim.pauseChanged` alone:
@@ -291,6 +313,7 @@ const DEFAULT_DEPS: SpotterDeps = {
   getNearestCarGapMeters: () => null,
   getLatestTelemetry: () => null,
   getSessionClass: () => null,
+  getAlwaysCutsIn: () => false,
 };
 
 let deps: SpotterDeps = DEFAULT_DEPS;
@@ -461,6 +484,28 @@ function fireInfoClip(base: string): void {
   getScenarioEngine().fire(SPOTTER_INFO_SCENARIO_ID);
 }
 
+/** Whether the spotter is saying a car-presence call right now. */
+function saysCall(): boolean {
+  return getScenarioEngine().playingOn(AudioBus.Voice) === SPOTTER_CALL_SCENARIO_ID;
+}
+
+/** The spotter's own call waiting for a line to end (issue #1998), or `null`. */
+function waitingSpotterCall(): string | null {
+  const id = getScenarioEngine().waitingForLineEnd(AudioBus.Voice);
+
+  return id !== null && SPOTTER_SCENARIO_IDS.includes(id) ? id : null;
+}
+
+/**
+ * Take back the spotter's waiting call, if it has one. Returns what the
+ * driver has actually been told: `current` when nothing was waiting.
+ */
+function takeBackWaiting(current: RadarState): RadarState {
+  const id = waitingSpotterCall();
+
+  return id !== null && getScenarioEngine().withdraw(AudioBus.Voice, id) ? toldBeforeWaiting : current;
+}
+
 // Re-assert the focus floor on every non-clear transition rather than caching a
 // local "held" flag: the interpreter's stopAll() (Race Engineer master toggled
 // off, issue #587) clears the bus focus WITHOUT notifying this engine, so a
@@ -543,18 +588,24 @@ function tick(): void {
   // And while a limiter line plays (#2157): it is the heavier of the two and
   // would cut that line again at every interval, so it could never be heard
   // whole at a pit entry with a car alongside. The next interval says it.
+  // Nor while a call of its own waits for a line to end (#1998): both take
+  // their words from the one var.
   if (
     pendingClear === null &&
     deps.getStillThereEnabled() &&
-    !isUrgentLimiterLine(getScenarioEngine().playingOn(AudioBus.Voice))
-  )
+    !isUrgentLimiterLine(getScenarioEngine().playingOn(AudioBus.Voice)) &&
+    waitingSpotterCall() === null
+  ) {
+    toldBeforeWaiting = state;
     fireInfoClip(pickNoRepeat(stillTherePick));
+  }
 
   loopTimer = setTimeout(tick, loopIntervalMs());
 }
 
 /** Master off / sim gone / pit road / Lone Qualify: tear everything down, no clip. */
 function forceClear(): void {
+  takeBackWaiting(state);
   abandonPendingClear();
   resetLoopTimer();
   releaseFocus();
@@ -596,6 +647,15 @@ function clearPollTick(): void {
   pendingClear.elapsedMs += SPOTTER_CLEAR_POLL_MS;
 
   const gap = deps.getNearestCarGapMeters();
+
+  // "Clear." can't cut the spotter's own call, and would be lost (#1998: a
+  // call that waited for a line starts later, so a quick pass ends during it).
+  if (saysCall()) {
+    startClearPoll();
+
+    return;
+  }
+
   const grewEnough = gap !== null && gap >= pendingClear.baselineGap + SPOTTER_CLEAR_BUFFER_METERS;
 
   // Confirm when the nearest car has pulled SPOTTER_CLEAR_BUFFER_METERS clear, the
@@ -613,12 +673,13 @@ function clearPollTick(): void {
 /**
  * Enter the → clear confirmation buffer: keep the alongside state + loop + focus,
  * and poll the nearest-car gap until it grows by {@link SPOTTER_CLEAR_BUFFER_METERS}.
- * With no distance data the buffer is skipped — "clear" fires now.
+ * With no distance data the buffer is skipped — "clear" fires now, or once the
+ * spotter's own call has been said.
  */
 function beginPendingClear(): void {
   const baseline = deps.getNearestCarGapMeters();
 
-  if (baseline === null) {
+  if (baseline === null && !saysCall()) {
     handleTransition(state, "clear", deps.getTrackDirection());
     state = "clear";
 
@@ -626,7 +687,7 @@ function beginPendingClear(): void {
   }
 
   abandonPendingClear();
-  pendingClear = { baselineGap: baseline, elapsedMs: 0 };
+  pendingClear = { baselineGap: baseline ?? 0, elapsedMs: 0 };
   startClearPoll();
 }
 
@@ -641,10 +702,16 @@ function startClearPoll(): void {
 
 // ─── State machine ───────────────────────────────────────────────────────────
 
+/**
+ * The cars alongside changed from `oldState`, as last acted on, to `newState`.
+ * The words go by what the driver was told, which is older while a call waits.
+ */
 function handleTransition(oldState: RadarState, newState: RadarState, dir: SpotterTrackDirection): void {
   resetLoopTimer();
 
-  const carsEnabled = deps.getCarsEnabled();
+  const told = takeBackWaiting(oldState);
+  toldBeforeWaiting = told;
+  const carsEnabled = deps.getCarsEnabled() && told !== newState;
 
   if (newState === "clear") {
     if (carsEnabled) fireInfoClip(CLEAR);
@@ -669,7 +736,7 @@ function handleTransition(oldState: RadarState, newState: RadarState, dir: Spott
   const occupied: Side = newCounts.left > 0 ? "left" : "right";
   const other: Side = occupied === "left" ? "right" : "left";
   const n = newCounts[occupied]; // 1 or 2
-  const old = counts(oldState);
+  const old = counts(told);
 
   if (carsEnabled) {
     if (old[other] > 0) {
@@ -736,6 +803,17 @@ function handleRadarChanged(ev: SimEventOf<"radar.changed">): void {
   if (to === state) return;
 
   if (to === "clear") {
+    // A call about these cars that is still waiting is not made (#1998).
+    state = takeBackWaiting(state);
+
+    if (state === "clear") {
+      deps.logger?.debug("Spotter: the cars were gone before the line in their way had ended");
+      resetLoopTimer();
+      releaseFocus();
+
+      return;
+    }
+
     // Don't announce "clear" the instant CarLeftRight flickers clear — buffer it
     // until the car has actually pulled away (anti-stutter, issue #651).
     beginPendingClear();
@@ -843,6 +921,7 @@ export function _resetSpotterEngine(): void {
   state = "clear";
   registeredBus = null;
   pendingSpotterClip = "";
+  toldBeforeWaiting = "clear";
   stillTherePick.lastIndex = -1;
   simPaused = false;
   deps = DEFAULT_DEPS;

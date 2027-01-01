@@ -9,8 +9,8 @@
       "label": "Shawn"
     }
   ],
-  "bytes": 31563443,
-  "sha256": "5c4f5f19b59e5d6112e1a830481fcc5f1af9303d555a131399da79073c625820",
+  "bytes": 31667278,
+  "sha256": "5a15ca64b2df6e16dbe98d4a053a8369c32d90b2c0e42450b89aa0da3e014e5c",
   "url": "https://github.com/iracedeck/iracedeck/releases/download/voices-default-2.2.0/default-2.2.0.zip",
   "minPluginVersion": "3.14.0"
 }

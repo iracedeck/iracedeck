@@ -76,7 +76,7 @@ import {
   registerCautionVocabulary,
   SCENARIO_ID_TO_CAUTION_ID,
 } from "./caution.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { buildFlagAlerts, CAUTION_MAX_QUEUE_WAIT_MS, WAVING_FLAG_COOLDOWN_MS } from "./flag-alerts.js";
 import { registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
@@ -2924,7 +2924,7 @@ describe("the catch-up calls (#1168)", () => {
         familyReferences({
           ...BUNDLED_SCRIPT,
           scenarios: { [cautionScenarioId(id)]: BUNDLED_SCRIPT.scenarios[cautionScenarioId(id)] },
-          fragments: {},
+          fragments: frameFragments(BUNDLED_SCRIPT),
         });
 
       for (const id of ["catch-up", "catch-up-reminder"] as const) {
@@ -3283,7 +3283,7 @@ describe("the catch-up calls (#1168)", () => {
       scenarios: Object.fromEntries(
         CATCH_UP_IDS.map((id) => [cautionScenarioId(id), BUNDLED_SCRIPT.scenarios[cautionScenarioId(id)]]),
       ),
-      fragments: {},
+      fragments: frameFragments(BUNDLED_SCRIPT),
     };
 
     /** A lineup whose car the session cannot name: both calls take their numberless wording. */

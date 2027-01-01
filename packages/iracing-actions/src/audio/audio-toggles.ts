@@ -36,6 +36,7 @@ import { AudioBus, AudioChannel, getAudio } from "@iracedeck/audio-service";
 import type { ILogger } from "@iracedeck/logger";
 import {
   getGlobalSettings,
+  isCalloutChosen,
   isCalloutEnabled,
   resolveActiveRaceEngineerVoice,
   setCalloutEnabled,
@@ -288,25 +289,27 @@ export function playToggleAck(clipName: "going-silent-01" | "resuming-01", logge
 }
 
 /**
- * Whether the corner-name callouts (issue #888) are enabled. Reads the SAME
+ * Whether the user has the corner-name callouts (issue #888) switched on: their
+ * own choice, never test mode's (#2200), since the Corner Names key shows and
+ * flips it. Reads the SAME
  * per-callout opt-in the PI checkbox writes (`calloutEnabledCornerNames`), so
  * the Pit Crew Corner Names key and the checkbox mirror one value. Defaults
  * to enabled — only an explicit `false` opts out (the callout family's
  * natural baseline).
  */
 export function isCornerNamesEnabled(): boolean {
-  return isCalloutEnabled("calloutEnabledCornerNames");
+  return isCalloutChosen("calloutEnabledCornerNames");
 }
 
 /**
- * Whether the sector-start callouts (issue #1573) are enabled. Reads the
+ * Whether the user has the sector-start callouts (issue #1573) switched on. Reads the
  * opt-in the Settings window checkbox writes (`calloutEnabledSectorStarts`),
  * which the Pit Crew Corner Names key also flips since #1699. Same
  * live-read, only-an-explicit-false-opts-out shape as
  * {@link isCornerNamesEnabled}.
  */
 export function isSectorStartsEnabled(): boolean {
-  return isCalloutEnabled("calloutEnabledSectorStarts");
+  return isCalloutChosen("calloutEnabledSectorStarts");
 }
 
 /**

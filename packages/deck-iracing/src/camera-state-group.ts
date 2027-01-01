@@ -11,7 +11,15 @@ import {
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
 import { walkCars } from "@iracedeck/race-model";
-import { areCarArraysOnScreen, isMidSeek, isMoving, NO_CAR_IDX, type ReplayStateGroup } from "@iracedeck/replay-engine";
+import {
+  areCarArraysOnScreen,
+  findSession,
+  isMidSeek,
+  isMoving,
+  NO_CAR_IDX,
+  type ReplayMoment,
+  type ReplayStateGroup,
+} from "@iracedeck/replay-engine";
 import { type CameraState, type StateGroupProvider, UNKNOWN_CAMERA } from "@iracedeck/sim-contract";
 
 import { resolveMyCar } from "./car-picks/car-picks.js";
@@ -79,6 +87,13 @@ function cameraCar(telemetry: TelemetryData | null): number | undefined {
   return typeof carIdx === "number" && carIdx >= 0 && carIdx !== NO_CAR_IDX ? carIdx : undefined;
 }
 
+/** The place `order` gives the car, or `null` when it gives it none. */
+function placeIn(order: readonly number[] | null | undefined, carIdx: number | undefined): number | null {
+  const place = carIdx === undefined ? undefined : order?.[carIdx];
+
+  return typeof place === "number" && place > 0 ? place : null;
+}
+
 /**
  * The nearest cars on the track either way, only those with a number. Where
  * iRacing goes from there may differ, since it picks the car.
@@ -115,7 +130,24 @@ function besideByPosition(
   const previous = racePositionStep(order, reading, "previous");
   const next = racePositionStep(order, reading, "next");
 
-  return previous === null || next === null ? null : { previous, next };
+  return previous === null || next === null
+    ? null
+    : { previous, current: placeIn(order, cameraCar(reading.moment.telemetry)), next };
+}
+
+/** Whether the session on screen is known to be another than a race, where laps driven say nothing of who is ahead. */
+function isOutsideRace({ isOnScreen, telemetry, sessionInfo }: ReplayMoment): boolean {
+  const sessionNum = isOnScreen ? telemetry?.ReplaySessionNum : telemetry?.SessionNum;
+  const type = typeof sessionNum === "number" ? findSession(sessionInfo, sessionNum)?.SessionType : undefined;
+
+  return typeof type === "string" && type !== "Race";
+}
+
+/** Where the car stands: in the race order, or by iRacing's own standings outside a race. */
+function standingOf(carIdx: number | undefined, order: readonly number[] | null, moment: ReplayMoment): number | null {
+  const isByTime = order !== null && isOutsideRace(moment);
+
+  return placeIn(isByTime ? moment.telemetry?.CarIdxPosition : order, carIdx);
 }
 
 /** A camera group by iRacing's number of it and its name. */
@@ -194,7 +226,6 @@ function readCamera(
   const isOnItsWay = isMoving(moment);
   const known = isOnItsWay && last?.carIdx === carIdx ? last?.state : undefined;
   const order = isOnItsWay ? null : raceOrderOnScreen(reading);
-  const rank = carIdx === undefined ? undefined : order?.[carIdx];
   const group = groupInUse(telemetry, sessionInfo, lastNamed);
 
   return {
@@ -202,7 +233,7 @@ function readCamera(
     group,
     state: {
       carNumber,
-      position: known ? known.position : typeof rank === "number" && rank > 0 ? rank : null,
+      position: known ? known.position : standingOf(carIdx, order, moment),
       canShowMyCar,
       group: group?.name ?? null,
       groups,

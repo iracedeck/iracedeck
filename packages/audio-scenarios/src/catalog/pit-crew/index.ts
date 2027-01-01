@@ -550,12 +550,10 @@ export {
   registerOpponentFlagVocabulary,
 } from "./opponent-flags.js";
 export {
-  _resetOpponentPitPending,
   OPPONENT_PIT_CLIP_SOURCES,
   OPPONENT_PIT_CONTRACTS,
   OPPONENT_PIT_SCENARIO_IDS,
   type OpponentPitCalloutId,
-  type OpponentPitPending,
   registerOpponentPitVocabulary,
 } from "./opponent-pit.js";
 export {
@@ -1122,6 +1120,8 @@ export type PitCrewDeps = {
   // to `resolveStillThereIntervalMs(spotterStillThereSeconds)`; read live each
   // tick so a slider change takes effect on the next reminder. Default 3 s.
   getSpotterStillThereIntervalMs?: () => number;
+  /** "Spotter calls always cut in" (#1998): a car call then stops a line however little of it is left. */
+  getSpotterAlwaysCutsIn?: () => boolean;
   // Spotter nearest-car gap in meters (issue #651) for the → clear confirmation
   // buffer. Plugins wire this to `getNearestCarGapMeters()` from
   // `@iracedeck/sim-events-iracing`. Default `() => null` disables the buffer.
@@ -1309,6 +1309,10 @@ export type PitCrewDeps = {
   // field. Default `() => null`, the translator's own answer before its first
   // tick or with no translator, which the gate reads as not in the stall.
   getPlayerInPitStall?: () => boolean | null;
+  // Whether another car is in the pits, its lane or its stall, on the latest
+  // tick (#1995): an opponent-pit line that was cut is said again only while
+  // the car is still there. Default `() => null`, unknown, which lets it speak.
+  getCarInPitLane?: (carIdx: number) => boolean | null;
   // Whether the track is an oval (#934), the test the caution lanes use. The
   // `track.isOval` condition any script may name reads it as a line is
   // spoken. Default `() => null`, the translator's own answer with no session
@@ -1363,6 +1367,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getSetupWarningMismatch: () => false,
   getSpotterTrackDirection: () => "neutral",
   getSpotterStillThereIntervalMs: () => SPOTTER_STILL_THERE_DEFAULT_MS,
+  getSpotterAlwaysCutsIn: () => false,
   getSpotterNearestCarGapMeters: () => null,
   getCornerNameSnapshot: () => null,
   getLiveCarPosition: () => null,
@@ -1391,6 +1396,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getPlayerInPitLane: () => null,
   getPlayerSessionOver: () => false,
   getPlayerInPitStall: () => null,
+  getCarInPitLane: () => null,
   getOvalTrack: () => null,
   getSectorComparison: () => null,
   getTrafficRejoinAvailable: () => false,
@@ -1551,6 +1557,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     getCarsEnabled: () => getSpotterCalloutEnabled("cars"),
     getStillThereEnabled: () => getSpotterCalloutEnabled("still-there"),
     getStillThereIntervalMs: d.getSpotterStillThereIntervalMs,
+    getAlwaysCutsIn: d.getSpotterAlwaysCutsIn,
     getTrackDirection: d.getSpotterTrackDirection,
     getNearestCarGapMeters: d.getSpotterNearestCarGapMeters,
     getLatestTelemetry: d.getLatestTelemetry,
@@ -1618,8 +1625,8 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   pitStatus.registerVocabulary(engine);
 
   // The vocabulary the tire-wear script names (issue #1108) — the per-tire
-  // and most-worn `tireWear.*Tread` vars, the `tireWear.hasWear` condition and
-  // the three `tireWear.heaviest*` cases, every one reading the fire's own
+  // and most-worn `tireWear.*Tread` vars, the `tireWear.hasWear` condition, the
+  // `tireWear.pattern` case and the three `tireWear.heaviest*` cases, every one reading the fire's own
   // `tireWear.reported` payload.
   registerTireWearVocabulary(engine);
 
@@ -1829,7 +1836,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // lines about different cars (see the module header).
   registerOpponentPitVocabulary(engine, d.getLiveCarPosition);
 
-  for (const c of createOpponentPitContracts(d.getLiveCarPosition, d.getLivePosition)) {
+  for (const c of createOpponentPitContracts(d.getLiveCarPosition, d.getLivePosition, d.getCarInPitLane)) {
     engine.defineContract(
       wrapWithMaster(
         wrapCalloutScenario(
@@ -2427,7 +2434,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // Places gained or lost in the player's own pit visit (issue #1756): spoken
   // on the translator's `position.pitVisitSettled`, about ten seconds after the
   // car rejoined the track, when a stop or a drive-through changed the player's
-  // place. The same race-finished, caution and pit-road reads as the position
+  // place, or surely did not (issue #2027). The same race-finished, caution and pit-road reads as the position
   // call; the number is
   // `positionReadout.number`, read live, and the gate STAMPS the shared window
   // with it (#1861), so the readouts in the twenty seconds after it defer.
@@ -2439,6 +2446,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
           getUnderFullCourseCaution: d.getUnderFullCourseCaution,
           getLatestTelemetry: d.getLatestTelemetry,
           getPlayerInPitLane: d.getPlayerInPitLane,
+          getLivePosition: d.getLivePosition,
         }),
         SCENARIO_ID_TO_POSITION_ID,
         getPositionCalloutEnabled,

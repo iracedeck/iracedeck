@@ -7,8 +7,10 @@ import {
   PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY,
   PROFILE_FOR_SESSION_KIND_KEYS,
   PROFILE_SWITCH_SESSION_KINDS,
+  RACE_ENGINEER_CALLOUT_TEST_MODE_KEY,
   USAGE_DATA_ENABLED_KEY,
 } from "@iracedeck/app-constants";
+import { CALLOUT_SETTING_KEYS } from "@iracedeck/callout-settings";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,8 +29,10 @@ import {
   hostMirrorPayload,
   initGlobalSettings,
   type InitGlobalSettingsOptions,
+  isCalloutChosen,
   isCalloutEnabled,
   isSettingsStoreReady,
+  letLineFinishMsFromSettings,
   LOAD_ATTEMPTS,
   LOAD_RETRY_DELAY_MS,
   MIGRATION_ABANDONED_KEY,
@@ -347,6 +351,59 @@ describe("isCalloutEnabled (#1350)", () => {
   });
 });
 
+describe("Race Engineer test mode (#2200)", () => {
+  // One on, one switched off, one off by default and left alone.
+  const ON = "calloutEnabledFlagBlue";
+  const OFF = "calloutEnabledFlagGreen";
+  const OFF_BY_DEFAULT = "calloutEnabledFuelLapsLeft10";
+
+  beforeEach(async () => {
+    _resetGlobalSettings();
+    await initWithStore();
+    setCalloutEnabled(OFF, false);
+  });
+
+  it("is off by default, and its key is the one the settings window's note reads", () => {
+    expect(getGlobalSettings().raceEngineerCalloutTestMode).toBe(false);
+    expect(Object.keys(GlobalSettingsSchema.shape)).toContain(RACE_ENGINEER_CALLOUT_TEST_MODE_KEY);
+  });
+
+  it("enables every callout in the registry while on, and no longer once off", () => {
+    updateGlobalSettings({ raceEngineerCalloutTestMode: true });
+    expect(CALLOUT_SETTING_KEYS.filter((key) => !isCalloutEnabled(key))).toEqual([]);
+
+    updateGlobalSettings({ raceEngineerCalloutTestMode: false });
+    expect(isCalloutEnabled(ON)).toBe(true);
+    expect(isCalloutEnabled(OFF)).toBe(false);
+    expect(isCalloutEnabled(OFF_BY_DEFAULT)).toBe(false);
+  });
+
+  it("never changes what isCalloutChosen answers", () => {
+    const chosen = () => CALLOUT_SETTING_KEYS.filter((key) => isCalloutChosen(key));
+    const before = chosen();
+
+    expect(before).toContain(ON);
+    expect(before).not.toContain(OFF);
+    expect(before).not.toContain(OFF_BY_DEFAULT);
+
+    updateGlobalSettings({ raceEngineerCalloutTestMode: true });
+    expect(chosen()).toEqual(before);
+  });
+
+  it("leaves every stored switch as it was, and keeps one changed meanwhile", () => {
+    const before = getGlobalSettings();
+
+    updateGlobalSettings({ raceEngineerCalloutTestMode: true });
+    expect(getGlobalSettings()).toEqual({ ...before, raceEngineerCalloutTestMode: true });
+
+    setCalloutEnabled(ON, false);
+    updateGlobalSettings({ raceEngineerCalloutTestMode: false });
+
+    expect(getGlobalSettings()).toEqual({ ...before, [ON]: false });
+    expect(isCalloutEnabled(ON)).toBe(false);
+  });
+});
+
 describe("setCalloutEnabled (#1350)", () => {
   beforeEach(async () => {
     _resetGlobalSettings();
@@ -621,6 +678,48 @@ describe("briefing settings (issue #1117)", () => {
       "name",
       "name",
     ]);
+  });
+});
+
+describe("letting a line finish (issue #1998)", () => {
+  const parse = (settings: Record<string, unknown>): Record<string, unknown> => GlobalSettingsSchema.parse(settings);
+
+  it.each([
+    [undefined, "1", 1000],
+    ["off", "off", 0],
+    ["1", "1", 1000],
+    [1, "1", 1000],
+    ["2", "2", 2000],
+    [2, "2", 2000],
+    ["5", "1", 1000],
+    [null, "1", 1000],
+  ])("stored %s reads as %s, %s ms", (stored, value, ms) => {
+    const settings = parse({ raceEngineerLetLineFinish: stored });
+
+    expect(settings.raceEngineerLetLineFinish).toBe(value);
+    expect(letLineFinishMsFromSettings(settings)).toBe(ms);
+  });
+
+  it("is a second before the settings have loaded", () => {
+    expect(letLineFinishMsFromSettings({})).toBe(1000);
+  });
+
+  it("the spotter always cuts in only when that was turned on, the stored string included", () => {
+    const readBy = (value: unknown): unknown =>
+      parse({ raceEngineerSpotterAlwaysCutsIn: value }).raceEngineerSpotterAlwaysCutsIn;
+
+    expect([undefined, false, "false", 42].map(readBy)).toEqual([false, false, false, false]);
+    expect([true, "true"].map(readBy)).toEqual([true, true]);
+  });
+});
+
+describe("quiet during a Damage Report (issue #1996)", () => {
+  it("is on unless it was turned off, the stored string included", () => {
+    const readBy = (value: unknown): unknown =>
+      GlobalSettingsSchema.parse({ raceEngineerQuietOnDamageReport: value }).raceEngineerQuietOnDamageReport;
+
+    expect([undefined, true, "true", 42].map(readBy)).toEqual([true, true, true, true]);
+    expect([false, "false"].map(readBy)).toEqual([false, false]);
   });
 });
 
