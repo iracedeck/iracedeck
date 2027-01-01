@@ -1587,6 +1587,7 @@ describe("FuelService dial surface", () => {
         bank: 0,
         level: 0,
         refuel: false,
+        autofuelOn: false,
         autofuelAvailable: false,
       });
       const unavailable = await appearHeld("hp11", {});
@@ -1594,7 +1595,14 @@ describe("FuelService dial surface", () => {
       expect(unavailable.setDialCanvas).not.toHaveBeenCalled();
       await action.onDialUp(basicEvent(unavailable, {}) as never);
 
-      sim.set({ units: "metric", bank: 0, level: 0, refuel: false });
+      vi.spyOn(sim.commander, "routeOf").mockReturnValue({ method: "binding", binding: "fuelServiceToggleAutofuel" });
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: false, autofuelOn: false, autofuelAvailable: true });
+      deck.bind("fuelServiceToggleAutofuel");
+      const bound = await appearHeld("hp12b", {});
+      vi.advanceTimersByTime(600);
+      expect(stripCanvas(bound.setDialCanvas.mock.calls[0]?.[0])).toContain(">AUTO ON<");
+      await action.onDialUp(basicEvent(bound, {}) as never);
+
       deck.set({ fuelServiceToggleAutofuel: "" });
       const unbound = await appearHeld("hp12", {});
       vi.advanceTimersByTime(600);
@@ -2663,6 +2671,29 @@ describe("FuelService dial surface", () => {
       expect(sent()).toEqual([18]);
       expect(sim.values?.bank).toBeCloseTo(5 * GALLON, 5);
     });
+
+    it.each(["add-amount", "fill-to"])(
+      "asks for nothing more once autofuel turns on during a check, with a turn queued behind it (%s)",
+      async (dialMode) => {
+        const turned = { ...SETTINGS, dialMode };
+        bankWholeGallons(3);
+        // The sim shows no request, so the check would go on stepping.
+        sim.setAmount.mockImplementation(() => {});
+        const ctx = dialContext("fs-auto");
+        await appear(ctx, turned);
+        await action.onDialRotate(rotateEvent(ctx, turned, 1) as never);
+        await vi.advanceTimersByTimeAsync(50);
+        await action.onDialRotate(rotateEvent(ctx, turned, 1) as never);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(stepperOf(action).busy).toBe(true);
+        expect(sent()).toHaveLength(1);
+
+        sim.change({ autofuelOn: true, autofuelAvailable: true });
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(sent()).toHaveLength(1);
+      },
+    );
 
     it("one counter-clockwise detent moves one gallon down", async () => {
       bankWholeGallons(3);

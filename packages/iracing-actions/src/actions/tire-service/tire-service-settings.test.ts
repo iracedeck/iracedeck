@@ -4,6 +4,7 @@ import {
   migrateTireSettings,
   resolveToggleMode,
   tireDefaultsSeed,
+  TireServiceSettings,
   tireToggleModeFields,
 } from "./tire-service-settings.js";
 
@@ -12,27 +13,31 @@ const ALL_FOUR = ["lf", "rf", "lr", "rr"];
 
 describe("resolveToggleMode", () => {
   it("should return explicit toggleMode when set to select", () => {
-    expect(resolveToggleMode({ toggleMode: "select", addedWithVersion: "0.0.0" } as any)).toBe("select");
+    expect(resolveToggleMode(TireServiceSettings.parse({ toggleMode: "select", addedWithVersion: "0.0.0" }))).toBe(
+      "select",
+    );
   });
 
   it("should return explicit toggleMode when set to toggle", () => {
-    expect(resolveToggleMode({ toggleMode: "toggle", addedWithVersion: "1.13.0" } as any)).toBe("toggle");
+    expect(resolveToggleMode(TireServiceSettings.parse({ toggleMode: "toggle", addedWithVersion: "1.13.0" }))).toBe(
+      "toggle",
+    );
   });
 
   it("should default to toggle for pre-existing instances (0.0.0)", () => {
-    expect(resolveToggleMode({ addedWithVersion: "0.0.0" } as any)).toBe("toggle");
+    expect(resolveToggleMode(TireServiceSettings.parse({ addedWithVersion: "0.0.0" }))).toBe("toggle");
   });
 
   it("should default to toggle for instances added before 1.13.0", () => {
-    expect(resolveToggleMode({ addedWithVersion: "1.12.0" } as any)).toBe("toggle");
+    expect(resolveToggleMode(TireServiceSettings.parse({ addedWithVersion: "1.12.0" }))).toBe("toggle");
   });
 
   it("should default to select for instances added at 1.13.0", () => {
-    expect(resolveToggleMode({ addedWithVersion: "1.13.0" } as any)).toBe("select");
+    expect(resolveToggleMode(TireServiceSettings.parse({ addedWithVersion: "1.13.0" }))).toBe("select");
   });
 
   it("should default to select for instances added after 1.13.0", () => {
-    expect(resolveToggleMode({ addedWithVersion: "2.0.0" } as any)).toBe("select");
+    expect(resolveToggleMode(TireServiceSettings.parse({ addedWithVersion: "2.0.0" }))).toBe("select");
   });
 });
 

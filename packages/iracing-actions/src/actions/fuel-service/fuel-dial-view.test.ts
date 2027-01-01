@@ -24,7 +24,7 @@ import {
   resolveHoldPreview,
   roundToWholeDisplayLtr,
 } from "./fuel-dial-view.js";
-import { FuelServiceSettings, resolveUnitSystem } from "./fuel-service-settings.js";
+import { DialSettings, FuelServiceSettings, resolveUnitSystem } from "./fuel-service-settings.js";
 
 /** What a dial knows while the sim tells nothing. */
 const UNKNOWN: FuelReading = {
@@ -203,15 +203,17 @@ describe("computeTotalLtr", () => {
 });
 
 describe("buildTriggerDescription", () => {
+  const describeDial = (dial: Partial<DialSettings>) => buildTriggerDescription(DialSettings.parse(dial));
+
   it("rides the dial-button long-press on push as a hold hint; Tap Display → touch", () => {
-    const desc = buildTriggerDescription({
+    const desc = describeDial({
       mode: "add-amount",
       pressAction: "toggle-fueling",
       longPressAction: "toggle-autofuel-mode",
       pushTurnAction: "none",
       tapAction: "fill-to-max",
       longTouchAction: "none",
-    } as never);
+    });
 
     expect(desc.rotate).toBe("Adjust fuel / autofuel margin");
     // The dial-button long press has no dedicated SDK field — it rides on push.
@@ -221,14 +223,14 @@ describe("buildTriggerDescription", () => {
   });
 
   it("uses the fill-to rotate label, plain push when no long-press, and omits none slots", () => {
-    const desc = buildTriggerDescription({
+    const desc = describeDial({
       mode: "fill-to",
       pressAction: "fill-to-max",
       longPressAction: "none",
       pushTurnAction: "none",
       tapAction: "none",
       longTouchAction: "none",
-    } as never);
+    });
 
     expect(desc.rotate).toBe("Adjust target / autofuel margin");
     expect(desc.push).toBe("Toggle full / no fuel");
@@ -237,14 +239,14 @@ describe("buildTriggerDescription", () => {
   });
 
   it("maps the Long Touch slot to longTouch", () => {
-    const desc = buildTriggerDescription({
+    const desc = describeDial({
       mode: "add-amount",
       pressAction: "none",
       longPressAction: "none",
       pushTurnAction: "none",
       tapAction: "none",
       longTouchAction: "toggle-autofuel-mode",
-    } as never);
+    });
 
     expect(desc.longTouch).toBe("Toggle autofuel");
     expect(desc.push).toBeUndefined();
