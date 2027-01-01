@@ -86,6 +86,8 @@ type Harness = {
   /** How long the playing line still needs (issue #1998), and the user's limit; off by default. */
   timeLeft: number | null;
   letLineFinishMs: number;
+  /** Whether the driver has heard most of the playing line (issue #1995). */
+  heardMost: boolean;
   /** The playing line says its last words: playback moves onto its close and reports it. */
   lastWords(): void;
   voice: string | null;
@@ -126,6 +128,7 @@ function harness(holdRules?: HoldRules): Harness {
     previewFrame: { open: [sfx("tick-open.mp3", "open")], close: [sfx("tick-close.mp3", "close")] },
     timeLeft: null,
     letLineFinishMs: 0,
+    heardMost: false,
     lastWords() {
       const fire = h.active();
 
@@ -168,6 +171,7 @@ function harness(holdRules?: HoldRules): Harness {
       if (!fire) throw new Error("nothing playing");
 
       state.transport.active = null;
+      state.transport.idleSince = Date.now();
       h.scheduler.fireFinished(bus, fire);
     },
     only: (...kinds) => calls.filter((c) => kinds.includes(c[0])),
@@ -246,6 +250,7 @@ function harness(holdRules?: HoldRules): Harness {
         calls.push(["stepNext", bus]);
       },
       timeLeftMs: (_bus, limitMs) => (h.timeLeft !== null && h.timeLeft <= limitMs ? h.timeLeft : null),
+      heardMost: () => h.heardMost,
       cancelActiveFire: (bus) => {
         const state = buses.peek(bus);
         const fire = state?.transport.active;
@@ -254,6 +259,7 @@ function harness(holdRules?: HoldRules): Harness {
 
         fire.cancelled = true;
         state.transport.active = null;
+        state.transport.idleSince = Date.now();
         calls.push(["cancel", fire.id]);
         fire.onSettled?.();
       },
@@ -978,6 +984,154 @@ describe("the quiet window (issue #1996)", () => {
 });
 
 // ─── holds of several kinds ──────────────────────────────────────────────────
+
+describe("a cut line that comes back after a quiet moment (issue #1995)", () => {
+  const V = AudioBus.Voice;
+  const QUIET = 2000;
+  const NEWS = {
+    id: "news",
+    weight: 65,
+    queueable: true,
+    cutReplay: { quietMs: QUIET },
+  } satisfies Partial<ScenarioContract>;
+  const SPOTTER = { id: "spotter", weight: 120, interrupt: true };
+
+  /** The news plays and the spotter cuts it. */
+  const cutNews = (raw: Partial<ScenarioContract> = {}): Harness => {
+    const h = harness();
+    h.define({ ...NEWS, ...raw });
+    h.define(SPOTTER);
+    h.fire("news");
+    h.fire("spotter");
+
+    return h;
+  };
+  const timesStarted = (h: Harness): number => h.only("takeBus").filter(([, id]) => id === "news").length;
+
+  it("waits until the bus has been idle for the quiet time, then plays whole", () => {
+    const h = cutNews();
+    vi.advanceTimersByTime(QUIET);
+    h.finish();
+
+    vi.advanceTimersByTime(QUIET - 1);
+    expect(h.active()).toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(h.active()?.id).toBe("news");
+  });
+
+  it("starts the wait again when another line takes the bus", () => {
+    const h = cutNews();
+    h.finish();
+    vi.advanceTimersByTime(QUIET - 500);
+    h.fire("spotter");
+    vi.advanceTimersByTime(1000);
+    h.finish();
+
+    vi.advanceTimersByTime(QUIET - 1);
+    expect(h.active()).toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(h.active()?.id).toBe("news");
+  });
+
+  it("lets a lighter waiting line past", () => {
+    const h = cutNews();
+    h.define({ id: "chatter", weight: 25, queueable: true });
+    h.fire("chatter");
+    h.finish();
+    expect(h.active()?.id).toBe("chatter");
+
+    h.finish();
+    expect(h.active()).toBeNull();
+    vi.advanceTimersByTime(QUIET);
+    expect(h.active()?.id).toBe("news");
+  });
+
+  it("does not count the time under a hold", () => {
+    const h = cutNews();
+    h.scheduler.acquireFocus(V, "spotter-floor", 100);
+    h.finish();
+    vi.advanceTimersByTime(QUIET + 500);
+    expect(h.active()).toBeNull();
+
+    h.scheduler.releaseFocus(V, "spotter-floor");
+    vi.advanceTimersByTime(QUIET - 1);
+    expect(h.active()).toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(h.active()?.id).toBe("news");
+  });
+
+  it("is asked its gate again, and its claim is given up when that refuses", () => {
+    const release = vi.fn();
+    const h = cutNews({ speakGate: { description: "still true", admit: () => true, readmit: () => false, release } });
+    h.finish();
+    vi.advanceTimersByTime(QUIET);
+
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual([]);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it("is dropped by a second cut, and gives its claim up", () => {
+    const release = vi.fn();
+    const h = cutNews({ speakGate: { description: "once", admit: () => true, release } });
+    h.finish();
+    vi.advanceTimersByTime(QUIET);
+    h.fire("spotter");
+
+    expect(h.waiting()).toEqual([]);
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(logged("debug")).toContain('Scenario "news" dropped — cut twice');
+
+    h.finish();
+    vi.advanceTimersByTime(QUIET * 2);
+    expect(timesStarted(h)).toBe(2);
+  });
+
+  it("does not come back when most of it was heard, and keeps its claim", () => {
+    const release = vi.fn();
+    const h = harness();
+    h.define({ ...NEWS, speakGate: { description: "once", admit: () => true, release } });
+    h.define(SPOTTER);
+    h.fire("news");
+    h.heardMost = true;
+    h.fire("spotter");
+
+    expect(h.waiting()).toEqual([]);
+    expect(release).not.toHaveBeenCalled();
+    expect(logged("debug")).toContain('Scenario "news" dropped — mostly heard');
+  });
+
+  it("is dropped when no quiet moment comes within its max wait", () => {
+    const h = cutNews({ maxQueueWaitMs: 3000 });
+    vi.advanceTimersByTime(1500);
+    h.finish();
+    vi.advanceTimersByTime(QUIET);
+
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual([]);
+    expect(timesStarted(h)).toBe(1);
+  });
+
+  it("only a cut line waits: one that never played takes the idle bus at once", () => {
+    const h = harness();
+    h.define(NEWS);
+    h.define(SPOTTER);
+    h.fire("spotter");
+    h.fire("news");
+    h.finish();
+
+    expect(h.active()?.id).toBe("news");
+  });
+
+  it("leaves no timer behind when everything is stopped", () => {
+    const h = cutNews();
+    h.finish();
+    expect(vi.getTimerCount()).toBe(1);
+
+    h.scheduler.stopAll();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
 
 describe("holds of several kinds (issue #2109)", () => {
   // The scheduler ships with one kind; these stand in for the ones to come.

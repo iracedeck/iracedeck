@@ -20,7 +20,7 @@ import type { AudioBus, IAudioService } from "@iracedeck/audio-service";
 import { AudioChannel } from "@iracedeck/audio-service";
 import type { ILogger } from "@iracedeck/logger";
 
-import type { ActiveFire, ActiveFireView, ExecOp, TransportTable } from "./engine-types.js";
+import type { ActiveFire, ActiveFireView, BusTransport, ExecOp, TransportTable } from "./engine-types.js";
 import { lineFinished } from "./line-ends.js";
 import type { PoolStore } from "./pool-store.js";
 
@@ -72,6 +72,7 @@ export type FireStart = Pick<
   | "cutTail"
   | "ended"
   | "heardBefore"
+  | "replayed"
   | "bodyRefused"
   | "onSettled"
 >;
@@ -123,6 +124,7 @@ export class Playback {
       cutTail: start.cutTail,
       ended: start.ended,
       heardBefore: start.heardBefore,
+      replayed: start.replayed,
       bodyRefused: start.bodyRefused,
       onSettled: start.onSettled,
     };
@@ -246,13 +248,47 @@ export class Playback {
   }
 
   /**
+   * Whether the driver has heard most of the bus's line (issue #1995): more
+   * than half of its own clips by time, the clip in flight by the part of it
+   * played, and every clip a `{{var}}` drew at least started. The frame and the
+   * pauses do not count. False when a length cannot be read, when a clip of the
+   * line did not start, and on a bus with no line.
+   */
+  heardMost(bus: AudioBus): boolean {
+    const fire = this.buses.peek(bus)?.transport.active;
+
+    if (!fire || fire.bodyRefused === true) return false;
+
+    const inFlight = fire.index - 1;
+    let total = 0;
+    let heard = 0;
+
+    for (const [i, op] of fire.ops.entries()) {
+      if (op.kind !== "play" || op.frame !== undefined) continue;
+
+      if (i > inFlight && op.fromVar === true) return false;
+
+      const length = this.audio.getClipLengthMs(op.path);
+      const left = i === inFlight ? this.audio.getChannelTimeLeftMs(op.channel) : 0;
+
+      if (length === null || left === null) return false;
+
+      total += length;
+
+      if (i <= inFlight) heard += Math.max(0, length - left);
+    }
+
+    return heard * 2 > total;
+  }
+
+  /**
    * A fire ran off the end of its ops: take it off the bus, run its
    * `onSettled`, then tell the scheduler (`fireFinished`), which holds or
    * drains — in that order, so a caller's completion callback sees the bus
    * idle and runs before whatever the scheduler starts next.
    */
   private finishFire(fire: ActiveFire): void {
-    this.buses.get(fire.bus).transport.active = null;
+    this.leaveBus(this.buses.get(fire.bus));
     this.settle(fire);
 
     this.listener.fireFinished(fire.bus, fire);
@@ -281,8 +317,14 @@ export class Playback {
 
     for (const channel of fire.usedChannels) this.audio.stopChannel(channel);
 
-    state.transport.active = null;
+    this.leaveBus(state);
     this.settle(fire);
+  }
+
+  /** The bus plays nothing from now on. */
+  private leaveBus({ transport }: BusTransport): void {
+    transport.active = null;
+    transport.idleSince = Date.now();
   }
 
   /**

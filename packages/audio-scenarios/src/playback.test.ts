@@ -766,3 +766,73 @@ describe("the line's end (issue #1998)", () => {
     expect(h.events.at(-1)).toEqual(["play", AudioChannel.SFX, "close.mp3", false]);
   });
 });
+
+describe("how much of the line was heard (issue #1995)", () => {
+  const number = (path: string): ExecOp => ({ kind: "play", channel: AudioChannel.Voice, path, fromVar: true });
+
+  /** A playing line: an open tick, then the clips given, each a second long. */
+  function playing(...body: ExecOp[]): Harness {
+    const h = harness();
+
+    for (const op of body) if (op.kind === "play") h.lengths.set(op.path, 1000);
+
+    h.lengths.set("open.mp3", 9000);
+    h.playback.takeBus(start([sfx("open.mp3", "open"), ...body, sfx("close.mp3", "close")]));
+    h.playback.stepNext(AudioBus.Voice);
+
+    return h;
+  }
+
+  /** `left` ms of the clip in flight still to come. */
+  const heardMost = (h: Harness, left: number): boolean => {
+    h.left.set(AudioChannel.Voice, left);
+
+    return h.playback.heardMost(AudioBus.Voice);
+  };
+
+  it("counts the line's own clips by time: more than half is most of it", () => {
+    const h = playing(play("a.mp3"), play("b.mp3"));
+    expect(heardMost(h, 0), "only the frame so far").toBe(false);
+
+    h.complete(AudioChannel.SFX);
+    h.complete(AudioChannel.Voice);
+    expect(heardMost(h, 1000), "exactly half").toBe(false);
+    expect(heardMost(h, 999)).toBe(true);
+  });
+
+  it("is not most of it while a number is still to come", () => {
+    const h = playing(play("a.mp3"), play("b.mp3"), number("4.mp3"));
+    h.complete(AudioChannel.SFX);
+    h.complete(AudioChannel.Voice);
+    expect(heardMost(h, 0)).toBe(false);
+
+    h.complete(AudioChannel.Voice);
+    expect(heardMost(h, 1000), "the number has begun").toBe(true);
+  });
+
+  it("is not most of it when a length cannot be read, a clip did not start, or nothing plays", () => {
+    const h = playing(play("a.mp3"), play("b.mp3"));
+    h.complete(AudioChannel.SFX);
+    h.complete(AudioChannel.Voice);
+    expect(h.playback.heardMost(AudioBus.Voice), "the clip in flight").toBe(false);
+    expect(h.playback.heardMost(AudioBus.Alerts)).toBe(false);
+
+    h.lengths.delete("a.mp3");
+    expect(heardMost(h, 0)).toBe(false);
+
+    const refused = harness();
+    refused.lengths.set("a.mp3", 100).set("b.mp3", 1000);
+    refused.failing.add("a.mp3");
+    refused.playback.takeBus(start([play("a.mp3"), play("b.mp3")]));
+    refused.playback.stepNext(AudioBus.Voice);
+    expect(heardMost(refused, 0)).toBe(false);
+  });
+
+  it("the bus is idle from the moment a fire leaves it, finished or cut", () => {
+    vi.setSystemTime(5000);
+    const h = playing(play("a.mp3"));
+    h.playback.cancelActiveFire(AudioBus.Voice);
+
+    expect(h.buses.get(AudioBus.Voice).transport.idleSince).toBe(5000);
+  });
+});

@@ -126,17 +126,25 @@ export type ResumeState = {
  */
 export type BusState = {
   /** Written only by playback. */
-  transport: { active: ActiveFire | null };
+  transport: {
+    active: ActiveFire | null;
+    /** When the last fire left the bus, epoch ms (issue #1995); 0 before the first. Read only while none is active. */
+    idleSince: number;
+  };
   /** Written only by the scheduler. */
   schedule: {
     /** The fires waiting to play when the bus next idles (issue #1185). */
     queue: PendingQueue<WaitingFire>;
     /** What holds the bus back (issue #2109), in the order placed; replaced whole, never mutated (`bus-holds.ts`). */
     holds: readonly BusHold[];
+    /** When a hold last left the bus, epoch ms (issue #1995): time under one is not quiet time. 0 before the first. */
+    holdLeftAt: number;
     /**
      * Armed at a fire's finish when the finished scenario declares
      * `pendingHoldMs` and fires are waiting: the drain runs when the timer
-     * expires instead of immediately. Cancelled when a new fire takes the
+     * expires instead of immediately. Armed too on an idle bus where all that
+     * could play waits for a quiet moment (`cutReplay`, issue #1995), for the
+     * rest of it. Cancelled when a new fire takes the
      * bus (it re-arms at that fire's finish), by `stopAll` (issue #758) and
      * by a context-change clear (issue #1185, #1759).
      */
@@ -161,7 +169,7 @@ export type BusTransport = Pick<BusState, "transport">;
  * the scheduler owns. The active fire is changed only by calling playback.
  */
 export type BusView = {
-  readonly transport: { readonly active: ActiveFireView | null };
+  readonly transport: { readonly active: ActiveFireView | null; readonly idleSince: number };
   readonly schedule: BusState["schedule"];
 };
 
@@ -227,8 +235,15 @@ export class BusTable implements TransportTable, BusTableView, BusTransportTable
 
     if (!state) {
       state = {
-        transport: { active: null },
-        schedule: { queue: this.createQueue(), holds: [], holdTimer: null, quietTimer: null, next: null },
+        transport: { active: null, idleSince: 0 },
+        schedule: {
+          queue: this.createQueue(),
+          holds: [],
+          holdLeftAt: 0,
+          holdTimer: null,
+          quietTimer: null,
+          next: null,
+        },
       };
       this.states.set(bus, state);
     }
@@ -332,6 +347,8 @@ export type ActiveFire = {
    * take back what its gate committed.
    */
   heardBefore?: boolean;
+  /** `true` for a fire back after a cut (`WaitingFire.admitted`): a `cutReplay` line comes back only once (issue #1995). */
+  replayed?: boolean;
   /**
    * `true` once a body clip of this play did not start (the audio engine was
    * not ready, the device or the file failed): the line was not heard whole,
@@ -388,9 +405,13 @@ export type FrameSide = "open" | "close" | "cut";
  * to a path. `opsEqual` compares such an op by that key rather than by the
  * take drawn, since which recording of a slot came up is not part of what a
  * body says (issue #1136).
+ *
+ * `fromVar` marks a play op a `{{var}}` step drew: what the line says about
+ * this moment, such as a number, which a `cutReplay` line has to have begun
+ * before it counts as heard (issue #1995). `opsEqual` ignores it.
  */
 export type ExecOp =
-  | { kind: "play"; channel: AudioChannel; path: string; pool?: string; frame?: FrameSide }
+  | { kind: "play"; channel: AudioChannel; path: string; pool?: string; frame?: FrameSide; fromVar?: true }
   | { kind: "ambient"; action: "start" | "stop" | "seek"; frame?: FrameSide }
   | { kind: "pause"; ms: number; frame?: FrameSide };
 

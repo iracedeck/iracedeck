@@ -50,7 +50,9 @@
  *     frame) instead of re-firing from the top (issue #758). A changed
  *     expansion falls back to a full fresh replay (#481 freshness). One
  *     whose contract declares `dropWhenCut` is not stashed at all: the cut
- *     ends it (issue #1681).
+ *     ends it (issue #1681). One with `cutReplay` comes back once, whole, when
+ *     the bus has been quiet for a while (issue #1995): the drain passes it by
+ *     until then (`quietLeftMs`) and arms a timer for it (`awaitQuiet`).
  *   - Deferred fires wait in a bounded per-bus queue (`PendingQueue`, issue
  *     #1185): heaviest first, then the longest-waiting, then arrival order.
  *     A lighter newcomer waits rather than being dropped, and a heavier one
@@ -168,7 +170,7 @@ export type SchedulerDeps = {
   /** A fire's and the preview's expansion, each handed back uncommitted. */
   expansion: Pick<Expansion, "prepare" | "prepareFrame">;
   /** The only way a fire starts or is cut. */
-  playback: Pick<Playback, "takeBus" | "stepNext" | "cancelActiveFire" | "timeLeftMs">;
+  playback: Pick<Playback, "takeBus" | "stepNext" | "cancelActiveFire" | "timeLeftMs" | "heardMost">;
   /** How much a line may have left to say and still finish before a heavier one cuts in, in ms; 0 for never (issue #1998). */
   letLineFinishMs: () => number;
 };
@@ -941,6 +943,7 @@ export class Scheduler implements PlaybackListener {
     if (left === state.schedule.holds) return;
 
     state.schedule.holds = left;
+    state.schedule.holdLeftAt = Date.now();
     this.logger.debug(`${holdLabel(hold)} released on bus ${bus} by "${hold.owner}"`);
 
     // A fire the hold kept waiting may now be playable.
@@ -987,8 +990,10 @@ export class Scheduler implements PlaybackListener {
     state.schedule.holds = holdsAfter(holds, reason, this.holdRules);
 
     for (const hold of holds) {
-      if (!state.schedule.holds.includes(hold))
-        this.logger.debug(`${holdLabel(hold)} of "${hold.owner}" ended on bus ${bus} — ${reason}`);
+      if (state.schedule.holds.includes(hold)) continue;
+
+      state.schedule.holdLeftAt = Date.now();
+      this.logger.debug(`${holdLabel(hold)} of "${hold.owner}" ended on bus ${bus} — ${reason}`);
     }
   }
 
@@ -1593,8 +1598,12 @@ export class Scheduler implements PlaybackListener {
    * `waits` keeps a fire that is not queueable too (issue #1996): a flag a
    * quiet window cuts (`waitsFor`).
    *
-   * Returns whether the queue was offered the fire. If so, a drop is the
-   * queue's to report; if not, the fire ends with the cut.
+   * One whose contract has `cutReplay` (issue #1995) is stashed the first
+   * time only, and not when most of it was heard.
+   *
+   * Returns whether the fire's claim is settled: the queue was offered the
+   * fire, and a drop is the queue's to report, or the driver heard enough for
+   * the claim to stand. If not, the fire ends with the cut, unheard.
    */
   private stashRunningIfQueueable(state: BusView, running: CompiledScenario | undefined, waits = false): boolean {
     const active = state.transport.active;
@@ -1621,6 +1630,23 @@ export class Scheduler implements PlaybackListener {
       this.logger.debug(`Scenario "${active.id}" dropped — cut`);
 
       return false;
+    }
+
+    // A line that comes back once after a quiet moment (issue #1995), and not
+    // when the driver has the news already: then the line is as good as played,
+    // and what its gate claimed stands.
+    if (running.raw.cutReplay !== undefined) {
+      if (wasHeard(active) || this.deps.playback.heardMost(active.bus)) {
+        this.logger.debug(`Scenario "${active.id}" dropped — mostly heard`);
+
+        return true;
+      }
+
+      if (active.replayed === true) {
+        this.logger.debug(`Scenario "${active.id}" dropped — cut twice`);
+
+        return false;
+      }
     }
 
     const resume =
@@ -1786,6 +1812,7 @@ export class Scheduler implements PlaybackListener {
       cutTail: prepared.cutTail,
       ended: false,
       heardBefore: admitted === "heard",
+      replayed: admitted !== false,
       bodyRefused: plan.kind === "resume" ? resume?.bodyRefused : undefined,
     });
 
@@ -1852,7 +1879,8 @@ export class Scheduler implements PlaybackListener {
    *
    * The queue hands out the first entry, in play order, that `attemptFire`
    * would let take an idle bus: not one a hold is in the way of (the same
-   * function, `heldBy`), and not a fire one of whose `queueBehind`
+   * function, `heldBy`), not a cut line still waiting for its quiet moment
+   * (`quietLeftMs`, issue #1995), and not a fire one of whose `queueBehind`
    * leaders is still waiting (the idle-bus check in `attemptFire`). Skipped
    * entries keep their places, and a follower is never handed out ahead of
    * the leader it is linked behind. What the queue expired on the way is
@@ -1877,7 +1905,11 @@ export class Scheduler implements PlaybackListener {
 
       this.logQueueDrops(drops);
 
-      if (entry === null) return;
+      if (entry === null) {
+        this.awaitQuiet(state);
+
+        return;
+      }
 
       const stillWaiting = new Set(state.schedule.queue.ordered());
       this.replayWaiting(entry.fire);
@@ -1901,7 +1933,45 @@ export class Scheduler implements PlaybackListener {
   private playableAtIdle(state: BusView, e: QueuedFire<WaitingFire>): boolean {
     if (this.heldBy(state, this.deps.contracts.get(e.id)?.raw ?? {}, e.weight) !== null) return false;
 
+    if (this.quietLeftMs(state, e.fire) > 0) return false;
+
     return !state.schedule.queue.hasLeaderFor(e.id, Date.now());
+  }
+
+  /**
+   * How much longer an idle bus has to stay quiet before a line that was cut
+   * may come back on it (`cutReplay`, issue #1995), in ms; 0 for any other.
+   * Asked after the holds: the time under one is not quiet time.
+   */
+  private quietLeftMs({ transport, schedule }: BusView, fire: WaitingFire): number {
+    const quietMs = fire.admitted === false ? undefined : this.deps.contracts.get(fire.id)?.raw.cutReplay?.quietMs;
+
+    if (quietMs === undefined) return 0;
+
+    return Math.max(0, quietMs - (Date.now() - Math.max(transport.idleSince, schedule.holdLeftAt)));
+  }
+
+  /**
+   * Nothing may play on the idle bus now: drain it again when the first line
+   * that waits for a quiet moment has had it (issue #1995). A hold in a line's
+   * way drains the bus itself as it leaves.
+   */
+  private awaitQuiet(state: BusView): void {
+    const waits = state.schedule.queue
+      .ordered()
+      .filter((e) => this.heldBy(state, this.deps.contracts.get(e.id)?.raw ?? {}, e.weight) === null)
+      .map((e) => this.quietLeftMs(state, e.fire))
+      .filter((ms) => ms > 0);
+
+    if (waits.length === 0) return;
+
+    state.schedule.holdTimer = setTimeout(
+      () => {
+        state.schedule.holdTimer = null;
+        this.drainPending(state);
+      },
+      Math.min(...waits),
+    );
   }
 
   /** Replay one parked fire, unless its scenario has been disabled meanwhile. */

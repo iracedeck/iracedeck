@@ -73,6 +73,26 @@ export function validateScenario(
     }
   }
 
+  // Coming back once after a quiet moment (issue #1995): like the two above,
+  // about a stash, and each of them says something else about the same one.
+  if (s.cutReplay !== undefined) {
+    if (!Number.isFinite(s.cutReplay.quietMs) || s.cutReplay.quietMs <= 0) {
+      errors.push(`cutReplay.quietMs must be a positive number of milliseconds (got ${String(s.cutReplay.quietMs)})`);
+    }
+
+    if (s.queueable !== true) {
+      errors.push("cutReplay requires queueable: true (only a queueable fire is stashed for idle-replay)");
+    }
+
+    if (s.resumable === true) {
+      errors.push("cutReplay and resumable are mutually exclusive (one replays whole, the other from the cut)");
+    }
+
+    if (s.dropWhenCut === true) {
+      errors.push("cutReplay and dropWhenCut are mutually exclusive (a fire dropped when cut never comes back)");
+    }
+  }
+
   // Waiting behind another contract (issue #1108) is a refinement of
   // waiting at all: a non-queueable fire is dropped before the slot is ever
   // looked at, so `queueBehind` without `queueable` would be a silent no-op
