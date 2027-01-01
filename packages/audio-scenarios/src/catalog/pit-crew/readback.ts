@@ -34,18 +34,14 @@
  *
  * Slot order (the bundled script's; a pack may reorder):
  *   1. Opener           — exit: "To confirm:".
- *                         entry (initial): an optional limiter pre-opener
- *                         ("Don't forget your limiter.") fires when
- *                         `limiterEngaged === false`, followed by the
- *                         always-on `opener-entry` ("We're …"). The two
- *                         are separate clips so the regular opener fires
- *                         every initial entry regardless of limiter state.
+ *                         entry (initial): `opener-entry` ("We're …"). The
+ *                         limiter reminder that used to lead here is a call
+ *                         of its own, `pit-crew.limiter-entry` (issue #2157).
  *                         entry-refire: opener slots are skipped — the
  *                         driver already heard the carrier sentence on
  *                         the initial entry, so a mid-lane refire just
  *                         replays the slot content. Only the event knows
- *                         which, so `readback.isFirstEntry` and
- *                         `readback.limiterReminderDue` read the fire
+ *                         which, so `readback.isFirstEntry` reads the fire
  *                         context's `reason` (the #1065 resolver seam).
  *   2. Fuel             — "taking fuel" / "no fuel".
  *   3. Tires / compound — exactly one of: a tire-pattern clip (15 options),
@@ -261,10 +257,8 @@ export function registerReadbackVocabulary(
 ): void {
   const snapshot = (): PitReadbackSnapshot => getSnapshot() ?? EMPTY_SNAPSHOT;
 
-  // The pre-opener fires when the car HAS a limiter and it isn't engaged on
-  // the initial entry — the warning is meaningless on cars without a limiter
-  // (issue #639), and matters whether or not the driver has any services
-  // queued otherwise; hence it sits outside the `hasAnyService` branch.
+  // For packs made before `pit-crew.limiter-entry` (issue #2157), which open
+  // the readback with the reminder; the bundled scripts no longer ask it.
   engine.defineCond(
     "readback.limiterReminderDue",
     (ctx) => {
@@ -272,7 +266,7 @@ export function registerReadbackVocabulary(
 
       return reasonOf(ctx) === "entry" && s.hasPitLimiter && !s.limiterEngaged;
     },
-    "The car has a pit limiter and it is not engaged on the initial pit-lane entry, so a reminder is due before the readback. Never true on a mid-lane refire, on the exit readback, or on a car without a limiter.",
+    "The car has a pit limiter and it is not engaged on the initial pit-lane entry, so a reminder is due before the readback. Never true on a mid-lane refire, on the exit readback, or on a car without a limiter. The reminder is a callout of its own, pit-crew.limiter-entry, which is heard sooner: a pack that has that entry leaves this out, or the reminder is heard twice.",
   );
 
   engine.defineCond(
@@ -428,7 +422,6 @@ export const PIT_READBACK_SCENARIO_IDS: readonly string[] = PIT_READBACK_CONTRAC
  */
 export const PIT_READBACK_CLIP_SOURCES: readonly { group: "pit-readback"; base: string }[] = [
   { group: "pit-readback", base: "opener-entry" },
-  { group: "pit-readback", base: "opener-entry-limiter" },
   { group: "pit-readback", base: "opener-exit" },
   { group: "pit-readback", base: "empty-fallback" },
   { group: "pit-readback", base: "fuel-on" },
