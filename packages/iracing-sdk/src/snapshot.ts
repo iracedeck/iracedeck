@@ -28,6 +28,8 @@ export interface SnapshotEnvelope {
   timestamp: string;
   telemetry: Record<string, unknown>;
   sessionInfo?: Record<string, unknown>;
+  /** iRacing's session string as text, only when it did not parse (#1916). */
+  sessionInfoRaw?: string;
   /** The plugin's own derived state at the press (#1387). Absent from a CLI snapshot. */
   pluginState?: unknown;
 }
@@ -398,12 +400,14 @@ export function buildPlayerTelemetry(
  * Generates the full human-readable Markdown snapshot report (session info,
  * race/track position orders, driver details, player telemetry), followed by
  * any extra sections the caller passes. A section with no rows is left out.
+ * `sessionInfoFailure` is why iRacing's session string did not parse, or null.
  */
 export function generateMarkdown(
   telemetry: Record<string, unknown>,
   sessionInfo: Record<string, unknown> | null,
   now: Date = new Date(),
   extraSections: readonly MarkdownSection[] = [],
+  sessionInfoFailure: string | null = null,
 ): string {
   const drivers = buildDriverList(telemetry, sessionInfo);
   const lines: string[] = [];
@@ -412,6 +416,11 @@ export function generateMarkdown(
   lines.push("");
   lines.push(`*${now.toISOString()}*`);
   lines.push("");
+
+  if (sessionInfoFailure !== null) {
+    lines.push(`**The session info iRacing sent could not be read:** ${sessionInfoFailure}`);
+    lines.push("");
+  }
 
   const sessionTable = getSessionIdentification(sessionInfo);
 
@@ -523,7 +532,9 @@ export function snapshotBaseName(now: Date = new Date()): string {
 
 /**
  * Builds the JSON envelope written to disk for a snapshot. `pluginState` is
- * carried only when one is passed, so a caller without any writes no such key.
+ * carried only when one is passed, so a caller without any writes no such key;
+ * `sessionInfoRaw` is the session string that did not parse, which stands in
+ * for the session info it cost.
  */
 export function buildSnapshotEnvelope(
   telemetry: Record<string, unknown>,
@@ -531,6 +542,7 @@ export function buildSnapshotEnvelope(
   includeSession: boolean,
   now: Date = new Date(),
   pluginState?: unknown,
+  sessionInfoRaw: string | null = null,
 ): SnapshotEnvelope {
   const envelope: SnapshotEnvelope = {
     timestamp: now.toISOString(),
@@ -539,6 +551,10 @@ export function buildSnapshotEnvelope(
 
   if (includeSession && sessionInfo) {
     envelope.sessionInfo = sessionInfo;
+  }
+
+  if (includeSession && sessionInfoRaw !== null) {
+    envelope.sessionInfoRaw = sessionInfoRaw;
   }
 
   if (pluginState !== undefined) {

@@ -35,3 +35,15 @@ export function foldCameraGroupName(name: string): string {
 
   return LEGACY_NAMES_FOLDED.get(lower) ?? lower;
 }
+
+/**
+ * Whether `stored` is `name` with its accented letters lost: builds before #1916
+ * kept U+FFFD in place of each letter outside ASCII of a legacy-mode session.
+ */
+export function isNameWithLostLetters(stored: string, name: string): boolean {
+  return (
+    stored !== name &&
+    stored.length === name.length &&
+    stored.split("").every((letter, i) => letter === name[i] || (letter === "\ufffd" && name[i] > "\x7f"))
+  );
+}

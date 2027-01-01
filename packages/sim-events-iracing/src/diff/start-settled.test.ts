@@ -806,6 +806,7 @@ describe("the startSettled slice through the translator", () => {
       noteReplayLeftForLive: (nowMs: number = Date.now()) => replayState.noteLeftForLive(nowMs),
       onPauseChange: () => () => undefined,
       getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
+      getSessionInfoHealth: () => ({ repairedKeys: [], failed: null, legacyMode: false }),
     } as unknown as MockController;
 
     controller.__tick = (telemetry) => {
