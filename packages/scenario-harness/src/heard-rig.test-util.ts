@@ -18,8 +18,13 @@
  * their resets are not exported, so the engine and the wiring are set up once
  * on one bus and the translator is the part restarted per test.
  */
-import { _resetAudioScenarios, getScenarioEngine, initializeAudioScenarios } from "@iracedeck/audio-scenarios";
-import { AudioChannel } from "@iracedeck/audio-service";
+import {
+  _resetAudioScenarios,
+  getScenarioEngine,
+  initializeAudioScenarios,
+  SPOTTER_REPORT_QUIET_MS,
+} from "@iracedeck/audio-scenarios";
+import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
 import {
   _resetEventBus,
@@ -149,6 +154,8 @@ export type HeardRig = {
    * the end.
    */
   press: (id: string) => void;
+  /** What a Damage Report key does to the engineer, as `/api/quiet-window` does it (issue #1996). No listening after it. */
+  openQuietWindow: () => void;
   /**
    * The header's **Pause sim** / **Resume sim** (issue #1759): the mock's
    * session clock held or let run, as `/api/sim/pause` does. The mock keeps
@@ -263,6 +270,9 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
     } as SimEventOf<SimEventName>);
   };
 
+  const openQuietWindow: HeardRig["openQuietWindow"] = () =>
+    getScenarioEngine().openQuietWindow(AudioBus.Voice, SPOTTER_REPORT_QUIET_MS);
+
   const clipsOn = (channel: AudioChannel): string[] =>
     audio._played
       .filter((p) => p.channel === channel)
@@ -308,6 +318,8 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
 
       apply(shortcut.telemetrySequence);
 
+      if ("quietWindow" in shortcut) openQuietWindow();
+
       if (shortcut.event !== undefined) {
         for (const preceding of shortcut.precedingEvents ?? []) publish(preceding.event, preceding.data);
 
@@ -318,6 +330,7 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
       // Past the end, so a line that only started late is still counted.
       vi.advanceTimersByTime(10_000);
     },
+    openQuietWindow,
     heard,
     radio: () => clipsOn(AudioChannel.SFX),
     pauseSim: (paused) => running().setSimClockPaused(paused),

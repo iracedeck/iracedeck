@@ -347,7 +347,26 @@ export type TelemetrySequenceShortcut = ScenarioShortcutBase & {
   sectorComparisonSnapshot?: never;
 };
 
-export type ScenarioShortcut = BusEventShortcut | TelemetrySequenceShortcut;
+/**
+ * A shortcut that opens the quiet window on the Voice bus, as a Damage Report
+ * key does (issue #1996). No bus event carries it, since the key is a deck
+ * action, so the UI posts `/api/quiet-window` and the tester presses other
+ * buttons into the silence.
+ */
+export type QuietWindowShortcut = ScenarioShortcutBase & {
+  quietWindow: true;
+  event?: never;
+  data?: never;
+  precedingEvents?: never;
+  telemetryPatch?: never;
+  telemetrySequence?: never;
+  teardownSequence?: never;
+  qualifyingInvalidationSnapshot?: never;
+  raceStartSnapshot?: never;
+  sectorComparisonSnapshot?: never;
+};
+
+export type ScenarioShortcut = BusEventShortcut | TelemetrySequenceShortcut | QuietWindowShortcut;
 
 /**
  * The teardown the UI applies after a FAILED run (issues #1167, #1113): the
@@ -5227,6 +5246,14 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   },
 
   // ── Damage ──
+  {
+    id: "damage-report-quiet",
+    category: "Damage",
+    label: "Damage Report key",
+    description:
+      'What a Damage Report key does to the engineer: five seconds of quiet for iRacing\'s own spotter, which the harness cannot play. Press it while a line plays, then press "Yellow (local)" under Flags and "Car left" under Radar within the five seconds: the line stops, the spotter call plays at once, and the flag and the stopped line come after the five seconds.',
+    quietWindow: true,
+  },
   // Bypasses the rising-edge + 3000 ms debounce in
   // `sim-events-iracing/diff/damage.ts` — fires the bus event directly
   // so you hear the audio without waiting for the diff to settle. Use

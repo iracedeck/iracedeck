@@ -150,9 +150,12 @@ describe("SCENARIO_SHORTCUTS", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("gives every shortcut something to drive — a bus event or a telemetry sequence", () => {
+  it("gives every shortcut something to drive — a bus event, a telemetry sequence or a quiet window", () => {
     for (const shortcut of SCENARIO_SHORTCUTS) {
-      expect(shortcut.event ?? shortcut.telemetrySequence, `shortcut "${shortcut.id}" drives nothing`).toBeDefined();
+      expect(
+        shortcut.event ?? shortcut.telemetrySequence ?? shortcut.quietWindow,
+        `shortcut "${shortcut.id}" drives nothing`,
+      ).toBeDefined();
     }
   });
 

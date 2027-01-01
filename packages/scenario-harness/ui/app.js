@@ -537,6 +537,9 @@ function renderShortcuts() {
               if (step.holdMs) await new Promise((resolve) => setTimeout(resolve, step.holdMs));
             }
           }
+          // Issue #1996 — what a Damage Report key does to the engineer, which
+          // no bus event carries.
+          if (s.quietWindow) await post("/api/quiet-window", {});
           // Issue #1122 — a shortcut standing for "an incident" leads with
           // `incident.scored`, published in the SAME request as its `event`
           // so the server publishes the pair back to back and synchronously,
