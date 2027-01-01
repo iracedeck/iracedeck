@@ -2315,19 +2315,23 @@
     },
     "without the sim": {
       "sent": [],
-      "screen": "REFUEL: OFF | → 42 L | 140.7 #778c549b6d09"
+      "screen": "REFUEL: N/A | → 42 L | +42 #05732ad9fdff"
     },
     "turned without the sim": {
-      "sent": [],
-      "soon": "REFUEL: OFF | → 44 L | 141.7 #e9056425423e",
-      "atRest": "REFUEL: OFF | → 44 L | 156.7 #211dd6c5ea3f",
-      "asked": "1.00 L, compound 0"
+      "sent": [
+        "pit.fuel 44"
+      ],
+      "soon": "REFUEL: N/A | → 44 L | +44 #c08cab1b0759",
+      "atRest": "REFUEL: N/A | → 44 L | +44 #c08cab1b0759",
+      "asked": "44.00 L, FuelFill, compound 0"
     },
     "the sim back": {
-      "sent": [],
+      "sent": [
+        "pit.clearFuel"
+      ],
       "soon": "REFUEL: OFF | → 44 L | 217.2 #56d4eb5b923f",
       "atRest": "REFUEL: OFF | → 44 L | 232.2 #b13b1b2ec038",
-      "asked": "1.00 L, compound 0"
+      "asked": "44.00 L, compound 0"
     }
   },
   "turned a car that takes whole gallons, {\"dial\":{\"mode\":\"add-amount\"}}": {
@@ -4617,19 +4621,23 @@
     },
     "without the sim": {
       "sent": [],
-      "screen": "REFUEL: OFF | → 42 L | 140.7 #d12863229f76"
+      "screen": "REFUEL: N/A | → 42 L | +42 #05732ad9fdff"
     },
     "turned without the sim": {
-      "sent": [],
-      "soon": "REFUEL: OFF | → 44 L | 141.7 #e14ed59fae41",
-      "atRest": "REFUEL: OFF | → 44 L | 156.7 #e9bb2f011061",
-      "asked": "3.79 L, compound 0"
+      "sent": [
+        "pit.fuel 44"
+      ],
+      "soon": "REFUEL: N/A | → 44 L | +44 #c08cab1b0759",
+      "atRest": "REFUEL: N/A | → 44 L | +44 #c08cab1b0759",
+      "asked": "45.00 L, FuelFill, compound 0"
     },
     "the sim back": {
-      "sent": [],
+      "sent": [
+        "pit.clearFuel"
+      ],
       "soon": "REFUEL: OFF | → 44 L | 217.2 #124a98239a3f",
       "atRest": "REFUEL: OFF | → 44 L | 232.2 #37969a6fdaec",
-      "asked": "3.79 L, compound 0"
+      "asked": "45.00 L, compound 0"
     }
   },
   "turned a car on an oval, {\"dial\":{\"mode\":\"add-amount\"}}": {
@@ -6885,19 +6893,23 @@
     },
     "without the sim": {
       "sent": [],
-      "screen": "REFUEL: OFF | → 42 L | 140.7 #2bf7dd3699c8"
+      "screen": "REFUEL: N/A | → 42 L | +42 #05732ad9fdff"
     },
     "turned without the sim": {
-      "sent": [],
-      "soon": "REFUEL: OFF | → 44 L | 141.7 #7de9887410ad",
-      "atRest": "REFUEL: OFF | → 44 L | 156.7 #56aafdbbc30c",
-      "asked": "1.00 L, compound 0"
+      "sent": [
+        "pit.fuel 44"
+      ],
+      "soon": "REFUEL: N/A | → 44 L | +44 #c08cab1b0759",
+      "atRest": "REFUEL: N/A | → 44 L | +44 #c08cab1b0759",
+      "asked": "44.00 L, FuelFill, compound 0"
     },
     "the sim back": {
-      "sent": [],
+      "sent": [
+        "pit.clearFuel"
+      ],
       "soon": "REFUEL: OFF | → 44 L | 217.2 #5bbac25c7828",
       "atRest": "REFUEL: OFF | → 44 L | 232.2 #299ce7ead8e1",
-      "asked": "1.00 L, compound 0"
+      "asked": "44.00 L, compound 0"
     }
   }
 }

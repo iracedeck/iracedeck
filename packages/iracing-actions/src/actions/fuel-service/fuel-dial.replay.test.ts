@@ -157,11 +157,11 @@ describe.each(CARS)("the fuel dial in %s", (carName, car) => {
     await watch("back out", 4);
     service.burnLtrPerSecond = -5;
     await watch("past the target", 10);
-    await deck.deck.setConnected(false);
+    await deck.setConnected(false);
     lines["without the sim"] = { sent: deck.takeSent(), screen: deck.screen(id) };
     await deck.deck.rotate(id, 2);
     lines["turned without the sim"] = await outcome(deck, id);
-    await deck.deck.setConnected(true);
+    await deck.setConnected(true);
     lines["the sim back"] = await outcome(deck, id);
     golden.check(`filling to a target, ${carName}`, lines);
   });

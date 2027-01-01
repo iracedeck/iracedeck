@@ -553,6 +553,23 @@
       }
     },
     "shown without the sim": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #0dc171d2c3bb",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #42a098dd5d89",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | N/A #bdfac77c37e9",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  | N/A #a41263e5cb2e",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #d6dd008dcc87",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  | N/A #29b893e93bab",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #a765e0b00486",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #2c5819544f19",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | N/A #bdfac77c37e9"
+    },
+    "sent without the sim": [
+      "pit.clear",
+      "pit.clear",
+      "key f1",
+      "key f1"
+    ],
+    "shown once it is back": {
       "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
       "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
       "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
@@ -562,28 +579,6 @@
       "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
       "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
       "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
-    },
-    "sent without the sim": [
-      "pit.clear",
-      "pit.clear",
-      "pit.windshield",
-      "pit.clearWindshield",
-      "pit.fastRepair",
-      "pit.clearFastRepair",
-      "key f1",
-      "key f1",
-      "pit.windshield"
-    ],
-    "shown once it is back": {
-      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
-      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
-      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
-      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | ON #4a28db82be4f",
-      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | OFF #8a98f1b56ff1",
-      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #17b4865bc6a3",
-      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
-      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
-      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079"
     }
   },
   "a car that takes whole gallons": {
@@ -1140,6 +1135,23 @@
       }
     },
     "shown without the sim": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #0dc171d2c3bb",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #42a098dd5d89",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | N/A #bdfac77c37e9",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  | N/A #a41263e5cb2e",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #d6dd008dcc87",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  | N/A #29b893e93bab",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #a765e0b00486",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #2c5819544f19",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | N/A #bdfac77c37e9"
+    },
+    "sent without the sim": [
+      "pit.clear",
+      "pit.clear",
+      "key f1",
+      "key f1"
+    ],
+    "shown once it is back": {
       "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
       "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
       "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
@@ -1149,28 +1161,6 @@
       "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
       "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
       "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
-    },
-    "sent without the sim": [
-      "pit.clear",
-      "pit.clear",
-      "pit.windshield",
-      "pit.clearWindshield",
-      "pit.fastRepair",
-      "pit.clearFastRepair",
-      "key f1",
-      "key f1",
-      "pit.windshield"
-    ],
-    "shown once it is back": {
-      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
-      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
-      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
-      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | ON #4a28db82be4f",
-      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | OFF #8a98f1b56ff1",
-      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #17b4865bc6a3",
-      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
-      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
-      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079"
     }
   },
   "a car on an oval": {
@@ -1727,6 +1717,23 @@
       }
     },
     "shown without the sim": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #0dc171d2c3bb",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #42a098dd5d89",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | N/A #bdfac77c37e9",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  | N/A #a41263e5cb2e",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #d6dd008dcc87",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  | N/A #29b893e93bab",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #a765e0b00486",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #2c5819544f19",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | N/A #bdfac77c37e9"
+    },
+    "sent without the sim": [
+      "pit.clear",
+      "pit.clear",
+      "key f1",
+      "key f1"
+    ],
+    "shown once it is back": {
       "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
       "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
       "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
@@ -1736,28 +1743,6 @@
       "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
       "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
       "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
-    },
-    "sent without the sim": [
-      "pit.clear",
-      "pit.clear",
-      "pit.windshield",
-      "pit.clearWindshield",
-      "pit.fastRepair",
-      "pit.clearFastRepair",
-      "key f1",
-      "key f1",
-      "pit.windshield"
-    ],
-    "shown once it is back": {
-      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
-      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
-      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
-      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | ON #4a28db82be4f",
-      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #b9df7ac34957",
-      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | N/A #a99cbabf0190",
-      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
-      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
-      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079"
     }
   }
 }
