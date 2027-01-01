@@ -741,6 +741,206 @@ describe("the focus floor", () => {
   });
 });
 
+// ─── the quiet window ────────────────────────────────────────────────────────
+
+describe("the quiet window (issue #1996)", () => {
+  const V = AudioBus.Voice;
+  const MS = 5000;
+  const ROUTINE = { id: "routine", weight: 50, queueable: true };
+  const FLAG = { id: "flag", weight: WEIGHT.SAFETY };
+  const SPOTTER = {
+    id: "spotter",
+    weight: 120,
+    interrupt: true,
+    passes: ["quiet"],
+  } satisfies Partial<ScenarioContract>;
+  const open = (h: Harness, ms = MS): void => h.scheduler.openQuietWindow(V, ms);
+  const quiet = (h: Harness): boolean => h.buses.get(V).schedule.holds.some(({ kind }) => kind === "quiet");
+
+  it("cuts the playing line, which comes back when the time is up", () => {
+    const h = harness();
+    h.define(ROUTINE);
+    h.fire("routine");
+
+    open(h);
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual(["routine"]);
+
+    vi.advanceTimersByTime(MS - 1);
+    expect(h.active()).toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(h.active()?.id).toBe("routine");
+    expect(quiet(h)).toBe(false);
+  });
+
+  it("leaves a playing line alone that passes it", () => {
+    const h = harness();
+    h.define(SPOTTER);
+    h.fire("spotter");
+
+    open(h);
+
+    expect(h.active()?.id).toBe("spotter");
+  });
+
+  it("lets a passing line start, and plays nothing else, whatever its weight", () => {
+    const h = harness();
+    h.define(SPOTTER);
+    h.define({ id: "critical", weight: 100, interrupt: true, queueable: true });
+    open(h);
+
+    h.fire("critical");
+    expect(h.active()).toBeNull();
+    h.fire("spotter");
+    expect(h.active()?.id).toBe("spotter");
+    h.finish();
+
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual(["critical"]);
+  });
+
+  it("a passing line that waited behind the cut one plays at once", () => {
+    const h = harness();
+    h.define({ id: "critical", weight: 100 });
+    h.define({ id: "light", weight: 10, queueable: true, passes: ["quiet"] });
+    h.fire("critical");
+    h.fire("light");
+
+    open(h);
+
+    expect(h.active()?.id).toBe("light");
+  });
+
+  it("a flag waits though it is not queueable; a lighter line that is not is dropped", () => {
+    const h = harness();
+    h.define(FLAG);
+    h.define({ id: "nag", weight: 50 });
+    open(h);
+
+    h.fire("flag");
+    h.fire("nag");
+    expect(h.waiting()).toEqual(["flag"]);
+    expect(logged("debug")).toContain('Scenario "nag" dropped (below quiet floor (quiet-window))');
+
+    vi.advanceTimersByTime(MS);
+    expect(h.active()?.id).toBe("flag");
+  });
+
+  it("a flag it cuts comes back; a lighter line that is not queueable doesn't", () => {
+    for (const [line, waits] of [
+      [FLAG, ["flag"]],
+      [{ id: "nag", weight: 50 }, []],
+    ] as const) {
+      const h = harness();
+      h.define(line);
+      h.fire(line.id);
+      open(h);
+
+      expect(h.active()).toBeNull();
+      expect(h.waiting()).toEqual(waits);
+    }
+  });
+
+  it("drops a line that has waited past its max wait by the time it ends", () => {
+    const h = harness();
+    h.define({ ...ROUTINE, maxQueueWaitMs: 2000 });
+    open(h);
+    h.fire("routine");
+
+    vi.advanceTimersByTime(MS);
+
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual([]);
+  });
+
+  it("opening it again starts the time again", () => {
+    const h = harness();
+    h.define(ROUTINE);
+    open(h);
+    h.fire("routine");
+    vi.advanceTimersByTime(3000);
+    open(h);
+
+    vi.advanceTimersByTime(MS - 1);
+    expect(h.active()).toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(h.active()?.id).toBe("routine");
+  });
+
+  it("a spotter floor raised and lowered inside it does not end it", () => {
+    const h = harness();
+    h.define(ROUTINE);
+    open(h);
+    h.fire("routine");
+
+    h.scheduler.acquireFocus(V, "spotter", WEIGHT.SAFETY);
+    h.scheduler.releaseFocus(V, "spotter");
+
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual(["routine"]);
+  });
+
+  it("holds back the clip of a key press, a `skip` clip list and the frame preview", () => {
+    const h = harness();
+    open(h);
+
+    expect(h.scheduler.playClips("ack", ["a.mp3"], { weight: 50, whenBusy: "interrupt", passes: ["pit-exit"] })).toBe(
+      "bus-busy",
+    );
+    expect(h.scheduler.playClips("check", ["a.mp3"], { weight: 50, whenBusy: "skip", passes: ["pit-exit"] })).toBe(
+      "bus-busy",
+    );
+    expect(h.scheduler.playFramePreview("radio", 100)).toBe("bus-busy");
+  });
+
+  it("a completion the cut runs cannot start a line into the silence", () => {
+    const h = harness();
+    settleOnCancel(h);
+    h.define(ROUTINE);
+    h.scheduler.playClips("ack", ["a.mp3"], { weight: 50, whenBusy: "skip", onComplete: () => h.fire("routine") });
+
+    open(h);
+
+    expect(h.active()).toBeNull();
+    expect(h.waiting()).toEqual(["routine"]);
+  });
+
+  it.each([
+    ["a session change", (h: Harness) => h.scheduler.clearForContextChange("session changed"), false],
+    ["a pause", (h: Harness) => h.scheduler.cutForPause(), false],
+    ["`stopAll`", (h: Harness) => h.scheduler.stopAll(), false],
+    ["leaving the live view", (h: Harness) => h.scheduler.clearForContextChange("live view left"), true],
+  ])("after %s", (_name, edge, stays) => {
+    const h = harness();
+    open(h);
+
+    edge(h);
+
+    expect(quiet(h)).toBe(stays);
+  });
+
+  it("the timer of a window an edge ended does not cut the next one short", () => {
+    const h = harness();
+    open(h);
+    vi.advanceTimersByTime(4000);
+    h.scheduler.clearForContextChange("session changed");
+    open(h);
+
+    vi.advanceTimersByTime(MS - 1);
+
+    expect(quiet(h)).toBe(true);
+  });
+
+  it("`clearHolds` stops the timer", () => {
+    const h = harness();
+    open(h);
+
+    h.scheduler.clearHolds();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
 // ─── holds of several kinds ──────────────────────────────────────────────────
 
 describe("holds of several kinds (issue #2109)", () => {

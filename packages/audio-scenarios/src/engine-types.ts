@@ -126,6 +126,12 @@ export type BusState = {
      * by a context-change clear (issue #1185, #1759).
      */
     holdTimer: ReturnType<typeof setTimeout> | null;
+    /**
+     * Lifts the quiet window's hold when its time is up (issue #1996). It may
+     * outlast a hold an edge ended, and then does nothing; the next window
+     * on the bus starts it again.
+     */
+    quietTimer: ReturnType<typeof setTimeout> | null;
   };
 };
 
@@ -205,7 +211,7 @@ export class BusTable implements TransportTable, BusTableView, BusTransportTable
     if (!state) {
       state = {
         transport: { active: null },
-        schedule: { queue: this.createQueue(), holds: [], holdTimer: null },
+        schedule: { queue: this.createQueue(), holds: [], holdTimer: null, quietTimer: null },
       };
       this.states.set(bus, state);
     }

@@ -10,7 +10,7 @@
 // package (a plugin feeding `setScripts`) needs no second import (#1064).
 export type { CalloutScript } from "@iracedeck/callout-script";
 
-export { type BusHold, type HoldKind, HOLDS_FOR_A_COMING_CALL } from "./bus-holds.js";
+export { type BusHold, type HoldKind, HOLDS_FOR_A_COMING_CALL, SPOTTER_REPORT_QUIET_MS } from "./bus-holds.js";
 export type { EndsOn, ResolvedStep, Scenario, ScenarioContext, ScenarioContract, SpeakGate, Step } from "./dsl.js";
 export {
   applyBase,

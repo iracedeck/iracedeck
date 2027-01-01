@@ -180,6 +180,9 @@ export type SpotterDeps = {
  * must always be heard immediately, cutting even an in-flight CRITICAL line.
  * `queueable: false` stays — a stale proximity call must never replay late;
  * the guarantee comes from winning the bus now.
+ *
+ * `passes: ["quiet"]` on both contracts (issue #1996): a car alongside is
+ * called even while the sim's own spotter reads out a damage report.
  */
 const SPOTTER_CALL_CONTRACT: ScenarioContract = {
   id: SPOTTER_CALL_SCENARIO_ID,
@@ -190,6 +193,7 @@ const SPOTTER_CALL_CONTRACT: ScenarioContract = {
   queueable: false,
   family: "spotter",
   focusOwner: SPOTTER_FOCUS_OWNER,
+  passes: ["quiet"],
   frame: NO_FRAME,
   description:
     "The cars alongside you change — one arrives, a second joins it, one of two drops away, or they swap sides — in any session but Lone Qualify, while you are not on pit road.",
@@ -218,6 +222,7 @@ const SPOTTER_INFO_CONTRACT: ScenarioContract = {
   queueable: false,
   family: "spotter-info",
   focusOwner: SPOTTER_FOCUS_OWNER,
+  passes: ["quiet"],
   frame: NO_FRAME,
   description:
     "The last car alongside has truly separated after the radar reads clear, or a car is still alongside when the reminder interval (default three seconds) is due; never in Lone Qualify or on pit road.",

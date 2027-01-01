@@ -29,6 +29,11 @@
  *     below). `heldBy` is the one function that answers for holds: a fire,
  *     the drain, the key-press clips and the preview all go by it.
  *     `acquireFocus`/`releaseFocus` place and lift the `focus` kind.
+ *   - A quiet window (issue #1996, `openQuietWindow`) is a hold no weight
+ *     clears, lifted by a timer, and the one hold that also cuts the line
+ *     playing as it is placed, unless that line passes its kind. A line at or
+ *     above the kind's `waitsFrom` is kept for afterwards even when it is not
+ *     `queueable`, so no flag is lost to the silence.
  *   - `mayCut` is the one place a cut by weight is decided, for contracts and
  *     clip lists alike.
  *   - A `resumable` queueable fire cut by an `interrupt` stashes its expanded
@@ -116,6 +121,7 @@ import {
   type HoldRules,
   HOLDS_FOR_A_COMING_CALL,
   holdsAfter,
+  QUIET_WINDOW_HOLD,
   withHold,
   withoutHold,
 } from "./bus-holds.js";
@@ -619,9 +625,12 @@ export class Scheduler implements PlaybackListener {
     }
   }
 
-  /** Cancel every bus's drain timer (`pendingHoldMs`), for `dispose`: no timer outlives the engine. */
+  /** Cancel every bus's drain timer (`pendingHoldMs`) and quiet timer, for `dispose`: no timer outlives the engine. */
   clearHolds(): void {
-    for (const state of this.buses.values()) this.clearPendingHold(state);
+    for (const state of this.buses.values()) {
+      this.clearPendingHold(state);
+      this.clearQuietTimer(state);
+    }
   }
 
   acquireFocus(bus: AudioBus, ownerId: string, floorWeight: number): void {
@@ -653,6 +662,37 @@ export class Scheduler implements PlaybackListener {
     this.logger.debug(`${holdLabel(hold)} released on bus ${bus} by "${hold.owner}"`);
 
     // A fire the hold kept waiting may now be playable.
+    if (state.transport.active === null) this.drainPending(state);
+  }
+
+  /**
+   * See `IScenarioEngine.openQuietWindow` (issue #1996). The hold goes on
+   * before the cut, so a completion the cut runs (a clip list's, the
+   * preview's) cannot start a line into the silence.
+   */
+  openQuietWindow(bus: AudioBus, ms: number): void {
+    const state = this.buses.get(bus);
+
+    this.placeHold(bus, QUIET_WINDOW_HOLD);
+    this.clearQuietTimer(state);
+    state.schedule.quietTimer = setTimeout(() => {
+      state.schedule.quietTimer = null;
+      this.liftHold(bus, QUIET_WINDOW_HOLD);
+    }, ms);
+
+    const active = state.transport.active;
+
+    if (active === null) return;
+
+    const running = this.deps.contracts.get(active.id);
+
+    if (running?.raw.passes?.includes(QUIET_WINDOW_HOLD.kind) === true) return;
+
+    this.logger.debug(`"${active.id}" cut for a quiet window of ${ms} ms on bus ${bus}`);
+    this.stashOrRelease(state, running, this.waitsFor(QUIET_WINDOW_HOLD, active.weight));
+    this.deps.playback.cancelActiveFire(bus);
+
+    // A line that passes the window may have waited behind the one just cut.
     if (state.transport.active === null) this.drainPending(state);
   }
 
@@ -758,7 +798,12 @@ export class Scheduler implements PlaybackListener {
     // while holding back routine chatter.
     if (start.kind === "held") {
       const reason = `below ${start.hold.kind} floor (${start.hold.owner})`;
-      this.queueOrDrop(entry, event, weight, state, reason, resume, admitted, dueAt);
+
+      if (this.waitsFor(start.hold, weight)) {
+        this.enqueue(entry.raw.id, event, weight, state, `deferred (${reason})`, resume, admitted, dueAt);
+      } else {
+        this.queueOrDrop(entry, event, weight, state, reason, resume, admitted, dueAt);
+      }
 
       return;
     }
@@ -893,6 +938,11 @@ export class Scheduler implements PlaybackListener {
     return hold === null ? { kind: "free" } : { kind: "held", hold };
   }
 
+  /** Whether a line of `weight` waits for this hold even when it is not `queueable` (`HoldRule.waitsFrom`). */
+  private waitsFor(hold: Pick<BusHold, "kind">, weight: number): boolean {
+    return weight >= (this.holdRules[hold.kind].waitsFrom ?? Number.POSITIVE_INFINITY);
+  }
+
   /** Defer a fire for idle-replay when `queueable`, otherwise drop it. */
   private queueOrDrop(
     entry: CompiledScenario,
@@ -998,9 +1048,9 @@ export class Scheduler implements PlaybackListener {
     if (active !== null && !active.ended && !wasHeard(active)) this.releaseClaim(active);
   }
 
-  /** An interrupt is about to cut the playing fire: keep it for later, or else give its claim up. */
-  private stashOrRelease(state: BusView, running: CompiledScenario | undefined): void {
-    if (!this.stashRunningIfQueueable(state, running)) this.releaseUnheard(state);
+  /** The playing fire is about to be cut: keep it for later, or else give its claim up. */
+  private stashOrRelease(state: BusView, running: CompiledScenario | undefined, waits = false): void {
+    if (!this.stashRunningIfQueueable(state, running, waits)) this.releaseUnheard(state);
   }
 
   /** Tells the fire's gate its line will not be heard whole. A release that throws is logged and costs only itself. */
@@ -1190,13 +1240,16 @@ export class Scheduler implements PlaybackListener {
    * #1407), which is never re-queued, nor a fire whose contract declares
    * `dropWhenCut` (issue #1681): the cut ends it, logged as `cut`.
    *
+   * `waits` keeps a fire that is not queueable too (issue #1996): a flag a
+   * quiet window cuts (`waitsFor`).
+   *
    * Returns whether the queue was offered the fire. If so, a drop is the
    * queue's to report; if not, the fire ends with the cut.
    */
-  private stashRunningIfQueueable(state: BusView, running: CompiledScenario | undefined): boolean {
+  private stashRunningIfQueueable(state: BusView, running: CompiledScenario | undefined, waits = false): boolean {
     const active = state.transport.active;
 
-    if (!active || !running || running.raw.queueable !== true) return false;
+    if (!active || !running || (running.raw.queueable !== true && !waits)) return false;
 
     // An ended fire's cut tail (issue #1407) is never re-queued: the line it
     // abandons stopped being true, whatever `queueable` says.
@@ -1418,6 +1471,14 @@ export class Scheduler implements PlaybackListener {
         );
       }
     }
+  }
+
+  /** Cancel a quiet window's timer (no-op when none runs). Its hold stays: the caller decides. */
+  private clearQuietTimer(state: BusView): void {
+    if (state.schedule.quietTimer === null) return;
+
+    clearTimeout(state.schedule.quietTimer);
+    state.schedule.quietTimer = null;
   }
 
   /** Cancel an armed pending-hold timer (no-op when none is armed). */

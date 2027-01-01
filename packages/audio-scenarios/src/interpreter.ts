@@ -569,6 +569,15 @@ export interface IScenarioEngine {
   placeHold(bus: AudioBus, hold: BusHold): void;
   /** Lift a hold and play what waited for it. A no-op when it is not there. */
   liftHold(bus: AudioBus, hold: Pick<BusHold, "owner" | "kind">): void;
+  /**
+   * Keep a bus quiet for `ms` while another voice talks (issue #1996): the
+   * playing line stops, and until the time is up only contracts that pass the
+   * `quiet` kind may start. What comes up meanwhile waits when it is
+   * `queueable` or weighs at least `WEIGHT.SAFETY`, and is dropped otherwise;
+   * a cut line waits by the same rule. Opening it again starts the time again.
+   * A session change, a pause and `stopAll` end it early.
+   */
+  openQuietWindow(bus: AudioBus, ms: number): void;
   /** The id of the line playing on a bus, or `null`. A pure read. */
   playingOn(bus: AudioBus): string | null;
   /**
@@ -1001,6 +1010,10 @@ class ScenarioEngine implements IScenarioEngine {
 
   liftHold(bus: AudioBus, hold: Pick<BusHold, "owner" | "kind">): void {
     this.scheduler.liftHold(bus, hold);
+  }
+
+  openQuietWindow(bus: AudioBus, ms: number): void {
+    this.scheduler.openQuietWindow(bus, ms);
   }
 }
 
