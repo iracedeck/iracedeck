@@ -118,6 +118,7 @@ import type { UnderCautionResolver } from "./caution.js";
 import {
   buildPositionReadoutSpeakGate,
   canAnnouncePosition,
+  getPositionWindow,
   lapEnteredPitRoad,
   type LatestTelemetryResolver,
   liveCurrentlyAnnounceable,
@@ -129,6 +130,8 @@ import {
   POSITION_READOUT_PIT_ROAD_CLAUSE,
   POSITION_READOUT_SPEAK_GATE_DESCRIPTION,
   POSITION_READOUT_SUPERSEDE_GROUP,
+  type PositionWindow,
+  restorePositionWindow,
   selectLivePosition,
   stashSpokenPosition,
 } from "./position-readout.js";
@@ -796,14 +799,28 @@ export const POSITION_PIT_VISIT_ID = "pit-crew.position-pit-visit";
  * readout can never replace it while it waits. Ended at pit entry like every
  * position line (`POSITION_READOUT_ENDS_ON`).
  *
- * **Accepted residual.** A line cut while playing replays without asking the gate
- * again but for a level visit's lost place, so it can land under a caution that came out after the cut, or after
- * the player's chequered flag, ahead of the race result, inside the same 20 s. No `dropWhenCut`, as on its siblings: it would lose this one-shot
- * news to every spotter or traffic call that cuts it.
+ * **Cut and not coming back.** The window its stamp started is put back
+ * (`release`), so the readout of a place just lost is not held back by a line
+ * whose number nobody heard (issue #2027).
+ *
+ * **Accepted residual.** A line cut while playing replays asking only for a
+ * level visit's lost place, so it can land under a caution that came out after
+ * the cut, or after the player's chequered flag, ahead of the race result,
+ * inside the same 20 s. No `dropWhenCut`, as on its siblings: it would lose
+ * this one-shot news to every spotter or traffic call that cuts it.
  */
 export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): ScenarioContract {
   const { getRaceFinishedFired, getUnderFullCourseCaution, getLatestTelemetry, getPlayerInPitLane, getLivePosition } =
     deps;
+  const gate = buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
+    description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}, no full-course caution is out, the race is not over for the driver, and a visit that cost no places has cost none since; starts the twenty-second window.`,
+    // A line that waited behind the stop's own lines can outlast the race.
+    refuses: (ctx) =>
+      getUnderFullCourseCaution() || getRaceFinishedFired() || isOvertakenByAPlaceLost(ctx, getLivePosition),
+    window: () => "stamp",
+  });
+  /** The window as the last admitted visit started it, and as it stood before. */
+  let stamp: { event: ScenarioContext["event"]; started: PositionWindow; before: PositionWindow } | null = null;
 
   return {
     id: POSITION_PIT_VISIT_ID,
@@ -830,15 +847,24 @@ export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): Scena
       },
     },
     speakGate: {
-      ...buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
-        description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}, no full-course caution is out, the race is not over for the driver, and a visit that cost no places has cost none since; starts the twenty-second window.`,
-        // A line that waited behind the stop's own lines can outlast the race.
-        refuses: (ctx) =>
-          getUnderFullCourseCaution() || getRaceFinishedFired() || isOvertakenByAPlaceLost(ctx, getLivePosition),
-        window: () => "stamp",
-      }),
+      ...gate,
+      admit: (ctx) => {
+        const before = getPositionWindow();
+
+        if (!gate.admit(ctx)) return false;
+
+        stamp = { event: ctx.event, started: getPositionWindow(), before };
+
+        return true;
+      },
       // A cut line comes back whole with the number read afresh (issue #2027).
       readmit: (ctx) => !isOvertakenByAPlaceLost(ctx, getLivePosition),
+      release: (event) => {
+        if (stamp === null || stamp.event !== event) return;
+
+        restorePositionWindow(stamp.started, stamp.before);
+        stamp = null;
+      },
     },
     endsOn: POSITION_READOUT_ENDS_ON,
     channel: AudioChannel.Voice,

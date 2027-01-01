@@ -59,6 +59,7 @@ import {
   POSITION_READOUT_PIT_ROAD_CLAUSE,
   readPositionReadoutDebugState,
   registerPositionReadoutVocabulary,
+  stampPositionAnnouncement,
   tryClaimPositionAnnouncement,
 } from "./position-readout.js";
 import {
@@ -672,6 +673,29 @@ describe("no places lost (issue #2027)", () => {
     flush(audio);
 
     expect(voicePaths()).toEqual([LEVEL, BLOCKER, ...after]);
+    // A line dropped unheard gives the window back to the readout of the place lost.
+    expect(canAnnouncePosition()).toBe(after.length === 0);
+  });
+
+  it("leaves the window to another line that started it while this one was cut", () => {
+    settled(LEVEL_VISIT);
+    audio._triggerChannelEnd(AudioChannel.SFX);
+    engine.defineScenario({
+      id: "test.blocker",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      weight: WEIGHT.CRITICAL,
+      interrupt: true,
+      frame: NO_FRAME,
+      sequence: [BLOCKER],
+    });
+    engine.fire("test.blocker");
+    stampPositionAnnouncement(Date.now(), 6);
+    live = { position: 6, classPosition: 6, isMultiClass: false };
+    flush(audio);
+
+    expect(voicePaths()).toEqual([LEVEL, BLOCKER]);
+    expect(canAnnouncePosition()).toBe(false);
   });
 
   it("is silent with the opt-in off", () => {
