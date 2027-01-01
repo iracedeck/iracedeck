@@ -33,8 +33,10 @@ The single bleep plays at the moment the press acts. It tells you the deck took 
 The double bleep plays once, at the long-press threshold, and never again however long you keep holding:
 
 - **On a dual-press key or a Stream Deck+ dial**, the double bleep means "let go now and you get the long-press action". Hold until you hear it, then release.
-- **On the keys you hold down to keep a control engaged** — Car Control's Starter, Headlight Flash, Handbrake, Second Clutch, and Enter/Exit/Tow and Escape without auto-hold; Setup Hybrid's Boost and Regen; Splits & Reference's Active Reset Run — the press bleeps once as the control engages and twice once you have held it past the threshold. Look Direction is the exception: it bleeps once as the look starts and never twice, since a look is held on nearly every glance.
+- **On the keys you hold down to keep a control engaged** — Car Control's Starter, Headlight Flash, Handbrake and Second Clutch; Setup Hybrid's Boost and Regen; Splits & Reference's Active Reset Run — the press bleeps once as the control engages and twice once you have held it past the threshold. Look Direction is the exception: it bleeps once as the look starts and never twice, since a look is held on nearly every glance.
 - **A Long Touch on the touch strip** bleeps twice.
+
+Car Control's **Enter/Exit/Tow** and **Escape** never bleep twice. You hold them until iRacing acts, which can take longer than the long-press threshold, and a double bleep partway through would tell you to let go too early. They bleep once, as you press.
 
 Keys whose hold just repeats, such as the setup **+ / −** keys, never bleep twice: letting go of a repeating key only stops it, so there is nothing for the double bleep to promise.
 
