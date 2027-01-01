@@ -2340,7 +2340,7 @@
       "queueable": true,
       "interrupt": true,
       "speakGate": "The pit limiter is still off when the reminder comes to speak, in a car that has one and is not in its pit stall.",
-      "endsOn": null,
+      "endsOn": "You stay out after all while the call is waiting or still being spoken.",
       "base": "pit-crew",
       "comment": "Heading into the pits with the limiter off — the reminder that comes first, before other cars' pit calls and the readback of the stop.",
       "test": "Harness → Pit Limiter → Pit entry, limiter off, another car's pit call waiting. In-sim: on a car with a pit limiter, drive into the pits without engaging it.",
@@ -2353,7 +2353,9 @@
         "conds": [],
         "cases": [],
         "includes": [],
-        "frames": []
+        "frames": [
+          "pit-entry"
+        ]
       }
     },
     {
@@ -2448,7 +2450,7 @@
       "queueable": true,
       "interrupt": true,
       "speakGate": "The car has no pit limiter and is not in its pit stall.",
-      "endsOn": null,
+      "endsOn": "You stay out after all while the call is waiting or still being spoken.",
       "base": "pit-crew",
       "comment": "Pit entry on a car with no limiter: a reminder to mind the limit, then the limit itself — intro, number, unit — as one optional clause. The number is the whole point of the clause and a fragment of its sentence, so a limit the voice has no clip for drops the clause entirely rather than speaking the intro into silence; the reminder still stands alone as a complete sentence.",
       "test": "Harness → No Pit Limiter → Pit entry reminder, after Harness → Session Start → Fire Session Start with the Pit speed limit set (the limit clause reads that snapshot; without one only the reminder plays). In-sim: on a car without a pit limiter, enter pit road.",
@@ -2465,7 +2467,9 @@
         "conds": [],
         "cases": [],
         "includes": [],
-        "frames": []
+        "frames": [
+          "pit-entry"
+        ]
       }
     },
     {
@@ -3416,7 +3420,7 @@
       "queueable": true,
       "interrupt": false,
       "speakGate": null,
-      "endsOn": null,
+      "endsOn": "You stay out after all while the call is waiting or still being spoken.",
       "base": "voice/{voice}",
       "comment": "Reads back the queued pit service as the car enters the pit lane, and again — without the opener — after the driver changes the queue while still on pit road. Nothing queued collapses the whole recap to the empty-fallback line.",
       "test": "Harness → Pit Service Readback → Fire Readback, with Reason set to entry (entry-refire for the mid-lane replay) after setting a service snapshot with the Fuel Queued, Tires LF/RF/LR/RR (or the All / Fronts / Rears / Lefts / Rights / None presets), Compound, Fast Repair Queued / Available and Windshield Queued controls, and set damage on the Engine Warnings panel for the fast-repair slot. In-sim: queue fuel and two tires, then enter the pit lane.",
@@ -3486,7 +3490,9 @@
         "includes": [
           "readback-body"
         ],
-        "frames": []
+        "frames": [
+          "pit-entry"
+        ]
       }
     },
     {
@@ -88537,6 +88543,20 @@
             "Forget it."
           ],
           "takes": 3,
+          "usedBy": [],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "not-pitting",
+          "texts": [
+            "Oh, you didn't pit. My bad.",
+            "Oh, we're not pitting. Never mind.",
+            "Wait, you're staying out. Forget all that.",
+            "Ah, you stayed out. Scratch that.",
+            "Hang on, that wasn't a pit stop. Carry on."
+          ],
+          "takes": 5,
           "usedBy": [],
           "viaVar": [],
           "playedBy": null
