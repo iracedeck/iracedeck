@@ -527,6 +527,36 @@ export function atRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
   };
 }
 
+/** How long the red flag's line takes from its publish: the radio's opening tick, then the default voice's one take. */
+const RED_FLAG_LINE_MS = 220 + 6400;
+
+/** A car alongside for long enough to hear the call, then gone. */
+const CAR_LEFT_THEN_CLEAR: readonly TelemetryStep[] = [
+  { patch: { CarLeftRight: CarLeftRight.CarLeft }, holdMs: 2500, tick: true },
+  { patch: { CarLeftRight: CarLeftRight.Clear }, tick: true },
+];
+
+/**
+ * A long line with a car coming alongside `leftMs` before its end (issue
+ * #1998): what a more important call does to it. The car is a teardown, since
+ * that is what runs after the publish.
+ */
+function carDuringLine(id: string, label: string, leftMs: number, expectation: string): BusEventShortcut {
+  return {
+    id,
+    category: "Radar",
+    label,
+    description: `The red flag's line, with a car on the left ${leftMs / 1000} s before its end (default voice). ${expectation} The Race Engineer settings "Let a Line Finish" and "Spotter calls always cut in" change it.`,
+    requires: ["sdk-connected"],
+    telemetrySequence: [
+      { patch: { ...AT_RACING_SPEED.patch, OnPitRoad: false, CarLeftRight: CarLeftRight.Clear }, tick: true },
+    ],
+    event: "flag.red.raised",
+    data: {},
+    teardownSequence: [{ patch: {}, holdMs: RED_FLAG_LINE_MS - leftMs }, ...CAR_LEFT_THEN_CLEAR],
+  };
+}
+
 /** A closing-car (#2064) or briefing (#1117) shortcut: heard in a race only, on track at racing speed. */
 function raceOnlyAtRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
   return atRacingSpeed({
@@ -5541,6 +5571,18 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   radar("Both Sides", "clear", "both"),
   radar("Two Left", "left", "two-left"),
   radar("Two Right", "right", "two-right"),
+  carDuringLine(
+    "radar-left-long-before-line-end",
+    "Left, 3 s before a line ends",
+    3000,
+    '"Car left" cuts the line off at once.',
+  ),
+  carDuringLine(
+    "radar-left-just-before-line-end",
+    "Left, 0.5 s before a line ends",
+    500,
+    'The line says its last words, and "Car left" follows at once.',
+  ),
 
   // ── Traffic (issue #1113) ──
   // `traffic.rejoin` / `traffic.pitExit` / `traffic.pitExitMerge` directly —

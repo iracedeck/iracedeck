@@ -1956,7 +1956,8 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
     // three older caution buttons, for their race order, and "Limiter off on
     // pit road" and "Limiter dropped", which take their car off it, "Pit entry,
     // limiter off, another car's pit call playing" (#2157), and the two retirement buttons, for
-    // their race order (#1874), and no other.
+    // their race order (#1874), and the two cars alongside before a line ends
+    // (#1998), whose car comes after the publish, and no other.
     expect(withTeardown.map((s) => s.id).sort()).toEqual([
       "auto-fuel-off-no-refuel",
       "auto-fuel-off-refuel",
@@ -2008,6 +2009,8 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "position-race-improved",
       "race-status-cadence-hit",
       "race-status-leader",
+      "radar-left-just-before-line-end",
+      "radar-left-long-before-line-end",
       "rolling-start-formation",
       "rolling-start-lineup-changed",
       "rolling-start-multi-class",
@@ -2042,7 +2045,19 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
     },
   );
 
-  it.each(withTeardown.map((s) => [s.id, s.teardownSequence ?? []] as const))(
+  // The two cars alongside before a line ends (#1998) never enter replay mode, so have none to leave.
+  const entersReplay = withTeardown.filter((s) =>
+    [...(s.telemetrySequence ?? []), ...(s.teardownSequence ?? [])].some((step) => "IsReplayPlaying" in step.patch),
+  );
+
+  it("only the buttons of #1998 carry a teardown and never enter replay mode", () => {
+    expect(withTeardown.filter((s) => !entersReplay.includes(s)).map((s) => s.id)).toEqual([
+      "radar-left-long-before-line-end",
+      "radar-left-just-before-line-end",
+    ]);
+  });
+
+  it.each(entersReplay.map((s) => [s.id, s.teardownSequence ?? []] as const))(
     "%s holds past the replay exit grace on every step that leaves replay mode, a failed run included",
     (_, teardown) => {
       const exits = failedRunTeardown(teardown).filter(leavesReplay);

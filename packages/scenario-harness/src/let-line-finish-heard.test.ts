@@ -8,15 +8,17 @@ import { CarLeftRight, TrkLoc } from "@iracedeck/iracing-sdk";
 import { updateGlobalSettings } from "@iracedeck/settings";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { type ClipDurations, useHeardRig } from "./heard-rig.test-util.js";
+import { type ClipDurations, shortcutOf, useHeardRig } from "./heard-rig.test-util.js";
 
 const CLIP_MS: ClipDurations = [
+  [/\/flags\/red/, 6400],
+  [/IRD-tick/, 220],
   [/\/flags\//, 3000],
   [/\/spotter\//, 600],
 ];
 
 /** The radio's opening tick, before the words. */
-const OPEN_MS = 300;
+const OPEN_MS = 220;
 const FLAG = "flags/yellow-local";
 const CALL = "spotter/car-left";
 
@@ -32,7 +34,7 @@ const radar = (carLeftRight: CarLeftRight) => ({
 });
 
 describe("a car alongside while the engineer talks (issue #1998)", () => {
-  const { apply, boot, heard, playingOn, publish, radio, stopped } = useHeardRig(CLIP_MS);
+  const { apply, boot, heard, playingOn, press, publish, radio, stopped } = useHeardRig(CLIP_MS);
 
   afterEach(() => {
     updateGlobalSettings({ raceEngineerLetLineFinish: "1", raceEngineerSpotterAlwaysCutsIn: false });
@@ -82,6 +84,17 @@ describe("a car alongside while the engineer talks (issue #1998)", () => {
     carWith(500);
 
     expect(heard()).toEqual([FLAG, CALL]);
+  });
+
+  it.each([
+    ["radar-left-long-before-line-end", 3000],
+    ["radar-left-just-before-line-end", 500],
+  ])("the harness button %s has the car come %i ms before the end", (id, leftMs) => {
+    boot("race");
+    press(id);
+
+    expect(heard().slice(0, 2)).toEqual(["flags/red", CALL]);
+    expect(shortcutOf(id).teardownSequence?.[0].holdMs).toBe(OPEN_MS + 6400 - leftMs);
   });
 
   it("waits up to two seconds when the user set that", () => {
