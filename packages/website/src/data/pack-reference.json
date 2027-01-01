@@ -4024,7 +4024,7 @@
       "id": "pit-crew.position-pit-visit",
       "family": null,
       "event": "position.pitVisitSettled",
-      "description": "About ten seconds after you rejoin from pit road in a race, stop or drive-through: the places gained or lost, or none when that is sure; never after a tow or a full-course caution.",
+      "description": "About ten seconds after you are back on track in a race, stop or drive-through: the places gained or lost, or none when that is sure; never after a tow or a full-course caution.",
       "frame": "radio",
       "weight": 10,
       "weightBand": "CHATTER",
