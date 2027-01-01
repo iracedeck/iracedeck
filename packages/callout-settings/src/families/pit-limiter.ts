@@ -15,6 +15,8 @@ import { defineCalloutFamily } from "../define.js";
 export const PIT_LIMITER_CALLOUTS = defineCalloutFamily({
   id: "pit-limiter",
   callouts: {
+    // on the way in with the limiter off; the first of the two nudges (#2157)
+    entry: { key: "calloutEnabledLimiterEntry", label: "Pit limiter reminder" },
     // pit road entered with the limiter off
     missing: { key: "calloutEnabledLimiterMissing", label: "Limiter off on pit road" },
     // the limiter came off while still between the cones

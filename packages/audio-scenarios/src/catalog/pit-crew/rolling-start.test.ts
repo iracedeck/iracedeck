@@ -300,11 +300,11 @@ describe("the rolling-start contracts", () => {
     expect(oneLap.triggerDelay).toBeUndefined();
   });
 
-  it("schedules the change call to wait, never to cut or overtake: no family, one notch below, queued behind both siblings", () => {
+  it("schedules the change call to wait, never to cut or overtake: no family, below the rest, queued behind both siblings", () => {
     const change = contract("lineup-changed");
 
     expect(change.family).toBeUndefined();
-    expect(change.weight).toBe(WEIGHT.SAFETY - 1);
+    expect(change.weight).toBe(WEIGHT.SAFETY - 2);
     expect([...(change.queueBehind ?? [])].sort()).toEqual(NAMING_IDS.map((id) => SCENARIO_OF[id]).sort());
   });
 

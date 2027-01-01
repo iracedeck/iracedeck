@@ -77,6 +77,7 @@ import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 import type { ScenarioContract } from "../../dsl.js";
 import { NO_FRAME, poolRef, WEIGHT } from "../../dsl.js";
 import { getScenarioEngine, type VarDraw } from "../../interpreter.js";
+import { isUrgentLimiterLine } from "./pit-limiter.js";
 
 export const SPOTTER_FOCUS_OWNER = "spotter";
 export const SPOTTER_CALL_SCENARIO_ID = "pit-crew.spotter-call";
@@ -539,7 +540,15 @@ function tick(): void {
   // fire nothing, so re-enabling mid-session resumes the reminder. Also hold the
   // reminder while a → clear is being confirmed (pendingClear), so a short
   // cadence can't speak "still there" moments before the buffered "clear".
-  if (pendingClear === null && deps.getStillThereEnabled()) fireInfoClip(pickNoRepeat(stillTherePick));
+  // And while a limiter line plays (#2157): it is the heavier of the two and
+  // would cut that line again at every interval, so it could never be heard
+  // whole at a pit entry with a car alongside. The next interval says it.
+  if (
+    pendingClear === null &&
+    deps.getStillThereEnabled() &&
+    !isUrgentLimiterLine(getScenarioEngine().playingOn(AudioBus.Voice))
+  )
+    fireInfoClip(pickNoRepeat(stillTherePick));
 
   loopTimer = setTimeout(tick, loopIntervalMs());
 }

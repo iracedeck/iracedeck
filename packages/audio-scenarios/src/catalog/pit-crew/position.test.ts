@@ -1023,7 +1023,7 @@ describe("position-change contract — silent on pit road and out of the car (is
 
       interrupt();
       // Into the pit lane while the cut readout waits for its replay: the
-      // gate, which admitted it already, is never asked again; the end is.
+      // end drops it there and then.
       telemetry = { ...ON_TRACK, OnPitRoad: true };
       inPitLane = true;
       bus.publishEvent("pitLane.entered", {});
