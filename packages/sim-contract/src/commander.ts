@@ -89,7 +89,7 @@ export interface SimCommander {
   routeOf(intent: SimIntent): IntentRoute;
   /** Never rejects: a failure is `not-sent`. */
   send<Intent extends SimIntent>(intent: Intent, options: SendOptionsFor<Intent>): Promise<SendOutcome>;
-  /** Ends whatever that key or dial holds. Nothing held is no error. */
+  /** Ends whatever that key or dial holds. Nothing held is no error. Never rejects: one that can't be ended can be asked again. */
   release(contextId: string): Promise<void>;
   /** How far the commands of that key or dial have come: what follows a `send` that takes a while. */
   progressOf(contextId: string): CommandProgress;

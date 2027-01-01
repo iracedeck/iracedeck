@@ -113,14 +113,6 @@
       "generatedAt": "2026-11-15T16:33:23.563Z",
       "requestId": "bYZIt7PeEXa0j1cYlNtk"
     },
-    "voice/default/pit-limiter/missing-02.mp3": {
-      "hash": "dbf2904ba7234fdc",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Before you go, turn on the pit limiter.",
-      "generatedAt": "2026-11-15T16:33:24.552Z",
-      "requestId": "fzemNP4CYsZGdmiZfoKo"
-    },
     "voice/default/pit-limiter/speeding-01.mp3": {
       "hash": "711800099bc49a8c",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -8273,7 +8265,7 @@
       "generatedAt": "2026-11-15T16:33:22.480Z",
       "requestId": "Qpxc8tNJvhggN6JvM0Pr"
     },
-    "voice/default/pit-limiter/missing-03.mp3": {
+    "voice/default/pit-limiter/missing-02.mp3": {
       "hash": "e1c5328f23569c62",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
       "model": "eleven_v4",
@@ -88216,6 +88208,84 @@
       "textPreview": "Wouter,",
       "generatedAt": "2026-12-30T18:09:11.633Z",
       "requestId": "oeP6d6oIA3Uwj1Xe4OO7"
+    },
+    "voice/default/briefing/is-right-in-front-01.mp3": {
+      "hash": "448d3b5d5df84af2",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "is right in front of us.",
+      "generatedAt": "2026-12-31T14:00:00.139Z",
+      "requestId": "HCah3LEYrBNcbrVfsmy3",
+      "conditionedOn": {
+        "previous": [
+          "wQbjGdDMXjdhPsbc4Zbe"
+        ]
+      }
+    },
+    "voice/default/briefing/is-right-behind-01.mp3": {
+      "hash": "2515aa95c28c66d3",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "is right behind us.",
+      "generatedAt": "2026-12-31T14:00:00.819Z",
+      "requestId": "vlgEl0KWVH3XT8HrIhHz",
+      "conditionedOn": {
+        "previous": [
+          "wQbjGdDMXjdhPsbc4Zbe"
+        ]
+      }
+    },
+    "voice/shawn/briefing/is-right-ahead-01.mp3": {
+      "hash": "992a7fe67edb0afd",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "is right ahead.",
+      "generatedAt": "2026-12-31T14:00:01.583Z",
+      "requestId": "PfzRIKERb9ayoWh2Oby3",
+      "conditionedOn": {
+        "previous": [
+          "wQbjGdDMXjdhPsbc4Zbe"
+        ]
+      }
+    },
+    "voice/shawn/briefing/right-behind-us-01.mp3": {
+      "hash": "bf00c2ea6d5564bc",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "right behind us.",
+      "generatedAt": "2026-12-31T14:00:02.197Z",
+      "requestId": "HaaU84n5mzEKunPwvkhe",
+      "conditionedOn": {
+        "previous": [
+          "wQbjGdDMXjdhPsbc4Zbe"
+        ]
+      }
+    },
+    "voice/shawn/fastest-lap/has-it.mp3": {
+      "hash": "31d11835ff1af19f",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "has the fastest lap.",
+      "generatedAt": "2026-12-31T14:00:03.990Z",
+      "requestId": "ctWwHUDeGl6nDYzC6ksT",
+      "conditionedOn": {
+        "previous": [
+          "wQbjGdDMXjdhPsbc4Zbe"
+        ]
+      }
+    },
+    "voice/shawn/fastest-lap/took-yours.mp3": {
+      "hash": "6d1cf1931bc0ceea",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "took your fastest lap.",
+      "generatedAt": "2026-12-31T14:00:04.782Z",
+      "requestId": "jIDMiXA1EgQspixRChC1",
+      "conditionedOn": {
+        "previous": [
+          "wQbjGdDMXjdhPsbc4Zbe"
+        ]
+      }
     }
   }
 }

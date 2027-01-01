@@ -70,7 +70,7 @@ import { ReplaySpeedSettings } from "./replay-speed/replay-speed.js";
 import { ReplayTransportSettings } from "./replay-transport/replay-transport.js";
 import { SessionInfoSettings } from "./session-info/session-info-settings.js";
 import { SetupAeroSettings } from "./setup-aero/setup-aero.js";
-import { SetupBrakesSettings } from "./setup-brakes/setup-brakes-settings.js";
+import { SetupBrakesSettings } from "./setup-brakes/setup-brakes.js";
 import { SetupChassisSettings } from "./setup-chassis/setup-chassis.js";
 import { SetupEngineSettings } from "./setup-engine/setup-engine.js";
 import { SetupFuelSettings } from "./setup-fuel/setup-fuel.js";

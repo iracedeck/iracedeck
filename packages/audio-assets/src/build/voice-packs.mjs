@@ -44,13 +44,14 @@
  * map (`@iracedeck/callout-script`'s `DRIVER_NAME_ALIASES`) serves the
  * spellings it no longer records: an older plugin lists only the names a voice
  * records, so its users who picked such a spelling would fall back to `driver`.
- * Both packs are at 3.14.0, the first plugin that makes the limiter reminder a
- * call of its own (#2157): the packs' readbacks no longer open with it, so an
- * older plugin would never say it. Before that 3.13.0, the first plugin that
- * makes the calls their clips were for: the leader catching the pace car
- * (#1170) and the briefing with its `briefing.*` names (#1117). 3.12.0 because
- * their scripts no longer carry the ten- and five-to-go flag calls an older
- * plugin still makes (#1975): dropping a callout
+ * Both packs are at 3.14.0, because their gap, sector and fastest lap scripts
+ * ask for the driver's name (`gap.driverName` and its like, #2230), and because
+ * it is the first plugin that makes the limiter reminder a call of its own
+ * (#2157): the packs' readbacks no longer open with it, so an older plugin would
+ * never say it. Before that 3.13.0, the first plugin that makes the calls their clips of that release are
+ * for: the leader catching the pace car (#1170) and the briefing with its
+ * `briefing.*` names (#1117). Before that 3.12.0, because their scripts no longer carry the ten- and
+ * five-to-go flag calls an older plugin still makes (#1975): dropping a callout
  * from a pack silences it for a plugin that has no successor for it, so that
  * raises the floor too. The fuel lines' `track.isOval` (#934) and the gap
  * calls' car-number names, such as `gap.hasCarNumber` (#1172), need the same

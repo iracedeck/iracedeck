@@ -54,7 +54,13 @@ import { SUB_CAMERA_BINDING_KEYS } from "./camera-controls/sub-camera-bindings.j
 import { WIPERS_AND_VISOR_BINDING_KEYS } from "./car-control/wipers-and-visor-bindings.js";
 import { describeModes } from "./describe-commands.js";
 import { REPLAY_CONTROL_COMMANDS } from "./replay-control/replay-control-commands.js";
-import { SETUP_TRACTION_COMMANDS, SETUP_TRACTION_DIAL_COMMANDS } from "./setup-traction/setup-traction-slots.js";
+import { SETUP_AERO_COMMANDS, SETUP_AERO_DIAL_COMMANDS } from "./setup-aero/setup-aero-modes.js";
+import { SETUP_BRAKES_COMMANDS, SETUP_BRAKES_DIAL_COMMANDS } from "./setup-brakes/setup-brakes-modes.js";
+import { SETUP_CHASSIS_COMMANDS, SETUP_CHASSIS_DIAL_COMMANDS } from "./setup-chassis/setup-chassis-modes.js";
+import { SETUP_ENGINE_COMMANDS, SETUP_ENGINE_DIAL_COMMANDS } from "./setup-engine/setup-engine-modes.js";
+import { SETUP_FUEL_COMMANDS, SETUP_FUEL_DIAL_COMMANDS } from "./setup-fuel/setup-fuel-modes.js";
+import { SETUP_HYBRID_COMMANDS, SETUP_HYBRID_DIAL_COMMANDS } from "./setup-hybrid/setup-hybrid-modes.js";
+import { SETUP_TRACTION_COMMANDS, SETUP_TRACTION_DIAL_COMMANDS } from "./setup-traction/setup-traction-modes.js";
 
 const api: CommDescriptor = { method: "api" };
 const chat: CommDescriptor = { method: "chat" };
@@ -587,40 +593,14 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
   // --- Setup actions (mode setting "setting"): view-* modes nudge-and-read via
   // both the increase AND decrease keys; adjust modes pick one by `direction`. ---
 
-  "setup-aero": entry("setting", {
-    "view-front-wing": pair("setupAeroFrontWingIncrease", "setupAeroFrontWingDecrease"),
-    "view-rear-wing": pair("setupAeroRearWingIncrease", "setupAeroRearWingDecrease"),
-    "front-wing": dir("setupAeroFrontWingIncrease", "setupAeroFrontWingDecrease"),
-    "rear-wing": dir("setupAeroRearWingIncrease", "setupAeroRearWingDecrease"),
-    "qualifying-tape": dir("setupAeroQualifyingTapeIncrease", "setupAeroQualifyingTapeDecrease"),
-    "rf-brake-attached": keybind("setupAeroRfBrakeAttached"),
-  }),
+  "setup-aero": entry("setting", describeModes(SETUP_AERO_COMMANDS, IRACING_ROUTES)),
 
   // The dial surface of the merged Setup Aero action (#799). qualifying-tape
   // rotates too (its strip is label-only — iRacing exposes no tape value); the
   // press gesture can toggle the RF brake ducts.
-  "setup-aero-dial": entry("dial.setting", {
-    "front-wing": pair("setupAeroFrontWingIncrease", "setupAeroFrontWingDecrease"),
-    "rear-wing": pair("setupAeroRearWingIncrease", "setupAeroRearWingDecrease"),
-    "qualifying-tape": pair("setupAeroQualifyingTapeIncrease", "setupAeroQualifyingTapeDecrease"),
-    "toggle-rf-brake": keybind("setupAeroRfBrakeAttached"),
-  }),
+  "setup-aero-dial": entry("dial.setting", describeModes(SETUP_AERO_DIAL_COMMANDS, IRACING_ROUTES)),
 
-  "setup-brakes": entry("setting", {
-    "view-brake-bias": pair("setupBrakesBrakeBiasIncrease", "setupBrakesBrakeBiasDecrease"),
-    "view-brake-bias-fine": pair("setupBrakesBrakeBiasFineIncrease", "setupBrakesBrakeBiasFineDecrease"),
-    "view-peak-brake-bias": pair("setupBrakesPeakBrakeBiasIncrease", "setupBrakesPeakBrakeBiasDecrease"),
-    "view-brake-misc": pair("setupBrakesBrakeMiscIncrease", "setupBrakesBrakeMiscDecrease"),
-    "view-engine-braking": pair("setupBrakesEngineBrakingIncrease", "setupBrakesEngineBrakingDecrease"),
-    "view-abs-adjust": pair("setupBrakesAbsAdjustIncrease", "setupBrakesAbsAdjustDecrease"),
-    "abs-toggle": keybind("setupBrakesAbsToggle"),
-    "abs-adjust": dir("setupBrakesAbsAdjustIncrease", "setupBrakesAbsAdjustDecrease"),
-    "brake-bias": dir("setupBrakesBrakeBiasIncrease", "setupBrakesBrakeBiasDecrease"),
-    "brake-bias-fine": dir("setupBrakesBrakeBiasFineIncrease", "setupBrakesBrakeBiasFineDecrease"),
-    "peak-brake-bias": dir("setupBrakesPeakBrakeBiasIncrease", "setupBrakesPeakBrakeBiasDecrease"),
-    "brake-misc": dir("setupBrakesBrakeMiscIncrease", "setupBrakesBrakeMiscDecrease"),
-    "engine-braking": dir("setupBrakesEngineBrakingIncrease", "setupBrakesEngineBrakingDecrease"),
-  }),
+  "setup-brakes": entry("setting", describeModes(SETUP_BRAKES_COMMANDS, IRACING_ROUTES)),
 
   // The dial surface of the merged Setup Brakes action (#775) — consumed only by
   // the dial section of setup-brakes.ejs. It can't share the keypad map above:
@@ -629,60 +609,15 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
   // via `pair` since the dial has no `direction` setting). The ABS-toggle press
   // gesture is a single keybind. View modes and ABS Toggle as a rotation mode
   // are intentionally absent.
-  "setup-brakes-dial": entry("dial.setting", {
-    "brake-bias": pair("setupBrakesBrakeBiasIncrease", "setupBrakesBrakeBiasDecrease"),
-    "brake-bias-fine": pair("setupBrakesBrakeBiasFineIncrease", "setupBrakesBrakeBiasFineDecrease"),
-    "peak-brake-bias": pair("setupBrakesPeakBrakeBiasIncrease", "setupBrakesPeakBrakeBiasDecrease"),
-    "brake-misc": pair("setupBrakesBrakeMiscIncrease", "setupBrakesBrakeMiscDecrease"),
-    "engine-braking": pair("setupBrakesEngineBrakingIncrease", "setupBrakesEngineBrakingDecrease"),
-    "abs-adjust": pair("setupBrakesAbsAdjustIncrease", "setupBrakesAbsAdjustDecrease"),
-    "toggle-abs": keybind("setupBrakesAbsToggle"),
-  }),
+  "setup-brakes-dial": entry("dial.setting", describeModes(SETUP_BRAKES_DIAL_COMMANDS, IRACING_ROUTES)),
 
-  "setup-chassis": entry("setting", {
-    "view-diff-preload": pair("setupChassisDifferentialPreloadIncrease", "setupChassisDifferentialPreloadDecrease"),
-    "view-diff-entry": pair("setupChassisDifferentialEntryIncrease", "setupChassisDifferentialEntryDecrease"),
-    "view-diff-middle": pair("setupChassisDifferentialMiddleIncrease", "setupChassisDifferentialMiddleDecrease"),
-    "view-diff-exit": pair("setupChassisDifferentialExitIncrease", "setupChassisDifferentialExitDecrease"),
-    "view-anti-roll-front": pair("setupChassisFrontArbIncrease", "setupChassisFrontArbDecrease"),
-    "view-anti-roll-rear": pair("setupChassisRearArbIncrease", "setupChassisRearArbDecrease"),
-    "view-power-steering": pair("setupChassisPowerSteeringIncrease", "setupChassisPowerSteeringDecrease"),
-    "view-weight-jacker-left": pair("setupChassisWeightJackerLeftIncrease", "setupChassisWeightJackerLeftDecrease"),
-    "view-weight-jacker-right": pair("setupChassisWeightJackerRightIncrease", "setupChassisWeightJackerRightDecrease"),
-    "view-lr-spring-offset": pair("setupChassisLrSpringIncrease", "setupChassisLrSpringDecrease"),
-    "view-rr-spring-offset": pair("setupChassisRrSpringIncrease", "setupChassisRrSpringDecrease"),
-    "differential-preload": dir("setupChassisDifferentialPreloadIncrease", "setupChassisDifferentialPreloadDecrease"),
-    "differential-entry": dir("setupChassisDifferentialEntryIncrease", "setupChassisDifferentialEntryDecrease"),
-    "differential-middle": dir("setupChassisDifferentialMiddleIncrease", "setupChassisDifferentialMiddleDecrease"),
-    "differential-exit": dir("setupChassisDifferentialExitIncrease", "setupChassisDifferentialExitDecrease"),
-    "front-arb": dir("setupChassisFrontArbIncrease", "setupChassisFrontArbDecrease"),
-    "rear-arb": dir("setupChassisRearArbIncrease", "setupChassisRearArbDecrease"),
-    "lr-spring": dir("setupChassisLrSpringIncrease", "setupChassisLrSpringDecrease"),
-    "rr-spring": dir("setupChassisRrSpringIncrease", "setupChassisRrSpringDecrease"),
-    "lf-shock": dir("setupChassisLfShockIncrease", "setupChassisLfShockDecrease"),
-    "rf-shock": dir("setupChassisRfShockIncrease", "setupChassisRfShockDecrease"),
-    "lr-shock": dir("setupChassisLrShockIncrease", "setupChassisLrShockDecrease"),
-    "rr-shock": dir("setupChassisRrShockIncrease", "setupChassisRrShockDecrease"),
-    "power-steering": dir("setupChassisPowerSteeringIncrease", "setupChassisPowerSteeringDecrease"),
-  }),
+  "setup-chassis": entry("setting", describeModes(SETUP_CHASSIS_COMMANDS, IRACING_ROUTES)),
 
   // The dial surface of the merged Setup Chassis action (#800). The LR/RR
   // springs show the pending next-pit-stop offset (#953); shocks rotate too but
   // their strips are label-only (iRacing exposes no telemetry for them).
   "setup-chassis-dial": entry("dial.setting", {
-    "differential-preload": pair("setupChassisDifferentialPreloadIncrease", "setupChassisDifferentialPreloadDecrease"),
-    "differential-entry": pair("setupChassisDifferentialEntryIncrease", "setupChassisDifferentialEntryDecrease"),
-    "differential-middle": pair("setupChassisDifferentialMiddleIncrease", "setupChassisDifferentialMiddleDecrease"),
-    "differential-exit": pair("setupChassisDifferentialExitIncrease", "setupChassisDifferentialExitDecrease"),
-    "front-arb": pair("setupChassisFrontArbIncrease", "setupChassisFrontArbDecrease"),
-    "rear-arb": pair("setupChassisRearArbIncrease", "setupChassisRearArbDecrease"),
-    "lr-spring": pair("setupChassisLrSpringIncrease", "setupChassisLrSpringDecrease"),
-    "rr-spring": pair("setupChassisRrSpringIncrease", "setupChassisRrSpringDecrease"),
-    "lf-shock": pair("setupChassisLfShockIncrease", "setupChassisLfShockDecrease"),
-    "rf-shock": pair("setupChassisRfShockIncrease", "setupChassisRfShockDecrease"),
-    "lr-shock": pair("setupChassisLrShockIncrease", "setupChassisLrShockDecrease"),
-    "rr-shock": pair("setupChassisRrShockIncrease", "setupChassisRrShockDecrease"),
-    "power-steering": pair("setupChassisPowerSteeringIncrease", "setupChassisPowerSteeringDecrease"),
+    ...describeModes(SETUP_CHASSIS_DIAL_COMMANDS, IRACING_ROUTES),
     // The #818 sequence needs the target box AND a prime box (Lap Timing is
     // the preferred prime) — declare both so the status line can't show a
     // green check while showBlackBox() would skip for want of a prime.
@@ -692,63 +627,24 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     "toggle-spring-side": keybindFixed(),
   }),
 
-  "setup-engine": entry("setting", {
-    "view-engine-power": pair("setupEngineEnginePowerIncrease", "setupEngineEnginePowerDecrease"),
-    "view-throttle-shape": pair("setupEngineThrottleShapingIncrease", "setupEngineThrottleShapingDecrease"),
-    "view-launch-rpm": pair("setupEngineLaunchRpmIncrease", "setupEngineLaunchRpmDecrease"),
-    "engine-power": dir("setupEngineEnginePowerIncrease", "setupEngineEnginePowerDecrease"),
-    "throttle-shaping": dir("setupEngineThrottleShapingIncrease", "setupEngineThrottleShapingDecrease"),
-    "boost-level": dir("setupEngineBoostLevelIncrease", "setupEngineBoostLevelDecrease"),
-    "launch-rpm": dir("setupEngineLaunchRpmIncrease", "setupEngineLaunchRpmDecrease"),
-  }),
+  "setup-engine": entry("setting", describeModes(SETUP_ENGINE_COMMANDS, IRACING_ROUTES)),
 
   // The dial surface of the merged Setup Engine action (#798). No press gesture;
   // boost-level rotates too (its strip is label-only — iRacing exposes no boost value).
-  "setup-engine-dial": entry("dial.setting", {
-    "engine-power": pair("setupEngineEnginePowerIncrease", "setupEngineEnginePowerDecrease"),
-    "throttle-shaping": pair("setupEngineThrottleShapingIncrease", "setupEngineThrottleShapingDecrease"),
-    "boost-level": pair("setupEngineBoostLevelIncrease", "setupEngineBoostLevelDecrease"),
-    "launch-rpm": pair("setupEngineLaunchRpmIncrease", "setupEngineLaunchRpmDecrease"),
-  }),
+  "setup-engine-dial": entry("dial.setting", describeModes(SETUP_ENGINE_DIAL_COMMANDS, IRACING_ROUTES)),
 
-  "setup-fuel": entry("setting", {
-    "view-fuel-mixture": pair("setupFuelFuelMixtureIncrease", "setupFuelFuelMixtureDecrease"),
-    "view-fuel-cut-position": pair("setupFuelFuelCutPositionIncrease", "setupFuelFuelCutPositionDecrease"),
-    "fuel-mixture": dir("setupFuelFuelMixtureIncrease", "setupFuelFuelMixtureDecrease"),
-    "fuel-cut-position": dir("setupFuelFuelCutPositionIncrease", "setupFuelFuelCutPositionDecrease"),
-    "disable-fuel-cut": keybind("setupFuelDisableFuelCut"),
-    "low-fuel-accept": keybind("setupFuelLowFuelAccept"),
-    "fcy-mode-toggle": keybind("setupFuelFcyModeToggle"),
-  }),
+  "setup-fuel": entry("setting", describeModes(SETUP_FUEL_COMMANDS, IRACING_ROUTES)),
 
   // The dial surface of the merged Setup Fuel action (#797). Rotation adjusts the
   // in-car fuel mixture / cut (distinct from the Fuel Service pit-fuel dial, #759);
   // the press gesture can toggle FCY mode.
-  "setup-fuel-dial": entry("dial.setting", {
-    "fuel-mixture": pair("setupFuelFuelMixtureIncrease", "setupFuelFuelMixtureDecrease"),
-    "fuel-cut-position": pair("setupFuelFuelCutPositionIncrease", "setupFuelFuelCutPositionDecrease"),
-    "toggle-fcy": keybind("setupFuelFcyModeToggle"),
-  }),
+  "setup-fuel-dial": entry("dial.setting", describeModes(SETUP_FUEL_DIAL_COMMANDS, IRACING_ROUTES)),
 
-  "setup-hybrid": entry("setting", {
-    "view-mguk-deploy-mode": pair("setupHybridMgukDeployModeIncrease", "setupHybridMgukDeployModeDecrease"),
-    "view-mguk-regen-gain": pair("setupHybridMgukRegenGainIncrease", "setupHybridMgukRegenGainDecrease"),
-    "view-mguk-deploy-fixed": pair("setupHybridMgukFixedDeployIncrease", "setupHybridMgukFixedDeployDecrease"),
-    "mguk-regen-gain": dir("setupHybridMgukRegenGainIncrease", "setupHybridMgukRegenGainDecrease"),
-    "mguk-deploy-mode": dir("setupHybridMgukDeployModeIncrease", "setupHybridMgukDeployModeDecrease"),
-    "mguk-fixed-deploy": dir("setupHybridMgukFixedDeployIncrease", "setupHybridMgukFixedDeployDecrease"),
-    "hys-boost": keybind("setupHybridHysBoost"),
-    "hys-regen": keybind("setupHybridHysRegen"),
-    "hys-no-boost": keybind("setupHybridHysNoBoost"),
-  }),
+  "setup-hybrid": entry("setting", describeModes(SETUP_HYBRID_COMMANDS, IRACING_ROUTES)),
 
   // The dial surface of the merged Setup Hybrid action (#796). No press gesture
   // (Setup Hybrid has no natural toggle); View modes + HYS holds stay keypad-only.
-  "setup-hybrid-dial": entry("dial.setting", {
-    "mguk-deploy-mode": pair("setupHybridMgukDeployModeIncrease", "setupHybridMgukDeployModeDecrease"),
-    "mguk-regen-gain": pair("setupHybridMgukRegenGainIncrease", "setupHybridMgukRegenGainDecrease"),
-    "mguk-fixed-deploy": pair("setupHybridMgukFixedDeployIncrease", "setupHybridMgukFixedDeployDecrease"),
-  }),
+  "setup-hybrid-dial": entry("dial.setting", describeModes(SETUP_HYBRID_DIAL_COMMANDS, IRACING_ROUTES)),
 
   "setup-traction": entry("setting", describeModes(SETUP_TRACTION_COMMANDS, IRACING_ROUTES)),
 

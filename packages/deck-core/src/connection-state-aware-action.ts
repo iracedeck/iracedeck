@@ -19,6 +19,7 @@ import type { SendOptionsFor, SendOutcome, SimIntent } from "@iracedeck/sim-cont
 
 import { BaseAction } from "./base-action.js";
 import { getBindingDispatcher } from "./binding-dispatcher.js";
+import { holdIntent } from "./intent-holds.js";
 import { getSimCommander } from "./sim-commander.js";
 import { getSimConnection, isSimAbsent, onSimPresenceChange } from "./sim-connection.js";
 import type { IDeckWillAppearEvent, IDeckWillDisappearEvent } from "./types.js";
@@ -162,13 +163,16 @@ export abstract class ConnectionStateAwareAction<T = Record<string, unknown>> ex
 
   /**
    * Asks the sim for one thing (#714). How it is sent, a binding or a command
-   * of the sim's own, is the sim's business. Never rejects.
+   * of the sim's own, is the sim's business. Never rejects. A `hold` ends by
+   * itself (`intent-holds.ts`): there is nothing to release.
    */
   protected sendIntent<Intent extends SimIntent>(
     intent: Intent,
     options: SendOptionsFor<Intent>,
   ): Promise<SendOutcome> {
-    return getSimCommander().send(intent, options);
+    const send = (): Promise<SendOutcome> => getSimCommander().send(intent, options);
+
+    return options.press === "hold" ? holdIntent(options.origin.contextId, send) : send();
   }
 
   // --- Binding dispatch delegates ---

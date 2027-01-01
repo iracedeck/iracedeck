@@ -141,7 +141,6 @@ import { registerBackgroundTestPauseStop } from "./background-test.js";
 import {
   BRIEFING_DEFAULT_LAPS,
   buildBriefingContracts,
-  type CallDriversBy,
   forgetBriefings,
   type RacingClassNeighborsResolver,
   registerBriefingVocabulary,
@@ -220,6 +219,7 @@ import {
   registerOpponentPitVocabulary,
   SCENARIO_ID_TO_OPPONENT_PIT_ID,
 } from "./opponent-pit.js";
+import type { CallDriversBy, DriverFirstNameResolver } from "./other-driver.js";
 import { type OvertakeGateResolver, PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
 import {
   buildOvertakeGainedContract,
@@ -385,6 +385,7 @@ export {
   registerFasterClassVocabulary,
   SCENARIO_ID_TO_FASTER_CLASS_ID,
 } from "./faster-class.js";
+export type { CallDriversBy, DriverFirstNameResolver } from "./other-driver.js";
 export {
   BRIEFING_CLIP_SOURCES,
   BRIEFING_DEFAULT_LAPS,
@@ -392,7 +393,6 @@ export {
   BRIEFING_SCENARIO_IDS,
   type BriefingCalloutId,
   buildBriefingContracts,
-  type CallDriversBy,
   forgetBriefings,
   registerBriefingVocabulary,
   resolveBriefingLaps,
@@ -1164,6 +1164,10 @@ export type PitCrewDeps = {
   // names. Default `() => null` keeps every gap line numberless — a safe stub
   // for tests.
   getCarNumber?: CarNumberResolver;
+  // One driver's first name (issue #2230). Plugins wire `getDriverFirstName()`
+  // from the translator; the gap, sector and fastest-lap lines ask it at speak
+  // time for the car their event names. Default `() => null`: no line has a name.
+  getDriverFirstName?: DriverFirstNameResolver;
   // Caution lineup resolver (issue #1127). Plugins wire `getPaceLineup()`
   // from `@iracedeck/sim-events-iracing`. Read at SPEAK time inside every
   // `caution.*` var, condition and case, so a call that waited behind a busier
@@ -1353,6 +1357,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getRoadNeighbors: () => undefined,
   getRacingClassNeighbors: () => undefined,
   getCarNumber: () => null,
+  getDriverFirstName: () => null,
   getPaceLineup: () => null,
   getUnderFullCourseCaution: () => false,
   getCautionPhase: () => "none",
@@ -2264,6 +2269,8 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     getLiveCarPosition: d.getLiveCarPosition,
     getLivePosition: d.getLivePosition,
     getLiveGaps: d.getLiveGaps,
+    getCallDriversBy: d.getCallDriversBy,
+    getDriverFirstName: d.getDriverFirstName,
   });
 
   fastestLap.registerVocabulary(engine);
@@ -2294,6 +2301,8 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
     getRaceFinishedFired: d.getRaceFinishedFired,
     getLapCompletedSnapshot: d.getLapCompletedSnapshot,
     isSelectable: sectorTargetSelectable,
+    getCallDriversBy: d.getCallDriversBy,
+    getDriverFirstName: d.getDriverFirstName,
   });
 
   sectorComparison.registerVocabulary(engine);
@@ -2507,7 +2516,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // share one cooldown: the `where:` runs its pure check, the contract's
   // `speakGate` claims it (#1137). Both ask the caution resolver in each of
   // the two, and stay silent while a full-course caution is out (#1171).
-  registerGapVocabulary(engine, d.getLiveGaps, d.getCarNumber);
+  registerGapVocabulary(engine, d.getLiveGaps, d.getCarNumber, d);
 
   for (const c of [
     buildGapTrendContract(

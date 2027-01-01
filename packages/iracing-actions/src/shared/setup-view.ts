@@ -8,7 +8,7 @@
  * dispatch is a one-liner; centralising the mapping and the render path keeps the
  * per-action wiring small and makes it cheap to add new View entries.
  */
-import type { UnitSystem } from "@iracedeck/app-constants";
+import { smallLengthToUnitSystem, type UnitSystem } from "@iracedeck/app-constants";
 import {
   applyBindingWarning,
   type BorderOverrides,
@@ -79,9 +79,6 @@ export interface ViewReading {
   readonly unitSystem: UnitSystem;
 }
 
-/** With nothing to show. */
-export const NO_READING: ViewReading = Object.freeze({ value: null, unitSystem: "metric" });
-
 /** Placeholder used when there is no value to show. */
 export const VIEW_NULL_VALUE = "---";
 
@@ -131,19 +128,16 @@ export function formatInteger(value: unknown): string {
 }
 
 /**
- * Format a pending pit-stop spring offset (`dpWeightJacker*`, raw millimeters)
- * exactly the way iRacing's F7 box renders it (#953): metric display units
- * show rounded whole millimeters ("3 mm" for raw 2.54), imperial shows exact
- * three-decimal inch fractions (`0.125"` for raw 3.175).
+ * Format a pending pit-stop spring setting, given in metres, the way iRacing's F7
+ * box shows it (#953): whole millimetres ("3 mm" for 2.54 mm), or inches to three
+ * decimals (`0.125"` for 3.175 mm).
  */
-export function formatSpringOffsetMm(value: unknown, unitSystem: UnitSystem = "metric"): string {
+export function formatSpringSetting(value: unknown, unitSystem: UnitSystem = "metric"): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return VIEW_NULL_VALUE;
 
-  if (unitSystem === "imperial") {
-    return `${(value / 25.4).toFixed(3)}"`;
-  }
+  const shown = smallLengthToUnitSystem(value, unitSystem);
 
-  return `${Math.round(value)} mm`;
+  return unitSystem === "imperial" ? `${shown.toFixed(3)}"` : `${Math.round(shown)} mm`;
 }
 
 interface ViewDef {
@@ -161,8 +155,7 @@ interface ViewDef {
   readonly valueFontSize?: number;
   /**
    * Adjustment-mode id this View maps to for dual-press dispatch (issue #540).
-   * The per-action `SETUP_*_GLOBAL_KEYS` map uses this id (plus `-increase` /
-   * `-decrease`) to look up the global key binding to tap on key-up. The id
+   * Each action's table of adjustments has it as a key. The id
    * is *not* always the View id with `view-` stripped — setup-engine has
    * `view-throttle-shape` mapping to `throttle-shaping`, setup-chassis has
    * `view-diff-*` mapping to `differential-*`, etc.
@@ -348,17 +341,16 @@ export const VIEW_DEFS: Record<ViewSettingId, ViewDef> = {
   },
   // Pending next-pit-stop LR/RR spring offsets (#953) — the `dp*` pitstop
   // family, distinct from the immediate in-car `dcWeightJacker*` Views above.
-  // Raw values are millimeters regardless of the sim's display units; the
-  // formatter mirrors iRacing's per-unit F7 rendering. Either field may be
+  // The formatter mirrors iRacing's per-unit F7 rendering. Either value may be
   // absent per car (the SRX exposes only the Right one) → `---`.
   "view-lr-spring-offset": {
     label: "LR SPRING",
-    format: formatSpringOffsetMm,
+    format: formatSpringSetting,
     adjustmentMode: "lr-spring",
   },
   "view-rr-spring-offset": {
     label: "RR SPRING",
-    format: formatSpringOffsetMm,
+    format: formatSpringSetting,
     adjustmentMode: "rr-spring",
   },
   // setup-hybrid — `view-mguk-deploy-fixed` maps to the existing `mguk-fixed-deploy`

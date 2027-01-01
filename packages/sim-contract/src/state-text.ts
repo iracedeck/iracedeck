@@ -15,6 +15,7 @@ import {
   formatNumberText,
   formatSessionClock,
   fuelToUnitSystem,
+  smallLengthToUnitSystem,
   type UnitSystem,
 } from "@iracedeck/app-constants";
 
@@ -46,10 +47,14 @@ export function unitsOfField(field: StateField): FieldUnits {
       return { value: "liters", metric: "liters", imperial: "US gallons" };
     case "share":
       return { value: "0 to 1", metric: "%", imperial: "%" };
+    case "signed-share":
+      return { value: "-1 to 1", metric: "%", imperial: "%" };
     case "duration":
       return { value: "seconds", metric: CLOCK, imperial: CLOCK };
     case "lap-time":
       return { value: "seconds", metric: "M:SS.mmm", imperial: "M:SS.mmm" };
+    case "small-length":
+      return { value: "meters", metric: "mm", imperial: "inches" };
     case "bearing":
       return same("degrees from north");
     case "engine-speed":
@@ -77,7 +82,12 @@ function numberText(field: StateField, value: number, unitSystem: UnitSystem): s
     case "volume":
       return formatFixedText(fuelToUnitSystem(value, unitSystem), 1);
     case "share":
+    case "signed-share":
       return formatNumberText(value * 100, 0);
+    case "small-length":
+      return unitSystem === "metric"
+        ? formatNumberText(smallLengthToUnitSystem(value, unitSystem), 0)
+        : formatFixedText(smallLengthToUnitSystem(value, unitSystem), 3);
     case "duration":
       return formatSessionClock(value);
     case "lap-time":
