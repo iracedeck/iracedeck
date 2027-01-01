@@ -74,13 +74,17 @@ const NAVIGATION_KEYS = new Set([
  *
  * This function detects these mismatches and returns the navigation code
  * (e.g., "PageUp") instead of the numpad code (e.g., "Numpad9").
- * Navigation key names in e.key match their e.code counterparts exactly.
+ * Navigation key names in e.key match their e.code counterparts exactly, and so
+ * does Print Screen's.
  *
  * @param code - The KeyboardEvent.code value
  * @param key - The KeyboardEvent.key value
  * @returns The corrected code value
  */
 export function resolveEventCode(code: string, key: string): string {
+  // Alt+Print Screen has a scan code of its own, which a browser need not name.
+  if (key === "PrintScreen") return key;
+
   if (code.startsWith("Numpad") && NAVIGATION_KEYS.has(key)) {
     return key;
   }

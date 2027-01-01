@@ -271,6 +271,20 @@ function setCurrentlyOpenDropdown(instance: KeyBindingInput | null): void {
   currentlyOpenDropdown = instance;
 }
 
+const MODIFIERS: readonly Modifier[] = ["ctrl", "shift", "alt"];
+
+/** How long before Print Screen's release a modifier may come up and still count as held with it. */
+const CHORD_RELEASE_MS = 500;
+
+/** The modifier a physical key is, or undefined for any other key. */
+function modifierForCode(code: string): Modifier | undefined {
+  if (code === "ControlLeft" || code === "ControlRight") return "ctrl";
+
+  if (code === "ShiftLeft" || code === "ShiftRight") return "shift";
+
+  return code === "AltLeft" || code === "AltRight" ? "alt" : undefined;
+}
+
 /**
  * KeyBindingInput - Custom element that integrates with sdpi-components
  * via SDPIComponents.useSettings() for proper settings persistence.
@@ -289,6 +303,8 @@ class KeyBindingInput extends HTMLElement {
   private defaultButton: HTMLButtonElement | null = null;
   private clearButton: HTMLButtonElement | null = null;
   private isRecording = false;
+  /** When each modifier was last let go during this recording, in event time. */
+  private modifierReleasedAt: Partial<Record<Modifier, number>> = {};
   private isDropdownOpen = false;
   private currentValue: BindingValue | null = null;
   /**
@@ -745,6 +761,7 @@ class KeyBindingInput extends HTMLElement {
     if (!this.displayInput) return;
 
     this.isRecording = true;
+    this.modifierReleasedAt = {};
     this.displayInput.value = UI_TEXT.RECORDING;
     this.displayInput.style.backgroundColor = SDPI_THEME.recordingBackground;
 
@@ -782,34 +799,19 @@ class KeyBindingInput extends HTMLElement {
       return;
     }
 
-    if (
-      e.code === "ControlLeft" ||
-      e.code === "ControlRight" ||
-      e.code === "ShiftLeft" ||
-      e.code === "ShiftRight" ||
-      e.code === "AltLeft" ||
-      e.code === "AltRight" ||
-      e.code === "MetaLeft" ||
-      e.code === "MetaRight"
-    ) {
-      return;
-    }
+    if (modifierForCode(e.code) || e.code === "MetaLeft" || e.code === "MetaRight") return;
 
+    this.recordKey(e, { ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey });
+  }
+
+  private recordKey(e: KeyboardEvent, held: Record<Modifier, boolean>): void {
     const code = resolveEventCode(e.code, e.key);
     const key = keyForCode(code);
 
     if (!key) return;
 
-    const modifiers: Modifier[] = [];
-
-    if (e.ctrlKey) modifiers.push("ctrl");
-
-    if (e.shiftKey) modifiers.push("shift");
-
-    if (e.altKey) modifiers.push("alt");
-
-    const hasModifiers = e.ctrlKey || e.shiftKey || e.altKey;
-    const displayKey = hasModifiers ? (this.layoutMap?.get(code) ?? e.key) : e.key;
+    const modifiers = MODIFIERS.filter((modifier) => held[modifier]);
+    const displayKey = modifiers.length > 0 ? (this.layoutMap?.get(code) ?? e.key) : e.key;
 
     this.currentValue = { type: "keyboard", key, modifiers, code, displayKey };
     this.isSimHubMode = false;
@@ -820,10 +822,33 @@ class KeyBindingInput extends HTMLElement {
 
   /**
    * Windows reports no press of Print Screen, only its release. Where the press
-   * is reported as well, it has already ended the recording.
+   * is reported as well, it has already ended the recording. A modifier let go
+   * just before Print Screen was still part of the chord.
    */
   private handleKeyUp(e: KeyboardEvent): void {
-    if (e.code === "PrintScreen") this.handleKeyDown(e);
+    if (!this.isRecording) return;
+
+    const modifier = modifierForCode(e.code);
+
+    if (modifier) {
+      this.modifierReleasedAt[modifier] = e.timeStamp;
+
+      return;
+    }
+
+    if (resolveEventCode(e.code, e.key) !== "PrintScreen") return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const wasHeld = (name: Modifier): boolean =>
+      e.timeStamp - (this.modifierReleasedAt[name] ?? -Infinity) <= CHORD_RELEASE_MS;
+
+    this.recordKey(e, {
+      ctrl: e.ctrlKey || wasHeld("ctrl"),
+      shift: e.shiftKey || wasHeld("shift"),
+      alt: e.altKey || wasHeld("alt"),
+    });
   }
 
   private handleBlur(): void {

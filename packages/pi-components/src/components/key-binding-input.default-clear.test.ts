@@ -312,6 +312,34 @@ describe("ird-key-binding: Default and Clear (#967)", () => {
       expect(JSON.parse(save.mock.calls[0][0])).toMatchObject({ code: "PrintScreen", modifiers: ["ctrl", "shift"] });
     });
 
+    /** A key's release at a given time, with the modifiers still held then. */
+    const releaseAt = (ms: number, init: KeyboardEventInit): void => {
+      const event = new KeyboardEvent("keyup", init);
+      Object.defineProperty(event, "timeStamp", { value: ms });
+      display().dispatchEvent(event);
+    };
+
+    it.each([
+      ["just before Print Screen", 1080, ["ctrl", "shift"]],
+      ["long before it, so the two are not one chord", 1900, []],
+    ])("with modifiers let go %s", (_name, at, modifiers) => {
+      releaseAt(1000, { code: "ControlLeft", key: "Control", shiftKey: true });
+      releaseAt(1040, { code: "ShiftRight", key: "Shift" });
+      releaseAt(at, { code: "PrintScreen", key: "PrintScreen" });
+
+      expect(JSON.parse(save.mock.calls[0][0])).toMatchObject({ code: "PrintScreen", modifiers });
+    });
+
+    it("records Alt+Print Screen, whose code a browser may leave empty", () => {
+      releaseAt(1000, { code: "", key: "PrintScreen", altKey: true });
+
+      expect(JSON.parse(save.mock.calls[0][0])).toMatchObject({
+        key: "printscreen",
+        code: "PrintScreen",
+        modifiers: ["alt"],
+      });
+    });
+
     it("has them back after Escape", () => {
       press("Escape", "Escape");
 

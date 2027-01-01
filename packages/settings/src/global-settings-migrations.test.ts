@@ -1558,4 +1558,47 @@ describe("restoreUnreadableBindingDefaults (#2279)", () => {
     expect(cache().shotKey).toBe(value);
     expect(cache()[MARKER]).toBe(marker);
   });
+
+  it("restores an empty binding the file holds without waiting for the host, whose copy cannot win", async () => {
+    vi.useFakeTimers();
+    const file = defaultsFile({ shotKey: "", [MIGRATION_PENDING_KEY]: 1 });
+    initGlobalSettings(createMockAdapter(), createMockLogger(), createMemorySettingsStore(file), {
+      migrationTimeoutMs: 20,
+    });
+    run();
+    await vi.advanceTimersByTimeAsync(30);
+
+    expect(getSettingsStoreHostDerivation()).toBe("not-read-yet");
+    expect(cache()).toMatchObject({ shotKey: DEFAULT_VALUE, [MARKER]: VERSION });
+  });
+
+  it("keeps a binding the user clears while it waits, at the next start too", async () => {
+    const store = initWithStore(defaultsFile({ [MIGRATION_ABANDONED_KEY]: "3.3.0" }));
+    await tick();
+    run();
+    updateGlobalSettings({ driverName: "another setting" });
+    expect(cache()).not.toHaveProperty(MARKER);
+
+    updateGlobalSettings({ shotKey: DEFAULT_VALUE });
+    expect(cache()[MARKER]).toBe(VERSION);
+    updateGlobalSettings({ shotKey: "" });
+    const file = store.saved.at(-1) as Record<string, unknown>;
+
+    _resetGlobalSettings();
+    initWithStore(file);
+    await tick();
+    run();
+
+    expect(cache().shotKey).toBe("");
+  });
+
+  it("stops waiting when it is disposed", async () => {
+    initWithStore(defaultsFile({ [MIGRATION_ABANDONED_KEY]: "3.3.0" }));
+    await tick();
+
+    run()();
+    updateGlobalSettings({ shotKey: "" });
+
+    expect(cache()).not.toHaveProperty(MARKER);
+  });
 });

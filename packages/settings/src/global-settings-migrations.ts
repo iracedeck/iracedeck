@@ -101,6 +101,7 @@ import {
   getSettingsStoreHostDerivation,
   isSettingsStoreReady,
   KeyBindingValueSchema,
+  onGlobalSettingsChange,
   runOnceSettingsStoreReady,
   type SettingsStoreHostDerivation,
   updateGlobalSettings,
@@ -379,12 +380,13 @@ function isMarkedMigrated(marker: unknown): boolean {
   return typeof marker === "string" && marker.trim() !== "" && marker.trim().toLowerCase() !== "false";
 }
 
-/** Why a migration that records a marker waits for a later start, per state of the store. */
-const MIGRATION_WAITS: Readonly<Record<"not-ready" | "not-read-yet" | "unparseable", string>> = {
-  "not-ready": "the settings store is not ready",
+/** What the fuel-margin migration logs (debug) when the store's state makes it wait, per reason. */
+const FUEL_MARGIN_NOT_MIGRATED: Readonly<Record<"not-ready" | "not-read-yet" | "unparseable", string>> = {
+  "not-ready": "Fuel margin default migration skipped: the settings store is not ready",
   "not-read-yet":
-    "the stored settings have not been read from the deck host yet; a start whose host answer lands will run it",
-  unparseable: "the stored settings could not be parsed; a start with a readable file will run it",
+    "Fuel margin default migration skipped: the stored settings have not been read from the deck host yet; a start whose host answer lands will run it",
+  unparseable:
+    "Fuel margin default migration skipped: the stored settings could not be parsed; a start with a readable file will run it",
 };
 
 /**
@@ -452,7 +454,7 @@ export function migrateFuelMarginDefault(pluginVersion: string | undefined, logg
     const derivation = getSettingsStoreHostDerivation();
 
     if (derivation !== "host-derived" && derivation !== "abandoned") {
-      logger?.debug(`Fuel margin default migration skipped: ${MIGRATION_WAITS[derivation]}`);
+      logger?.debug(FUEL_MARGIN_NOT_MIGRATED[derivation]);
 
       return;
     }
@@ -507,6 +509,15 @@ export interface SwappedBindingPair {
  * without it a pair the user swapped back on purpose would move again.
  */
 export const SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY = "_swappedBindingDefaultsMigrated";
+
+/** What the swapped-defaults migration logs (debug) when the store's state makes it wait, per reason. */
+const SWAPPED_BINDINGS_NOT_MIGRATED: Readonly<Record<"not-ready" | "not-read-yet" | "unparseable", string>> = {
+  "not-ready": "Swapped binding defaults migration skipped: the settings store is not ready",
+  "not-read-yet":
+    "Swapped binding defaults migration skipped: the stored settings have not been read from the deck host yet; a start whose host answer lands will run it",
+  unparseable:
+    "Swapped binding defaults migration skipped: the stored settings could not be parsed; a start with a readable file will run it",
+};
 
 /**
  * Whether a stored value is the keyboard binding a default string names: the
@@ -584,7 +595,7 @@ export function migrateSwappedBindingDefaults(
     const derivation = getSettingsStoreHostDerivation();
 
     if (derivation !== "host-derived" && derivation !== "abandoned") {
-      logger?.debug(`Swapped binding defaults migration skipped: ${MIGRATION_WAITS[derivation]}`);
+      logger?.debug(SWAPPED_BINDINGS_NOT_MIGRATED[derivation]);
 
       return;
     }
@@ -655,10 +666,13 @@ export const UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY = "_unreadableBindingDefau
  * lasted past the next opening of its panel. Only exactly `""` is replaced. A
  * binding never stored gets its default from its field, as always.
  *
- * The marker, when it runs and why it waits on a store not read from the host
- * are {@link migrateFuelMarginDefault}'s, and it waits on an `abandoned` store
- * that does not hold every binding for {@link migrateSwappedBindingDefaults}'s
- * reason.
+ * The marker is {@link migrateFuelMarginDefault}'s. When it runs differs: a
+ * binding the file holds wins over whatever the host still sends, so once every
+ * binding is stored there is nothing to wait for, on any store. A binding absent
+ * from a store that is not read from the host may still arrive from it as `""`,
+ * so that store waits. If the binding is stored while it waits, this version's
+ * field stored it, and an empty one was cleared by the user: the migration is
+ * then marked done and restores only what was empty at the start.
  *
  * @param defaults - Map of global-settings key → default binding string
  * @param pluginVersion - The running plugin version (`getPluginVersion()`)
@@ -670,35 +684,17 @@ export function restoreUnreadableBindingDefaults(
   pluginVersion: string | undefined,
   logger?: ILogger,
 ): () => void {
-  return runOnceSettingsStoreReady(() => {
+  const bindings = Object.entries(defaults);
+  let stopWaiting: (() => void) | undefined;
+
+  const finish = (emptyKeys: ReadonlySet<string>): void => {
     const settings = getGlobalSettings();
-
-    if (isMarkedMigrated(settings[UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY])) return;
-
-    const derivation = getSettingsStoreHostDerivation();
-
-    if (derivation !== "host-derived" && derivation !== "abandoned") {
-      logger?.debug(`Unreadable binding defaults not restored: ${MIGRATION_WAITS[derivation]}`);
-
-      return;
-    }
-
-    const bindings = Object.entries(defaults);
-
-    if (derivation === "abandoned" && bindings.some(([key]) => settings[key] === undefined)) {
-      logger?.debug(
-        "Unreadable binding defaults not restored: the migration from the deck host was given up on and a binding is not stored; the host may still hold it",
-      );
-
-      return;
-    }
-
     const restored: Record<string, string> = {};
 
     for (const [key, text] of bindings) {
       const value = defaultBindingStoredValue(text);
 
-      if (settings[key] === "" && value !== undefined) restored[key] = value;
+      if (emptyKeys.has(key) && settings[key] === "" && value !== undefined) restored[key] = value;
     }
 
     const writes: Record<string, unknown> = {
@@ -724,5 +720,33 @@ export function restoreUnreadableBindingDefaults(
     if (keys.length > 0) logger?.info("Restored key binding defaults that could not be read before");
 
     logger?.debug(`Unreadable binding defaults marked done; restored: ${keys.join(", ") || "none"}`);
+  };
+
+  const cancel = runOnceSettingsStoreReady(() => {
+    const settings = getGlobalSettings();
+
+    if (isMarkedMigrated(settings[UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY])) return;
+
+    const emptyKeys = new Set(bindings.map(([key]) => key).filter((key) => settings[key] === ""));
+    const allStored = (): boolean => bindings.every(([key]) => getGlobalSettings()[key] !== undefined);
+
+    if (getSettingsStoreHostDerivation() === "host-derived" || allStored()) {
+      finish(emptyKeys);
+
+      return;
+    }
+
+    logger?.debug("Unreadable binding defaults not restored yet: the deck host may still hold a binding");
+    stopWaiting = onGlobalSettingsChange(() => {
+      if (!allStored()) return;
+
+      stopWaiting?.();
+      finish(emptyKeys);
+    });
   });
+
+  return () => {
+    cancel();
+    stopWaiting?.();
+  };
 }
