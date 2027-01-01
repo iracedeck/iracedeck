@@ -39,7 +39,7 @@ import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { classifySession } from "@iracedeck/sim-events-iracing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { NO_FRAME, WEIGHT } from "../../dsl.js";
+import { CUT_REPLAY, NO_FRAME, WEIGHT } from "../../dsl.js";
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios } from "../../interpreter.js";
@@ -53,13 +53,14 @@ import { _resetPitSpeedingEngine } from "./pit-speeding-engine.js";
 import {
   _resetPositionReadoutCooldown,
   buildOvertakeLostPositionContract,
+  buildPositionReadoutSpeakGate,
   canAnnouncePosition,
   type LivePosition,
   POSITION_READOUT_ENDS_ON,
   POSITION_READOUT_PIT_ROAD_CLAUSE,
   readPositionReadoutDebugState,
   registerPositionReadoutVocabulary,
-  stampPositionAnnouncement,
+  stashSpokenPosition,
   tryClaimPositionAnnouncement,
 } from "./position-readout.js";
 import {
@@ -658,6 +659,7 @@ describe("no places lost (issue #2027)", () => {
     ["is not said again when a place is lost while it is cut", 6, []],
     ["is said again when no place is lost while it is cut", 5, [LEVEL, CURRENTLY, number(5)]],
   ])("%s", (_, position, after) => {
+    vi.useFakeTimers();
     settled(LEVEL_VISIT);
     // Past the opening click and into the line.
     audio._triggerChannelEnd(AudioChannel.SFX);
@@ -675,6 +677,8 @@ describe("no places lost (issue #2027)", () => {
     engine.fire("test.blocker");
     live = { position, classPosition: position, isMultiClass: false };
     flush(audio);
+    vi.advanceTimersByTime(CUT_REPLAY.quietMs); // a cut line comes back after a quiet moment (issue #1995)
+    flush(audio);
 
     expect(voicePaths()).toEqual([LEVEL, BLOCKER, ...after]);
     // A line dropped unheard gives the window back to the readout of the place lost.
@@ -682,6 +686,7 @@ describe("no places lost (issue #2027)", () => {
   });
 
   it("leaves the window to another line that started it while this one was cut", () => {
+    vi.useFakeTimers();
     settled(LEVEL_VISIT);
     audio._triggerChannelEnd(AudioChannel.SFX);
     engine.defineScenario({
@@ -694,8 +699,18 @@ describe("no places lost (issue #2027)", () => {
       sequence: [BLOCKER],
     });
     engine.fire("test.blocker");
-    stampPositionAnnouncement(Date.now(), 6);
+    // Another position line is admitted, through its own gate as every one is.
+    const other = { event: { data: {} }, now: Date.now(), vars: {} } as unknown as ScenarioContext;
+
+    stashSpokenPosition(other, 6);
+    buildPositionReadoutSpeakGate(
+      () => telemetry,
+      () => inPitLane,
+      { description: "test", window: () => "stamp" },
+    ).admit(other);
     live = { position: 6, classPosition: 6, isMultiClass: false };
+    flush(audio);
+    vi.advanceTimersByTime(CUT_REPLAY.quietMs); // a cut line comes back after a quiet moment (issue #1995)
     flush(audio);
 
     expect(voicePaths()).toEqual([LEVEL, BLOCKER]);
