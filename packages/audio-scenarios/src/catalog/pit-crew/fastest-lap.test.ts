@@ -105,15 +105,32 @@ const DEFAULT_ENTRY: CalloutScriptEntry = {
       case: "fastestLap.holder",
       of: {
         yours: ["pool:fastest-lap/yours"],
-        "taken-from-you": ["{{fastestLap.carNumber}}", "pool:fastest-lap/taken-from-you", "pause:150"],
+        "taken-from-you": [
+          {
+            if: "fastestLap.hasDriverName",
+            then: ["{{fastestLap.driverName}}", "pool:fastest-lap/taken-from-you", "pause:150"],
+            else: ["{{fastestLap.carNumber}}", "pool:fastest-lap/taken-from-you", "pause:150"],
+          },
+        ],
         leader: ["pool:fastest-lap/leader"],
         ahead: ["pool:fastest-lap/ahead"],
         behind: ["pool:fastest-lap/behind"],
         other: [
-          "{{fastestLap.carNumber}}",
-          "pool:fastest-lap/in",
-          "{{fastestLap.position}}",
-          "pool:fastest-lap/other",
+          {
+            if: "fastestLap.hasDriverName",
+            then: [
+              "{{fastestLap.driverName}}",
+              "pool:fastest-lap/in",
+              "{{fastestLap.position}}",
+              "pool:fastest-lap/other",
+            ],
+            else: [
+              "{{fastestLap.carNumber}}",
+              "pool:fastest-lap/in",
+              "{{fastestLap.position}}",
+              "pool:fastest-lap/other",
+            ],
+          },
         ],
       },
     },
@@ -132,11 +149,23 @@ const SHORT_CALLS_ENTRY: CalloutScriptEntry = {
       case: "fastestLap.holder",
       of: {
         yours: ["pool:fastest-lap/yours"],
-        "taken-from-you": ["pool:fastest-lap/lost-to", "{{fastestLap.carNumber}}"],
+        "taken-from-you": [
+          {
+            if: "fastestLap.hasDriverName",
+            then: ["{{fastestLap.driverName}}", "pool:fastest-lap/took-yours"],
+            else: ["pool:fastest-lap/lost-to", "{{fastestLap.carNumber}}"],
+          },
+        ],
         leader: ["pool:fastest-lap/leader"],
         ahead: ["pool:fastest-lap/ahead"],
         behind: ["pool:fastest-lap/behind"],
-        other: ["pool:fastest-lap/for", "{{fastestLap.carNumber}}"],
+        other: [
+          {
+            if: "fastestLap.hasDriverName",
+            then: ["{{fastestLap.driverName}}", "pool:fastest-lap/has-it"],
+            else: ["pool:fastest-lap/for", "{{fastestLap.carNumber}}"],
+          },
+        ],
       },
     },
     "{{fastestLap.thousandthsClock}}",
@@ -741,6 +770,8 @@ describe("the contract", () => {
     getLiveCarPosition: () => null,
     getLivePosition: () => null,
     getLiveGaps: () => null,
+    getCallDriversBy: () => "name" as const,
+    getDriverFirstName: () => null,
   };
 
   it("carries the scheduling decision 8 sets", () => {
@@ -792,6 +823,7 @@ describe("the vocabulary", () => {
       "fastestLap.carNumber",
       "fastestLap.clock",
       "fastestLap.decimal",
+      "fastestLap.driverName",
       "fastestLap.gapDecimal",
       "fastestLap.gapIntro",
       "fastestLap.gapSecond",
@@ -828,7 +860,7 @@ describe("the vocabulary", () => {
     expect(description("fastestLap.thousandthsClock")).toContain("fastestLap.thousandths,");
     expect(description("fastestLap.thousandths")).toContain("fastestLap.thousandthsClock");
 
-    expect(conds.filter((c) => ours(c.name)).map((c) => c.name)).toEqual([]);
+    expect(conds.filter((c) => ours(c.name)).map((c) => c.name)).toEqual(["fastestLap.hasDriverName"]);
 
     const holder = cases.find((c) => c.name === "fastestLap.holder");
 
@@ -862,11 +894,13 @@ describe("the vocabulary", () => {
       "fastest-lap/ahead",
       "fastest-lap/behind",
       "fastest-lap/for",
+      "fastest-lap/has-it",
       "fastest-lap/in",
       "fastest-lap/leader",
       "fastest-lap/lost-to",
       "fastest-lap/other",
       "fastest-lap/taken-from-you",
+      "fastest-lap/took-yours",
       "fastest-lap/yours",
     ]);
   });
@@ -908,6 +942,8 @@ describe("the time vars: the thousandths pair and the tenths pair (#1688)", () =
       getLiveCarPosition: () => null,
       getLivePosition: () => null,
       getLiveGaps: () => null,
+      getCallDriversBy: () => "name",
+      getDriverFirstName: () => null,
     }).registerVocabulary({
       defineVar: (name: string, resolver: Resolver) => resolvers.set(name, resolver),
       defineCond: () => undefined,

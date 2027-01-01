@@ -31,8 +31,6 @@ import {
   BRIEFING_WEIGHT,
   type BriefingDeps,
   buildBriefingContracts,
-  type CallDriversBy,
-  firstNameSlug,
   forgetBriefings,
   type RacingClassNeighborsResolver,
   readBriefingDebugState,
@@ -40,6 +38,7 @@ import {
   resolveBriefingLaps,
 } from "./briefing.js";
 import type { LiveGapsResolver } from "./gaps.js";
+import type { CallDriversBy } from "./other-driver.js";
 import { PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
 import { _resetSaidAboutCars, lastSaid, recordSaid } from "./said-about-car.js";
 
@@ -125,23 +124,6 @@ describe("resolveBriefingLaps", () => {
     [Number.NaN, 3],
   ])("reads %j as %i", (raw, laps) => {
     expect(resolveBriefingLaps(raw)).toBe(laps);
-  });
-});
-
-describe("firstNameSlug", () => {
-  it.each([
-    ["André", "andre"],
-    ["ADAM", "adam"],
-    ["Jørgen", "jorgen"],
-    ["Łukasz", "lukasz"],
-    ["ĐORĐE", "dorde"],
-    ["Weiß", "weiss"],
-    ["Bjærke", "bjaerke"],
-    ["Jean-Luc", null],
-    ["", null],
-    [null, null],
-  ])("files %j as %j", (name, slug) => {
-    expect(firstNameSlug(name)).toBe(slug);
   });
 });
 
