@@ -15,7 +15,7 @@ import {
   type SimDialView,
   type SimKeyView,
 } from "@iracedeck/deck-core";
-import type { PlainIntent, SendOutcome } from "@iracedeck/sim-contract";
+import type { PlainIntent, SendOutcome, SimState } from "@iracedeck/sim-contract";
 
 import { showBlackBox } from "../../shared/black-box.js";
 import { debugDroppedFields } from "../../shared/keep-valid-settings.js";
@@ -101,6 +101,7 @@ export class FuelService extends ConnectionStateAwareAction<FuelServiceSettings>
   protected override readonly keyView: SimKeyView = {
     readSettings: (stored) => this.parseSettings(stored),
     needs: ({ mode }) => FUEL_SERVICE_COMMANDS[mode],
+    onState: (ird, previous) => this.yieldToAutofuel(ird, previous),
     view: showFuelServiceKey,
     draw: drawFuelServiceKey,
   } satisfies SimKeyView<FuelServiceSettings, FuelServiceShown>;
@@ -108,7 +109,10 @@ export class FuelService extends ConnectionStateAwareAction<FuelServiceSettings>
   protected override readonly dialView: SimDialView = {
     readSettings: (stored) => this.parseSettings(stored),
     startingLocal: (contextId, settings) => this.dialSurface.startingLocal(contextId, settings),
-    onState: (ird, _previous, settings, { contextId }) => this.dialSurface.onState(contextId, ird, settings),
+    onState: (ird, previous, settings, { contextId }) => {
+      this.yieldToAutofuel(ird, previous);
+      this.dialSurface.onState(contextId, ird, settings);
+    },
     ...fuelDialView,
   } satisfies SimDialView<FuelServiceSettings, FuelDialShown, FuelDialLocal>;
 
@@ -269,6 +273,15 @@ export class FuelService extends ConnectionStateAwareAction<FuelServiceSettings>
     ev: IDeckWillAppearEvent<FuelServiceSettings> | IDeckDidReceiveSettingsEvent<FuelServiceSettings>,
   ): FuelServiceSettings {
     return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
+  }
+
+  /**
+   * Autofuel has just turned on, by whatever means: the amount is the sim's to
+   * set from here, so the running check and the press behind it ask no more. A
+   * key pressed later still asks.
+   */
+  private yieldToAutofuel(ird: SimState | null, previous: SimState | null): void {
+    if (ird?.pit.autofuelOn === true && previous?.pit.autofuelOn !== true) this.stepper.cancel("autofuel");
   }
 
   private send(intent: PlainIntent, contextId: string): Promise<SendOutcome> {

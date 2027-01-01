@@ -2664,6 +2664,29 @@ describe("FuelService dial surface", () => {
       expect(sim.values?.bank).toBeCloseTo(5 * GALLON, 5);
     });
 
+    it.each(["add-amount", "fill-to"])(
+      "asks for nothing more once autofuel turns on during a check, with a turn queued behind it (%s)",
+      async (dialMode) => {
+        const turned = { ...SETTINGS, dialMode };
+        bankWholeGallons(3);
+        // The sim shows no request, so the check would go on stepping.
+        sim.setAmount.mockImplementation(() => {});
+        const ctx = dialContext("fs-auto");
+        await appear(ctx, turned);
+        await action.onDialRotate(rotateEvent(ctx, turned, 1) as never);
+        await vi.advanceTimersByTimeAsync(50);
+        await action.onDialRotate(rotateEvent(ctx, turned, 1) as never);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(stepperOf(action).busy).toBe(true);
+        expect(sent()).toHaveLength(1);
+
+        sim.change({ autofuelOn: true, autofuelAvailable: true });
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(sent()).toHaveLength(1);
+      },
+    );
+
     it("one counter-clockwise detent moves one gallon down", async () => {
       bankWholeGallons(3);
       const ctx = dialContext("fs3");
