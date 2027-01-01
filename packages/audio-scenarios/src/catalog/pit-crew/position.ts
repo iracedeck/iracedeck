@@ -111,7 +111,7 @@ import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, POSITION_CALLOUTS } from "@iracedeck/callout-settings";
 import type { SimEventOf } from "@iracedeck/event-bus";
 
-import { poolRef, WEIGHT } from "../../dsl.js";
+import { CUT_REPLAY, poolRef, WEIGHT } from "../../dsl.js";
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 import type { UnderCautionResolver } from "./caution.js";
@@ -474,13 +474,11 @@ function isRaceFire(ctx: ScenarioContext): boolean {
  * claim, since a claim followed by a refusal would burn twenty seconds of
  * every position readout for one nobody heard. `wasCaution` stays a
  * `where:`-only check: it is a fact about the completed lap, settled when the
- * event was emitted. The residual `race-status.ts` states applies here too:
- * a readout already admitted and then cut by an interrupting call replays
- * whole without being asked again, whenever the caution came out. Pit road
- * has no such residual for the most part: the contract is ended at pit entry
- * (`POSITION_READOUT_ENDS_ON`, issue #1722), which drops such a stash. What
- * is left is a replay landing while the surface already reads the pit lane
- * and `OnPitRoad`, whose edge the end fires on, has not yet turned true.
+ * event was emitted. A readout that was cut comes back once, after a quiet
+ * moment (`cutReplay`, issue #1995), and is asked pit road and the caution
+ * again first (the gate's `readmit`, issue #2157). The contract is also ended
+ * at pit entry (`POSITION_READOUT_ENDS_ON`, issue #1722), which drops one that
+ * waits.
  *
  * Default `() => false` preserves legacy behavior for tests / the harness
  * that don't supply a closure.
@@ -617,6 +615,7 @@ export function buildPositionContract(
     // the full rationale.
     weight: WEIGHT.CHATTER,
     queueable: true,
+    cutReplay: CUT_REPLAY,
     family: "position",
     supersedeGroup: POSITION_READOUT_SUPERSEDE_GROUP,
   };
@@ -700,7 +699,7 @@ export function resolvePitVisitChange(ctx: Pick<ScenarioContext, "event" | "data
 
 /** The live reads the pit-stop line asks, every one required: a caller that leaves one out would lose a refusal. */
 export type PositionPitVisitDeps = {
-  /** The player's race is over (`race.finished` latched) — no position line starts after it, a cut line's replay aside. */
+  /** The player's race is over (`race.finished` latched) — no position line starts after it. */
   getRaceFinishedFired: () => boolean;
   /** A full-course caution is out (`PitCrewDeps.getUnderFullCourseCaution`). */
   getUnderFullCourseCaution: UnderCautionResolver;
@@ -741,10 +740,10 @@ export const POSITION_PIT_VISIT_ID = "pit-crew.position-pit-visit";
  * readout can never replace it while it waits. Ended at pit entry like every
  * position line (`POSITION_READOUT_ENDS_ON`).
  *
- * **Accepted residual.** A line cut while playing replays without asking the gate
- * again, so it can land under a caution that came out after the cut, or after
- * the player's chequered flag, ahead of the race result, inside the same 20 s. No `dropWhenCut`, as on its siblings: it would lose this one-shot
- * news to every spotter or traffic call that cuts it.
+ * **After a cut** it comes back once, after a quiet moment (`cutReplay`, issue
+ * #1995), inside the same 20 s, and is asked pit road, the caution and the end
+ * of the race again. No `dropWhenCut`, as on its siblings: it would lose this
+ * one-shot news to every spotter or traffic call that cuts it.
  */
 export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): ScenarioContract {
   const { getRaceFinishedFired, getUnderFullCourseCaution, getLatestTelemetry, getPlayerInPitLane } = deps;
@@ -786,6 +785,7 @@ export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): Scena
     base: "voice/{voice}",
     weight: WEIGHT.CHATTER,
     queueable: true,
+    cutReplay: CUT_REPLAY,
     maxQueueWaitMs: 20_000,
     queueBehind: ["pit-crew.pit-readback-exit", "pit-crew.tire-wear-report"],
   };

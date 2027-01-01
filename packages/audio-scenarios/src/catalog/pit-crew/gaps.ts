@@ -83,14 +83,9 @@
  * own caution phase (`UnderCautionResolver`), the question the lap-time and
  * position-change contracts already ask.
  *
- * One residual neither check reaches: a gap call that passed its gate under
- * green and is cut while PLAYING by an interrupting call (a spotter proximity
- * call, the meatball, fuel critical, a pit-box mark) is stashed with
- * `admitted: true` and replays whole without being asked again. If a caution
- * is out by then — thrown before the cut, or while the stashed call waited —
- * it is spoken under it. Only `queueable: false` would stop that, and giving up
- * queueing for the whole family would lose ordinary gap calls behind the
- * spotter to cover a rare one — accepted, as `caution.ts` accepts its own.
+ * A gap call that is cut while PLAYING comes back once, after a quiet moment
+ * (`cutReplay`, issue #1995), and is asked both again first (`readmit`): the
+ * caution, and whether the car is still on its side.
  * The caution announcement itself does not interrupt, so a gap call playing
  * as the flag comes out simply finishes: it began under green.
  */
@@ -99,14 +94,14 @@ import { type CalloutIdOf, GAP_CALLOUTS } from "@iracedeck/callout-settings";
 import type { GapSide, SimEventOf } from "@iracedeck/event-bus";
 import type { LiveGaps } from "@iracedeck/sim-events-iracing";
 
-import { poolRef, WEIGHT } from "../../dsl.js";
+import { CUT_REPLAY, poolRef, WEIGHT } from "../../dsl.js";
 import type { ScenarioContext, ScenarioContract, SpeakGate } from "../../dsl.js";
 import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
 import { carNumberRef } from "./car-number-clip.js";
 import type { UnderCautionResolver } from "./caution.js";
 import { defineDriverName, type OtherDriverDeps } from "./other-driver.js";
 import { overtakeContextAllows, type OvertakeGateResolver } from "./overtake-gate.js";
-import { keepSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
+import { recordSaid, takeBackSaid } from "./said-about-car.js";
 
 const GAP_GROUP = "gap";
 const LAP_TIME_GROUP_SECOND = "lap-time-second";
@@ -498,10 +493,8 @@ function gapSpeakGate(
 
       return true;
     },
-    readmit: (ctx, wasHeard) => {
-      if (wasHeard) keepSaid(ctx.event);
-
-      if (hasLeftItsSide(ctx, getLiveGaps)) return false;
+    readmit: (ctx) => {
+      if (getUnderFullCourseCaution() || hasLeftItsSide(ctx, getLiveGaps)) return false;
 
       recordGap(ctx, getLiveGaps);
 
@@ -542,6 +535,7 @@ export function buildGapTrendContract(
     base: "voice/{voice}",
     weight: WEIGHT.CHATTER,
     queueable: true,
+    cutReplay: CUT_REPLAY,
     family: "gap",
   };
 }
@@ -574,6 +568,7 @@ export function buildGapThresholdContract(
     base: "voice/{voice}",
     weight: WEIGHT.NORMAL,
     queueable: true,
+    cutReplay: CUT_REPLAY,
     family: "gap",
   };
 }

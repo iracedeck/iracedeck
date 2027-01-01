@@ -1,7 +1,7 @@
 /**
  * Opponent pit-entry family (issue #622; scripted since #1065) — "The leader
  * is pitting.", "The car ahead/behind is pitting.", "The car in, P4, is
- * pitting.", and the aggregate "other cars pitting as well" tail. Fired off
+ * pitting.", and "other cars pitting as well" for the rest of a group. Fired off
  * `opponentPit.entered`, branched on `relation` (one event, five contracts —
  * the flag-family shape, keeping every variant firable from the scenario
  * harness).
@@ -18,14 +18,19 @@
  * **No `family` — queue, don't cut.** Same-family preemption replaces an
  * in-flight family-mate regardless of `interrupt: false`, and these five
  * contracts describe DIFFERENT cars: a pit train would truncate "The car
- * ahead is pitting." mid-sentence with the next car's line (or the aggregate
- * tail). Leaving `family` undefined disables preemption entirely, so with
+ * ahead is pitting." mid-sentence with the next car's line. Leaving `family` undefined disables preemption entirely, so with
  * `interrupt: false` + `queueable: true` each line either plays to completion
  * or waits in the bus's queue for its turn — never chopped audio. A newer
  * fire of the same contract replaces one still waiting (the default
  * supersede group is the contract id, issue #1185), which is what keeps the
  * nearby line's stash below to one value. Repeat-protection comes from the
- * translator's per-car cooldown + burst aggregation, not from preemption.
+ * translator's per-car cooldown and from the model, which gathers the cars that
+ * go in together into one wave and says at most two lines about it (#1995).
+ *
+ * **Cut, a line comes back once (#1995)**, after a quiet moment (`cutReplay`),
+ * while the car is still in the pits and, for the leader and car-ahead lines,
+ * still ahead. A late "P17 is pitting" was started three times by a run of
+ * traffic calls before.
  *
  * **Weight 65** — the pit-window value: strategic info above chatter, below
  * flags.
@@ -52,8 +57,8 @@ import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, OPPONENT_PIT_CALLOUTS } from "@iracedeck/callout-settings";
 import type { SimEventOf } from "@iracedeck/event-bus";
 
-import type { ScenarioContract, SpeakGate } from "../../dsl.js";
-import { poolRef } from "../../dsl.js";
+import type { ScenarioContext, ScenarioContract, SpeakGate } from "../../dsl.js";
+import { CUT_REPLAY, poolRef } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 import type { LiveCarPositionQuery, LiveCarPositionResolver, LivePositionResolver } from "./position-readout.js";
 
@@ -123,39 +128,67 @@ const OPPONENT_PIT_DESCRIPTIONS: Record<OpponentPitSubject, string> = {
   nearby:
     "A car two places ahead of or behind you in your class, on the same lap, heads into the pits under green in a race, unless it is right in front of you on the road.",
   others:
-    "A third car around you heads into the pits within twelve seconds of the first two in a race, and further stops stay uncalled until the burst has passed.",
+    "Two or more cars around you head into the pits in a race along with one that was just called, or within twelve seconds of it; further stops but the leader's stay uncalled until it is over.",
 };
+
+/** Whether another car is in its pit lane or stall; `null` when unknown (`PitCrewDeps.getCarInPitLane`). */
+export type CarInPitLaneResolver = (carIdx: number) => boolean | null;
+
+/** What a fire's event says about the car; `null` for an imperative `fire(id)`. */
+const payloadOf = (ctx: ScenarioContext): SimEventOf<"opponentPit.entered">["data"] | null =>
+  ctx.event === null ? null : (ctx.event as SimEventOf<"opponentPit.entered">).data;
+
+/**
+ * The gate of every line about one car. One that was cut is asked, before it
+ * comes back (#1995), whether its car is still in the pits; the summary names no
+ * car and has no gate. Something unreadable lets a line through.
+ */
+function stillInPitsGate(getCarInPitLane: CarInPitLaneResolver): SpeakGate {
+  return {
+    description: "a line that was cut is said again only while the car is still in the pits.",
+    admit: () => true,
+    readmit: (ctx) => {
+      const carIdx = payloadOf(ctx)?.carIdx;
+
+      return carIdx === undefined || getCarInPitLane(carIdx) !== false;
+    },
+  };
+}
 
 /**
  * The leader and car-ahead lines wait in the queue, and the player may pass
  * the car, slowing for the pits, meanwhile (#1728): what the driver saw is not
- * said. An unreadable position, or a fire without an event, lets the line
- * through. The engine asks a gate once per fire, so a line cut after it began
- * would come back unchecked: both contracts declare `dropWhenCut` instead.
+ * said, the first time or after a cut.
  */
-function notPassedGate(getLiveCarPosition: LiveCarPositionResolver, getLivePosition: LivePositionResolver): SpeakGate {
+function notPassedGate(
+  getLiveCarPosition: LiveCarPositionResolver,
+  getLivePosition: LivePositionResolver,
+  stillInPits: SpeakGate,
+): SpeakGate {
+  const isNotPassed = (ctx: ScenarioContext): boolean => {
+    const { carIdx, position, isMultiClass } = payloadOf(ctx) ?? {};
+    const player = getLivePosition();
+
+    if (carIdx === undefined || position === undefined || player === null) return true;
+
+    const inClass = isMultiClass === true;
+    const car = getLiveCarPosition({ carIdx, position, isMultiClass: inClass });
+    const own = inClass ? player.classPosition : player.position;
+
+    return car === null || own <= 0 || car < own;
+  };
+
   return {
-    description: "you have not passed the pitting car while the line waited.",
-    admit: (ctx) => {
-      // `null` for an imperative `fire(id)`.
-      if (ctx.event === null) return true;
-
-      const { carIdx, position, isMultiClass } = (ctx.event as SimEventOf<"opponentPit.entered">).data;
-      const player = getLivePosition();
-
-      if (carIdx === undefined || position === undefined || player === null) return true;
-
-      const inClass = isMultiClass === true;
-      const car = getLiveCarPosition({ carIdx, position, isMultiClass: inClass });
-      const own = inClass ? player.classPosition : player.position;
-
-      return car === null || own <= 0 || car < own;
-    },
+    description:
+      "you have not passed the pitting car while the line waited; a line that was cut is said again only while the car is also still in the pits.",
+    admit: isNotPassed,
+    readmit: (ctx, wasHeard) => isNotPassed(ctx) && stillInPits.readmit?.(ctx, wasHeard) !== false,
   };
 }
 
 function opponentPitContract(
   subject: OpponentPitSubject,
+  speakGate?: SpeakGate,
   where?: (e: SimEventOf<"opponentPit.entered">) => boolean,
 ): ScenarioContract {
   return {
@@ -166,6 +199,8 @@ function opponentPitContract(
     weight: OPPONENT_PIT_WEIGHT,
     interrupt: false,
     queueable: true,
+    cutReplay: CUT_REPLAY,
+    ...(speakGate && { speakGate }),
     description: OPPONENT_PIT_DESCRIPTIONS[subject],
     when: {
       event: "opponentPit.entered",
@@ -180,18 +215,20 @@ function opponentPitContract(
   };
 }
 
-/** The family's five contracts, the leader and car-ahead ones gated on live positions at speak time. */
+/** The family's five contracts; those about one car are gated at speak time: see {@link stillInPitsGate} and {@link notPassedGate}. */
 export function createOpponentPitContracts(
   getLiveCarPosition: LiveCarPositionResolver = () => null,
   getLivePosition: LivePositionResolver = () => null,
+  getCarInPitLane: CarInPitLaneResolver = () => null,
 ): readonly ScenarioContract[] {
-  const speakGate = notPassedGate(getLiveCarPosition, getLivePosition);
+  const stillInPits = stillInPitsGate(getCarInPitLane);
+  const notPassed = notPassedGate(getLiveCarPosition, getLivePosition, stillInPits);
 
   return [
-    { ...opponentPitContract("leader"), speakGate, dropWhenCut: true },
-    { ...opponentPitContract("ahead"), speakGate, dropWhenCut: true },
-    opponentPitContract("behind"),
-    opponentPitContract("nearby", (ev) => {
+    opponentPitContract("leader", notPassed),
+    opponentPitContract("ahead", notPassed),
+    opponentPitContract("behind", stillInPits),
+    opponentPitContract("nearby", stillInPits, (ev) => {
       const { carIdx, position, isMultiClass } = ev.data;
 
       // No usable car/position → nothing to speak; reject before firing. A
@@ -225,7 +262,7 @@ export const OPPONENT_PIT_CONTRACTS: readonly ScenarioContract[] = createOpponen
 /**
  * Stable identifiers for the two opponent-pit opt-ins (issue #622). `leader`
  * gates the leader line; `nearby` gates the ±2-window lines (ahead / behind /
- * numbered) plus the aggregate tail.
+ * numbered) plus the line for the rest of a group.
  */
 export type OpponentPitCalloutId = CalloutIdOf<typeof OPPONENT_PIT_CALLOUTS>;
 

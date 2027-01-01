@@ -15,7 +15,7 @@ import type { IEventBus, SimEventMap, SimEventName, SimEventOf } from "@iracedec
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { NO_FRAME, type ScenarioContext, type SpeakGate, WEIGHT } from "../../dsl.js";
+import { CUT_REPLAY, NO_FRAME, type ScenarioContext, type SpeakGate, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { familyReferences } from "./family-references.test-util.js";
@@ -1169,7 +1169,9 @@ describe("the overtake position readouts through the real script (issue #1065)",
     engine.fire("test.cutter"); // cuts the readout; it is stashed for a whole replay
     vi.advanceTimersByTime(2000);
     live = { position: 4, classPosition: 4, isMultiClass: false };
-    flush(audio); // the cutter plays, then the readout replays whole and says the live P4
+    flush(audio); // the cutter plays
+    vi.advanceTimersByTime(CUT_REPLAY.quietMs);
+    flush(audio); // after a quiet moment the readout replays whole and says the live P4
 
     expect(voicePaths()).toContain("test/blocker.mp3");
     expect(voicePaths().at(-1)).toBe(`voice/${VOICE}/position-number/4.mp3`);

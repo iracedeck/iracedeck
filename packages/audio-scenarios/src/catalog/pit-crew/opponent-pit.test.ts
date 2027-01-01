@@ -270,13 +270,6 @@ describe("a car the player passed while its line waited (#1728)", () => {
     expect(admits(id, 2, 3, true)).toBe(true);
   });
 
-  // The engine asks the gate once per fire: a cut line would come back unchecked.
-  it("is not replayed after a cut, by the gated lines alone", () => {
-    const dropped = createOpponentPitContracts().filter((c) => c.dropWhenCut === true);
-
-    expect(dropped.map((c) => c.id)).toEqual(["pit-crew.opponent-pit-leader", "pit-crew.opponent-pit-ahead"]);
-  });
-
   it("speaks when a position cannot be read", () => {
     expect(admits("pit-crew.opponent-pit-leader", null, 1)).toBe(true);
     expect(admits("pit-crew.opponent-pit-leader", 1, 0)).toBe(true);
@@ -288,10 +281,114 @@ describe("a car the player passed while its line waited (#1728)", () => {
     expect(gate?.admit({ event: null } as never)).toBe(true);
   });
 
-  it("gates no other line", () => {
-    const gated = createOpponentPitContracts().filter((c) => c.speakGate !== undefined);
+  it.each(["pit-crew.opponent-pit-behind", "pit-crew.opponent-pit-nearby"])("%s is said all the same", (id) => {
+    expect(admits(id, 2, 1)).toBe(true);
+  });
+});
 
-    expect(gated.map((c) => c.id)).toEqual(["pit-crew.opponent-pit-leader", "pit-crew.opponent-pit-ahead"]);
+describe("a line that was cut (#1995)", () => {
+  const readmits = (relation: OpponentPitRelation, inPits: boolean | null, car = 1): boolean | undefined => {
+    const asked = vi.fn((_carIdx: number) => inPits);
+    const c = createOpponentPitContracts(
+      () => car,
+      () => ({ position: 2, classPosition: 2, isMultiClass: false }),
+      asked,
+    ).find((x) => x.id === `pit-crew.opponent-pit-${relation}`);
+    const answer = c?.speakGate?.readmit?.({ event: entered(relation) } as never, false);
+
+    if (asked.mock.calls.length > 0) expect(asked).toHaveBeenCalledExactlyOnceWith(7);
+
+    return answer;
+  };
+
+  it("comes back once, after two quiet seconds, every line of the family", () => {
+    for (const c of OPPONENT_PIT_CONTRACTS) {
+      expect(c.cutReplay, c.id).toEqual({ quietMs: 2000 });
+      expect(c.dropWhenCut, c.id).toBeUndefined();
+    }
+  });
+
+  it.each(["leader", "ahead", "behind", "nearby"] as const)(
+    "%s comes back while its car is in the pits",
+    (relation) => {
+      expect(readmits(relation, true)).toBe(true);
+      expect(readmits(relation, null), "not known").toBe(true);
+      expect(readmits(relation, false)).toBe(false);
+    },
+  );
+
+  it.each(["leader", "ahead"] as const)("%s does not come back once the player has passed the car", (relation) => {
+    expect(readmits(relation, true, 3)).toBe(false);
+  });
+
+  it("the summary names no car, so it has nothing to ask", () => {
+    expect(contract("pit-crew.opponent-pit-others").speakGate).toBeUndefined();
+  });
+});
+
+describe("the log of 2026-12-23, 17:33:41 (#1995)", () => {
+  const PIT_LINE = [
+    `voice/${VOICE}/opponent-pit/car-in-01.mp3`,
+    `voice/${VOICE}/position-number/4.mp3`,
+    `voice/${VOICE}/opponent-pit/is-pitting-01.mp3`,
+  ];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+
+    for (const id of ["traffic", "merge"]) {
+      engine.defineScenario({
+        id,
+        channel: AudioChannel.Voice,
+        bus: AudioBus.Voice,
+        weight: 85,
+        interrupt: true,
+        frame: "none",
+        sequence: [`voice/${VOICE}/opponent-pit/leader-01.mp3`],
+      });
+    }
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  /** The pit line begins: its frame's tick ends, and "The car in" plays. */
+  const begin = (): void => {
+    bus.publishEvent("opponentPit.entered", entered("nearby").data);
+    audio._triggerChannelEnd(AudioChannel.SFX);
+  };
+
+  const pitPaths = (): string[] => voicePaths().filter((p) => PIT_LINE.includes(p));
+
+  it("cut by the traffic call, the line waits through the merge call and is said once more, whole", () => {
+    begin();
+    vi.advanceTimersByTime(1000);
+    engine.fire("traffic");
+    vi.advanceTimersByTime(1500);
+    flush(audio);
+    vi.advanceTimersByTime(300);
+    engine.fire("merge");
+    vi.advanceTimersByTime(1000);
+    flush(audio);
+
+    expect(pitPaths(), "nothing but the first start so far").toEqual([PIT_LINE[0]]);
+
+    vi.advanceTimersByTime(2000);
+    flush(audio);
+    expect(pitPaths()).toEqual([PIT_LINE[0], ...PIT_LINE]);
+  });
+
+  it("with no quiet moment within its eight seconds, it is dropped", () => {
+    begin();
+
+    for (let i = 0; i < 6; i++) {
+      engine.fire("traffic");
+      vi.advanceTimersByTime(1500);
+      flush(audio);
+    }
+
+    vi.advanceTimersByTime(10_000);
+    flush(audio);
+    expect(pitPaths()).toEqual([PIT_LINE[0]]);
   });
 });
 

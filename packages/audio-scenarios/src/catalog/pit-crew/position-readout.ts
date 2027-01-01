@@ -109,7 +109,7 @@ import type { SimEventOf } from "@iracedeck/event-bus";
 import { TrkLoc } from "@iracedeck/iracing-sdk";
 import type { TelemetryData } from "@iracedeck/sim-events-iracing";
 
-import { poolRef, WEIGHT } from "../../dsl.js";
+import { CUT_REPLAY, poolRef, WEIGHT } from "../../dsl.js";
 import type { EndsOn, ScenarioContext, ScenarioContract, SpeakGate } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 import { overtakeContextAllows, type OvertakeGateResolver } from "./overtake-gate.js";
@@ -893,6 +893,7 @@ export function buildOvertakeGainedPositionContract(
     base: "voice/{voice}",
     weight: WEIGHT.CHATTER,
     queueable: true,
+    cutReplay: CUT_REPLAY,
     family: "position-readout",
     supersedeGroup: POSITION_READOUT_SUPERSEDE_GROUP,
   };
@@ -945,6 +946,7 @@ export function buildOvertakeLostPositionContract(
     base: "voice/{voice}",
     weight: WEIGHT.CHATTER,
     queueable: true,
+    cutReplay: CUT_REPLAY,
     family: "position-readout",
     supersedeGroup: POSITION_READOUT_SUPERSEDE_GROUP,
   };

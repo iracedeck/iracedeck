@@ -51,10 +51,10 @@ describe("buildPitCrewDeps", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("builds all 48 dependencies, so none falls back to DEFAULT_DEPS", () => {
+  it("builds all 49 dependencies, so none falls back to DEFAULT_DEPS", () => {
     const built = buildPitCrewDeps(fakeDeps(), noCaches);
 
-    expect(Object.keys(built)).toHaveLength(48);
+    expect(Object.keys(built)).toHaveLength(49);
 
     for (const [key, value] of Object.entries(built)) expect(value, key).toBeDefined();
   });
@@ -291,6 +291,17 @@ describe("buildPitCrewDeps", () => {
 
     vi.mocked(sim.isPlayerInPitStall).mockReturnValue(null);
     expect(built.getPlayerInPitStall()).toBeNull();
+  });
+
+  it("routes another car's pit-lane read to its SimRuntime member, read live, for the car asked about (#1995)", () => {
+    const sim = fakeSim({ isCarInPitLane: vi.fn((carIdx: number): boolean | null => carIdx === 7) });
+    const built = buildPitCrewDeps(fakeDeps({ sim }), noCaches);
+
+    expect(built.getCarInPitLane(7)).toBe(true);
+    expect(built.getCarInPitLane(8)).toBe(false);
+
+    vi.mocked(sim.isCarInPitLane).mockReturnValue(null);
+    expect(built.getCarInPitLane(7), "read on every call, not captured").toBeNull();
   });
 
   it("routes a car's number to its SimRuntime member, read live, for the car asked about (#1172)", () => {

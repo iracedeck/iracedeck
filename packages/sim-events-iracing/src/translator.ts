@@ -1180,6 +1180,19 @@ export function getPlayerInPitStall(): boolean | null {
 }
 
 /**
+ * Whether another car is in the pits, its pit lane or its stall, as of the
+ * latest tick (issue #1995): where the pit-place tracker last saw it, so a car
+ * blinking out of the world is still there, and one whose entry is not
+ * confirmed (#1728) is still on the circuit. `null` for a car not seen yet,
+ * with no translator, before its first tick, and after a disconnect.
+ */
+export function isCarInPitLane(carIdx: number): boolean | null {
+  const place = instance?.latestTelemetry ? (instance.state.carPitPlace.places[carIdx] ?? null) : null;
+
+  return place === null ? null : place !== "circuit";
+}
+
+/**
  * Returns the kind of the current session for profile switching (#1111): the
  * raw {@link getSessionType} classified by `classifySessionKind` (through
  * `resolveSessionKind`, which the session descriptor shares), a saved
@@ -3672,10 +3685,10 @@ function wipeStateForReplay(self: TranslatorInstance): void {
     // halfway was published, by `resetRaceDistanceForReplay`.
     raceDistance: resetRaceDistanceForReplay(self.state.raceDistance),
     // The opponent-pit episode state (issue #622): glancing at the incident
-    // replay mid-caution-pit-train must not reset the aggregation window,
-    // the once-per-episode aggregate flag, or the per-car cooldowns — the
-    // wipe would make cars still streaming into the pits re-announce
-    // individually after the aggregate already covered them. Which part, and
+    // replay mid-caution-pit-train must not reset the count of calls made in
+    // the window or the per-car cooldowns — the wipe would make cars still
+    // streaming into the pits re-announce after their wave was already
+    // called (issue #1995). Which part, and
     // why, is `resetOpponentPitForReplay`'s (issue #1926, under #1588's
     // convention). The pit-place tracker it reads (`carPitPlace`) is not
     // kept: it deliberately re-seeds — replay-timeline surface values are

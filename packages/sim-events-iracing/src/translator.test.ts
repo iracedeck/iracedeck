@@ -79,6 +79,7 @@ import {
   getSessionStartConditions,
   getStartingGridPosition,
   initializeSimEventsIracing,
+  isCarInPitLane,
   isDamageRepairNeeded,
   isPlayerFinalLapStarted,
   isPlayerSessionOver,
@@ -2009,6 +2010,33 @@ describe("sim-events-iracing translator", () => {
 
       controller.__tick(telemetry({ PlayerTrackSurface: TrkLoc.NotInWorld }));
       expect(getPlayerInPitLane()).toBe(false);
+    });
+  });
+
+  describe("isCarInPitLane (issue #1995)", () => {
+    it("says where the pit-place tracker last saw the car, and null when it has not", () => {
+      expect(isCarInPitLane(1)).toBeNull();
+
+      const controller = createMockController();
+      initializeSimEventsIracing(getEventBus(), controller, createMockLogger(), { onStepError: "rethrow" });
+      const surfaces = (car1: number): ReturnType<typeof telemetry> =>
+        telemetry({ CarIdxTrackSurface: [3, car1], CarIdxOnPitRoad: [false, car1 === 1 || car1 === 2] });
+
+      controller.__tick(surfaces(3));
+      expect(isCarInPitLane(1)).toBe(false);
+      expect(isCarInPitLane(5), "never seen").toBeNull();
+
+      controller.__tick(surfaces(1));
+      expect(isCarInPitLane(1), "in its stall").toBe(true);
+
+      controller.__tick(surfaces(-1));
+      expect(isCarInPitLane(1), "blinked out of the world").toBe(true);
+
+      controller.__tick(surfaces(3));
+      expect(isCarInPitLane(1)).toBe(false);
+
+      controller.__tick(null, false);
+      expect(isCarInPitLane(1)).toBeNull();
     });
   });
 

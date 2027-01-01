@@ -214,6 +214,9 @@ export function buildPitCrewDeps(
     // Whether the player is in its pit stall (#1742), which the pit limiter's
     // missing-limiter speak gate asks.
     getPlayerInPitStall: () => sim.isPlayerInPitStall(),
+    // Whether another car is still in the pits (#1995), which an opponent-pit
+    // line that was cut asks before it is said again.
+    getCarInPitLane: (carIdx) => sim.isCarInPitLane(carIdx),
     // Whether the track is an oval (#934), which `track.isOval` reads as each
     // line is spoken.
     getOvalTrack: () => sim.isOvalTrack(),

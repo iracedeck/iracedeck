@@ -1294,6 +1294,10 @@ export type PitCrewDeps = {
   // field. Default `() => null`, the translator's own answer before its first
   // tick or with no translator, which the gate reads as not in the stall.
   getPlayerInPitStall?: () => boolean | null;
+  // Whether another car is in the pits, its lane or its stall, on the latest
+  // tick (#1995): an opponent-pit line that was cut is said again only while
+  // the car is still there. Default `() => null`, unknown, which lets it speak.
+  getCarInPitLane?: (carIdx: number) => boolean | null;
   // Whether the track is an oval (#934), the test the caution lanes use. The
   // `track.isOval` condition any script may name reads it as a line is
   // spoken. Default `() => null`, the translator's own answer with no session
@@ -1377,6 +1381,7 @@ const DEFAULT_DEPS: Readonly<ResolvedPitCrewDeps> = {
   getPlayerInPitLane: () => null,
   getPlayerSessionOver: () => false,
   getPlayerInPitStall: () => null,
+  getCarInPitLane: () => null,
   getOvalTrack: () => null,
   getSectorComparison: () => null,
   getTrafficRejoinAvailable: () => false,
@@ -1815,7 +1820,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // lines about different cars (see the module header).
   registerOpponentPitVocabulary(engine, d.getLiveCarPosition);
 
-  for (const c of createOpponentPitContracts(d.getLiveCarPosition, d.getLivePosition)) {
+  for (const c of createOpponentPitContracts(d.getLiveCarPosition, d.getLivePosition, d.getCarInPitLane)) {
     engine.defineContract(
       wrapWithMaster(
         wrapCalloutScenario(

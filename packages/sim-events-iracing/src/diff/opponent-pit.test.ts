@@ -667,7 +667,7 @@ describe("diffOpponentPit", () => {
       expect(run(state, car3(TrkLoc.AproachingPits, true), 362_500)).toEqual([AHEAD_3]);
     });
 
-    it("counts no clip towards the aggregate: a field through the zone is no pit train", () => {
+    it("counts no clip towards a group: a field through the zone is no pit train", () => {
       const clipping = makeField();
 
       clipping.CarIdxTrackSurface = clipping.CarIdxTrackSurface.map((s, i) => (i === 0 ? s : TrkLoc.AproachingPits));

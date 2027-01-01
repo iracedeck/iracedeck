@@ -35,9 +35,9 @@ import type {
 } from "@iracedeck/event-bus";
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { classifySession } from "@iracedeck/sim-events-iracing";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { NO_FRAME, WEIGHT } from "../../dsl.js";
+import { CUT_REPLAY, NO_FRAME, WEIGHT } from "../../dsl.js";
 import type { ScenarioContext } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
@@ -1018,6 +1018,8 @@ describe("position-change contract — silent on pit road and out of the car (is
     });
 
     it("a readout cut and stashed on track is dropped at pit entry, and never plays on pit road", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => void vi.useRealTimers());
       startSpeaking();
       expect(voicePaths()).toEqual([CURRENTLY]);
 
@@ -1028,13 +1030,19 @@ describe("position-change contract — silent on pit road and out of the car (is
       inPitLane = true;
       bus.publishEvent("pitLane.entered", {});
       flush(audio);
+      vi.advanceTimersByTime(CUT_REPLAY.quietMs);
+      flush(audio);
 
       expect(voicePaths()).toEqual([CURRENTLY, INTERRUPTER]);
     });
 
     it("the same cut on track with no pit entry replays — the positive control", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => void vi.useRealTimers());
       startSpeaking();
       interrupt();
+      flush(audio);
+      vi.advanceTimersByTime(CUT_REPLAY.quietMs);
       flush(audio);
 
       expect(voicePaths()).toEqual([CURRENTLY, INTERRUPTER, CURRENTLY, P3]);

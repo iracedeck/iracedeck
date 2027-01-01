@@ -120,8 +120,7 @@ export type GapSide = "ahead" | "behind";
 
 /**
  * Who a pitting opponent is relative to the player (issue #622). `"others"`
- * is the aggregate tail once 3+ eligible cars entered the pits within the
- * aggregation window. Sim-agnostic string union so future translators can
+ * stands for the rest of a group that went in together (issue #1995). Sim-agnostic string union so future translators can
  * emit the same `opponentPit.entered` shape.
  */
 export type OpponentPitRelation = "leader" | "ahead" | "behind" | "nearby" | "others";
@@ -1287,8 +1286,10 @@ export type SimEventMap = {
    * classification ran in; speak-time live reads take their number in the
    * SAME projection (a transient session-info dropout at read time must not
    * flip a class-space number to overall space). `carIdx`/`position` are
-   * absent for the `"others"` aggregate (3+ eligible entries within the
-   * window collapse to one aggregate tail).
+   * absent for `"others"`. The cars that go in together are gathered for a few
+   * seconds and then published at once (issue #1995), at most two events for
+   * them: one or two cars each by itself, three or more as the most important
+   * one and `"others"`.
    */
   "opponentPit.entered": SimEvent<
     "opponentPit.entered",

@@ -47,6 +47,7 @@ export {
   getStandingStart,
   getTrackDirection,
   initializeSimEventsIracing,
+  isCarInPitLane,
   isDamageRepairNeeded,
   getPlayerInPitLane,
   getPlayerInPitStall,
