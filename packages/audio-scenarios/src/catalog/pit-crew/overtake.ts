@@ -450,5 +450,5 @@ export const OVERTAKE_CLIP_SOURCES: readonly { group: "position-overtake" | "pos
   { group: "position-overtake", base: "dont-give-up-positions" },
   { group: "position-overtake", base: "passed-pitted-car" },
   { group: "position-overtake", base: "passed-pitted-cars" },
-  { group: "position-intro-worse", base: "currently" },
+  { group: "position-intro-worse", base: "currently-after" },
 ];

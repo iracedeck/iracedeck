@@ -580,6 +580,8 @@ Switch it off with **Race Engineer Callouts → Overtakes → Car ahead after a 
 
 When a pit stop or a drive-through gains or costs you places in a race, the Race Engineer tells you once you're back up to speed. Shortly after you rejoin the track at the end of the pit exit lane, he says *"We lost a position during the pit."* or *"We gained a position during the pit."*, or *"We lost positions during the pit."* or *"We gained positions during the pit."* when it was more than one, and then reads your position — *"We're currently pee eight."* **Shawn (Short callouts)** says *"Lost a place in the pits."*, *"Gained places in the pits."* and so on before giving your position.
 
+When the visit cost you nothing, he says that too: *"We didn't lose any positions during the pit."* (*"No places lost in the pits."* with **Shawn (Short callouts)**), and then your position. That covers a visit where nobody got past and one where you gained as many places as you lost. He says it only when he is sure, so a visit that changed nothing can also end with no call: see below.
+
 The count covers the whole visit: from your last moment on the racing line before the pit lane until the engineer reads the order, shortly after you rejoin. He counts car by car: the cars that were behind you and are now ahead, against the cars that were ahead and are now behind you. If more got ahead of you, you lost places; if more fell behind you, because they pitted too and took longer, say, you gained them. Cars that pass you as you brake into the pit lane, while you're on pit road or in your box and while you merge back onto the track all count. A car that joins or leaves the race during your visit doesn't. If the call has to wait its turn, a place won or lost after that reading doesn't change the count, but the position is read live when the line is spoken, like every *"We're currently P[n]"* line. So the position he gives isn't always exactly the count away from where you started. In a multi-class race only cars of your class count, and the position is your class position. Whether you stop makes no difference: a drive-through counts, served as a penalty or not, and so does a stop-and-go penalty.
 
 A long stop keeps its call. You can leave the car while the crew repairs it, or watch a replay while you wait in your box or roll down the pit lane, and the call still comes once you rejoin. If you watch a replay during the stop, a car that disconnects or is towed to the pits in that time isn't counted, because iRaceDeck can't place it the same way before and after the replay. Neither is a car that both turns into the pits and reaches its box while the replay is on, since that looks the same as a tow.
@@ -588,13 +590,14 @@ From the moment you turn into the pit lane until he reads the order, the [overta
 
 There is no call when:
 
-- **the visit changed nothing** — you gained as many places as you lost, or none either way;
+- **nothing changed and he can't be sure of it** — the count comes out level, but a car that was behind you couldn't be followed, mostly because you watched a replay during the stop, or your position number got worse anyway;
+- **nothing changed and you had nobody behind you** in your class before the visit, since there was no place to lose;
 - **you never reached pit road** — you turned towards the pits and went back out onto the track before getting there. A replay that hides all of your time on pit road looks the same to iRaceDeck, so there is no call after one of those either;
 - **you were towed or reset to the pits from the track**, since what changed there came from the incident, not the pits;
 - **a full-course caution was out** at any point during the visit — the caution's own [position call](#full-course-caution) on the last lap gives you your race position instead. iRaceDeck can't see a caution that starts and ends while you watch a replay, so after one of those the call still comes;
 - **the race has ended** for you.
 
-If you turn into the pits again before he reads the order — to serve a drive-through straight after your stop, say — the two count as one, and a single call comes once you finally rejoin. If you turn in after he has read it, a call still waiting to be said is dropped, and the new visit gets a call of its own. Toggle the call from **Race Engineer Callouts → Position → Places gained or lost in the pits**; it is on by default. The one switch covers both gains and losses.
+If you turn into the pits again before he reads the order — to serve a drive-through straight after your stop, say — the two count as one, and a single call comes once you finally rejoin. If you turn in after he has read it, a call still waiting to be said is dropped, and the new visit gets a call of its own. Toggle the call from **Race Engineer Callouts → Position → Places gained or lost in the pits**; it is on by default. The one switch covers gains, losses and no change.
 
 ## Opponent pit entries (races)
 

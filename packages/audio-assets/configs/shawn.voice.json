@@ -7164,6 +7164,10 @@
     ],
     "position-pit-visit": [
       {
+        "name": "no-positions-lost-01",
+        "text": "No places lost in the pits."
+      },
+      {
         "name": "lost-a-position-01",
         "text": "Lost a place in the pits.",
         "next_request_ids": [
@@ -7202,6 +7206,13 @@
       {
         "name": "currently-01",
         "text": "We're currently"
+      },
+      {
+        "name": "currently-after-01",
+        "text": "We're currently",
+        "previous_request_ids": [
+          "position-pit-visit/lost-a-position-01"
+        ]
       }
     ],
     "position-intro-pole": [
@@ -34230,7 +34241,7 @@
             "several": ["pool:position-overtake/passed-pitted-cars"]
           }
         },
-        "pool:position-intro-worse/currently",
+        "pool:position-intro-worse/currently-after",
         "{{positionReadout.number}}"
       ]
     },
@@ -34261,7 +34272,7 @@
           "of": {
             "invalid-lap": [
               "pool:position-invalid-lap/that-lap-didnt-count",
-              { "optional": ["pool:position-intro-worse/currently", "{{position.number}}"] }],
+              { "optional": ["pool:position-intro-worse/currently-after", "{{position.number}}"] }],
             "pole": ["{{position.pole}}"],
             "standard": ["{{position.intro}}", "{{position.number}}"]
           }
@@ -34269,8 +34280,8 @@
       ]
     },
     "pit-crew.position-pit-visit": {
-      "comment": "What a visit to pit road in a race, a stop or a drive-through, did to your place, once the order has settled about ten seconds after you are back on the track: \"Lost a place in the pits.\" or \"Gained a place in the pits.\" for one place, \"Lost places in the pits.\" or \"Gained places in the pits.\" for more, then \"We're currently\" and the position, read live. Silent when the visit changed no places.",
-      "test": "Harness → Position → Pit stop lost one (5 → 6), Pit stop lost three (5 → 8), Pit stop gained one (6 → 5) or Pit stop gained two (7 → 5); Pit stop changed nothing (silent) says nothing. With the race or race-oval preset applied, each is heard at its live position. In-sim: in a race, stop in your pit box or drive through and let cars pass, or come out ahead of cars that stopped too; about ten seconds after you are back on the track the line plays.",
+      "comment": "What a visit to pit road in a race, a stop or a drive-through, did to your place, once the order has settled about ten seconds after you are back on the track: \"Lost a place in the pits.\" or \"Gained a place in the pits.\" for one place, \"Lost places in the pits.\" or \"Gained places in the pits.\" for more, then \"We're currently\" and the position, read live. A visit that cost no places and gained none says \"No places lost in the pits.\" first, but only when every car of your class that was behind you could be followed and there was one; otherwise it is silent.",
+      "test": "Harness → Position → Pit stop lost one (5 → 6), Pit stop lost three (5 → 8), Pit stop gained one (6 → 5) or Pit stop gained two (7 → 5); Pit stop changed nothing (5 → 5) says so; Pit stop, one car not followed (silent) and Pit stop from last place (silent) say nothing. With the race or race-oval preset applied, each is heard at its live position. In-sim: in a race, stop in your pit box or drive through and let cars pass, or come out ahead of cars that stopped too; about ten seconds after you are back on the track the line plays.",
       "sequence": [
         {
           "case": "position.pitVisitChange",
@@ -34286,10 +34297,13 @@
             ],
             "gained-several": [
               "pool:position-pit-visit/gained-positions"
+            ],
+            "level": [
+              "pool:position-pit-visit/no-positions-lost"
             ]
           }
         },
-        "pool:position-intro-worse/currently",
+        "pool:position-intro-worse/currently-after",
         "{{positionReadout.number}}"
       ]
     },
@@ -34407,22 +34421,22 @@
           "of": {
             "gainedMany": [
               "pool:start-review/gained-many",
-              "pool:position-intro-worse/currently",
+              "pool:position-intro-worse/currently-after",
               "{{positionReadout.number}}"
             ],
             "gainedSeveral": [
               "pool:start-review/gained-several",
-              "pool:position-intro-worse/currently",
+              "pool:position-intro-worse/currently-after",
               "{{positionReadout.number}}"
             ],
             "gainedSome": [
               "pool:start-review/gained-some",
-              "pool:position-intro-worse/currently",
+              "pool:position-intro-worse/currently-after",
               "{{positionReadout.number}}"
             ],
             "held": [
               "pool:start-review/held",
-              "pool:position-intro-worse/currently",
+              "pool:position-intro-worse/currently-after",
               "{{positionReadout.number}}"
             ],
             "heldLead": [
@@ -34430,7 +34444,7 @@
             ],
             "lostSome": [
               "pool:start-review/lost-some",
-              "pool:position-intro-worse/currently",
+              "pool:position-intro-worse/currently-after",
               "{{positionReadout.number}}",
               {
                 "optional": [
@@ -34453,7 +34467,7 @@
             ],
             "lostMany": [
               "pool:start-review/lost-many",
-              "pool:position-intro-worse/currently",
+              "pool:position-intro-worse/currently-after",
               "{{positionReadout.number}}",
               {
                 "optional": [

@@ -26,7 +26,7 @@
  * mutually exclusive shapes the closures used to pick with nested `if`s:
  *
  *   invalid-lap  <didn't count>  "That lap didn't count."  (pool:position-invalid-lap/that-lap-didnt-count)
- *                <currently>     "We're currently"        (pool:position-intro-worse/currently; invalid laps
+ *                <currently>     "We're currently"        (pool:position-intro-worse/currently-after; invalid laps
  *                                                          never get the "better" framing or pole)
  *                <number>        pee one / pee two / … / pee sixty four  ({{position.number}})
  *   pole         <pole>          "That puts us on pole."  ({{position.pole}}, self-contained)
@@ -428,7 +428,7 @@ export function registerPositionVocabulary(
     "position.pitVisitChange",
     resolvePitVisitChange,
     PIT_VISIT_CHANGE_KEYS,
-    "How many places the driver's own visit to pit road cost or gained, a pit stop or a drive-through, counted car by car from just before the pit lane to when the order settled after the car is back on the track, in class in a multi-class race. Resolves only for this callout; the case says nothing for a visit that changed no places.",
+    "How many places the driver's own visit to pit road cost or gained, a pit stop or a drive-through, counted car by car from just before the pit lane to when the order settled after the car is back on the track, in class in a multi-class race. Resolves only for this callout; the case says nothing when it cannot be sure that no place was lost.",
   );
 }
 
@@ -629,8 +629,9 @@ export function buildPositionContract(
 // circuit at the blend line, with the positions before the pit lane and now and
 // the places lost, counted car by car and negative for a gain, for every
 // outcome alike (spec 2026-11-22, decisions 5a and 7). This line speaks a loss
-// and a gain and leaves no change silent: "We lost positions during the pit.
-// We're currently P8." The translator holds the overtake diff for the whole
+// and a gain, "We lost positions during the pit. We're currently P8.", and a
+// visit that changed nothing when that is certain (issue #2027): "We didn't
+// lose any positions during the pit." The translator holds the overtake diff for the whole
 // window, so no other line describes a place that changed hands in it
 // (decision 6), and that hold is the translator's — switching this line off
 // leaves it in force.
@@ -658,8 +659,26 @@ export function placesLostInPitVisit(data: PitVisitSettled): number | null {
   return typeof data.placesLost === "number" && Number.isInteger(data.placesLost) ? data.placesLost : null;
 }
 
+/**
+ * Whether a visit that changed no places may be called one (issue #2027): a
+ * flat "we didn't lose any" is false with one car missed, so some car was
+ * behind to lose a place to and every one of them was compared. Nor may
+ * `position` be a worse place than the one before the visit, or unknown to be:
+ * "We didn't lose any positions. We're currently P6." after P5 contradicts
+ * itself.
+ *
+ * @param position - The place the line would state: the settled one at the trigger, the live one as it is spoken
+ */
+function isSureOfNoPlacesLost(data: PitVisitSettled, position: number | null): boolean {
+  const before = data.isMultiClass === true ? data.previousClassPosition : data.previousPosition;
+
+  if (!(data.carsBehindCounted >= 1) || data.carsBehindUncounted !== 0) return false;
+
+  return position !== null && typeof before === "number" && before > 0 && position <= before;
+}
+
 /** The keys of the `position.pitVisitChange` case. */
-export type PitVisitChangeKey = "lost-one" | "lost-several" | "gained-one" | "gained-several";
+export type PitVisitChangeKey = "lost-one" | "lost-several" | "gained-one" | "gained-several" | "level";
 
 /**
  * The declared key set of `position.pitVisitChange`, each with the description
@@ -673,14 +692,37 @@ export const PIT_VISIT_CHANGE_KEYS: Readonly<Record<PitVisitChangeKey, string>> 
   "lost-several": "The visit cost two or more places.",
   "gained-one": "The visit gained one place.",
   "gained-several": "The visit gained two or more places.",
+  level: "The visit cost no places and gained none.",
 };
 
 /**
+ * What a visit did to the player's place, or `null` when there is nothing to
+ * say: the settled position is unknown, or a count of zero is not certain
+ * ({@link isSureOfNoPlacesLost}). The contract's `where:` and the words both
+ * ask this, so they cannot disagree.
+ */
+function pitVisitChangeOf(data: PitVisitSettled): PitVisitChangeKey | null {
+  const lost = placesLostInPitVisit(data);
+
+  if (lost === null) return null;
+
+  if (lost === 0) {
+    const settled = data.isMultiClass === true ? data.classPosition : data.position;
+
+    return isSureOfNoPlacesLost(data, settled ?? null) ? "level" : null;
+  }
+
+  if (lost > 0) return lost === 1 ? "lost-one" : "lost-several";
+
+  return lost === -1 ? "gained-one" : "gained-several";
+}
+
+/**
  * What the fire's own visit did to the player's place, as a
- * `position.pitVisitChange` key: which way, and one place or more, for a
- * `position.pitVisitSettled` fire that lost or gained places; `null` for every
- * other fire — another event, an imperative `fire(id)`, a visit that changed
- * nothing, or one whose settled position is unknown. Read from the fire's own
+ * `position.pitVisitChange` key: which way, and one place or more, or level,
+ * for a `position.pitVisitSettled` fire; `null` for every other fire — another
+ * event, an imperative `fire(id)`, a visit that changed nothing as far as the
+ * count can tell, or one whose settled position is unknown. Read from the fire's own
  * payload, the one the `where:` decided on, so a fire that waited in the queue
  * says what its visit did.
  *
@@ -689,13 +731,22 @@ export const PIT_VISIT_CHANGE_KEYS: Readonly<Record<PitVisitChangeKey, string>> 
 export function resolvePitVisitChange(ctx: Pick<ScenarioContext, "event" | "data">): PitVisitChangeKey | null {
   if (ctx.event?.event !== "position.pitVisitSettled") return null;
 
-  const lost = placesLostInPitVisit(ctx.data as PitVisitSettled);
+  return pitVisitChangeOf(ctx.data as PitVisitSettled);
+}
 
-  if (lost === null || lost === 0) return null;
+/**
+ * Whether the fire says "no places lost" and a place has gone since: the
+ * number is read live and the line can wait, so the position is asked again
+ * as it is spoken (issue #2027). Only that line: a loss or a gain stays true
+ * whatever happened after it.
+ */
+function isOvertakenByAPlaceLost(
+  ctx: Pick<ScenarioContext, "event" | "data">,
+  getLivePosition: LivePositionResolver,
+): boolean {
+  if (resolvePitVisitChange(ctx) !== "level") return false;
 
-  if (lost > 0) return lost === 1 ? "lost-one" : "lost-several";
-
-  return lost === -1 ? "gained-one" : "gained-several";
+  return !isSureOfNoPlacesLost(ctx.data as PitVisitSettled, selectLivePosition(getLivePosition()));
 }
 
 /** The live reads the pit-stop line asks, every one required: a caller that leaves one out would lose a refusal. */
@@ -708,6 +759,8 @@ export type PositionPitVisitDeps = {
   getLatestTelemetry: LatestTelemetryResolver;
   /** The translator's pit-lane answer (issue #1926). */
   getPlayerInPitLane: PlayerInPitLaneResolver;
+  /** The live position, for the "no places lost" line's second look (issue #2027). */
+  getLivePosition: LivePositionResolver;
 };
 
 /** The pit-stop line's id. */
@@ -719,13 +772,15 @@ export const POSITION_PIT_VISIT_ID = "pit-crew.position-pit-visit";
  *
  * **Trigger.** `position.pitVisitSettled`, a stop or a drive-through alike
  * (Niklas, 2026-12-21), admitted when it lost or gained at least one place by
- * the payload's car-by-car count ({@link placesLostInPitVisit}), the race is
+ * the payload's car-by-car count ({@link placesLostInPitVisit}) or is known to
+ * have changed none ({@link pitVisitChangeOf}, issue #2027), the race is
  * not finished for the player, the player is in the car and off pit road
- * (#1722), and no full-course caution is out. A visit that changed nothing is
- * silent: the event carries facts, this line is the one policy on them.
+ * (#1722), and no full-course caution is out. The event carries facts, this
+ * line is the one policy on them.
  *
  * **Speak-time gate.** The shared position gate: pit road and the car first,
- * then the caution, then a STAMP of the shared window with the number
+ * then the caution, then for a level visit whether a place has gone since
+ * ({@link isOvertakenByAPlaceLost}), then a STAMP of the shared window with the number
  * `positionReadout.number` stashed (#1861) — never refused on the window,
  * since this is one-shot news a refusal would lose for good, yet the
  * readouts in the twenty seconds after it defer to it. The script says the
@@ -747,21 +802,21 @@ export const POSITION_PIT_VISIT_ID = "pit-crew.position-pit-visit";
  * news to every spotter or traffic call that cuts it.
  */
 export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): ScenarioContract {
-  const { getRaceFinishedFired, getUnderFullCourseCaution, getLatestTelemetry, getPlayerInPitLane } = deps;
+  const { getRaceFinishedFired, getUnderFullCourseCaution, getLatestTelemetry, getPlayerInPitLane, getLivePosition } =
+    deps;
 
   return {
     id: POSITION_PIT_VISIT_ID,
     description:
-      "About ten seconds after you are back on the track from pit road in a race, stop or drive-through, when the visit gained or cost you places; never after a tow or a full-course caution.",
+      "About ten seconds after you rejoin from pit road in a race, stop or drive-through: the places gained or lost, or none when that is sure; never after a tow or a full-course caution.",
     when: {
       event: "position.pitVisitSettled",
       where: (ev) => {
         if (ev.event !== "position.pitVisitSettled") return false;
 
-        const lost = placesLostInPitVisit(ev.data as PitVisitSettled);
-
-        // A change by the car-by-car count, with the settled position known.
-        if (lost === null || lost === 0) return false;
+        // A change by the car-by-car count, or none for certain, with the
+        // settled position known.
+        if (pitVisitChangeOf(ev.data as PitVisitSettled) === null) return false;
 
         // No position line once the race is over for the player.
         if (getRaceFinishedFired()) return false;
@@ -775,9 +830,10 @@ export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): Scena
       },
     },
     speakGate: buildPositionReadoutSpeakGate(getLatestTelemetry, getPlayerInPitLane, {
-      description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}, no full-course caution is out and the race has not finished for the driver; speaking it starts the twenty seconds in which no other position readout speaks.`,
+      description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}, no full-course caution is out, the race is not over for the driver, and a visit that cost no places has cost none since; starts the twenty-second window.`,
       // A line that waited behind the stop's own lines can outlast the race.
-      refuses: () => getUnderFullCourseCaution() || getRaceFinishedFired(),
+      refuses: (ctx) =>
+        getUnderFullCourseCaution() || getRaceFinishedFired() || isOvertakenByAPlaceLost(ctx, getLivePosition),
       window: () => "stamp",
     }),
     endsOn: POSITION_READOUT_ENDS_ON,
@@ -812,8 +868,9 @@ export const SCENARIO_ID_TO_POSITION_ID: Record<(typeof POSITION_SCENARIO_IDS)[n
 /**
  * The clip sources the bundled position scripts address DIRECTLY — the two
  * fixed lines of the invalid-lap shape, which never vary with the lap
- * (issue #572), the "We're currently" lead-in the pit-stop line also says
- * directly, and the pit-stop line's four openers (issue #1756). Everything else
+ * (issue #572), the "We're currently" made to follow a finished sentence,
+ * which the pit-stop line says too (issue #1950), and the pit-stop line's five
+ * openers (issues #1756, #2027). Everything else
  * the readouts say reaches the script through the `position.*` and
  * `positionReadout.*` vars, which draw from `position-intro-better`,
  * `position-intro-worse`, `position-intro-pole` and `position-number` at
@@ -825,7 +882,8 @@ export const POSITION_CLIP_SOURCES: readonly {
   base: string;
 }[] = [
   { group: "position-invalid-lap", base: "that-lap-didnt-count" },
-  { group: "position-intro-worse", base: "currently" },
+  { group: "position-intro-worse", base: "currently-after" },
+  { group: "position-pit-visit", base: "no-positions-lost" },
   { group: "position-pit-visit", base: "lost-a-position" },
   { group: "position-pit-visit", base: "lost-positions" },
   { group: "position-pit-visit", base: "gained-a-position" },

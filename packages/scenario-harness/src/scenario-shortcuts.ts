@@ -725,6 +725,28 @@ function pitStopRaceOrderStep(playerPosition: number): TelemetryStep {
   return { patch: { SessionState: SessionState.Racing, ...pitStopRaceOrder(playerPosition) }, tick: true };
 }
 
+/**
+ * A `position.pitVisitSettled` payload of a single-class race (issue #1756):
+ * the field behind the player on the race presets followed and compared, unless
+ * `behind` says otherwise (issue #2027).
+ */
+function pitVisit(
+  placesLost: number,
+  previousPosition: number,
+  position: number,
+  behind: { carsBehindCounted?: number; carsBehindUncounted?: number } = {},
+): Record<string, unknown> {
+  return {
+    placesLost,
+    carsBehindCounted: RACE_PRESET_FIELD_SIZE - 1 - previousPosition,
+    carsBehindUncounted: 0,
+    previousPosition,
+    position,
+    isMultiClass: false,
+    ...behind,
+  };
+}
+
 /** How far past a seeded-order line's queue wait its buttons listen: a few of the speak gate's checks. */
 const RACE_ORDER_LISTEN_MARGIN_MS = 1000;
 
@@ -757,6 +779,7 @@ export function pitStopListenMs(): number {
       getUnderFullCourseCaution: () => false,
       getLatestTelemetry: () => null,
       getPlayerInPitLane: () => null,
+      getLivePosition: () => null,
     }),
   );
 }
@@ -6612,7 +6635,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'The race order settled after a pit stop that cost one place, P5 → P6 — engineer says "We lost a position during the pit. We\'re currently pee six." with the live position, which the button seeds as P6. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
-    data: { placesLost: 1, previousPosition: 5, position: 6, isMultiClass: false },
+    data: pitVisit(1, 5, 6),
     requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(6)],
     teardownSequence: PIT_STOP_TEARDOWN,
@@ -6624,7 +6647,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'The race order settled after a pit stop that cost three places, P5 → P8 — engineer says "We lost positions during the pit. We\'re currently pee eight." with the live position, which the button seeds as P8. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
-    data: { placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false },
+    data: pitVisit(3, 5, 8),
     requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(8)],
     teardownSequence: PIT_STOP_TEARDOWN,
@@ -6636,7 +6659,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'The race order settled after a pit stop that gained one place, P6 → P5 — engineer says "We gained a position during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
-    data: { placesLost: -1, previousPosition: 6, position: 5, isMultiClass: false },
+    data: pitVisit(-1, 6, 5),
     requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
@@ -6648,19 +6671,43 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     description:
       'The race order settled after a pit stop that gained two places, P7 → P5 — engineer says "We gained positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
-    data: { placesLost: -2, previousPosition: 7, position: 5, isMultiClass: false },
+    data: pitVisit(-2, 7, 5),
     requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
   inCarOnTrack({
-    id: "position-pit-visit-level-silent",
+    id: "position-pit-visit-level",
     category: "Position",
-    label: "Pit stop changed nothing (silent)",
+    label: "Pit stop changed nothing (5 → 5)",
     description:
-      'The race order settled after a pit stop that changed no places, P5 → P5 — the pit-stop line speaks only a change, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+      'The race order settled after a pit stop that changed no places, P5 → P5, with every car behind followed — engineer says "We didn\'t lose any positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
     event: "position.pitVisitSettled",
-    data: { placesLost: 0, previousPosition: 5, position: 5, isMultiClass: false },
+    data: pitVisit(0, 5, 5),
+    requires: ["race-preset-roster", "sdk-connected"],
+    telemetrySequence: [pitStopRaceOrderStep(5)],
+    teardownSequence: PIT_STOP_TEARDOWN,
+  }),
+  inCarOnTrack({
+    id: "position-pit-visit-uncounted-silent",
+    category: "Position",
+    label: "Pit stop, one car not followed (silent)",
+    description:
+      'The race order settled after a pit stop that changed no places, P5 → P5, but one car behind could not be followed, as after a replay watched during the stop — he can\'t be sure, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+    event: "position.pitVisitSettled",
+    data: pitVisit(0, 5, 5, { carsBehindUncounted: 1 }),
+    requires: ["race-preset-roster", "sdk-connected"],
+    telemetrySequence: [pitStopRaceOrderStep(5)],
+    teardownSequence: PIT_STOP_TEARDOWN,
+  }),
+  inCarOnTrack({
+    id: "position-pit-visit-nobody-behind-silent",
+    category: "Position",
+    label: "Pit stop from last place (silent)",
+    description:
+      'The race order settled after a pit stop from last place, P5 → P5 with nobody behind — there was no place to lose, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+    event: "position.pitVisitSettled",
+    data: pitVisit(0, 5, 5, { carsBehindCounted: 0 }),
     requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
