@@ -298,6 +298,20 @@ describe("ird-key-binding: Default and Clear (#967)", () => {
       expect(buttons().map((b) => b.disabled)).toEqual([false, false]);
     });
 
+    it("records Print Screen from its release, the only event Windows gives for it (#2279)", () => {
+      const release = (code: string) =>
+        display().dispatchEvent(new KeyboardEvent("keyup", { code, key: code, ctrlKey: true, shiftKey: true }));
+
+      release("KeyV");
+      expect(save).not.toHaveBeenCalled();
+
+      release("PrintScreen");
+      release("PrintScreen");
+
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(save.mock.calls[0][0])).toMatchObject({ code: "PrintScreen", modifiers: ["ctrl", "shift"] });
+    });
+
     it("has them back after Escape", () => {
       press("Escape", "Escape");
 

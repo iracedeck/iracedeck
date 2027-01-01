@@ -65,9 +65,11 @@ export {
   migrateGlobalSettingsKeys,
   migrateRaceEngineerVoiceId,
   migrateSwappedBindingDefaults,
+  restoreUnreadableBindingDefaults,
   seedBindingDefaultsIfAbsent,
   SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY,
   type SwappedBindingPair,
+  UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY,
 } from "./global-settings-migrations.js";
 
 // Per-feature startup policy for the Race Engineer / Radar gates (issue #1007)

@@ -9,9 +9,11 @@ import {
   migrateGlobalSettingsKeys,
   migrateRaceEngineerVoiceId,
   migrateSwappedBindingDefaults,
+  restoreUnreadableBindingDefaults,
   RETIRED_SETTING_KEYS,
   seedBindingDefaultsIfAbsent,
   SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY,
+  UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY,
 } from "./global-settings-migrations.js";
 import {
   _resetGlobalSettings,
@@ -1438,5 +1440,122 @@ describe("migrateSwappedBindingDefaults (#2192)", () => {
 
     expect(cache().upKey).toEqual(stored("Alt+S"));
     expect(cache()).not.toHaveProperty(MARKER);
+  });
+});
+
+describe("restoreUnreadableBindingDefaults (#2279)", () => {
+  const MARKER = UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY;
+  const VERSION = "3.14.0";
+  const DEFAULTS = { shotKey: "Ctrl+Shift+PrintScreen" };
+  const DEFAULT_VALUE = defaultBindingStoredValue(DEFAULTS.shotKey) as string;
+  const run = (logger = createMockLogger(), version: string | undefined = VERSION): (() => void) =>
+    restoreUnreadableBindingDefaults(DEFAULTS, version, logger);
+
+  beforeEach(() => {
+    _resetGlobalSettings();
+  });
+
+  afterEach(() => {
+    _resetGlobalSettings();
+    vi.useRealTimers();
+  });
+
+  it("stores the default over an empty binding and marks it, in one write", async () => {
+    const store = initWithStore({ shotKey: "", otherKey: "", driverName: "kept" });
+    await tick();
+    const savesBefore = store.saved.length;
+    const logger = createMockLogger();
+
+    run(logger);
+
+    const expected = { shotKey: DEFAULT_VALUE, otherKey: "", driverName: "kept", [MARKER]: VERSION };
+    expect(JSON.parse(DEFAULT_VALUE)).toMatchObject({ code: "PrintScreen", modifiers: ["ctrl", "shift"] });
+    expect(cache()).toMatchObject(expected);
+    expect(store.saved).toHaveLength(savesBefore + 1);
+    expect(store.saved.at(-1)).toMatchObject(expected);
+    expect(logger.info).toHaveBeenCalledTimes(1);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["another key", defaultBindingStoredValue("F5")],
+    ["a SimHub role", '{"type":"simhub","role":"Shot"}'],
+    ["null", null],
+    ["a value that cannot be read", "{not json"],
+    ["a binding never stored, which its field gives the default", undefined],
+  ])("marks it and leaves %s alone", async (_name, value) => {
+    initWithStore(value === undefined ? {} : { shotKey: value });
+    await tick();
+    const before = cache().shotKey;
+    const logger = createMockLogger();
+
+    run(logger);
+
+    expect(cache().shotKey).toEqual(before);
+    expect(cache()[MARKER]).toBe(VERSION);
+    expect(logger.info).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it("keeps a binding the user cleared afterwards, at the next start", async () => {
+    const store = initWithStore({ shotKey: "" });
+    await tick();
+    run();
+    updateGlobalSettings({ shotKey: "" });
+    const file = store.saved.at(-1) as Record<string, unknown>;
+
+    _resetGlobalSettings();
+    const next = initWithStore(file);
+    await tick();
+    const savesBefore = next.saved.length;
+    run();
+
+    expect(cache().shotKey).toBe("");
+    expect(next.saved).toHaveLength(savesBefore);
+  });
+
+  it("marks true when the running version is unknown", async () => {
+    initWithStore({});
+    await tick();
+
+    restoreUnreadableBindingDefaults(DEFAULTS, undefined);
+
+    expect(cache()[MARKER]).toBe(true);
+  });
+
+  it("writes nothing while the host has not answered, then corrects what it brings", async () => {
+    vi.useFakeTimers();
+    const first = createMemorySettingsStore(defaultsFile({ [MIGRATION_PENDING_KEY]: 1 }));
+    initGlobalSettings(createMockAdapter(), createMockLogger(), first, { migrationTimeoutMs: 20 });
+    run();
+    await vi.advanceTimersByTimeAsync(30);
+
+    expect(getSettingsStoreHostDerivation()).toBe("not-read-yet");
+    expect(cache()).not.toHaveProperty(MARKER);
+
+    const file = first.saved.at(-1) as Record<string, unknown>;
+    _resetGlobalSettings();
+    vi.useRealTimers();
+    const { adapter, echo } = createEchoAdapter();
+    initGlobalSettings(adapter, createMockLogger(), createMemorySettingsStore(file));
+    run();
+    await tick();
+    echo({ shotKey: "" });
+
+    expect(cache()).toMatchObject({ shotKey: DEFAULT_VALUE, [MARKER]: VERSION });
+  });
+
+  it.each([
+    ["restores a given-up store that holds the binding", { shotKey: "" }, DEFAULT_VALUE, VERSION],
+    ["waits on a given-up store without it, which the host may still hold", {}, undefined, undefined],
+  ])("%s", async (_name, file, value, marker) => {
+    initWithStore(defaultsFile({ ...file, [MIGRATION_ABANDONED_KEY]: "3.3.0" }));
+    await tick();
+    expect(getSettingsStoreHostDerivation()).toBe("abandoned");
+
+    run();
+
+    expect(cache().shotKey).toBe(value);
+    expect(cache()[MARKER]).toBe(marker);
   });
 });

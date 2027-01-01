@@ -311,6 +311,7 @@ class KeyBindingInput extends HTMLElement {
 
     this.handleClick = this.handleClick.bind(this);
     this.handleKeyDown = this.handleKeyDown.bind(this);
+    this.handleKeyUp = this.handleKeyUp.bind(this);
     this.handleBlur = this.handleBlur.bind(this);
   }
 
@@ -478,6 +479,7 @@ class KeyBindingInput extends HTMLElement {
     });
     this.displayInput.addEventListener("click", this.handleClick);
     this.displayInput.addEventListener("keydown", this.handleKeyDown);
+    this.displayInput.addEventListener("keyup", this.handleKeyUp);
     this.displayInput.addEventListener("blur", this.handleBlur);
     // Pressing the mouse on a disabled button takes the focus from the field,
     // which ends the recording, which enables the button before the mouse comes
@@ -590,6 +592,7 @@ class KeyBindingInput extends HTMLElement {
   disconnectedCallback(): void {
     this.displayInput?.removeEventListener("click", this.handleClick);
     this.displayInput?.removeEventListener("keydown", this.handleKeyDown);
+    this.displayInput?.removeEventListener("keyup", this.handleKeyUp);
     this.displayInput?.removeEventListener("blur", this.handleBlur);
 
     if (this.boundCloseDropdown) {
@@ -813,6 +816,14 @@ class KeyBindingInput extends HTMLElement {
 
     this.stopRecording();
     this.notifyChange();
+  }
+
+  /**
+   * Windows reports no press of Print Screen, only its release. Where the press
+   * is reported as well, it has already ended the recording.
+   */
+  private handleKeyUp(e: KeyboardEvent): void {
+    if (e.code === "PrintScreen") this.handleKeyDown(e);
   }
 
   private handleBlur(): void {

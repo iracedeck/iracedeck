@@ -61,6 +61,7 @@ describe("scan-code-map", () => {
       expect(getScanCode("End")).toBe(0x14f);
       expect(getScanCode("PageUp")).toBe(0x149);
       expect(getScanCode("PageDown")).toBe(0x151);
+      expect(getScanCode("PrintScreen")).toBe(0x137);
     });
 
     it("should map numpad keys to correct scan codes", () => {

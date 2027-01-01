@@ -24,6 +24,7 @@ export const KEY_DISPLAY_NAMES: Record<string, string> = {
   backspace: "Backspace",
   delete: "Delete",
   insert: "Insert",
+  printscreen: "Print Screen",
   tab: "Tab",
   home: "Home",
   end: "End",

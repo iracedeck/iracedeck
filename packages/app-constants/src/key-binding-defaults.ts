@@ -115,6 +115,7 @@ export const KEY_CODE_MAP: Readonly<Record<string, string>> = Object.freeze({
   Backspace: "backspace",
   Delete: "delete",
   Insert: "insert",
+  PrintScreen: "printscreen",
   // Symbols
   Minus: "-",
   Equal: "=",

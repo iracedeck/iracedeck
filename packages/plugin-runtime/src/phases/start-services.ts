@@ -34,6 +34,7 @@ import {
   migrateGlobalSettingsKeys,
   migrateSwappedBindingDefaults,
   onGlobalSettingsChange,
+  restoreUnreadableBindingDefaults,
   seedBindingDefaultsIfAbsent,
   updateGlobalSettings,
 } from "@iracedeck/settings";
@@ -44,6 +45,7 @@ import {
   CAR_CYCLE_BINDING_DEFAULTS,
   isRaceEngineerEnabled,
   isRadarEnabled,
+  MEDIA_CAPTURE_UNREADABLE_BINDING_DEFAULTS,
   SETUP_CHASSIS_BINDING_KEY_RENAMES,
   startAudioSessionHold,
 } from "../actions.js";
@@ -103,6 +105,14 @@ export function startServices(
   // left alone. Same timing and marker as the fuel margin above.
   migrateSwappedBindingDefaults(
     CAMERA_EDITOR_SWAPPED_BINDING_DEFAULTS,
+    getPluginVersion(),
+    core.adapter.createLogger("SettingsMigration"),
+  );
+
+  // Give Take Giant Screenshot its default key where an empty binding was stored
+  // because the default could not be read, once (#2279). Same timing and marker.
+  restoreUnreadableBindingDefaults(
+    MEDIA_CAPTURE_UNREADABLE_BINDING_DEFAULTS,
     getPluginVersion(),
     core.adapter.createLogger("SettingsMigration"),
   );

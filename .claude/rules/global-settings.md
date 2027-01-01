@@ -154,6 +154,7 @@ The store is `initGlobalSettings`'s required third argument, created before it w
 - `_migrationPending` / `_migrationAbandoned` — both **must persist**; never route `_migrationAbandoned` into a store anyone is told is safe to delete.
 - `_usageDataAskedVersion` / `_usageDataConsentScope` / `_usageDataOptOutPending` (#1814) — the usage-data consent markers, durable, **never** run-scoped and not kept by the snapshot; see *Usage data keys* below.
 - `_swappedBindingDefaultsMigrated` (#2192) — the same for swapped bindings.
+- `_unreadableBindingDefaultsRestored` (#2279) — the same for Take Giant Screenshot's default, which the binding field stored as `""` while iRaceDeck did not know PrintScreen: `restoreUnreadableBindingDefaults` replaces exactly `""` once. Without the marker it would undo the user's own Clear (#967) at every start.
 - `_fuelMarginDefaultMigrated` (#1679) — the fuel-margin default migration's done-marker; holds the version that ran it (`true` when unknown), durable and **never** run-scoped (the migration would move a re-chosen 0.3 at the next start).
 - `_settingsChannel` (`{ port, token }`) — **never in the file** (per-process; the publisher removes a stale copy); it exists only in the host mirror, which is what a PI's bootstrap read returns.
 - `_voiceLabels` (#1034) — persisted, keyed by composite voice id, published in the same `updateGlobalSettings` call as `_raceEngineerVoices` and sharing its lifetime.
