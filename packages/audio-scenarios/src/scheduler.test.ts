@@ -1033,6 +1033,19 @@ describe("a cut line that comes back after a quiet moment (issue #1995)", () => 
     expect(h.active()?.id).toBe("news");
   });
 
+  it("counts no time under a hold whose floor is lowered", () => {
+    const h = cutNews();
+    h.finish();
+    h.scheduler.acquireFocus(V, "spotter-floor", 100);
+    vi.advanceTimersByTime(QUIET - 500);
+    h.scheduler.acquireFocus(V, "spotter-floor", 25);
+
+    vi.advanceTimersByTime(QUIET - 1);
+    expect(h.active()).toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(h.active()?.id).toBe("news");
+  });
+
   it("leaves the radio free for what the driver asks for meanwhile", () => {
     const h = cutNews();
     expect(h.scheduler.playFramePreview("radio", 100)).toBe("bus-busy");

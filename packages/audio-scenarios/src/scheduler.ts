@@ -935,7 +935,14 @@ export class Scheduler implements PlaybackListener {
    */
   placeHold(bus: AudioBus, hold: BusHold): void {
     const { schedule } = this.buses.get(bus);
-    schedule.holds = withHold(schedule.holds, hold);
+    const before = schedule.holds;
+    schedule.holds = withHold(before, hold);
+
+    // A lower floor may let a cut line through: its quiet time starts here, as when a hold leaves (#1995).
+    if (before.some((h) => h.owner === hold.owner && h.kind === hold.kind && h.floor > hold.floor)) {
+      schedule.holdLeftAt = Date.now();
+    }
+
     this.logger.debug(`${holdLabel(hold)} acquired on bus ${bus} by "${hold.owner}" (floor ${hold.floor})`);
   }
 
