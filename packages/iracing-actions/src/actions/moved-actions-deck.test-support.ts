@@ -43,7 +43,9 @@ export interface Outcome {
   readonly atRest: string;
 }
 
-const TICK_MS = 1000 / 60;
+/** One frame in six is enough here, and each one costs the translator's whole round. */
+const FRAME_MS = 100;
+const TICKS_PER_FRAME = 6;
 const RACE_MOMENT = 300;
 
 /** Long enough for the slowest press to have gone out and a flash to be over. */
@@ -73,12 +75,12 @@ class Moment implements SimMemory {
   getTelemetry(): TelemetryData | null {
     if (!this.connected) return null;
 
-    const elapsed = Date.now() - this.startedAt;
+    const frames = Math.floor((Date.now() - this.startedAt) / FRAME_MS);
 
     return {
       ...this.tick,
-      SessionTick: (this.tick.SessionTick as number) + Math.floor(elapsed / TICK_MS),
-      SessionTime: (this.tick.SessionTime as number) + elapsed / 1000,
+      SessionTick: (this.tick.SessionTick as number) + frames * TICKS_PER_FRAME,
+      SessionTime: (this.tick.SessionTime as number) + (frames * FRAME_MS) / 1000,
       ...this.scene.telemetry,
     } as TelemetryData;
   }
