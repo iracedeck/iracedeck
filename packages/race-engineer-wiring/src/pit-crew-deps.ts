@@ -189,6 +189,7 @@ export function buildPitCrewDeps(
     // One car's number as the session spells it (#1172), which the gap
     // callouts ask at speak time for the car their event names.
     getCarNumber: (carIdx) => sim.getCarNumber(carIdx),
+    getDriverFirstName: (carIdx) => sim.getDriverFirstName(carIdx),
     getRaceEngineerMasterEnabled: () => getGlobalSettings().pitCrewRaceEngineerEnabled === true,
     getRadarMasterEnabled: () => getGlobalSettings().pitCrewRadarEnabled === true,
     // The four reads the catalog used to take from the translator module

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { ProgressTrace } from "./gap-utils.js";
+import { createGapStabilityState, stepGapStability } from "./gap-stability.js";
+import { appendProgressSample, type ProgressTrace } from "./gap-utils.js";
 import { GAP_ETA_LEADER_CRAWL_MPS, readPairGap, readRoadGap } from "./pair-gap.js";
 
 describe("readPairGap (issues #1285, #1274)", () => {
@@ -93,5 +94,129 @@ describe("readRoadGap (issues #1515, #1981)", () => {
 
   it("is null when the leader's trace does not reach back to the chaser", () => {
     expect(readRoadGap(car(3.02), car(3.5), 0.5, 110, 4000).gapSeconds).toBeNull();
+  });
+});
+
+describe("a car closer than one step of the trace (issue #2133)", () => {
+  const SPEED = 60;
+
+  /** Two cars `apartM` metres apart at 60 m/s, read `perSecond` times a second for 20 s. */
+  function follow(perSecond: number, trackM: number, apartM: number) {
+    const traces: ProgressTrace[] = [[], []];
+    const sides = { race: createGapStabilityState().ahead, road: createGapStabilityState().ahead };
+    const seen = { race: [] as (number | null)[], road: [] as (number | null)[] };
+    const held = { race: true, road: true };
+    const separation = apartM / trackM;
+
+    for (let i = 0; i <= 20 * perSecond; i++) {
+      const time = 100 + i / perSecond;
+      const chaser = 5.3 + (SPEED * i) / perSecond / trackM;
+      const leader = chaser + separation;
+
+      appendProgressSample(traces[0]!, chaser, time);
+      appendProgressSample(traces[1]!, leader, time);
+
+      // The leader's trace has to reach back to where the chaser is.
+      if (i < perSecond) continue;
+
+      const gaps = {
+        race: readPairGap(traces, 1, leader, 0, chaser, time, trackM).gapSeconds,
+        road: readRoadGap(
+          { trace: traces[1], progress: leader },
+          { trace: traces[0], progress: chaser },
+          separation,
+          time,
+          trackM,
+        ).gapSeconds,
+      };
+
+      for (const kind of ["race", "road"] as const) {
+        const holds = stepGapStability(sides[kind], gaps[kind], time);
+
+        seen[kind].push(gaps[kind]);
+
+        if (i >= 2 * perSecond && !holds) held[kind] = false;
+      }
+    }
+
+    return { seen, held };
+  }
+
+  it.each([
+    [5, 2607],
+    [60, 2607],
+    [5, 7004],
+    [60, 7004],
+  ])("has a steady gap at every reading, %d a second on a %d m lap", (perSecond, trackM) => {
+    for (const apartM of [0, 1, 5, 13]) {
+      const { seen, held } = follow(perSecond, trackM, apartM);
+
+      for (const gap of [...seen.race, ...seen.road]) expect(gap).toBeCloseTo(apartM / SPEED, 5);
+
+      expect(held).toEqual({ race: true, road: true });
+    }
+  });
+
+  it.each([5, 60])("does not count a stop of both cars as gap, at %d readings a second", (perSecond) => {
+    const trackM = 7004;
+    const apartM = 5;
+    let blank = 0;
+
+    // How far past its last sample the leader stops depends on the speed it came with.
+    for (const pace of [17, 18, 19, 20, 21, 22, 23]) {
+      const traces: ProgressTrace[] = [[], []];
+      let chaserM = 35_000;
+      let speed = pace;
+
+      for (let i = 0; i <= 45 * perSecond; i++) {
+        const t = i / perSecond;
+
+        // Braking from 10 s, standing until 29 s.
+        if (t > 10 && t <= 29) speed = Math.max(0, speed - 5 / perSecond);
+        else if (t > 29) speed = Math.min(pace, speed + 5 / perSecond);
+
+        chaserM += speed / perSecond;
+
+        const chaser = chaserM / trackM;
+        const leader = (chaserM + apartM) / trackM;
+
+        appendProgressSample(traces[0]!, chaser, t);
+        appendProgressSample(traces[1]!, leader, t);
+
+        const lastSample = traces[1]!.at(-1)!.progress;
+
+        if (t > 19 && t <= 29 && chaser > lastSample) {
+          expect(readPairGap(traces, 1, leader, 0, chaser, t, trackM).gapSeconds).toBeNull();
+          expect(readPairGap(traces, 1, leader, 0, chaser, t, null).gapSeconds).toBeNull();
+          blank++;
+        }
+      }
+    }
+
+    expect(blank).toBeGreaterThan(0);
+  });
+
+  it("does not count a stop as gap for a leader seen for only two seconds", () => {
+    const traces: ProgressTrace[] = [[], []];
+
+    appendProgressSample(traces[1]!, 5, 100);
+    appendProgressSample(traces[1]!, 5.001, 100.2);
+
+    expect(readPairGap(traces, 1, 5.001, 0, 5.0005, 102, 7004).gapSeconds).toBeNull();
+  });
+
+  it("stops reading the gap within two seconds of a hard stop, before the leader's average speed shows it", () => {
+    const traces: ProgressTrace[] = [[], []];
+
+    // 50 m/s up to 100 s, then half a step of the trace further and still.
+    for (let t = 90; t <= 100; t += 0.5) {
+      appendProgressSample(traces[0]!, 5 + ((t - 100) * 50 - 5) / 7000, t);
+      appendProgressSample(traces[1]!, 5 + ((t - 100) * 50) / 7000, t);
+    }
+
+    const at = (time: number) => readPairGap(traces, 1, 5 + 7 / 7000, 0, 5 + 2 / 7000, time, 7000).gapSeconds;
+
+    expect(at(100.1)).toBeCloseTo(0.0714, 3);
+    expect(at(102)).toBeNull();
   });
 });

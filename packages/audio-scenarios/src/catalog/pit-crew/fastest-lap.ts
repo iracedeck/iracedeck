@@ -85,13 +85,14 @@ import { type LiveGapsResolver, speakableGap, type SpeakableGap } from "./gaps.j
 import { fastestLapAnnounceable, lapStillCurrent } from "./lap-announcement.js";
 import { compactClockRef, compactTenthsRef, compactThousandthsRef } from "./lap-time-readout.js";
 import type { LapCompletedSnapshotResolver } from "./lap-time.js";
+import { defineDriverName, type OtherDriverDeps } from "./other-driver.js";
 import type { LiveCarPositionResolver, LivePositionResolver } from "./position-readout.js";
 
 /** The `fastestLap.set` payload. */
 export type FastestLapData = SimEventOf<"fastestLap.set">["data"];
 
 /** What the fastest-lap family reads besides its event. */
-export type FastestLapDeps = {
+export type FastestLapDeps = OtherDriverDeps & {
   getRaceFinishedFired: () => boolean;
   getUnderFullCourseCaution: UnderCautionResolver;
   getLapCompletedSnapshot: LapCompletedSnapshotResolver;
@@ -102,6 +103,9 @@ export type FastestLapDeps = {
   /** The live gaps to the class neighbours, for the gap clause. */
   getLiveGaps: LiveGapsResolver;
 };
+
+/** What the family needs of the engine to register its vocabulary. */
+type FastestLapVocabularyEngine = Pick<IScenarioEngine, "defineVar" | "defineCond" | "defineCase" | "recordedBases">;
 
 /** Which line the fastest-lap call speaks, in the order the keys win. */
 export type FastestLapHolder = "yours" | "taken-from-you" | "leader" | "ahead" | "behind" | "other";
@@ -209,10 +213,12 @@ function fireGap(ctx: ScenarioContext, deps: FastestLapDeps): SpeakableGap | nul
  * name and its one contract, sharing one set of reads.
  */
 export function buildFastestLap(deps: FastestLapDeps): {
-  registerVocabulary(engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "defineCase">): void;
+  registerVocabulary(engine: FastestLapVocabularyEngine): void;
   contracts: readonly ScenarioContract[];
 } {
-  const registerVocabulary = (engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "defineCase">): void => {
+  const registerVocabulary = (engine: FastestLapVocabularyEngine): void => {
+    defineDriverName(engine, "fastestLap", (ctx) => fastestLapDataOf(ctx)?.carIdx ?? null, deps);
+
     engine.defineCase(
       "fastestLap.holder",
       (ctx) => {
@@ -386,7 +392,8 @@ export const SCENARIO_ID_TO_FASTEST_LAP_ID: Record<(typeof FASTEST_LAP_SCENARIO_
  * both voices (decision 6, revision 6 of the clip contract): every piece of
  * the line. The default voice's `in` (between the car number and the
  * position) and `taken-from-you` (one take, ending in a pause), the Short
- * Calls voice's `for` and `lost-to`, which lead into the car number, and the
+ * Calls voice's `for` and `lost-to`, which lead into the car number, and its
+ * `has-it` and `took-yours`, which follow a driver's name (issue #2230), the
  * holder lines `yours`, `leader`, `ahead`, `behind` and `other` (`other` the
  * default voice's only), each one take that ends its sentence before the
  * time. The time, the car number, the position and the gap clause are vars',
@@ -397,6 +404,8 @@ export const FASTEST_LAP_CLIP_SOURCES: readonly { group: "fastest-lap"; base: st
   { group: FASTEST_LAP_GROUP, base: "taken-from-you" },
   { group: FASTEST_LAP_GROUP, base: "for" },
   { group: FASTEST_LAP_GROUP, base: "lost-to" },
+  { group: FASTEST_LAP_GROUP, base: "has-it" },
+  { group: FASTEST_LAP_GROUP, base: "took-yours" },
   { group: FASTEST_LAP_GROUP, base: "yours" },
   { group: FASTEST_LAP_GROUP, base: "leader" },
   { group: FASTEST_LAP_GROUP, base: "ahead" },

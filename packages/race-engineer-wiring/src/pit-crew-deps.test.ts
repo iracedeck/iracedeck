@@ -51,10 +51,10 @@ describe("buildPitCrewDeps", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("builds all 46 dependencies, so none falls back to DEFAULT_DEPS", () => {
+  it("builds all 47 dependencies, so none falls back to DEFAULT_DEPS", () => {
     const built = buildPitCrewDeps(fakeDeps(), noCaches);
 
-    expect(Object.keys(built)).toHaveLength(46);
+    expect(Object.keys(built)).toHaveLength(47);
 
     for (const [key, value] of Object.entries(built)) expect(value, key).toBeDefined();
   });
@@ -302,6 +302,19 @@ describe("buildPitCrewDeps", () => {
 
     vi.mocked(sim.getCarNumber).mockReturnValue("105");
     expect(built.getCarNumber(5), "read on every call, not captured").toBe("105");
+  });
+
+  it("routes a driver's first name to its SimRuntime member, read live, for the car asked about (#2230)", () => {
+    const sim = fakeSim({
+      getDriverFirstName: vi.fn((carIdx: number): string | null => (carIdx === 3 ? "Chris" : null)),
+    });
+    const built = buildPitCrewDeps(fakeDeps({ sim }), noCaches);
+
+    expect(built.getDriverFirstName(3)).toBe("Chris");
+    expect(built.getDriverFirstName(5)).toBeNull();
+
+    vi.mocked(sim.getDriverFirstName).mockReturnValue("Ben");
+    expect(built.getDriverFirstName(5), "read on every call, not captured").toBe("Ben");
   });
 
   it("hands the catalog the no-translator values for the four reads when the sim answers them", () => {

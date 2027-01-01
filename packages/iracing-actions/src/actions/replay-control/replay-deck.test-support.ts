@@ -210,10 +210,13 @@ export async function startReplayDeck(deck: ReplayDeck, speed: ReplaySpeed): Pro
 
 /** After each test: the running deck off the screen, and everything it set up gone. */
 export async function endReplayTest(): Promise<void> {
-  await running?.deck.stop();
-  running = null;
-  resetEngine();
-  _resetReplayBusyIndicator();
-  _resetKeyboard();
-  vi.useRealTimers();
+  try {
+    await running?.deck.stop();
+  } finally {
+    running = null;
+    resetEngine();
+    _resetReplayBusyIndicator();
+    _resetKeyboard();
+    vi.useRealTimers();
+  }
 }
