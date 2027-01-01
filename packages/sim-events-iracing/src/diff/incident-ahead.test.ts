@@ -16,6 +16,7 @@ import {
   INCIDENT_CONFIRM_S,
   INCIDENT_GETAWAY_S,
   INCIDENT_LINGER_S,
+  INCIDENT_PIT_EXIT_S,
   INCIDENT_SAME_CORNER_S,
   type IncidentAheadContext,
 } from "./incident-ahead.js";
@@ -575,10 +576,69 @@ describe("diffIncidentAhead: when it stays silent", () => {
 
   it("sees a car that stops where the racing line runs through the pit approach, not one on pit road", () => {
     car(1, 1800, 0, TrkLoc.AproachingPits);
-    telemetry = { CarIdxOnPitRoad: [false, true] };
-    expect(run(4)).toEqual([]);
-    telemetry = { CarIdxOnPitRoad: [false, false] };
-    expect(run(4)).toMatchObject([{ carIdx: 1 }]);
+    car(2, 2300, 0, TrkLoc.AproachingPits);
+    telemetry = { CarIdxOnPitRoad: [false, false, true] };
+    expect(run(8)).toMatchObject([{ carIdx: 1 }]);
+  });
+
+  describe("a car leaving the pits", () => {
+    /** Car 1 comes off pit road, slowly, into the lane to the track. */
+    function leavePitRoad(): void {
+      cars[PLAYER]!.speed = 10;
+      car(1, 1800, LIMPING, TrkLoc.AproachingPits);
+      telemetry = { CarIdxOnPitRoad: [false, true] };
+      run(3);
+      telemetry = { CarIdxOnPitRoad: [false, false] };
+    }
+
+    it("is no incident in the lane behind pit road, however slow and however long", () => {
+      leavePitRoad();
+      expect(run(5)).toEqual([]);
+      cars[1]!.speed = 0;
+      expect(run(INCIDENT_PIT_EXIT_S + 5)).toEqual([]);
+    });
+
+    it("is no incident on the track while it gets going", () => {
+      leavePitRoad();
+      run(3);
+      cars[1]!.surface = TrkLoc.OnTrack;
+      expect(run(10)).toEqual([]);
+      cars[1]!.speed = RACING;
+      expect(run(3)).toEqual([]);
+    });
+
+    it("is one when it crashes after it got going", () => {
+      leavePitRoad();
+      cars[1]!.surface = TrkLoc.OnTrack;
+      cars[1]!.speed = 20;
+      run(2);
+      cars[1]!.speed = 0;
+      expect(run(4)).toMatchObject([{ carIdx: 1, trigger: "crash" }]);
+    });
+
+    it("is one when it stalls on the track", () => {
+      leavePitRoad();
+      cars[1]!.surface = TrkLoc.OnTrack;
+      cars[1]!.speed = 0;
+      expect(run(INCIDENT_PIT_EXIT_S)).toEqual([]);
+      expect(run(4)).toMatchObject([{ carIdx: 1 }]);
+    });
+
+    it("is followed through a full-course caution", () => {
+      context = { underCaution: true };
+      leavePitRoad();
+      run(2);
+      context = {};
+      expect(run(INCIDENT_GETAWAY_S + 5)).toEqual([]);
+    });
+
+    it("stays one leaving the pits through a blink out of the world", () => {
+      leavePitRoad();
+      cars[1]!.surface = TrkLoc.NotInWorld;
+      run(0.5);
+      cars[1]!.surface = TrkLoc.AproachingPits;
+      expect(run(5)).toEqual([]);
+    });
   });
 
   it("never sees a car on pit road, whatever its surface reads", () => {
@@ -596,7 +656,8 @@ describe("diffIncidentAhead: when it stays silent", () => {
     run(INCIDENT_LINGER_S + 2);
     cars[1]!.surface = TrkLoc.OnTrack;
     telemetry = {};
-    expect(run(4)).toMatchObject([{ carIdx: 1 }]);
+    // Long enough not to be one that is still leaving the pits.
+    expect(run(INCIDENT_PIT_EXIT_S + 4)).toMatchObject([{ carIdx: 1 }]);
   });
 
   it.each([Flags.Yellow, Flags.YellowWaving])("leaves an incident to the local yellow for good (%i)", (flag) => {
