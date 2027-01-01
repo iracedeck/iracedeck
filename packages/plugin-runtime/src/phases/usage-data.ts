@@ -19,7 +19,11 @@ import { SETTINGS_WINDOW_OPEN_WARNING_ID, SETTINGS_WINDOW_SERVER_WARNING_ID } fr
 import { getScenarioEngine } from "@iracedeck/audio-scenarios";
 import { splitVoiceId } from "@iracedeck/callout-script";
 import { getPluginPlatform, getPluginVersion } from "@iracedeck/deck-core";
-import { CAMERA_CATALOG_REJECTED_WARNING_ID, ELEVATION_WARNING_ID } from "@iracedeck/deck-iracing";
+import {
+  CAMERA_CATALOG_REJECTED_WARNING_ID,
+  ELEVATION_WARNING_ID,
+  SESSION_STRING_WARNING_ID,
+} from "@iracedeck/deck-iracing";
 import { observeBoundaryReports } from "@iracedeck/logger";
 import {
   onWarningRaised,
@@ -76,6 +80,7 @@ export const USAGE_WARNING_IDS: readonly string[] = Object.freeze([
   VOICE_SCRIPT_WARNING_ID,
   ELEVATION_WARNING_ID,
   CAMERA_CATALOG_REJECTED_WARNING_ID,
+  SESSION_STRING_WARNING_ID,
 ]);
 
 /** The pack provenances that name a pack iRaceDeck publishes, so its id may be reported. */

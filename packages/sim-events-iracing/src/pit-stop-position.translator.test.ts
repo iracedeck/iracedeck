@@ -83,6 +83,7 @@ function createMockController(getSessionInfo: () => Record<string, unknown>): Mo
     getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
     onPauseChange: () => () => undefined,
     getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
+    getSessionInfoHealth: () => ({ repairedKeys: [], failed: null, legacyMode: false }),
     noteReplayLeftForLive: (nowMs: number = Date.now()) => replayState.noteLeftForLive(nowMs),
   } as unknown as MockController;
 

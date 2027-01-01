@@ -89,6 +89,7 @@ function createMockController(): MockController {
     // The translator's pause listener (#1759): registered, never told here.
     onPauseChange: () => () => undefined,
     getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
+    getSessionInfoHealth: () => ({ repairedKeys: [], failed: null, legacyMode: false }),
   } as unknown as MockController;
 
   controller.__tick = (telemetry) => {

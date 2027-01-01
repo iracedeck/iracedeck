@@ -67,6 +67,10 @@ class FakeController implements TranslatorController {
     };
   }
 
+  getSessionInfoHealth(): ReturnType<TranslatorController["getSessionInfoHealth"]> {
+    return { repairedKeys: [], failed: null, legacyMode: false };
+  }
+
   getPauseState(): PauseState {
     return this.pauseState;
   }

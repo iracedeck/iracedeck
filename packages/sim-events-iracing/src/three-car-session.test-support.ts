@@ -55,6 +55,7 @@ export function startThreeCarSession<E extends keyof SimEventMap>(
     getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
     onPauseChange: () => () => undefined,
     getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
+    getSessionInfoHealth: () => ({ repairedKeys: [], failed: null, legacyMode: false }),
   } as unknown as SDKController;
   const calls: SimEventMap[E]["data"][] = [];
 

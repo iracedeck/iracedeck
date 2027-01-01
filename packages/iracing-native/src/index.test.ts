@@ -128,6 +128,19 @@ describe("IRacingNative over its load outcome (#1373)", () => {
     expect(native.getData(0)).not.toBeNull();
   });
 
+  it("decodes the addon's session bytes by what they are (#1916)", () => {
+    const getSessionInfoBytes = vi.fn((): Buffer | null => null);
+    const native = new IRacingNative({ addon: { getSessionInfoBytes }, status: { kind: "native" } });
+
+    expect(native.getSessionInfoStr()).toBeNull();
+
+    getSessionInfoBytes.mockReturnValue(Buffer.from("M\u00e4kel\u00e4", "utf8"));
+    expect(native.getSessionInfoStr()).toBe("M\u00e4kel\u00e4");
+
+    getSessionInfoBytes.mockReturnValue(Buffer.from("M\u00e4kel\u00e4", "latin1"));
+    expect(native.getSessionInfoStr()).toBe("M\u00e4kel\u00e4");
+  });
+
   it("delegates to the addon when it loaded", () => {
     const addon = { startup: vi.fn(() => true), isConnected: vi.fn(() => true) };
     const native = new IRacingNative({ addon, status: { kind: "native" } });
