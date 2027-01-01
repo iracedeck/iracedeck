@@ -14,6 +14,14 @@
  * spectators never count; the approach zone does, since at some tracks the
  * racing line runs through it (#1728, `isOnCircuitOrApproach`).
  *
+ * **A car leaving the pits** is none either, however slowly it goes: iRacing
+ * gives the lane behind pit road the surface of the approach zone, where a car
+ * counts as on the circuit once its pit road flag is off. So from pit road on it
+ * takes no part while it is in that lane, nor on the track until it has gone
+ * faster than {@link INCIDENT_CLEAR_MPS} there, or for
+ * {@link INCIDENT_PIT_EXIT_S}, after which a car still slow has stalled. This
+ * is followed through the silent phases too ({@link followPitExits}).
+ *
  * **An incident** is the stopped cars that are within {@link INCIDENT_RADIUS_M}
  * of each other now, worked out afresh every tick, so cars that drift together
  * become one incident and cars that drift apart stop being one.
@@ -96,7 +104,7 @@ import {
 } from "../state.js";
 import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import type { RoadRoster } from "./road-roster.js";
-import { isOnCircuitOrApproach } from "./track-surface.js";
+import { isOnCircuitOrApproach, isPitLaneSurface, isRacingSurface } from "./track-surface.js";
 import { isFiniteNumber, readLapPosition, trafficCarSpeedMps } from "./traffic-arrival.js";
 import type { EmitFn } from "./types.js";
 
@@ -135,6 +143,12 @@ export const INCIDENT_RANGE_CORNERS = 3;
 
 /** How long (s) slowness does not count yet after a green, a connect or a gap in the ticks. */
 export const INCIDENT_GETAWAY_S = 5;
+
+/** How long (s) a car that came onto the track from the pits may take to get going before its slowness counts. */
+export const INCIDENT_PIT_EXIT_S = 20;
+
+/** How long (s) after joining the track a car's speed still says how it drove before: a speed can be that old. */
+const INCIDENT_JOIN_SPEED_S = 1;
 
 /** The events {@link diffIncidentAhead} emits (issue #1499). */
 export const INCIDENT_AHEAD_EVENTS = ["incidentAhead.raised"] as const satisfies readonly SimEventName[];
@@ -183,6 +197,13 @@ export function diffIncidentAhead(
 
   const over = followFinish(slice, telemetry, context, now);
 
+  const gap = slice.lastTickAt === null ? 0 : now - slice.lastTickAt;
+
+  // Who left the pits before a long gap has driven since. Before the silent phases, which take up the clock again.
+  if (gap < 0 || gap > INCIDENT_GAP_KEEP_S) slice.leavingPits = {};
+
+  followPitExits(slice, motion, telemetry, context.trackLengthMeters, now, runUnit);
+
   // The flags beside the phase: on a tick whose caution step failed, the phase is the last tick's.
   const caution =
     hasFlag(telemetry.SessionFlags, Flags.Caution) || hasFlag(telemetry.SessionFlags, Flags.CautionWaving);
@@ -215,9 +236,9 @@ export function diffIncidentAhead(
   publishInRange(slice, incidents, telemetry, context, now, trackLengthMeters, emit, logger);
 }
 
-/** Forgets everything but the player's finish. */
+/** Forgets everything but the player's finish and the cars leaving the pits. */
 function forget(slice: IncidentAheadState): void {
-  Object.assign(slice, createIncidentAheadState(), { finish: slice.finish });
+  Object.assign(slice, createIncidentAheadState(), { finish: slice.finish, leavingPits: slice.leavingPits });
 }
 
 /**
@@ -271,6 +292,49 @@ function bridgeGap(slice: IncidentAheadState, now: number): void {
 /** The step's units emit nothing. */
 const noEvents = (): void => undefined;
 
+/** Keeps `slice.leavingPits` to the cars on pit road and those that have not got going since (module header). */
+function followPitExits(
+  slice: IncidentAheadState,
+  motion: Readonly<TrafficArrivalState>,
+  telemetry: TelemetryData,
+  trackLengthMeters: number | null,
+  now: number,
+  runUnit: UnitRunner,
+): void {
+  const surfaces = telemetry.CarIdxTrackSurface as number[] | undefined;
+  const onPitRoad = telemetry.CarIdxOnPitRoad as boolean[] | undefined;
+
+  if (!Array.isArray(surfaces)) return;
+
+  for (let idx = 0; idx < surfaces.length; idx++) runUnit(noEvents, () => followCar(idx));
+
+  function followCar(idx: number): void {
+    if (onPitRoad?.[idx] === true) {
+      slice.leavingPits[idx] = { joinedAt: null };
+
+      return;
+    }
+
+    const car = slice.leavingPits[idx];
+
+    if (car === undefined) return;
+
+    // In the lane behind pit road still, or back in it after its edge read as the track.
+    if (isPitLaneSurface(surfaces![idx])) car.joinedAt = null;
+    // Never in the future: the session may restart in place while nothing else here follows the clock.
+    else if (isRacingSurface(surfaces![idx])) car.joinedAt = Math.min(car.joinedAt ?? now, now);
+
+    if (car.joinedAt === null) return;
+
+    const onTrackFor = now - car.joinedAt;
+    const speed = onTrackFor > INCIDENT_JOIN_SPEED_S ? trafficCarSpeedMps(motion, idx, now, trackLengthMeters) : null;
+
+    if ((speed !== null && speed >= INCIDENT_CLEAR_MPS) || onTrackFor > INCIDENT_PIT_EXIT_S) {
+      delete slice.leavingPits[idx];
+    }
+  }
+}
+
 /** Keeps `slice.slow` to the cars that are slow on the circuit now, or were a moment ago. */
 function followSlowCars(
   slice: IncidentAheadState,
@@ -301,7 +365,9 @@ function followSlowCars(
     const inPits = onPitRoad?.[idx] === true;
     const onCircuit = !inPits && isOnCircuitOrApproach(surface, onPitRoad?.[idx]);
 
-    if (inPits || (!onCircuit && surface !== TrkLoc.NotInWorld)) {
+    const isLeavingPits = slice.leavingPits[idx] !== undefined;
+
+    if (inPits || isLeavingPits || (!onCircuit && surface !== TrkLoc.NotInWorld)) {
       driveOn(slice, idx);
 
       return;
@@ -524,7 +590,12 @@ function publishInRange(
 
     emit({ event: "incidentAhead.raised", data });
     logger.info("Incident ahead");
-    logger.debug(`At ${now.toFixed(1)} s: ${JSON.stringify(data)}`);
+
+    // Where the car was, which tells a car by the pits from one on the road.
+    const { pct } = slice.slow[ahead.carIdx]!;
+    const surface = (telemetry.CarIdxTrackSurface as number[])[ahead.carIdx];
+
+    logger.debug(`At ${now.toFixed(1)} s, lap fraction ${pct.toFixed(4)}, surface ${surface}: ${JSON.stringify(data)}`);
   }
 }
 
