@@ -41,7 +41,11 @@ import {
 } from "@iracedeck/sim-events-iracing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createIracingTranslatorOptions, isOpponentFlagCalloutEnabled } from "./translator-options.js";
+import {
+  createIracingTranslatorOptions,
+  isOpponentFlagCalloutEnabled,
+  isOpponentPitCalloutEnabled,
+} from "./translator-options.js";
 
 // The settings the closures read, swapped per test. Every option reads
 // settings' getGlobalSettings() at call time, so a change applies to an
@@ -69,14 +73,17 @@ const FLAG_KEYS: readonly (readonly [OpponentPenaltyFlag, CalloutSettingKey])[] 
 type TranslatorOptions = ReturnType<typeof createIracingTranslatorOptions>;
 
 /**
- * The one translator option that is not a number read from a setting: the
- * opponent-flag gate, a lookup over the callout opt-ins, tested on its own
- * below. Every other option the translator takes is a numeric setting, and
+ * The translator options that are not a number read from a setting: the
+ * opponent-flag and pit-entry gates, lookups over the callout opt-ins, tested
+ * on their own below. Every other option the translator takes is a numeric setting, and
  * has a row in {@link NUMERIC_OPTIONS}.
  */
-const NON_NUMERIC_OPTION = "getOpponentFlagCalloutEnabled" satisfies keyof TranslatorOptions;
+const NON_NUMERIC_OPTIONS = [
+  "getOpponentFlagCalloutEnabled",
+  "getOpponentPitCalloutEnabled",
+] as const satisfies readonly (keyof TranslatorOptions)[];
 
-type NumericOption = Exclude<keyof TranslatorOptions, typeof NON_NUMERIC_OPTION>;
+type NumericOption = Exclude<keyof TranslatorOptions, (typeof NON_NUMERIC_OPTIONS)[number]>;
 
 /**
  * One row per numeric translator option: the option, the settings key it
@@ -200,7 +207,7 @@ describe("createIracingTranslatorOptions", () => {
     vi.mocked(isCalloutEnabled).mockImplementation(() => true);
   });
 
-  it("builds the opponent-flag gate and exactly one option per numeric row, so none runs at its default", () => {
+  it("builds the two gates and exactly one option per numeric row, so none runs at its default", () => {
     const options = createIracingTranslatorOptions();
     const rows = NUMERIC_OPTIONS.map(({ option }) => option);
 
@@ -208,9 +215,9 @@ describe("createIracingTranslatorOptions", () => {
     expect(new Set(NUMERIC_OPTIONS.map(({ key }) => key)).size, "no two rows read one key").toBe(rows.length);
     expect(
       Object.keys(options).sort(),
-      `every option createIracingTranslatorOptions() builds other than ${NON_NUMERIC_OPTION} is numeric ` +
+      `every option createIracingTranslatorOptions() builds other than ${NON_NUMERIC_OPTIONS.join(" and ")} is numeric ` +
         `and needs a row in NUMERIC_OPTIONS: its settings key, the translator's sanitizer, default and clamp bounds`,
-    ).toEqual([NON_NUMERIC_OPTION, ...rows].sort());
+    ).toEqual([...NON_NUMERIC_OPTIONS, ...rows].sort());
 
     for (const [option, value] of Object.entries(options)) expect(typeof value, option).toBe("function");
   });
@@ -241,8 +248,25 @@ describe("createIracingTranslatorOptions", () => {
     }
   });
 
-  it("hands the translator the exported opponent-flag gate itself", () => {
-    expect(createIracingTranslatorOptions()[NON_NUMERIC_OPTION]).toBe(isOpponentFlagCalloutEnabled);
+  it("hands the translator the exported gates themselves", () => {
+    const options = createIracingTranslatorOptions();
+
+    expect(options.getOpponentFlagCalloutEnabled).toBe(isOpponentFlagCalloutEnabled);
+    expect(options.getOpponentPitCalloutEnabled).toBe(isOpponentPitCalloutEnabled);
+  });
+});
+
+describe("isOpponentPitCalloutEnabled (#1995)", () => {
+  it.each([
+    ["leader", "calloutEnabledOpponentPitLeader"],
+    ["ahead", "calloutEnabledOpponentPitNearby"],
+    ["behind", "calloutEnabledOpponentPitNearby"],
+    ["nearby", "calloutEnabledOpponentPitNearby"],
+  ] as const)("asks for the %s car by %s alone", (relation, key) => {
+    vi.mocked(isCalloutEnabled).mockImplementation((asked) => asked !== key);
+    expect(isOpponentPitCalloutEnabled(relation)).toBe(false);
+    vi.mocked(isCalloutEnabled).mockImplementation((asked) => asked === key);
+    expect(isOpponentPitCalloutEnabled(relation)).toBe(true);
   });
 });
 

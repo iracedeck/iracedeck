@@ -1,7 +1,8 @@
 /**
  * Opponent pit-entry callouts (issues #622, #1728), read from iRacing for
  * `@iracedeck/race-model`'s `stepOpponentPit`, which decides which entries are
- * called (#2108), and published as `opponentPit.entered`.
+ * called, and gathers the cars that go in together into one wave (#2108,
+ * #1995), and published as `opponentPit.entered`.
  *
  * **Confirmed entries only (#1728).** Reaching `TrkLoc.AproachingPits` is not
  * a pit entry by itself: at some tracks the racing line clips that zone (Oran
@@ -36,6 +37,7 @@
 import type { SimEventName } from "@iracedeck/event-bus";
 import { readLapFraction, type TelemetryData } from "@iracedeck/iracing-sdk";
 import {
+  type OpponentPitInput,
   type OpponentPitState,
   type OpponentRoadPlace,
   type OpponentStanding,
@@ -68,6 +70,7 @@ const NO_ROAD: OpponentPitRoad = { traces: [], trackLengthMeters: null };
  * @param runUnit - Runs each car's part as a unit (#1559): the translator's step runner, so one car's throw costs that car only. Defaults to {@link runUnitsDirectly}, which catches nothing
  * @param readings - The live line-progress step's readings for THIS telemetry (#1742): the in-world screen and the same-lap test read them. `null` or omitted = none, and both read the plain sum through the same core (`carProgressThisTick`)
  * @param road - The race's traces and the track's length. Omitted = no gap on the road is known, so every entry is called
+ * @param isCallEnabled - Whether the user hears about such a car (#1995): one switched off is in no wave. Omitted = every car
  */
 export function diffOpponentPit(
   slice: OpponentPitState,
@@ -86,6 +89,7 @@ export function diffOpponentPit(
   runUnit: UnitRunner = runUnitsDirectly,
   readings: ProgressReadings | null = null,
   road: OpponentPitRoad = NO_ROAD,
+  isCallEnabled: OpponentPitInput["isCallEnabled"] = () => true,
 ): void {
   // The same for every car on a tick: resolved at most once, and only on a tick
   // with an entry. A throw leaves it for the next car to retry.
@@ -122,6 +126,7 @@ export function diffOpponentPit(
       standingOf,
       roadPlaceOf,
       trackLengthMeters: road.trackLengthMeters,
+      isCallEnabled,
     },
     (unit) => runUnit(emit, unit),
   );

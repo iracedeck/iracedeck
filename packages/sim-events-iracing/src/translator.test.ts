@@ -825,6 +825,9 @@ describe("sim-events-iracing translator", () => {
         tickAt();
       }
 
+      // Until the train is called (#1995).
+      for (let n = 0; n < 9; n++) tickAt();
+
       // The glance, then the ticks inside the exit grace (#1324), still the replay's.
       tickAt(true);
       tickAt(true);
@@ -833,17 +836,17 @@ describe("sim-events-iracing translator", () => {
 
       pits.add(after);
 
-      for (let n = 0; n < 3; n++) tickAt();
+      for (let n = 0; n < 12; n++) tickAt();
 
       return relations;
     }
 
-    it("re-announces nobody the aggregate covered: a car still streaming in after the glance stays silent", () => {
-      // car2 (P2), car3 (P3) and car4 (P5) enter: the third collapses to the aggregate.
-      expect(trainAcrossGlance([2, 3, 4], 5)).toEqual(["nearby", "ahead", "others"]);
+    it("re-announces nobody the one call covered: a car still streaming in after the glance stays silent", () => {
+      // car2 (P2), car3 (P3) and car4 (P5) enter: one car and the others are called.
+      expect(trainAcrossGlance([2, 3, 4], 5)).toEqual(["ahead", "others"]);
     });
 
-    it("positive control: before the aggregate fired, the same entry after the glance announces individually", () => {
+    it("positive control: after one line, the same entry after the glance announces individually", () => {
       expect(trainAcrossGlance([2], 5)).toEqual(["nearby", "nearby"]);
     });
   });
@@ -2815,7 +2818,11 @@ describe("sim-events-iracing translator", () => {
         for (let k = 0; k < 6; k++) tick(fieldTick(k));
 
         tick(fieldTick(6, { car1Flags: Flags.Repair }));
-        tick(fieldTick(7, { car1Flags: Flags.Repair, car2Surface: TrkLoc.AproachingPits }));
+
+        // Until the wave it opens is complete (#1995).
+        for (let k = 7; k < 18; k++) {
+          tick(fieldTick(k, { car1Flags: Flags.Repair, car2Surface: TrkLoc.AproachingPits }));
+        }
       }
 
       it("publishes nothing for an opponent's flag or pit entry scrubbed through in a saved replay", () => {
@@ -3078,6 +3085,9 @@ describe("sim-events-iracing translator", () => {
       drive(24, TrkLoc.AproachingPits);
       expect(heard).toEqual([]);
       drive(4, TrkLoc.AproachingPits);
+      expect(heard).toEqual(["pitLane.approaching", "pitService.readbackRequested"]);
+      // Once the wave is complete (#1995).
+      drive(22, TrkLoc.AproachingPits);
       expect(heard).toEqual([
         "pitLane.approaching",
         "pitService.readbackRequested",

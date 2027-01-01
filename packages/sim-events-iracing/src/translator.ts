@@ -68,6 +68,7 @@ import {
 import { type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger";
 import {
   isRacingSpreadOut,
+  type OpponentPitCarCall,
   type RacingClassNeighbors,
   readPairGap,
   resetOpponentPitForReplay,
@@ -654,6 +655,8 @@ type TranslatorInstance = {
   opponentFlagResolvers: OpponentFlagResolvers;
   /** Scoped logger for the opponent-flag debug lines (issue #1273). */
   opponentFlagLogger: ILogger;
+  /** See {@link SimEventsIracingSettingsOptions.getOpponentPitCalloutEnabled}. */
+  getOpponentPitCalloutEnabled: (relation: OpponentPitCarCall["relation"]) => boolean;
   /** Scoped logger for the start-settled diff (issue #1924): its two info lines and the debug numbers behind them. */
   startSettledLogger: ILogger;
   /** Scoped logger for the race distance diff (issue #1974): an info line per event and the numbers behind it at debug. */
@@ -722,6 +725,12 @@ export type SimEventsIracingSettingsOptions = {
    * global settings. Default: everything enabled.
    */
   getOpponentFlagCalloutEnabled?: (flag: OpponentPenaltyFlag) => boolean;
+  /**
+   * Live-read opt-in for the pit-entry callouts by what the car is to the
+   * player (issue #1995): a car whose call is off is in no wave. Default:
+   * everything enabled.
+   */
+  getOpponentPitCalloutEnabled?: (relation: OpponentPitCarCall["relation"]) => boolean;
   /**
    * Live-read race-gap range (seconds) for the opponent penalty-flag
    * callouts (issue #1274) — only a same-class car this close ahead or
@@ -959,6 +968,7 @@ export function initializeSimEventsIracing(
       getRangeSeconds: options.getOpponentFlagRangeSeconds ?? (() => OPPONENT_FLAG_DEFAULT_RANGE_SECONDS),
     },
     opponentFlagLogger: logger.createScope("OpponentFlags"),
+    getOpponentPitCalloutEnabled: options.getOpponentPitCalloutEnabled ?? (() => true),
     startSettledLogger: logger.createScope("StartSettled"),
     raceDistanceLogger: logger.createScope("RaceDistance"),
     incidentAheadLogger: logger.createScope("IncidentAhead"),
@@ -5402,6 +5412,7 @@ function handleOrderSteps(
       steps.runUnit,
       liveReadings,
       { traces: self.state.carProgress.traces, trackLengthMeters },
+      self.getOpponentPitCalloutEnabled,
     ),
   );
 
