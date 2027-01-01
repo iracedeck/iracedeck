@@ -283,10 +283,25 @@ describe("stepOpponentPit", () => {
       });
     });
 
+    it("outlasts a step on which the race could not be read", () => {
+      tick(100, [2]);
+      expect(tick(101, [], { isOpen: false })).toEqual([]);
+      const inLane = POSITIONS.map(() => "pitLane" as const);
+      const places = { current: inLane, previous: inLane, approaching: [], confirmed: [] };
+
+      expect(tick(103, [], { places })).toEqual([expect.objectContaining({ relation: "ahead", carIdx: 2 })]);
+    });
+
+    it("is dropped with its episode when the clock jumps past it", () => {
+      tick(100, [2]);
+      expect(tick(100 + OPPONENT_PIT_EPISODE_S + 1, [4])).toEqual([]);
+      expect(slice.wave?.cars.map((c) => c.carIdx)).toEqual([4]);
+    });
+
     it("goes unsaid when the race ends, the clock goes back or a replay is watched", () => {
       tick(100, [2]);
       expect(tick(101, [], { isOpen: false })).toEqual([]);
-      expect(tick(103)).toEqual([]);
+      expect(tick(100 + OPPONENT_PIT_EPISODE_S + 1, [], { isOpen: false })).toEqual([]);
       expect(slice.wave).toBeNull();
 
       slice = createOpponentPitState();

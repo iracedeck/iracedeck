@@ -145,10 +145,11 @@ export function stepOpponentPit(
   // No time to open a wave at yet: the entries wait for the first one.
   if (now === null) return [];
 
-  if (slice.episode !== null && now - slice.episode.lastEntryAt > OPPONENT_PIT_EPISODE_S) slice.episode = null;
-
-  // What was gathered is no news once the race is over.
-  if (!isOpen) slice.wave = null;
+  if (slice.episode !== null && now - slice.episode.lastEntryAt > OPPONENT_PIT_EPISODE_S) {
+    slice.episode = null;
+    // No news any more.
+    slice.wave = null;
+  }
 
   const judge: Judge = { slice, input, playerPosition: isOpen ? (input.positions[input.playerCarIdx] ?? 0) : 0, now };
 
@@ -160,7 +161,8 @@ export function stepOpponentPit(
     slice.pendingEdges = [...blinked, ...failed];
   }
 
-  if (slice.wave === null || !isComplete(judge, slice.wave, runCar)) return [];
+  // A closed step may be one the sim's data was missing on, so a wave waits for an open one.
+  if (!isOpen || slice.wave === null || !isComplete(judge, slice.wave, runCar)) return [];
 
   const { cars } = slice.wave;
 
