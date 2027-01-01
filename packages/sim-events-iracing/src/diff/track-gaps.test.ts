@@ -420,6 +420,25 @@ describe("diffTrackGaps — the measurement (Decision 3)", () => {
   });
 });
 
+describe("diffTrackGaps — a car closer than one step of the trace (issue #2133)", () => {
+  it("shows both rows at every tick with a car 5 m ahead and one 5 m behind", () => {
+    // A third of the usual pace, so the traces skip two ticks in three.
+    const pace = V / 3;
+    const apart = 5 / TRACK_M;
+    const cars = [steady(0.1, pace), steady(0.1 + apart, pace), steady(0.1 - apart, pace)];
+    const store = createTrackGapsState();
+
+    run(store, cars, 0, 5);
+
+    for (let t = 5 + DT; t <= 30; t += DT) {
+      run(store, cars, t, t);
+
+      expect(ahead(store)).toMatchObject({ carIdx: 1, gapSeconds: expect.closeTo(apart / pace, 5) });
+      expect(behind(store)).toMatchObject({ carIdx: 2, gapSeconds: expect.closeTo(apart / pace, 5) });
+    }
+  });
+});
+
 describe("diffTrackGaps — the display trend (Decision 5)", () => {
   /** The player 3 % faster than car 1, 0.05 lap ahead: the gap ahead closes by ~2.8 s a lap. */
   const field = [steady(0.5), steady(0.55, V * 0.97)];

@@ -1334,6 +1334,58 @@ describe("diffGaps — threshold events", () => {
   });
 });
 
+describe("diffGaps — cars side by side (issue #2133)", () => {
+  /**
+   * The player and one rival for 60 s, read 60 times a second. `aheadS` is how
+   * far (s) the rival is ahead of the player, negative behind; the order follows it.
+   */
+  function duel(aheadS: (t: number) => number): { events: PendingEvent[]; blank: number } {
+    const state = createInitialState();
+    const { events, emit } = collect();
+    let blank = 0;
+
+    for (let i = 0; i <= 60 * 60; i++) {
+      const t = i / 60;
+      const gap = aheadS(t);
+      const player = 1.2 + t / 90;
+
+      diffGaps(
+        state,
+        tick(100 + t, [player, player + gap / 90]),
+        true,
+        PLAYER,
+        new Set<number>(),
+        gap > 0 ? [2, 1] : [1, 2],
+        () => GAP_DEFAULT_ALERT_THRESHOLD_S,
+        emit,
+        null,
+        () => GAP_DEFAULT_MIN_CHANGE_S,
+        4000,
+      );
+
+      // The first seconds have no trace that reaches back to the car behind.
+      if (t > 3 && (state.gapLiveAhead ?? state.gapLiveBehind)?.gapSeconds == null) blank++;
+    }
+
+    return { events, blank };
+  }
+
+  it("shows a gap at every reading and calls the catch once, however long the car then sits right there", () => {
+    // Caught from 2 s to 0.1 s in 20 s, then hovering between 0.02 and 0.18 s.
+    const { events, blank } = duel((t) => (t < 20 ? 2 - 0.095 * t : 0.1 + 0.08 * Math.sin(t)));
+
+    expect(blank).toBe(0);
+    expect(events.map((e) => e.event)).toEqual(["gap.thresholdCrossed"]);
+  });
+
+  it("calls nothing more while the two trade places nose to nose", () => {
+    const { events, blank } = duel((t) => (t < 20 ? 2 - 0.095 * t : 0.1 * Math.cos(t - 20)));
+
+    expect(blank).toBe(0);
+    expect(events.map((e) => e.event)).toEqual(["gap.thresholdCrossed"]);
+  });
+});
+
 describe("diffGaps — a neighbour's own pit-road flag (issue #1930)", () => {
   // `CarIdxOnPitRoad` is the neighbour's own flag, true between the pit
   // cones, the stall included. Surfaces: 3 is `OnTrack`, 1 is `InPitStall`.
