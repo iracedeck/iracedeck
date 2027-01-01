@@ -1,7 +1,8 @@
 /**
- * One reading of the replay, taken whole (#714): everything the neutral state's
+ * One reading of the replay, taken whole (#714): what the neutral state's
  * `replay` and `camera` groups are worked out from, so that both say the same
- * moment, and a change of any of it is a new object.
+ * moment, and a change of any of it is a new object. Not in it are the record
+ * of the laps and sessions, and the race order, which each group looks up.
  */
 import { replaySpeedFromTelemetry, type TelemetryData } from "@iracedeck/iracing-sdk";
 

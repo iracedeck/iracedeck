@@ -43,7 +43,9 @@ export interface StateGroupProvider<Group extends SimStateGroup> {
    * reading of it. Called for every state, so it only keeps references to
    * values the sim replaces and never changes; the work belongs in what it
    * returns, which runs at most once, when someone reads the group, perhaps
-   * after the sim has moved on. That must make a new object, which is frozen.
+   * after the sim has moved on. A record that grows and is dear to copy may be
+   * looked up there, for the moment taken hold of. What it returns must make a
+   * new object, which is frozen.
    */
   readonly capture: () => () => SimState[Group];
 }
@@ -117,7 +119,8 @@ function readOnce(read: () => object): GroupReading {
  * the state.
  *
  * A state answers for its own moment however late it is read, so an older one
- * can be compared with the latest.
+ * can be compared with the latest. Only what a group takes from a record that
+ * grows, as the lap of a replay, is as the record stands at the read.
  */
 export function createSimStateSource({ isPresent, groups, runListener }: SimStateSourceOptions): SimStateSource {
   const names = Object.keys(groups) as SimStateGroup[];
