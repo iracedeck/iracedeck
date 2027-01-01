@@ -1,46 +1,55 @@
 /**
- * Sector comparison (issue #1572): at the player's line in a race, where on
- * the lap the time goes against the class leader, and the one sector where
- * the car ahead is slower (attack) or the car behind quicker (defence).
- * Three contracts off `lap.completed`, one per target:
+ * Sector comparison (issues #1572, #2251): at the player's line in a race, how
+ * their pace compares with the cars around them and, now and then, with the
+ * class leader. Five contracts off `lap.completed`:
  *
- *   pit-crew.sector-comparison-leader  "Pace check. The leader is quicker by
- *                                      zero point five seconds. Most of it is
- *                                      in sector two. We're quicker in sector
- *                                      three."
  *   pit-crew.sector-comparison-ahead   "Car twelve ahead is slower than us in
- *                                      sector two."
- *   pit-crew.sector-comparison-behind  "Car seven behind is quicker than us in
- *                                      sector three."
+ *                                      sector two." Within 3 seconds.
+ *   pit-crew.pace-comparison-ahead     "Car twelve ahead is slower than us by
+ *                                      zero point three seconds. Most of it is
+ *                                      in sector two." Any distance.
+ *   pit-crew.sector-comparison-behind  The same two about the car behind.
+ *   pit-crew.pace-comparison-behind
+ *   pit-crew.sector-comparison-leader  "Pace check. The leader is quicker by
+ *                                      zero point five seconds." With sectors
+ *                                      only in the fight for the lead.
  *
- * The translator keeps the facts — each car's last laps, their measured
- * sector times and whether each was clean (spec decisions 4 and 5) — and
- * the catalog keeps the policy, here, beside its thresholds: the reference
- * (the per-sector median of the last {@link SECTOR_REFERENCE_LAPS} clean laps
- * among the last {@link SECTOR_RECENT_LAPS}), the pace gap, the picture of
- * each target and the selection of the one target that speaks (decisions 5
- * to 7). The code decides WHETHER and about WHOM the engineer speaks; WHAT is
- * said lives in the active voice's `callouts.json` under the three ids.
+ * The translator keeps the facts (each car's last laps, their measured sector
+ * times, whether each was clean, and the player's class position) and the
+ * catalog keeps the policy, here, beside its thresholds: the reference (the
+ * per-sector median of the last {@link SECTOR_REFERENCE_LAPS} clean laps among
+ * the last {@link SECTOR_RECENT_LAPS}), the pictures and the selection of the
+ * one line that speaks. WHAT is said lives in the active voice's
+ * `callouts.json` under the five ids. The two pace contracts are their own, so
+ * that a pack written for the sector calls never says "is slower than us in
+ * sector two" about a car that is quicker.
  *
- * **One selection for all three.** {@link selectSectorCall} is the one pure
+ * **One selection for all five.** {@link selectSectorCall} is the one pure
  * function every contract's `where:` asks, and its answer is computed once
- * per `lap.completed` envelope and kept for the other two, so the three can
- * never disagree about which target speaks. The `where:` is the pure half
- * (#1137): it stashes the selection keyed by the event envelope (#1138, the
+ * per `lap.completed` envelope and kept for the others, so they can never
+ * disagree about which line speaks. The `where:` is the pure half (#1137): it
+ * stashes the selection keyed by the event envelope (#1138, the
  * qualifying-invalidation shape) for the vars and the gate to read through
  * `ctx.event`. The `speakGate` is the claim: after its refusals, LAST, it
- * records the picture as spoken for that target and the lap of the call. A
- * picture is recorded nowhere else, so a call that never plays leaves its
- * target due.
+ * records the picture as spoken for that line and the lap of the call. A
+ * picture is recorded nowhere else, so a call that never plays leaves its line
+ * due.
  *
- * **At the line, after the lap time** (decision 8): a
+ * **Not against what the driver has just heard** ({@link paceLineHolds}): a
+ * pace line is refused while the gap to that car moves the other way or was
+ * told moments ago. The gate asks it, and the selection asks it first, so a
+ * line that would be refused lap after lap does not starve the ones after it.
+ *
+ * **At the line, after the lap time**: a
  * {@link SECTOR_COMPARISON_TRIGGER_DELAY_MS} delay lets every lap call of the
  * same tick reach the bus first, and `queueBehind` keeps the sector call
  * behind whichever of them waits.
  *
- * Module state: the spoken pictures, the lap of the last call and the
- * per-envelope selections; {@link readSectorComparisonDebugState} reads them
- * and a `session.changed` clears them (`registerPitCrew`).
+ * Module state: the spoken pictures, the lap of the last call, the time of the
+ * last leader line, what the last claim replaced, the lines tried and not
+ * heard and the per-envelope selections;
+ * {@link readSectorComparisonDebugState} reads them and a `session.changed`
+ * or a race started again clears them (`registerPitCrew`).
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, SECTOR_COMPARISON_CALLOUTS } from "@iracedeck/callout-settings";
@@ -49,12 +58,14 @@ import type { SessionClass, SimEventName, SimEventOf } from "@iracedeck/event-bu
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
+import { GAP_JUST_SAID_MS, type RacingClassNeighborsResolver } from "./briefing.js";
 import { carNumberRef } from "./car-number-clip.js";
 import type { UnderCautionResolver } from "./caution.js";
 import { lapStillCurrent } from "./lap-announcement.js";
 import type { LapCompletedSnapshot, LapCompletedSnapshotResolver } from "./lap-time.js";
 import { defineDriverName, type OtherDriverDeps } from "./other-driver.js";
 import { isRaceSession } from "./race-start.js";
+import { lastSaid } from "./said-about-car.js";
 
 // ---------------------------------------------------------------------------
 // The input: the catalog's own type, which `buildPitCrewDeps` maps the
@@ -102,7 +113,9 @@ export type SectorCarInput = {
 export type SectorComparisonInput = {
   sectorCount: number;
   player: SectorCarInput;
-  /** The class leader; null when the player leads the class or no leader is known. May be the same car as `ahead`: the selection skips the leader then. */
+  /** The player's position in class, 1 for the leader; null when unknown. */
+  classPosition: number | null;
+  /** The class leader; null when the player leads the class or no leader is known. May be the same car as `ahead`. */
   leader: SectorCarInput | null;
   /** The class neighbours; null when there is none. */
   ahead: SectorCarInput | null;
@@ -113,7 +126,7 @@ export type SectorComparisonInput = {
 export type SectorComparisonResolver = () => SectorComparisonInput | null;
 
 // ---------------------------------------------------------------------------
-// The thresholds (decisions 5 to 8). Each is the policy's own number.
+// The thresholds. Each is the policy's own number.
 // ---------------------------------------------------------------------------
 
 /** Clean laps a reference is the median of. */
@@ -124,18 +137,24 @@ export const SECTOR_RECENT_LAPS = 5;
 export const SECTOR_DELTA_MIN_S = 0.1;
 /** The attack and defence calls name a sector only from this many seconds. */
 export const SECTOR_CHANCE_MIN_S = 0.15;
-/** A leader pace gap under this many seconds a lap is level: nothing is said. */
+/** A pace gap under this many seconds a lap is level: nothing is said. */
 export const PACE_LEVEL_S = 0.2;
-/** A leader pace gap above this many seconds a lap is not about racing: nothing is said. */
+/** A pace gap above this many seconds a lap is not about racing: nothing is said. */
 export const PACE_GAP_MAX_S = 5;
-/** "Most of it" when the worst sector carries at least this share of the time lost across the losing sectors. */
+/** "Most of it" when the named sector carries at least this share of the time lost, or gained, over the lap. */
 export const SECTOR_MOST_SHARE = 0.5;
 /** The attack and defence calls need the live gap to that neighbour at or under this many seconds. */
 export const SECTOR_BATTLE_GAP_S = 3.0;
-/** The leader is due again once its pace gap has moved this many seconds a lap since it was spoken. */
+/** A pace line is due again once its pace gap has moved this many seconds a lap since it was spoken… */
 export const PACE_DRIFT_S = 0.3;
-/** The leader is due again this many laps after it was spoken, its picture unchanged. */
-export const PACE_REPEAT_LAPS = 8;
+/** …and by at least this share of the pace gap as it was spoken. */
+export const PACE_DRIFT_SHARE = 1 / 3;
+/** The leader is compared in full only within this many seconds a lap, from second or third in class. */
+export const LEADER_FIGHT_PACE_S = 1.0;
+/** The last class position that fights for the lead. */
+export const LEADER_FIGHT_POSITION = 3;
+/** The short leader line comes this long after the last leader line of either kind, at the earliest. */
+export const LEADER_CONTEXT_MS = 15 * 60_000;
 /** After a sector call on lap N, none before lap N + this. */
 export const SECTOR_CALL_MIN_LAPS = 2;
 /** How long after `lap.completed` the sector call is attempted, so the lap's own lines reach the bus first. */
@@ -221,44 +240,84 @@ export function paceGapOf(deltas: readonly number[]): number {
   return deltas.reduce((sum, d) => sum + d, 0);
 }
 
-/** The three targets, in the order a lap's due targets are served (decision 7). */
-export const SECTOR_TARGETS = ["ahead", "behind", "leader"] as const;
-
 /** Whom a sector call is about. */
-export type SectorTarget = (typeof SECTOR_TARGETS)[number];
+export type SectorTarget = "ahead" | "behind" | "leader";
+
+/**
+ * The lines there are, in the order a lap's due lines are served: about a
+ * neighbour the sector call before the pace, and the leader last, compared in
+ * full or by the pace alone. The neighbour last spoken of goes second
+ * ({@link selectSectorCall}).
+ */
+export const SECTOR_LINES = ["ahead", "pace-ahead", "behind", "pace-behind", "leader", "leader-short"] as const;
+
+export type SectorLine = (typeof SECTOR_LINES)[number];
+
+/** Whom each line is about. */
+export const SECTOR_LINE_TARGET: Readonly<Record<SectorLine, SectorTarget>> = {
+  ahead: "ahead",
+  "pace-ahead": "ahead",
+  behind: "behind",
+  "pace-behind": "behind",
+  leader: "leader",
+  "leader-short": "leader",
+};
 
 /** The keys of `sectorComparison.paceShape`. */
 export type SectorPaceShape = "slower" | "quicker";
 
-/** The keys of `sectorComparison.lossShape`. */
+/** The keys of `sectorComparison.lossShape`. `every` is declared for the packs that script it and never produced (#2251). */
 export type SectorLossShape = "most" | "largest" | "every";
 
+/** The keys of `sectorComparison.gainShape`. */
+export type SectorGainShape = "most" | "largest";
+
 /**
- * What a sector call says about its target — the picture. Two calls with an
- * equal picture say the same thing ({@link samePicture}); `pace` and
- * `carNumber` ride along for the words and are not part of it.
+ * What a sector call says about its car: the picture. Sectors are numbered
+ * from 1. `lossSector` is where the player loses the most to the car,
+ * `gainSector` where the player gains the most, each only beyond its bar:
  *
- * Sectors are numbered from 1. `lossSector` is where the player loses the
- * most to the target, `gainSector` where the player gains the most, each
- * only beyond its bar:
- *
- *   leader, slower   shape, lossShape + lossSector (none for every), gainSector
- *   leader, quicker  shape, lossSector (the leader's best sector), no gain
- *   ahead            gainSector (the attack sector)
- *   behind           lossSector (the defence sector)
+ *   ahead            gainSector (the attack sector), sectorDelta
+ *   behind           lossSector (the defence sector), sectorDelta
+ *   pace, slower     shape, pace, lossShape + lossSector
+ *   pace, quicker    shape, pace, gainShape + gainSector
+ *   leader, slower   shape, pace, lossShape + lossSector, gainSector
+ *   leader, quicker  shape, pace, lossSector (the leader's best sector)
+ *   leader-short     shape, pace
  */
 export type SectorPicture = {
+  line: SectorLine;
   target: SectorTarget;
   carIdx: number;
   carNumber: string | null;
-  /** The leader's shape; null for a neighbour. */
+  /** The player against the car over a lap; null for a sector call. */
   shape: SectorPaceShape | null;
-  /** The leader's pace gap in seconds a lap, positive when the player is slower; null for a neighbour. */
+  /** The pace gap in seconds a lap, positive when the player is slower; null for a sector call. */
   pace: number | null;
   lossShape: SectorLossShape | null;
   lossSector: number | null;
+  gainShape: SectorGainShape | null;
   gainSector: number | null;
+  /** What the named sector of a sector call is worth, in seconds, unsigned; null for a pace line. */
+  sectorDelta: number | null;
 };
+
+/** A picture of a car with nothing to say yet. */
+function emptyPicture(line: SectorLine, car: SectorCarInput): SectorPicture {
+  return {
+    line,
+    target: SECTOR_LINE_TARGET[line],
+    carIdx: car.carIdx,
+    carNumber: car.carNumber,
+    shape: null,
+    pace: null,
+    lossShape: null,
+    lossSector: null,
+    gainShape: null,
+    gainSector: null,
+    sectorDelta: null,
+  };
+}
 
 /** The sector (1-based) whose value `score` ranks highest at or above `min`; null when none reaches it. */
 function bestSector(deltas: readonly number[], score: (d: number) => number, min: number): number | null {
@@ -274,62 +333,106 @@ function bestSector(deltas: readonly number[], score: (d: number) => number, min
 }
 
 /**
- * The leader's picture (decision 6), or `null` when nothing is said: the
- * pace level (under {@link PACE_LEVEL_S}), beyond {@link PACE_GAP_MAX_S}, a
- * track with fewer than two sectors, or no reference on either side.
- *
- * Slower: the loss is "every" sector when the track has three or more and
- * each is slower by at least {@link SECTOR_DELTA_MIN_S} (no sector named, no
- * gain); otherwise the worst losing sector, "most" when it carries at least
- * {@link SECTOR_MOST_SHARE} of the time lost across the losing sectors and
- * "largest" when not — so on a two-sector track both halves slower is always
- * "most"; and the best gaining sector when there is one. A slower pace with
- * no single sector past the bar names no sector: the line is the pace alone.
- *
- * Quicker: the sector where the leader is quicker, when there is one.
+ * Whether the named sector carries most of what is lost (`score` positive
+ * where time is lost) or gained over the lap, or only the largest part of it.
  */
-export function leaderPicture(input: SectorComparisonInput): SectorPicture | null {
-  const leader = input.leader;
+function shareShape(deltas: readonly number[], score: (d: number) => number, sector: number): "most" | "largest" {
+  const total = deltas.reduce((sum, d) => sum + Math.max(0, score(d)), 0);
 
-  if (leader === null || input.sectorCount < 2) return null;
+  return score(deltas[sector - 1]) >= SECTOR_MOST_SHARE * total - EPS ? "most" : "largest";
+}
 
-  const deltas = sectorDeltas(input, leader);
+const lost = (d: number): number => d;
+const gained = (d: number): number => -d;
+
+/**
+ * The player's sectors against a car and the pace gap they add up to, or null
+ * when no pace may be said: level (under {@link PACE_LEVEL_S}), beyond
+ * {@link PACE_GAP_MAX_S}, a track with fewer than two sectors, or no reference
+ * on either side.
+ */
+function paceAgainst(input: SectorComparisonInput, car: SectorCarInput): { deltas: number[]; pace: number } | null {
+  const deltas = input.sectorCount < 2 ? null : sectorDeltas(input, car);
 
   if (deltas === null) return null;
 
   const pace = paceGapOf(deltas);
   const magnitude = Math.abs(pace);
 
-  if (magnitude < PACE_LEVEL_S - EPS || magnitude > PACE_GAP_MAX_S + EPS) return null;
+  return magnitude < PACE_LEVEL_S - EPS || magnitude > PACE_GAP_MAX_S + EPS ? null : { deltas, pace };
+}
 
-  const base = { target: "leader" as const, carIdx: leader.carIdx, carNumber: leader.carNumber, pace };
-  const lossSector = bestSector(deltas, (d) => d, SECTOR_DELTA_MIN_S);
+/**
+ * The full comparison with the leader. Slower: the sector the most is lost in
+ * and the one the most is gained in. Quicker: the sector where the leader is
+ * quicker. Each is left out when no sector reaches {@link SECTOR_DELTA_MIN_S}.
+ */
+export function leaderPicture(input: SectorComparisonInput): SectorPicture | null {
+  const leader = input.leader;
+  const against = leader && paceAgainst(input, leader);
 
-  if (pace < 0) {
-    return { ...base, shape: "quicker", lossShape: null, lossSector, gainSector: null };
-  }
+  if (!leader || !against) return null;
 
-  const everySector = input.sectorCount >= 3 && deltas.every((d) => d >= SECTOR_DELTA_MIN_S - EPS);
+  const { deltas, pace } = against;
+  const lossSector = bestSector(deltas, lost, SECTOR_DELTA_MIN_S);
+  const base = { ...emptyPicture("leader", leader), pace, lossSector };
 
-  if (everySector) {
-    return { ...base, shape: "slower", lossShape: "every", lossSector: null, gainSector: null };
-  }
-
-  const gainSector = bestSector(deltas, (d) => -d, SECTOR_DELTA_MIN_S);
-
-  if (lossSector === null) {
-    return { ...base, shape: "slower", lossShape: null, lossSector: null, gainSector };
-  }
-
-  const lost = deltas.filter((d) => d >= SECTOR_DELTA_MIN_S - EPS).reduce((sum, d) => sum + d, 0);
-  const share = deltas[lossSector - 1] / lost;
+  if (pace < 0) return { ...base, shape: "quicker" };
 
   return {
     ...base,
     shape: "slower",
-    lossShape: share >= SECTOR_MOST_SHARE - EPS ? "most" : "largest",
+    lossShape: lossSector === null ? null : shareShape(deltas, lost, lossSector),
+    gainSector: bestSector(deltas, gained, SECTOR_DELTA_MIN_S),
+  };
+}
+
+/** The short leader line: the pace alone. */
+export function leaderShortPicture(input: SectorComparisonInput): SectorPicture | null {
+  const leader = input.leader;
+  const against = leader && paceAgainst(input, leader);
+
+  if (!leader || !against) return null;
+
+  return {
+    ...emptyPicture("leader-short", leader),
+    pace: against.pace,
+    shape: against.pace < 0 ? "quicker" : "slower",
+  };
+}
+
+/**
+ * The pace against a neighbour, whatever the gap: the difference over a lap
+ * and the one sector that contributes the most to it, when one reaches
+ * {@link SECTOR_DELTA_MIN_S}. A sector that goes the other way is not named.
+ */
+export function neighbourPacePicture(input: SectorComparisonInput, side: "ahead" | "behind"): SectorPicture | null {
+  const car = input[side];
+  const against = car && paceAgainst(input, car);
+
+  if (!car || !against) return null;
+
+  const { deltas, pace } = against;
+  const base = { ...emptyPicture(`pace-${side}`, car), pace };
+
+  if (pace < 0) {
+    const gainSector = bestSector(deltas, gained, SECTOR_DELTA_MIN_S);
+
+    return {
+      ...base,
+      shape: "quicker",
+      gainShape: gainSector === null ? null : shareShape(deltas, gained, gainSector),
+      gainSector,
+    };
+  }
+
+  const lossSector = bestSector(deltas, lost, SECTOR_DELTA_MIN_S);
+
+  return {
+    ...base,
+    shape: "slower",
+    lossShape: lossSector === null ? null : shareShape(deltas, lost, lossSector),
     lossSector,
-    gainSector,
   };
 }
 
@@ -341,9 +444,9 @@ function inBattleRange(car: SectorCarInput): boolean {
 }
 
 /**
- * A neighbour's picture (decision 6): for the car ahead, the sector where
- * the player is quicker by the most; for the car behind, the sector where it
- * is quicker than the player by the most — each at or above
+ * The sector call about a neighbour: for the car ahead, the sector where the
+ * player is quicker by the most; for the car behind, the sector where it is
+ * quicker than the player by the most, each at or above
  * {@link SECTOR_CHANCE_MIN_S}, with the neighbour within
  * {@link SECTOR_BATTLE_GAP_S}. `null` otherwise, and on a track with fewer
  * than two sectors.
@@ -357,53 +460,34 @@ export function neighbourPicture(input: SectorComparisonInput, side: "ahead" | "
 
   if (deltas === null) return null;
 
-  const base = {
-    target: side,
-    carIdx: car.carIdx,
-    carNumber: car.carNumber,
-    shape: null,
-    pace: null,
-    lossShape: null,
+  const sector = bestSector(deltas, side === "ahead" ? gained : lost, SECTOR_CHANCE_MIN_S);
+
+  if (sector === null) return null;
+
+  return {
+    ...emptyPicture(side, car),
+    [side === "ahead" ? "gainSector" : "lossSector"]: sector,
+    sectorDelta: Math.abs(deltas[sector - 1]),
   };
-
-  if (side === "ahead") {
-    const gainSector = bestSector(deltas, (d) => -d, SECTOR_CHANCE_MIN_S);
-
-    return gainSector === null ? null : { ...base, lossSector: null, gainSector };
-  }
-
-  const lossSector = bestSector(deltas, (d) => d, SECTOR_CHANCE_MIN_S);
-
-  return lossSector === null ? null : { ...base, lossSector, gainSector: null };
-}
-
-/** Whether two pictures say the same thing: the same car, shape and sectors. */
-export function samePicture(a: SectorPicture, b: SectorPicture): boolean {
-  return (
-    a.target === b.target &&
-    a.carIdx === b.carIdx &&
-    a.shape === b.shape &&
-    a.lossShape === b.lossShape &&
-    a.lossSector === b.lossSector &&
-    a.gainSector === b.gainSector
-  );
 }
 
 /** A picture as spoken, and the lap of the call. */
 export type SpokenSectorPicture = { picture: SectorPicture; lap: number };
 
-/** What the selection remembers: the last picture spoken per target and the lap of the last call. */
+/** What the selection remembers: the last picture spoken per line, the lap of the last call and when the leader was last spoken of. */
 export type SectorCallMemory = {
-  spoken: ReadonlyMap<SectorTarget, SpokenSectorPicture>;
+  spoken: ReadonlyMap<SectorLine, SpokenSectorPicture>;
   lastCallLap: number | null;
+  /** When the last leader line of either kind was spoken (`Date.now()`); null when none was. */
+  lastLeaderAt: number | null;
 };
 
 /**
- * Whether a target may be selected at all: its opt-in is on AND the active
- * voice scripts its contract (decision 7), so a voice that scripts one of
- * the three never has it starved by the other two.
+ * Whether a line may be selected at all: its opt-in is on AND the active
+ * voice scripts its contract, so a voice that scripts one of them never has it
+ * starved by the others.
  */
-export type SectorTargetSelectableResolver = (target: SectorTarget) => boolean;
+export type SectorLineSelectableResolver = (line: SectorLine) => boolean;
 
 /** Whether a sector call on `lap` falls inside the spacing after the last one. */
 function insideSpacing(lap: number, lastCallLap: number | null, minLaps: number): boolean {
@@ -411,66 +495,150 @@ function insideSpacing(lap: number, lastCallLap: number | null, minLaps: number)
 }
 
 /**
- * Whether a target's picture is due (decision 7): never spoken, or a
- * different picture from the one last spoken for it. The leader is also due
- * once its pace gap has moved {@link PACE_DRIFT_S} since, or
- * {@link PACE_REPEAT_LAPS} laps have passed; a neighbour never repeats an
- * unchanged picture.
+ * Whether a pace line has news since it was last spoken: another car, the
+ * other direction, or a pace gap that moved by {@link PACE_DRIFT_S} and by
+ * {@link PACE_DRIFT_SHARE} of what was said. Another sector alone is no news:
+ * the largest of several similar sectors changes with every lap.
  */
-export function pictureDue(picture: SectorPicture, lap: number, last: SpokenSectorPicture | undefined): boolean {
-  if (last === undefined || !samePicture(picture, last.picture)) return true;
+function paceIsNews(picture: SectorPicture, last: SectorPicture): boolean {
+  if (picture.carIdx !== last.carIdx || picture.shape !== last.shape) return true;
 
-  if (picture.target !== "leader") return false;
+  const said = last.pace ?? 0;
+  const moved = Math.abs((picture.pace ?? 0) - said);
 
-  if (lap - last.lap >= PACE_REPEAT_LAPS) return true;
-
-  const drift = Math.abs((picture.pace ?? 0) - (last.picture.pace ?? 0));
-
-  return drift >= PACE_DRIFT_S - EPS;
+  return moved >= PACE_DRIFT_S - EPS && moved >= Math.abs(said) * PACE_DRIFT_SHARE - EPS;
 }
 
 /**
- * The one sector call of the player's lap `lap`, or `null` (decision 7): none
- * within {@link SECTOR_CALL_MIN_LAPS} of the last call (`minLaps`, a
- * parameter only so a test can remove the spacing); otherwise the first
- * selectable target, in the order ahead, behind, leader, whose picture is
- * due. The leader is skipped when the player leads the class and when it is
- * also the car directly ahead, whose attack call owns it.
+ * Whether a line is due. The short leader line goes by the clock alone. Any
+ * other is due when it was never spoken; after that a sector call needs
+ * another car or another sector, and a pace line {@link paceIsNews}.
+ */
+export function pictureDue(picture: SectorPicture, now: number, memory: SectorCallMemory): boolean {
+  if (picture.line === "leader-short") {
+    return memory.lastLeaderAt === null || now - memory.lastLeaderAt >= LEADER_CONTEXT_MS;
+  }
+
+  const last = memory.spoken.get(picture.line)?.picture;
+
+  if (last === undefined) return true;
+
+  if (picture.pace !== null) return paceIsNews(picture, last);
+
+  return (
+    picture.carIdx !== last.carIdx || picture.lossSector !== last.lossSector || picture.gainSector !== last.gainSector
+  );
+}
+
+/**
+ * What may be said about the leader now: nothing when the player leads the
+ * class, or when the leader is the car ahead and its own calls are available;
+ * the full comparison from second or third in class within
+ * {@link LEADER_FIGHT_PACE_S}; the pace alone otherwise, an unknown position
+ * included.
+ */
+function leaderLine(input: SectorComparisonInput, isSelectable: SectorLineSelectableResolver): SectorPicture | null {
+  const { leader, ahead, classPosition } = input;
+
+  if (leader === null || classPosition === 1) return null;
+
+  if (leader.carIdx === ahead?.carIdx && (isSelectable("ahead") || isSelectable("pace-ahead"))) return null;
+
+  const full = leaderPicture(input);
+  const isFight =
+    classPosition !== null &&
+    classPosition <= LEADER_FIGHT_POSITION &&
+    Math.abs(full?.pace ?? 0) <= LEADER_FIGHT_PACE_S + EPS;
+
+  return isFight ? full : leaderShortPicture(input);
+}
+
+/** What a lap's selection goes by besides the comparison itself. */
+export type SectorSelectionContext = {
+  isSelectable: SectorLineSelectableResolver;
+  memory: SectorCallMemory;
+  /** `Date.now()`, as `memory.lastLeaderAt` is kept. */
+  now: number;
+  /** Whether nothing the driver has just heard speaks against the line. */
+  holds: (picture: SectorPicture) => boolean;
+  /** Lines that go last, the one tried longest ago first ({@link unheard}). */
+  last?: ReadonlySet<SectorLine>;
+  /** The laps between two calls; given only by a test that removes the spacing. */
+  minLaps?: number;
+};
+
+/** The lap a neighbour was last spoken of in either of its lines; -1 when it was not. */
+function lastSpokenLap({ spoken }: SectorCallMemory, side: "ahead" | "behind"): number {
+  return Math.max(spoken.get(side)?.lap ?? -1, spoken.get(`pace-${side}`)?.lap ?? -1);
+}
+
+/**
+ * The one sector call of the player's lap `lap`, or `null`: none within
+ * {@link SECTOR_CALL_MIN_LAPS} of the last call; otherwise the first line, in
+ * the order of {@link SECTOR_LINES}, that may be selected, has something to
+ * say and is due. The car behind goes before the car ahead when the car ahead
+ * was spoken of more recently: in a close fight one car's best sector can
+ * change on every eligible lap, and it would keep the other from being heard.
  */
 export function selectSectorCall(
   input: SectorComparisonInput,
   lap: number,
-  isSelectable: SectorTargetSelectableResolver,
-  memory: SectorCallMemory,
-  minLaps: number = SECTOR_CALL_MIN_LAPS,
+  { isSelectable, memory, now, holds, last, minLaps = SECTOR_CALL_MIN_LAPS }: SectorSelectionContext,
 ): SectorPicture | null {
   if (insideSpacing(lap, memory.lastCallLap, minLaps)) return null;
 
-  for (const target of SECTOR_TARGETS) {
-    if (!isSelectable(target)) continue;
+  const behindFirst = lastSpokenLap(memory, "ahead") > lastSpokenLap(memory, "behind");
+  const sides = behindFirst ? (["behind", "ahead"] as const) : (["ahead", "behind"] as const);
 
-    if (target === "leader" && input.leader !== null && input.leader.carIdx === input.ahead?.carIdx) continue;
+  const pictures = [
+    ...sides.flatMap((side) => [neighbourPicture(input, side), neighbourPacePicture(input, side)]),
+    leaderLine(input, isSelectable),
+  ];
 
-    const picture = target === "leader" ? leaderPicture(input) : neighbourPicture(input, target);
+  const due = pictures.filter(
+    (p) => p !== null && isSelectable(p.line) && pictureDue(p, now, memory) && holds(p),
+  ) as SectorPicture[];
 
-    if (picture !== null && pictureDue(picture, lap, memory.spoken.get(target))) return picture;
-  }
+  const triedOrder = [...(last ?? [])];
 
-  return null;
+  // The sort is stable, so lines not tried (-1) keep their order and come first.
+  return due.sort((a, b) => triedOrder.indexOf(a.line) - triedOrder.indexOf(b.line))[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------
 // Module state, its reader and its reset.
 // ---------------------------------------------------------------------------
 
-/** The selection a `lap.completed` envelope produced, kept for the three `where:`s, the vars and the gate. */
+/** The selection a `lap.completed` envelope produced, kept for the five `where:`s, the vars and the gate. */
 type EnvelopeSelection = { lap: number; picture: SectorPicture | null };
 
-/** The last picture spoken per target. Written only by a gate's claim. */
-let spokenPictures = new Map<SectorTarget, SpokenSectorPicture>();
+/** The last picture spoken per line. Written only by a gate's claim. */
+let spokenPictures = new Map<SectorLine, SpokenSectorPicture>();
 
 /** The player's lap of the last sector call. Written only by a gate's claim. */
 let lastCallLap: number | null = null;
+
+/** When the last leader line of either kind was spoken. Written only by a gate's claim. */
+let lastLeaderAt: number | null = null;
+
+/**
+ * What the last claim replaced, by the event of its line: put back when that
+ * line was cut before the driver heard it whole.
+ */
+let lastClaim: {
+  event: SimEventOf<SimEventName>;
+  line: SectorLine;
+  before: Pick<SectorCallMemory, "spoken" | "lastLeaderAt">;
+} | null = null;
+
+/**
+ * The lines tried since the last call and not heard, oldest first: one whose
+ * sector or car the voice has no clip for is dropped before its gate is
+ * asked, one the gate refuses is not said, and one that was cut is released.
+ * Each stays due, so it lets the others go first, or it would win lap after
+ * lap and nothing else be heard.
+ */
+let unheard = new Set<SectorLine>();
 
 /**
  * The selection per `lap.completed` envelope (#1138: a stash the gate reads
@@ -483,28 +651,52 @@ let selections = new Map<SimEventOf<SimEventName>, EnvelopeSelection>();
 
 /**
  * What the family remembers, for the Telemetry Snapshot (#1387): the picture
- * last spoken per target, the lap of the last call and how many envelopes'
- * selections are held. A pure read; the pictures are copied into a plain
+ * last spoken per line, the lap of the last call, the time of the last leader
+ * line, the lines tried and not heard and how many envelopes' selections
+ * are held. A pure read; the pictures are copied into a plain
  * object so the section stays JSON as it is.
  */
 export function readSectorComparisonDebugState(): {
-  spokenPictures: Partial<Record<SectorTarget, SpokenSectorPicture>>;
+  spokenPictures: Partial<Record<SectorLine, SpokenSectorPicture>>;
   lastCallLap: number | null;
+  lastLeaderAt: number | null;
+  unheard: SectorLine[];
   pendingSelections: number;
 } {
-  return { spokenPictures: Object.fromEntries(spokenPictures), lastCallLap, pendingSelections: selections.size };
+  return {
+    spokenPictures: Object.fromEntries(spokenPictures),
+    lastCallLap,
+    lastLeaderAt,
+    unheard: [...unheard],
+    pendingSelections: selections.size,
+  };
 }
 
 /**
- * Forget everything: the spoken pictures, the last call's lap and every
+ * Forget everything: the spoken pictures, the last calls and every
  * stashed selection. `registerPitCrew` calls it on `session.changed`, since
- * a new session's laps count from one again and its cars are other cars;
- * tests call it between cases.
+ * a new session's laps count from one again and its cars are other cars, and
+ * on `position.startSettled`, since a race started again begins anew; tests
+ * call it between cases.
  */
 export function resetSectorComparison(): void {
+  forgetSpoken();
+  selections = new Map();
+}
+
+/** Puts a line last among those tried and not heard. */
+function markUnheard(line: SectorLine): void {
+  unheard.delete(line);
+  unheard.add(line);
+}
+
+/** Forgets what was said, not what is selected now. */
+function forgetSpoken(): void {
   spokenPictures = new Map();
   lastCallLap = null;
-  selections = new Map();
+  lastLeaderAt = null;
+  lastClaim = null;
+  unheard = new Set();
 }
 
 /** The stashed selection of the fire being expanded, or `null` (an imperative fire, an unknown envelope). */
@@ -523,19 +715,31 @@ export type SectorComparisonDeps = OtherDriverDeps & {
   getUnderFullCourseCaution: UnderCautionResolver;
   getRaceFinishedFired: () => boolean;
   getLapCompletedSnapshot: LapCompletedSnapshotResolver;
+  /** The class neighbours racing now and which way each gap moves; `undefined` where nobody can say. */
+  getRacingClassNeighbors: RacingClassNeighborsResolver;
   /** Built in `registerPitCrew` from the three opt-ins and the active voice's script. */
-  isSelectable: SectorTargetSelectableResolver;
+  isSelectable: SectorLineSelectableResolver;
 };
+
+type SectorComparisonContractId = (typeof SECTOR_COMPARISON_CONTRACT_IDS)[SectorLine];
+
+/** Whether a picture is spoken by this contract. */
+function isLineOf(id: SectorComparisonContractId, picture: SectorPicture | null): boolean {
+  return picture !== null && SECTOR_COMPARISON_CONTRACT_IDS[picture.line] === id;
+}
 
 /** What the family needs of the engine to register its vocabulary. */
 type SectorVocabularyEngine = Pick<IScenarioEngine, "defineVar" | "defineCond" | "defineCase" | "recordedBases">;
 
-/** Each target's contract id. */
+/** Each line's contract id; the leader's two lines share one. */
 export const SECTOR_COMPARISON_CONTRACT_IDS = {
-  leader: "pit-crew.sector-comparison-leader",
   ahead: "pit-crew.sector-comparison-ahead",
+  "pace-ahead": "pit-crew.pace-comparison-ahead",
   behind: "pit-crew.sector-comparison-behind",
-} as const satisfies Readonly<Record<SectorTarget, string>>;
+  "pace-behind": "pit-crew.pace-comparison-behind",
+  leader: "pit-crew.sector-comparison-leader",
+  "leader-short": "pit-crew.sector-comparison-leader",
+} as const satisfies Readonly<Record<SectorLine, string>>;
 
 /** The lap-time lines the sector call is heard after (#1571, #555, #1163). */
 export const SECTOR_COMPARISON_QUEUE_BEHIND: readonly string[] = [
@@ -551,15 +755,22 @@ const SECTOR_COMPARISON_GROUP = "sector-comparison";
 
 /** The declared key set of `sectorComparison.paceShape`. */
 export const SECTOR_PACE_SHAPE_KEYS: Readonly<Record<SectorPaceShape, string>> = {
-  slower: "The class leader is quicker than the driver over a lap.",
-  quicker: "The driver is quicker than the class leader over a lap.",
+  slower: "The car the call is about is quicker than the driver over a lap.",
+  quicker: "The driver is quicker than the car the call is about over a lap.",
 };
 
 /** The declared key set of `sectorComparison.lossShape`. */
 export const SECTOR_LOSS_SHAPE_KEYS: Readonly<Record<SectorLossShape, string>> = {
-  most: "One sector carries at least half of the time the driver loses to the leader.",
+  most: "One sector carries at least half of the time the driver loses over the lap.",
   largest: "The time lost is spread, and one sector loses the most of it.",
-  every: "The driver is slower than the leader in every sector of a track with three or more.",
+  every:
+    "No longer produced: a driver slower in every sector now hears the worst one, under most or largest. Kept so that a script with this branch still loads.",
+};
+
+/** The declared key set of `sectorComparison.gainShape`. */
+export const SECTOR_GAIN_SHAPE_KEYS: Readonly<Record<SectorGainShape, string>> = {
+  most: "One sector carries at least half of the time the driver gains over the lap.",
+  largest: "The time gained is spread, and one sector gains the most of it.",
 };
 
 /** A sector number as a `sector-comparison-sector` pool reference; `null` for none. */
@@ -568,7 +779,7 @@ function sectorRef(sector: number | null): string | null {
 }
 
 /**
- * A pace gap as it is read aloud: unsigned, rounded half up to the tenth, as
+ * A time difference as it is read aloud: unsigned, rounded half up to the tenth, as
  * whole seconds and tenths. The rounding carries the thresholds' tolerance
  * ({@link EPS}): a pace summed from sector deltas that is 0.75 s on the
  * timing screen can arrive as 0.7499999, and is read "point eight", as a
@@ -580,18 +791,17 @@ export function paceTenths(pace: number): { seconds: number; tenths: number } {
   return { seconds: Math.floor(totalTenths / 10), tenths: totalTenths % 10 };
 }
 
-/** The leader's pace gap as {@link paceTenths} reads it; `null` for a neighbour. */
-function paceParts(picture: SectorPicture | null): { seconds: number; tenths: number } | null {
-  if (picture?.pace === null || picture?.pace === undefined) return null;
+/** A pool reference to the whole seconds or the tenths of a time difference; `null` for none. */
+function timeRef(value: number | null | undefined, part: "seconds" | "tenths"): string | null {
+  if (value === null || value === undefined) return null;
 
-  return paceTenths(picture.pace);
+  return poolRef(part === "seconds" ? SECONDS_GROUP : DECIMAL_GROUP, String(paceTenths(value)[part]));
 }
 
 /**
  * Whether the car a picture names is, in the live comparison, still the one
- * on that side: the class leader, still running, for the leader call; the
- * same neighbour and still within {@link SECTOR_BATTLE_GAP_S} for the car
- * ahead or behind. No live comparison is a no.
+ * on that side: the same class leader or neighbour, still running, and within
+ * {@link SECTOR_BATTLE_GAP_S} for a sector call. No live comparison is a no.
  */
 export function stillTheNamedCar(picture: SectorPicture, live: SectorComparisonInput | null): boolean {
   if (live === null) return false;
@@ -602,7 +812,41 @@ export function stillTheNamedCar(picture: SectorPicture, live: SectorComparisonI
 
   // A leader retired while the call waited stays frozen at the front of the
   // order with no lap count; a neighbour in range is necessarily running.
-  return picture.target === "leader" ? car.lapsCompleted !== null : inBattleRange(car);
+  return picture.pace === null ? inBattleRange(car) : car.lapsCompleted !== null;
+}
+
+/**
+ * Whether nothing the driver has just heard speaks against a neighbour's pace
+ * line; any other line holds. It doesn't when that car is not racing (in the
+ * pits, say), when the gap moves the other way ("we're catching", then "is
+ * quicker than us": the trend is the last lap's, the pace a median of three),
+ * or when the gap to it was told within {@link GAP_JUST_SAID_MS}, by any line.
+ * A steady or unknown trend, and a reader that can't say, allow the line.
+ */
+export function paceLineHolds(
+  picture: SectorPicture,
+  now: number,
+  getRacingClassNeighbors: RacingClassNeighborsResolver,
+): boolean {
+  const { target, pace, carIdx } = picture;
+
+  if (target === "leader" || pace === null) return true;
+
+  const racing = getRacingClassNeighbors();
+
+  if (racing !== undefined) {
+    const neighbor = racing?.[target] ?? null;
+
+    if (neighbor?.carIdx !== carIdx) return false;
+
+    const paceCloses = target === "ahead" ? pace < 0 : pace > 0;
+
+    if (neighbor.trend === (paceCloses ? "opening" : "closing")) return false;
+  }
+
+  const said = lastSaid(carIdx, "gap");
+
+  return said === null || now - said.at >= GAP_JUST_SAID_MS;
 }
 
 /** Whether the player's lap the event closed was recorded clean (decision 4), read from the comparison. */
@@ -612,7 +856,7 @@ function playerLapClean(input: SectorComparisonInput, lap: number): boolean {
 
 /**
  * Build the sector-comparison family over its reads: the vocabulary its
- * scripts may name and its three contracts, sharing one selection per lap.
+ * scripts may name and its five contracts, sharing one selection per lap.
  */
 export function buildSectorComparison(deps: SectorComparisonDeps): {
   registerVocabulary(engine: SectorVocabularyEngine): void;
@@ -621,10 +865,10 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
   /**
    * Decide this envelope once, for the first `where:` that gets past the
    * cheap gates: build the comparison, check the player's lap was recorded
-   * clean (decision 4: a pit lap or an off-track lap of the player's produces
-   * no call), and select. The answer is stored, a refusal as a null picture,
-   * so the other two `where:`s read it without building the comparison again
-   * and the three see one answer even if it moves between their timers.
+   * clean (a pit lap or an off-track lap of the player's produces no call),
+   * and select. The answer is stored, a refusal as a null picture, so the
+   * other `where:`s read it without building the comparison again and all see
+   * one answer even if it moves between their timers.
    * Older laps' entries are pruned here.
    */
   const decide = (ev: SimEventOf<SimEventName>, lap: number): SectorPicture | null => {
@@ -632,11 +876,24 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
       if (entry.lap < lap) selections.delete(key);
     }
 
+    // Laps that count from an earlier one belong to a race started again, which
+    // `position.startSettled` does not tell of when the player starts from the pits.
+    if (lastCallLap !== null && lap < lastCallLap) forgetSpoken();
+
     const input = deps.getSectorComparison();
+    const now = Date.now();
     const picture =
       input !== null && playerLapClean(input, lap)
-        ? selectSectorCall(input, lap, deps.isSelectable, { spoken: spokenPictures, lastCallLap })
+        ? selectSectorCall(input, lap, {
+            isSelectable: deps.isSelectable,
+            memory: { spoken: spokenPictures, lastCallLap, lastLeaderAt },
+            now,
+            holds: (p) => paceLineHolds(p, now, deps.getRacingClassNeighbors),
+            last: unheard,
+          })
         : null;
+
+    if (picture !== null) markUnheard(picture.line);
 
     selections.set(ev, { lap, picture });
 
@@ -648,34 +905,38 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
 
     engine.defineVar(
       "sectorComparison.paceSeconds",
-      (ctx) => {
-        const parts = paceParts(stashedPicture(ctx));
-
-        return parts === null ? null : poolRef(SECONDS_GROUP, String(parts.seconds));
-      },
-      "The whole seconds of the pace gap to the class leader over a lap, rounded to the tenth, from the lap-time-second clip group; nothing for a call about the car ahead or behind.",
+      (ctx) => timeRef(stashedPicture(ctx)?.pace, "seconds"),
+      "The whole seconds of the pace gap over a lap to the car the call is about, rounded to the tenth, from the lap-time-second clip group; nothing for a call about one sector.",
     );
 
     engine.defineVar(
       "sectorComparison.paceDecimal",
-      (ctx) => {
-        const parts = paceParts(stashedPicture(ctx));
+      (ctx) => timeRef(stashedPicture(ctx)?.pace, "tenths"),
+      'The tenths of the pace gap over a lap to the car the call is about ("point five seconds."), from the lap-time-decimal clip group; nothing for a call about one sector.',
+    );
 
-        return parts === null ? null : poolRef(DECIMAL_GROUP, String(parts.tenths));
-      },
-      'The tenths of the pace gap to the class leader ("point five seconds."), from the lap-time-decimal clip group; nothing for a call about the car ahead or behind.',
+    engine.defineVar(
+      "sectorComparison.sectorSeconds",
+      (ctx) => timeRef(stashedPicture(ctx)?.sectorDelta, "seconds"),
+      "The whole seconds that the sector of a call about one sector is worth, rounded to the tenth, from the lap-time-second clip group; nothing for a call about the pace over a lap.",
+    );
+
+    engine.defineVar(
+      "sectorComparison.sectorDecimal",
+      (ctx) => timeRef(stashedPicture(ctx)?.sectorDelta, "tenths"),
+      'The tenths that the sector of a call about one sector is worth ("point two seconds."), from the lap-time-decimal clip group; nothing for a call about the pace over a lap.',
     );
 
     engine.defineVar(
       "sectorComparison.lossSector",
       (ctx) => sectorRef(stashedPicture(ctx)?.lossSector ?? null),
-      "The sector where the driver loses the most to the car the call is about (the leader's quicker sector, or the sector where the car behind is quicker), from the sector-comparison-sector clip group; a sector with no clip skips the call.",
+      "The sector where the driver loses the most to the car the call is about (the sector where that car is quicker), from the sector-comparison-sector clip group; a sector with no clip skips the call.",
     );
 
     engine.defineVar(
       "sectorComparison.gainSector",
       (ctx) => sectorRef(stashedPicture(ctx)?.gainSector ?? null),
-      "The sector where the driver gains the most on the car the call is about (on the leader, or where the car ahead is slower), from the sector-comparison-sector clip group; a sector with no clip skips the call.",
+      "The sector where the driver gains the most on the car the call is about (the sector where that car is slower), from the sector-comparison-sector clip group; a sector with no clip skips the call.",
     );
 
     engine.defineVar(
@@ -688,14 +949,21 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
       "sectorComparison.paceShape",
       (ctx) => stashedPicture(ctx)?.shape ?? null,
       SECTOR_PACE_SHAPE_KEYS,
-      "Whether the class leader is quicker than the driver over a lap or the driver is quicker than the leader; nothing for a call about the car ahead or behind.",
+      "Whether the driver is slower or quicker over a lap than the car the call is about; nothing for a call about one sector.",
     );
 
     engine.defineCase(
       "sectorComparison.lossShape",
       (ctx) => stashedPicture(ctx)?.lossShape ?? null,
       SECTOR_LOSS_SHAPE_KEYS,
-      "How the time lost to a quicker leader is spread: mostly in one sector, the largest share in one sector, or in every sector; nothing when the driver is quicker or no sector stands out.",
+      "How the time lost to a quicker car is spread: mostly in one sector, or the largest share in one sector; nothing when the driver is quicker, no sector stands out, or the call gives the pace alone.",
+    );
+
+    engine.defineCase(
+      "sectorComparison.gainShape",
+      (ctx) => stashedPicture(ctx)?.gainShape ?? null,
+      SECTOR_GAIN_SHAPE_KEYS,
+      "How the time gained on a slower car ahead or behind is spread: mostly in one sector, or the largest share in one sector; nothing when the driver is slower, no sector stands out, or the call is about the leader.",
     );
 
     engine.defineCond(
@@ -705,8 +973,8 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
     );
   };
 
-  const buildContract = (target: SectorTarget, description: string): ScenarioContract => ({
-    id: SECTOR_COMPARISON_CONTRACT_IDS[target],
+  const buildContract = (id: SectorComparisonContractId, description: string): ScenarioContract => ({
+    id,
     description,
     when: {
       event: "lap.completed",
@@ -716,9 +984,9 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
         // Decided already by a sibling's `where:` for this lap: its answer.
         const known = selections.get(ev);
 
-        if (known !== undefined) return known.picture?.target === target;
+        if (known !== undefined) return isLineOf(id, known.picture);
 
-        // Race only (decision 7), as the neighbours read the session.
+        // Race only, as the neighbours read the session.
         if (!isRaceSession(deps.getSessionClass())) return false;
 
         const data = ev.data as LapCompletedSnapshot;
@@ -730,39 +998,60 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
 
         if (deps.getUnderFullCourseCaution() || deps.getRaceFinishedFired()) return false;
 
-        return decide(ev, data.lap)?.target === target;
+        return isLineOf(id, decide(ev, data.lap));
       },
     },
     speakGate: {
       description:
-        "No new lap since, no full-course caution, the named car still on its side and in range, and no other sector call this lap; speaking it records what was said.",
+        "No new lap since, no full-course caution, the named car still where the call puts it, no gap told or moving against a pace line, and no other sector call this lap; speaking it records what was said.",
       admit: (ctx) => {
         if (ctx.event === null) return false;
 
         const stashed = selections.get(ctx.event);
 
-        if (stashed === undefined || stashed.picture === null || stashed.picture.target !== target) return false;
+        if (!stashed?.picture || !isLineOf(id, stashed.picture)) return false;
 
         if (!lapStillCurrent(stashed.lap, deps.getLapCompletedSnapshot())) return false;
 
         if (deps.getUnderFullCourseCaution()) return false;
 
-        // One call per spacing, whichever target: a second approval for the
+        // One call per spacing, whichever line: a second approval for the
         // same lap (the comparison moved between timers) is turned away here.
         if (insideSpacing(stashed.lap, lastCallLap, SECTOR_CALL_MIN_LAPS)) return false;
 
         // The named car must still be the one on that side: a call waiting
         // for the radio while the player passes the car it names would name
         // it on the wrong side. Read live, and refused without a claim, so
-        // the target stays due for a later lap.
+        // the line stays due for a later lap.
         if (!stillTheNamedCar(stashed.picture, deps.getSectorComparison())) return false;
 
+        // Asked again: a gap call may have gone first while this one waited.
+        if (!paceLineHolds(stashed.picture, ctx.now, deps.getRacingClassNeighbors)) return false;
+
         // The claim, last (#1137): only a fire that goes on to play records
-        // its picture, so a refused one leaves its target due.
-        spokenPictures.set(target, { picture: stashed.picture, lap: stashed.lap });
+        // its picture, so a refused one leaves its line due.
+        lastClaim = {
+          event: ctx.event,
+          line: stashed.picture.line,
+          before: { spoken: new Map(spokenPictures), lastLeaderAt },
+        };
+        unheard = new Set();
+        spokenPictures.set(stashed.picture.line, { picture: stashed.picture, lap: stashed.lap });
         lastCallLap = stashed.lap;
 
+        if (stashed.picture.target === "leader") lastLeaderAt = ctx.now;
+
         return true;
+      },
+      // Cut before it was heard whole: the line is due again, the 15 minutes
+      // of the leader included, after the others and with the same spacing.
+      release: (event) => {
+        if (lastClaim === null || lastClaim.event !== event) return;
+
+        lastLeaderAt = lastClaim.before.lastLeaderAt;
+        spokenPictures = new Map(lastClaim.before.spoken);
+        markUnheard(lastClaim.line);
+        lastClaim = null;
       },
     },
     channel: AudioChannel.Voice,
@@ -787,16 +1076,24 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
     registerVocabulary,
     contracts: [
       buildContract(
-        "leader",
-        "You cross the line in a race on a clean lap and your pace gap to the class leader is new, has moved or was last said 8 laps ago, from lap 4 on, at most every other lap.",
+        SECTOR_COMPARISON_CONTRACT_IDS.leader,
+        "You cross the line in a race on a clean lap and you and the class leader differ in pace, at most every 15 minutes unless you are fighting for the lead.",
       ),
       buildContract(
-        "ahead",
+        SECTOR_COMPARISON_CONTRACT_IDS.ahead,
         "You cross the line in a race on a clean lap and the car ahead within 3 seconds is clearly slower than you in one sector, at most every other lap.",
       ),
       buildContract(
-        "behind",
+        SECTOR_COMPARISON_CONTRACT_IDS.behind,
         "You cross the line in a race on a clean lap and the car behind within 3 seconds is clearly quicker than you in one sector, at most every other lap.",
+      ),
+      buildContract(
+        SECTOR_COMPARISON_CONTRACT_IDS["pace-ahead"],
+        "You cross the line in a race on a clean lap and your pace against the car ahead in your class, at any distance, is new or has moved clearly.",
+      ),
+      buildContract(
+        SECTOR_COMPARISON_CONTRACT_IDS["pace-behind"],
+        "You cross the line in a race on a clean lap and your pace against the car behind in your class, at any distance, is new or has moved clearly.",
       ),
     ],
   };
@@ -810,6 +1107,8 @@ export const SECTOR_COMPARISON_SCENARIO_IDS = [
   "pit-crew.sector-comparison-leader",
   "pit-crew.sector-comparison-ahead",
   "pit-crew.sector-comparison-behind",
+  "pit-crew.pace-comparison-ahead",
+  "pit-crew.pace-comparison-behind",
 ] as const;
 
 export const SCENARIO_ID_TO_SECTOR_COMPARISON_ID: Record<
@@ -819,19 +1118,19 @@ export const SCENARIO_ID_TO_SECTOR_COMPARISON_ID: Record<
   "pit-crew.sector-comparison-leader": "leader",
   "pit-crew.sector-comparison-ahead": "ahead",
   "pit-crew.sector-comparison-behind": "behind",
+  "pit-crew.pace-comparison-ahead": "ahead",
+  "pit-crew.pace-comparison-behind": "behind",
 };
 
 /**
- * The `sector-comparison` group bases the first-party scripts address (spec
- * decision 9), each one take: the leader intros that lead into the pace gap
- * (`leader-slower`, `leader-quicker`), the loss clauses that lead into a
- * sector (`loss-most`, `loss-largest`) or end the line (`loss-every`), the
- * gain clauses that lead into a sector (`gain` when the driver is slower,
- * `leader-gain` when quicker), the tails after a car number that lead into a
- * sector (`ahead-slower`, `behind-quicker`). The numbers, the sectors and
- * the car numbers are vars', drawing from their own groups. The attack call
- * ends at the sector: its closing "That's our chance." was dropped after a
- * race with it, where it grew tiresome fast.
+ * The `sector-comparison` group bases the first-party scripts address, each
+ * one take: the leader intros that lead into the pace gap (`leader-slower`,
+ * `leader-quicker`), the clauses that lead into a sector (`loss-most`,
+ * `loss-largest`, `gain`, `gain-most`, `leader-gain`) or end the line
+ * (`loss-every`, for a key that is no longer produced), the tails after a car
+ * that lead into a sector (`ahead-slower`, `behind-quicker`) or into a pace
+ * gap (`pace-*`), and what a sector is worth (`sector-worth`). The numbers,
+ * the sectors and the car numbers are vars', drawing from their own groups.
  */
 export const SECTOR_COMPARISON_CLIP_SOURCES: readonly { group: "sector-comparison"; base: string }[] = [
   { group: SECTOR_COMPARISON_GROUP, base: "leader-slower" },
@@ -843,4 +1142,10 @@ export const SECTOR_COMPARISON_CLIP_SOURCES: readonly { group: "sector-compariso
   { group: SECTOR_COMPARISON_GROUP, base: "leader-gain" },
   { group: SECTOR_COMPARISON_GROUP, base: "ahead-slower" },
   { group: SECTOR_COMPARISON_GROUP, base: "behind-quicker" },
+  { group: SECTOR_COMPARISON_GROUP, base: "pace-ahead-slower" },
+  { group: SECTOR_COMPARISON_GROUP, base: "pace-ahead-quicker" },
+  { group: SECTOR_COMPARISON_GROUP, base: "pace-behind-quicker" },
+  { group: SECTOR_COMPARISON_GROUP, base: "pace-behind-slower" },
+  { group: SECTOR_COMPARISON_GROUP, base: "gain-most" },
+  { group: SECTOR_COMPARISON_GROUP, base: "sector-worth" },
 ];
