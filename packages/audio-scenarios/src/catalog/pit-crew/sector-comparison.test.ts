@@ -650,8 +650,20 @@ describe("the selection", () => {
   it("the pace line may speak about a car whose sector call has nothing new", () => {
     const m = memory({ ahead: { picture: neighbourPicture(everyoneDue, "ahead") as SectorPicture, lap: 3 } }, 3);
 
-    expect(select(everyoneDue, 5, ALL, m)?.line).toBe("pace-ahead");
-    expect(select(everyoneDue, 5, WITHOUT_PACE, m)?.line).toBe("behind");
+    expect(select({ ...everyoneDue, behind: null }, 5, ALL, m)?.line).toBe("pace-ahead");
+    expect(select({ ...everyoneDue, behind: null }, 5, WITHOUT_PACE, m)?.line).toBe("leader");
+  });
+
+  it("the neighbour last spoken of goes second, whichever of its lines it was", () => {
+    const ahead = neighbourPacePicture(everyoneDue, "ahead") as SectorPicture;
+    const behind = neighbourPicture(everyoneDue, "behind") as SectorPicture;
+    const spokenOfAhead = { "pace-ahead": { picture: ahead, lap: 3 } };
+
+    expect(select(everyoneDue, 5, ALL, EMPTY_MEMORY)?.line).toBe("ahead");
+    expect(select(everyoneDue, 5, ALL, memory(spokenOfAhead, 3))?.line).toBe("behind");
+    expect(
+      select(everyoneDue, 7, ALL, memory({ ...spokenOfAhead, behind: { picture: behind, lap: 5 } }, 5))?.line,
+    ).toBe("ahead");
   });
 
   it("a voice without the pace contracts keeps the sector calls, and nothing is starved for it", () => {
@@ -1519,6 +1531,29 @@ describe("the cadence", () => {
     expect(sectorLine()).toEqual([]);
   });
 
+  it("a car ahead with news on every eligible lap does not keep the car behind from being heard", () => {
+    const slowIn = (sector: number, lastLap: number) =>
+      car(
+        12,
+        P.map((t, i) => (i === sector ? t + 0.25 : t)),
+        { gap: 1.5, lastLap },
+      );
+    const quickIn = (sector: number, lastLap: number) =>
+      car(
+        7,
+        P.map((t, i) => (i === sector ? t - 0.25 : t)),
+        { gap: 1.2, lastLap },
+      );
+    const spokenOf = [5, 7, 9, 11].map((lap, i) => {
+      audio._played.length = 0;
+      lapDone(lap, { player: player(lap), ahead: slowIn(i % 3, lap), behind: quickIn(i % 3, lap) });
+
+      return sectorLine()[0];
+    });
+
+    expect(spokenOf).toEqual(["car-number/12", "car-number/7", "car-number/12", "car-number/7"]);
+  });
+
   it("a new car ahead is news on the next lap the spacing allows", () => {
     lapDone(5, { ahead: AHEAD_SLOW_S2 });
     audio._played.length = 0;
@@ -1887,7 +1922,11 @@ describe("the pace lines through the engine (#2251)", () => {
     change();
     flush(3);
     expect(sectorLine()).toEqual([]);
-    expect(readSectorComparisonDebugState()).toMatchObject({ spokenPictures: {}, lastCallLap: null });
+    expect(readSectorComparisonDebugState()).toMatchObject({
+      spokenPictures: {},
+      lastCallLap: null,
+      unheard: ["pace-ahead"],
+    });
 
     racing = undefined;
     vi.advanceTimersByTime(GAP_JUST_SAID_MS);
