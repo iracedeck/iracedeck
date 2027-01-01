@@ -38,7 +38,7 @@
  * (`OpponentPitState.pendingEdges`).
  */
 import { type CarRunner, runCarDirectly } from "./car-runner.js";
-import type { ReadonlyProgressTrace } from "./gap-utils.js";
+import { GAP_TRACE_MIN_STEP, type ReadonlyProgressTrace } from "./gap-utils.js";
 import { forwardLaps } from "./lap-position.js";
 import type { OpponentPitState } from "./opponent-pit-state.js";
 import { readRoadGap } from "./pair-gap.js";
@@ -287,6 +287,9 @@ function isInSight(
   const ahead = forwardLaps(player.lapReading, car.lapReading);
 
   if (ahead >= 0.5) return false;
+
+  // Nearer than the traces can tell apart: braking hard, it has no crossing time there.
+  if (ahead < GAP_TRACE_MIN_STEP) return true;
 
   const { gapSeconds } = readRoadGap(car, player, ahead, now, trackLengthMeters);
 

@@ -251,6 +251,15 @@ describe("stepOpponentPit", () => {
       ]);
     });
 
+    it("is left out a few metres ahead, where a car braking hard has no gap", () => {
+      const roadPlaceOf = (carIdx: number): OpponentRoadPlace | null =>
+        carIdx === PLAYER || carIdx === 2
+          ? { lapReading: carIdx === 2 ? 0.401 : 0.4, progress: carIdx === 2 ? 10.401 : 10.4, trace: undefined }
+          : null;
+
+      expect(step(NOW, [2], { roadPlaceOf })).toEqual([]);
+    });
+
     it("counts for no pit train, and its stop is not called later", () => {
       const inFront = onTheRoad(0.4, { 2: seconds(2) });
 

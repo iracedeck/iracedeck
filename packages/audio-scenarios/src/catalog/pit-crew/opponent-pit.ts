@@ -119,7 +119,7 @@ const OPPONENT_PIT_DESCRIPTIONS: Record<OpponentPitSubject, string> = {
   ahead:
     "The car one place ahead of you in your class, on the same lap, heads into the pits under green in a race, unless it is right in front of you on the road.",
   behind:
-    "The car one place behind you in your class, on the same lap, heads into the pits during a race, between the green and the checkered flag.",
+    "The car one place behind you in your class, on the same lap, heads into the pits under green in a race, unless it is right in front of you on the road.",
   nearby:
     "A car two places ahead of or behind you in your class, on the same lap, heads into the pits under green in a race, unless it is right in front of you on the road.",
   others:

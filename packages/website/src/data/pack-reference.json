@@ -2785,7 +2785,7 @@
       "id": "pit-crew.opponent-pit-behind",
       "family": null,
       "event": "opponentPit.entered",
-      "description": "The car one place behind you in your class, on the same lap, heads into the pits during a race, between the green and the checkered flag.",
+      "description": "The car one place behind you in your class, on the same lap, heads into the pits under green in a race, unless it is right in front of you on the road.",
       "frame": "radio",
       "weight": 65,
       "weightBand": null,
