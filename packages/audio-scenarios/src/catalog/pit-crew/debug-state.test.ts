@@ -785,6 +785,8 @@ describe("the family readers", () => {
       getRaceFinishedFired: () => false,
       getLapCompletedSnapshot: () => null,
       isSelectable: () => true,
+      getCallDriversBy: () => "name",
+      getDriverFirstName: () => null,
     }).contracts;
     const envelope = { event: "lap.completed", timestamp: 1, data: { lap: 3 } } as never;
 

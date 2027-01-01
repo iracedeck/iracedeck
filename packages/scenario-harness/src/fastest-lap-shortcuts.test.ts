@@ -24,19 +24,31 @@ const preceding = (s: ScenarioShortcut) => (s as unknown as { precedingEvents?: 
 
 type LapArg = Parameters<typeof playerLapOwner>[0];
 
+const OPPONENT_BUTTONS = [
+  "Taken from you",
+  "Taken from you, by name",
+  "Leader",
+  "Car ahead",
+  "Car behind",
+  "Other car",
+  "Other car, by name",
+];
+
 const ALL_ON = { fastestLap: true, bestLap: true, everyLap: true };
 
 describe("Fastest Lap shortcuts", () => {
-  it("has the seven buttons, in order, all publishing fastestLap.set at 1:23.4", () => {
+  it("has the nine buttons, in order, all publishing fastestLap.set at 1:23.4", () => {
     const fastestLap = SCENARIO_SHORTCUTS.filter((s) => s.category === "Fastest Lap");
 
     expect(fastestLap.map((s) => s.label)).toEqual([
       "Yours",
       "Taken from you",
+      "Taken from you, by name",
       "Leader",
       "Car ahead",
       "Car behind",
       "Other car",
+      "Other car, by name",
       "Yours in the grace",
     ]);
     expect(fastestLap.every((s) => (s as unknown as Published).event === "fastestLap.set")).toBe(true);
@@ -77,7 +89,7 @@ describe("Fastest Lap shortcuts", () => {
   });
 
   it("publishes no pairing for the opponent buttons", () => {
-    for (const label of ["Taken from you", "Leader", "Car ahead", "Car behind", "Other car"]) {
+    for (const label of OPPONENT_BUTTONS) {
       expect(preceding(fastest(label))).toEqual([]);
     }
   });
@@ -100,7 +112,7 @@ describe("Fastest Lap shortcuts", () => {
 
     expect(highestLap).toBeGreaterThanOrEqual(6);
 
-    for (const label of ["Taken from you", "Leader", "Car ahead", "Car behind", "Other car"]) {
+    for (const label of OPPONENT_BUTTONS) {
       expect(data(fastest(label)).playerLapsCompleted, label).toBeGreaterThanOrEqual(highestLap);
     }
   });

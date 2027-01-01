@@ -31,6 +31,7 @@ import {
   getCautionEpisode,
   getCautionGap,
   getCautionPhase,
+  getDriverFirstName,
   getDriverSetupName,
   getLatestTelemetry,
   getLiveCarPosition,
@@ -79,6 +80,8 @@ import {
 export interface SimRuntime {
   /** One car's number exactly as the session spells it (#1172); `null` when the session cannot name the car, for the pace car, and with no translator. */
   getCarNumber(carIdx: number): string | null;
+  /** The first name of whoever drives a car now (#2230); `null` as for {@link getCarNumber}. */
+  getDriverFirstName(carIdx: number): string | null;
   /** WHICH caution is out (#1286): an id that never repeats plus its first readable follow car; `null` outside one. */
   getCautionEpisode(): CautionEpisode | null;
   /** The gap to the car you line up behind under caution, and whether closing it is warranted (#1168); `null` while the player holds no pace row. */
@@ -162,6 +165,7 @@ export function createIracingSimRuntime(state: SimStateSource): SimRuntime {
     getCautionEpisode,
     getCautionGap,
     getCautionPhase,
+    getDriverFirstName,
     getDriverSetupName,
     getLatestTelemetry,
     getLiveCarPosition,

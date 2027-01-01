@@ -476,15 +476,17 @@ export const AT_RACING_SPEED: TelemetryStep = {
 };
 
 /**
- * Which car a Gaps button names, by session preset (issue #1172). The number is
- * read from the session info when the line is spoken, for the `carIdx` the
- * button publishes: 3 ahead, 5 behind. `race-car-numbers.json` is `race.json`
- * with those two cars renumbered, for the spellings `race.json` lacks.
+ * Which car a Gaps button names, by session preset (issues #1172, #2230). The
+ * driver and the number are read from the session info when the line is spoken,
+ * for the `carIdx` the button publishes: 3 ahead, 5 behind. `race.json` gives
+ * the first a name the voices record and the second one they don't.
+ * `race-car-numbers.json` renumbers those two cars, for the spellings
+ * `race.json` lacks, and names neither.
  */
 const GAP_AHEAD_NOTE =
-  "Names car nineteen with the race session preset and car oh nine with race-car-numbers; with practice, whose driver list is empty, the numberless line plays.";
+  "Names Chris with the race session preset (car nineteen when Call Other Drivers By is Car number) and car oh nine with race-car-numbers; with practice, whose driver list is empty, the numberless line plays.";
 const GAP_BEHIND_NOTE =
-  "Names car eight with the race session preset and car one oh five with race-car-numbers; with practice, whose driver list is empty, the numberless line plays.";
+  "Names car eight with the race session preset, because no voice records Elena, and car one oh five with race-car-numbers; with practice, whose driver list is empty, the numberless line plays.";
 
 /**
  * An overtake or gap shortcut, put on track at racing speed before it
@@ -1004,12 +1006,19 @@ function sectorCall(
   id: string,
   label: string,
   description: string,
-  targets: { sectorCount?: number; leader?: readonly number[]; ahead?: readonly number[]; behind?: readonly number[] },
+  targets: {
+    sectorCount?: number;
+    leader?: readonly number[];
+    ahead?: readonly number[];
+    behind?: readonly number[];
+    /** The car compared with, when it must be one the race session preset names (issue #2230). */
+    car?: { carIdx: number; carNumber: string };
+  },
 ): BusEventShortcut {
   const lap = SECTOR_CALL_FIRST_LAP + index * SECTOR_CALL_LAP_STEP;
-  const carIdx = 20 + index;
+  const car = targets.car ?? { carIdx: 20 + index, carNumber: String(20 + index) };
   const target = (deltas: readonly number[] | undefined, gapSeconds: number | null): ComposedTarget | undefined =>
-    deltas === undefined ? undefined : { carIdx, carNumber: String(carIdx), gapSeconds, deltas };
+    deltas === undefined ? undefined : { ...car, gapSeconds, deltas };
   const sectorCount = targets.sectorCount ?? 3;
   const lapTime = PLAYER_LAP_TIME[sectorCount];
 
@@ -6133,6 +6142,20 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     },
   ),
   fastestLapShortcut(
+    "taken-named",
+    "Taken from you, by name",
+    "Chris in car 19 beats the player's own record. Apply the race session preset first: it names the driver of the car.",
+    {
+      carIdx: 3,
+      isPlayer: false,
+      lap: 5,
+      carNumber: "19",
+      previous: { carIdx: 0, lapTime: 84.937, isPlayer: true },
+      position: 6,
+      playerPosition: 4,
+    },
+  ),
+  fastestLapShortcut(
     "leader",
     "Leader",
     "The race leader (P1, car 5) sets it while the player runs P4 — the leader line.",
@@ -6155,6 +6178,12 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     "Other car",
     "Car 5 in P6 sets it while the player runs P2 — named by car number and position.",
     { carIdx: 5, isPlayer: false, lap: 5, carNumber: "5", position: 6, playerPosition: 2 },
+  ),
+  fastestLapShortcut(
+    "other-named",
+    "Other car, by name",
+    "Chris in car 19, in P6, sets it while the player runs P2. Apply the race session preset first: it names the driver of the car.",
+    { carIdx: 3, isPlayer: false, lap: 5, carNumber: "19", position: 6, playerPosition: 2 },
   ),
   fastestLapShortcut(
     "grace",
@@ -7497,6 +7526,20 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     "Same picture twice",
     "A three-sector race with a car 1.8 s ahead that is 0.5 s slower than you through sector 3, no leader: the attack call naming sector 3. Press it twice in a row: the second press is silent, its picture unchanged and its lap inside the two-lap spacing after the call. Any Race Start button clears that and lets it speak again.",
     { ahead: [0, 0, -0.5] },
+  ),
+  sectorCall(
+    7,
+    "ahead-named",
+    "Chance on the car ahead, by name",
+    "A three-sector race with Chris in car 19, 1.8 s ahead and 0.4 s slower than you through sector 2, no leader: the attack call with the driver's name.",
+    { ahead: [0, -0.4, 0], car: { carIdx: 3, carNumber: "19" } },
+  ),
+  sectorCall(
+    8,
+    "behind-named",
+    "Car behind quicker, by name",
+    "A three-sector race with Felix in car 11, 1.8 s behind and 0.35 s quicker than you through sector 1, no leader: the defence call with the driver's name.",
+    { behind: [0.35, 0, 0], car: { carIdx: 6, carNumber: "11" } },
   ),
 
   // ── Replay (issue #1854) ──
