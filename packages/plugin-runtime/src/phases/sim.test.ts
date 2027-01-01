@@ -93,6 +93,7 @@ describe("initSim", () => {
     expect(callLog.filter((n) => n !== "getGlobalSettings")).toEqual([
       "createIracingTranslatorOptions",
       "initializeSimEventsIracing",
+      "createCameraStateGroup",
       "createIracingStateSource",
       "initializeSimState",
       "createIracingCommander",

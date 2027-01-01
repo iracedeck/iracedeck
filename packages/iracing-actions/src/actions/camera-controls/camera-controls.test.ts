@@ -27,19 +27,14 @@ import {
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
-import {
-  beginReplayJump,
-  pressReplayCommand,
-  type ReplaySettledOutcome,
-  requestCameraSwitch,
-  runReplayJump,
-} from "@iracedeck/replay-engine";
+import { beginReplayJump, pressReplayCommand, requestCameraSwitch, runReplayJump } from "@iracedeck/replay-engine";
 import {
   _resetCameraSwitchWaiter,
   claimReplayCursor,
   type FakeReplay,
   fakeReplay,
   FASTEST_LAP_WALK_OWNER,
+  type ReplaySettledOutcome,
   steppedReplayState,
 } from "@iracedeck/replay-engine/testing";
 import { readFileSync } from "node:fs";

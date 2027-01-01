@@ -184,7 +184,7 @@ export interface CameraSend {
 export interface CameraScanOptions {
   /** The camera methods that set flags on the camera rather than switch it. */
   readonly stateMethods: ReadonlySet<string>;
-  /** The calls that send a key binding (`tapBinding`, `holdBinding`). */
+  /** The calls that send a key binding (`tapBinding`, `holdBinding`), beside `getBindingDispatcher().tap(…)`, which always does. */
   readonly keySenders: ReadonlySet<string>;
   /** The names a camera key binding is reached by (`CAR_CYCLE_BINDING_KEYS`, `carCycleBindingKey`, …). */
   readonly cameraKeys: ReadonlySet<string>;
@@ -237,8 +237,8 @@ export interface CameraScan {
   /**
    * With a {@link CameraScanOptions.tapNote}, every place a camera key is
    * tapped into the action's own key sender, in file and line order; empty
-   * without one. A camera keystroke send made on `this` (or bare) is such a
-   * tap itself. One made on another object (the dial's `io.tapBinding(key)`)
+   * without one. A camera keystroke send made on `this` (or bare), or on
+   * deck-core's `getBindingDispatcher()`, is such a tap itself. One made on another object (the dial's `io.tapBinding(key)`)
    * reaches the action's sender through plumbing, a function named like the
    * sender that forwards its key, and the plumbing's own `this.<sender>(…)`
    * call is the tap: the scan cannot tell which object that is, so it takes
@@ -1016,6 +1016,38 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
 
     return undefined;
   };
+
+  /**
+   * Whether a call is `getBindingDispatcher().tap(…)` on deck-core's own
+   * dispatcher, how code that is no action taps a key binding (the Track Order
+   * steps in `deck-iracing`'s `camera-senders.ts`, #2143). It is a key sender
+   * by itself, and runs none of the scanned functions called `tap`.
+   */
+  const isDispatcherTap = (call: ts.CallExpression): boolean => {
+    const callee = unwrap(call.expression);
+
+    if (!ts.isPropertyAccessExpression(callee) || callee.name.text !== "tap") return false;
+
+    const receiver = unwrap(callee.expression);
+
+    if (!ts.isCallExpression(receiver)) return false;
+
+    const factory = unwrap(receiver.expression);
+
+    if (!ts.isIdentifier(factory)) return false;
+
+    const symbol = checker.getSymbolAtLocation(factory);
+
+    return (
+      symbol !== undefined &&
+      importedNameOf.get(symbol) === "getBindingDispatcher" &&
+      importedFromOf.get(symbol) === "@iracedeck/deck-core"
+    );
+  };
+
+  /** Whether a call sends the key binding its first argument names. */
+  const isKeySend = (call: ts.CallExpression): boolean =>
+    call.arguments[0] !== undefined && (options.keySenders.has(calleeName(call) ?? "") || isDispatcherTap(call));
 
   /** The namespace import `id` names, as the module it imports, if it is one. */
   const namespaceModuleOf = (id: ts.Expression): string | undefined => {
@@ -2123,7 +2155,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     const callee = unwrap(call.expression);
     const defs = ts.isIdentifier(callee)
       ? identifierCalleeDefs(callee)
-      : ts.isPropertyAccessExpression(callee)
+      : ts.isPropertyAccessExpression(callee) && !isDispatcherTap(call)
         ? memberCalleeDefs(callee)
         : [];
 
@@ -2398,9 +2430,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
   };
 
   for (const call of calls) {
-    const name = calleeName(call);
-
-    if (name === undefined || !options.keySenders.has(name) || call.arguments[0] === undefined) continue;
+    if (!isKeySend(call)) continue;
 
     if (options.keySenders.has(nearestDefName(call))) continue;
 
@@ -2432,7 +2462,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     const isOwnSender = (call: ts.CallExpression): boolean => {
       const callee = unwrap(call.expression);
 
-      if (ts.isIdentifier(callee)) return true;
+      if (ts.isIdentifier(callee) || isDispatcherTap(call)) return true;
 
       return (
         ts.isPropertyAccessExpression(callee) &&
@@ -2822,7 +2852,7 @@ export function scanCameraSends(sources: ReadonlyMap<string, string>, options: C
     for (const call of calls) {
       const name = calleeName(call);
 
-      if (name === undefined || !options.keySenders.has(name) || call.arguments[0] === undefined) continue;
+      if (!isKeySend(call)) continue;
 
       if (options.keySenders.has(nearestDefName(call)) || !isCameraKey(call.arguments[0], new Set())) continue;
 

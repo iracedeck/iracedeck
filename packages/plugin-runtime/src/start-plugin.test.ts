@@ -110,6 +110,7 @@ function expectedOrder(withExtension: boolean): string[] {
     "createIracingTranslatorOptions", // the six settings-backed options, built by the wiring (#1378)
     "initializeSimEventsIracing",
     "createReplayStateGroup", // the state source's replay group (#2141)
+    "createCameraStateGroup", // and its camera group (#2143)
     "createIracingStateSource", // the neutral contract (#714), right after the translator
     "initializeSimState",
     "createIracingCommander",
@@ -188,6 +189,7 @@ function expectedOrder(withExtension: boolean): string[] {
     "initAppMonitor",
     "startAudioSessionHold", // #1347
     "getController().subscribe", // elevation check
+    "getController().subscribe", // session string check (#1916)
     "getController().subscribe", // replay session
     "createCameraCatalogService().subscribe", // the catalog publisher (#1653)
     "getController().subscribe", // camera catalog

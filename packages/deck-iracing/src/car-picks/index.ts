@@ -29,3 +29,12 @@ export {
 } from "./car-picks.js";
 export { type CarPickGroup, type CarPickGroupSource, setCarPickGroupSource } from "./car-pick-group.js";
 export { noteCameraKeyTap } from "./car-cycle-focus.js";
+export { carNumberRawAtPosition, resolveRaceOrder } from "./race-order.js";
+export {
+  _resetTrackOrderSteps,
+  type CarStepDirection,
+  cancelTrackOrderSteps,
+  describeCarStep,
+  stepTrackOrder,
+  type TrackOrderStepIo,
+} from "./track-order-steps.js";

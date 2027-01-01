@@ -25,6 +25,12 @@ import type { SDKController, SimPauseSource } from "@iracedeck/iracing-sdk";
 /** The `SDKController` members the translator and its replay recorder call. */
 export type TranslatorController = Pick<
   SDKController,
-  "subscribe" | "unsubscribe" | "getSessionInfo" | "getReplayState" | "onPauseChange" | "getPauseState"
+  | "subscribe"
+  | "unsubscribe"
+  | "getSessionInfo"
+  | "getSessionInfoHealth"
+  | "getReplayState"
+  | "onPauseChange"
+  | "getPauseState"
 > &
   SimPauseSource;

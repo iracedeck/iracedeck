@@ -54,6 +54,7 @@ function start(sessionType: string): Harness {
     getReplayState: (nowMs: number = Date.now()) => replayState.read(nowMs),
     onPauseChange: () => () => undefined,
     getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
+    getSessionInfoHealth: () => ({ repairedKeys: [], failed: null, legacyMode: false }),
   } as unknown as SDKController;
 
   initializeSimEventsIracing(getEventBus(), controller, silentLogger, { onStepError: "rethrow" });

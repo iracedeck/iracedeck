@@ -48,7 +48,7 @@ export function wireHarnessRaceEngineer(
 ): Readonly<PitCrewDeps> {
   return wireRaceEngineer(bus, {
     logger: logger.createScope("RaceEngineer"),
-    sim: createIracingSimRuntime(createIracingStateSource(logger.createScope("SimState"), { replay: NO_REPLAY })),
+    sim: createIracingSimRuntime(createIracingStateSource(logger.createScope("SimState"), NO_REPLAY)),
     voice: voices,
     trafficRejoin: HARNESS_DEVELOPMENT_FLAGS.trafficRejoin,
     overrides: harnessRaceEngineerOverrides(),

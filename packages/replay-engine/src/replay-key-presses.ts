@@ -20,22 +20,28 @@ import { LAP_START_APPROACH_FRAMES } from "./lap-walk.js";
 import { pressReplayCommand, type ReplayGateCommand, type ReplayPressResult } from "./replay-command-gate.js";
 import { engineEnv, engineReads } from "./replay-engine-env.js";
 import { observeIncidentSearch } from "./replay-incident-observer.js";
-import { beginReplayJump, describeReplayJump } from "./replay-jump-playback.js";
+import { beginReplayJump, describeReplayJump, type ReplayJump } from "./replay-jump-playback.js";
 import { PAUSED, type ReplaySpeed, speedFromMultiplier } from "./replay-jump-speed.js";
 import { findRecordStep, RECORD_STEPS, type RecordStepMode, type RecordStepSource } from "./replay-record-step.js";
 import { awaitReplayWalkStart, type SettledReplayWalkStart } from "./replay-record-walk.js";
 import { formatSpeedDisplay } from "./replay-speed-format.js";
+import { keepDialPendingSpeed, reverseRememberedSpeed } from "./replay-speed-state.js";
 import { currentReplaySpeed } from "./replay-speed-view.js";
 
 /** Who pressed, and how. */
 export interface ReplayKeyPress {
   /** The opaque token of what pressed: a key's context id, a dial's own. */
   readonly origin: string;
-  /** Whether a held key repeats, which waits behind a search rather than take it over. */
+  /** Whether it goes on from the press before: a held key repeating or a dial turning, which waits behind a search rather than take it over. */
   readonly repeat?: boolean;
+  /** Whether it is a dial, whose speeds are the ones its Play / Pause resumes. */
+  readonly isDial?: boolean;
   /** How far the step commands (fast forward, rewind, the slow motions) move a replay already going their way. 1 by default. */
   readonly steps?: number;
 }
+
+/** Whether a press is a dial's turn, which carries no token of its own unless what it does shows as working. */
+export const isDialTurn = ({ isDial, repeat }: ReplayKeyPress): boolean => isDial === true && repeat === true;
 
 /** The top of iRacing's speed ladder, in either direction, and the slowest its slow motion is sent. */
 const MAX_SPEED = 16;
@@ -115,6 +121,20 @@ const PLAIN_COMMANDS = {
   "jump-to-live": { kind: "go-to", end: "end" },
 } as const satisfies Record<string, ReplayGateCommand>;
 
+/** The same speed the other way. Paused, it stays paused and only what it resumes at turns round. */
+function pressReverse(by: ReplayKeyPress): ReplayPressResult {
+  const from = currentReplaySpeed();
+
+  if (from.speed !== 0) return press("reverse", speedCommand({ ...from, speed: -from.speed }), by);
+
+  const resume = reverseRememberedSpeed();
+
+  lapPressLogger().info("Replay reverse executed");
+  lapPressLogger().debug(`Paused; nothing sent, resumes at ${formatSpeedDisplay(resume.speed, resume.slowMotion)}`);
+
+  return { kind: "sent", ok: true };
+}
+
 const INCIDENT_COMMANDS = {
   "next-incident": { search: "nextIncident", label: "Next incident" },
   "prev-incident": { search: "prevIncident", label: "Previous incident" },
@@ -122,7 +142,11 @@ const INCIDENT_COMMANDS = {
 
 /** The replay commands {@link pressReplayKey} carries out, each also the name it takes the cursor under. */
 export type ReplayKeyCommand =
-  keyof typeof SPEED_COMMANDS | keyof typeof PLAIN_COMMANDS | keyof typeof INCIDENT_COMMANDS | RecordStepMode;
+  | keyof typeof SPEED_COMMANDS
+  | keyof typeof PLAIN_COMMANDS
+  | keyof typeof INCIDENT_COMMANDS
+  | RecordStepMode
+  | "reverse";
 
 const has = <Table extends object>(table: Table, key: PropertyKey): key is keyof Table => Object.hasOwn(table, key);
 
@@ -131,9 +155,17 @@ function describeResult(result: ReplayPressResult): string {
   return result.kind === "sent" ? String(result.ok) : result.kind;
 }
 
-/** One press through the gate, logged as `command`. */
-function press(command: string, gateCommand: ReplayGateCommand, { origin, repeat }: ReplayKeyPress): ReplayPressResult {
-  const result = pressReplayCommand(gateCommand, { by: command, origin, repeat: repeat === true });
+/** One press through the gate, logged as `command`. A turn of a dial carries no token, so a spin never shows as working or not done. */
+export function press(command: string, gateCommand: ReplayGateCommand, by: ReplayKeyPress): ReplayPressResult {
+  const send = (): ReplayPressResult =>
+    pressReplayCommand(gateCommand, {
+      by: command,
+      origin: isDialTurn(by) ? undefined : by.origin,
+      repeat: by.repeat === true,
+      rememberSpeed: by.isDial === true,
+    });
+  // A dial goes on from the speed it sent last, though this takes the cursor from it.
+  const result = by.isDial === true && gateCommand.kind !== "go-to" ? keepDialPendingSpeed(send) : send();
   const to =
     gateCommand.kind === "speed" ? `, to ${formatSpeedDisplay(gateCommand.speed, gateCommand.slowMotion)}` : "";
 
@@ -150,6 +182,8 @@ function press(command: string, gateCommand: ReplayGateCommand, { origin, repeat
  * decision threw.
  */
 export async function pressReplayKey(command: ReplayKeyCommand, by: ReplayKeyPress): Promise<ReplayPressResult> {
+  if (command === "reverse") return pressReverse(by);
+
   if (has(SPEED_COMMANDS, command)) {
     const from = currentReplaySpeed();
     const next = SPEED_COMMANDS[command](from, by.steps ?? 1);
@@ -253,11 +287,19 @@ export function recordStepSource(telemetry: TelemetryData | null): RecordStepSou
  * on from it.
  */
 function pressRecordStep(mode: RecordStepMode, by: ReplayKeyPress): Promise<ReplayPressResult> {
+  return fromRecordStart(by, (start) => stepFromRecordStart(mode, by, start));
+}
+
+/** Runs `act` from where a lap or session step starts, once that is settled (`awaitReplayWalkStart`). */
+export function fromRecordStart(
+  { origin }: ReplayKeyPress,
+  act: (start: SettledReplayWalkStart) => ReplayPressResult,
+): Promise<ReplayPressResult> {
   return awaitReplayWalkStart(
     () => engineEnv().controller?.getReplayState(Date.now()) ?? { inReplay: false, cursorFrame: null },
     () => engineReads().readTelemetry(),
-    (start) => stepFromRecordStart(mode, by, start),
-    { origin: by.origin },
+    act,
+    { origin },
   );
 }
 
@@ -317,20 +359,29 @@ function stepFromRecordStart(
   logger.info(`${label} executed`);
   logger.debug(`${label}: record HIT (${what}); from ${start.from} frame ${start.frame} to ${frame}`);
 
-  const jump = beginReplayJump(`replay-control-${mode}`, telemetry, undefined, now(), { frame, origin: by.origin });
+  followRecordJump(
+    beginReplayJump(`replay-control-${mode}`, telemetry, undefined, now(), { frame, origin: by.origin }),
+    frame,
+    label,
+  );
 
+  return { kind: "sent", ok: true };
+}
+
+/** Lets a jump to a recorded frame run on in the background to its end, logged under `label`. */
+export function followRecordJump(jump: ReplayJump, frame: number, label: string): void {
   void (async () => {
     try {
       const outcome = await runJumpToFrame(jump, { frame, label });
 
       // A jump that stopped short was logged by `runJumpToFrame`.
-      if (outcome.kind !== "stopped") logger.debug(`${label}: ${describeReplayJump(outcome, frame).detail}`);
+      if (outcome.kind !== "stopped") {
+        lapPressLogger().debug(`${label}: ${describeReplayJump(outcome, frame).detail}`);
+      }
     } catch (error) {
-      logger.error(`${label}: jump failed: ${error instanceof Error ? error.message : String(error)}`);
+      lapPressLogger().error(`${label}: jump failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       jump.end();
     }
   })();
-
-  return { kind: "sent", ok: true };
 }

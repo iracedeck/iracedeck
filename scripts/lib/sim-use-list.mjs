@@ -42,8 +42,6 @@ export const IRACING_PACKAGES = [
  * @type {Record<string, string>}
  */
 export const ADDED = {
-  "packages/iracing-actions/src/shared/track-order-steps.ts":
-    "Taps iRacing's Next / Previous Car binding through the replay engine's camera-switch waiter, which only iRacing has (#1911); the steps were in Replay Control's Track Order mode.",
   "packages/iracing-actions/src/actions/comms-catalog.ts":
     "joins the commands of the actions that have moved with iRacing's routes; it goes when the last action has moved (#714)",
 };
@@ -100,6 +98,26 @@ export const EXISTING = [
   "packages/iracing-actions/src/actions/race-admin/race-admin-commands.ts",
   "packages/iracing-actions/src/actions/race-admin/race-admin-selector.ts",
   "packages/iracing-actions/src/actions/race-admin/race-admin.ts",
+  "packages/iracing-actions/src/actions/replay-markers/replay-markers-dial-surface.ts",
+  "packages/iracing-actions/src/actions/replay-markers/replay-markers-ops.ts",
+  "packages/iracing-actions/src/actions/replay-markers/replay-markers.ts",
+  "packages/iracing-actions/src/actions/replay-navigation/replay-navigation.ts",
+  "packages/iracing-actions/src/actions/replay-speed/replay-speed.ts",
+  "packages/iracing-actions/src/actions/replay-transport/replay-transport.ts",
+  "packages/iracing-actions/src/actions/telemetry-control/telemetry-control.ts",
+  "packages/iracing-actions/src/actions/tire-service/tire-service.ts",
+  "packages/iracing-actions/src/actions/toggle-ui-elements/toggle-ui-elements.ts",
+  "packages/iracing-actions/src/actions/view-adjustment/view-adjustment-dial-surface.ts",
+  "packages/iracing-actions/src/actions/view-adjustment/view-adjustment.ts",
+];
+
+/**
+ * The files that have left {@link EXISTING}, so that the two together stay the
+ * list as it was made and a new file cannot take an old one's place unseen.
+ *
+ * @type {string[]}
+ */
+export const LEFT = [
   "packages/iracing-actions/src/actions/replay-control/replay-car-arrays.ts",
   "packages/iracing-actions/src/actions/replay-control/replay-car-numbers.ts",
   "packages/iracing-actions/src/actions/replay-control/replay-control-camera-car-modes.ts",
@@ -115,27 +133,6 @@ export const EXISTING = [
   "packages/iracing-actions/src/actions/replay-control/replay-control.ts",
   "packages/iracing-actions/src/actions/replay-control/replay-dial-lap-readout.ts",
   "packages/iracing-actions/src/actions/replay-control/replay-speed-ladder.ts",
-  "packages/iracing-actions/src/actions/replay-markers/replay-markers-dial-surface.ts",
-  "packages/iracing-actions/src/actions/replay-markers/replay-markers-ops.ts",
-  "packages/iracing-actions/src/actions/replay-markers/replay-markers.ts",
-  "packages/iracing-actions/src/actions/replay-navigation/replay-navigation.ts",
-  "packages/iracing-actions/src/actions/replay-speed/replay-speed.ts",
-  "packages/iracing-actions/src/actions/replay-transport/replay-transport.ts",
-  "packages/iracing-actions/src/actions/telemetry-control/telemetry-control.ts",
-  "packages/iracing-actions/src/actions/tire-service/tire-service.ts",
-  "packages/iracing-actions/src/actions/toggle-ui-elements/toggle-ui-elements.ts",
-  "packages/iracing-actions/src/actions/view-adjustment/view-adjustment-dial-surface.ts",
-  "packages/iracing-actions/src/actions/view-adjustment/view-adjustment.ts",
-  "packages/iracing-actions/src/shared/race-position-cycling.ts",
-];
-
-/**
- * The files that have left {@link EXISTING}, so that the two together stay the
- * list as it was made and a new file cannot take an old one's place unseen.
- *
- * @type {string[]}
- */
-export const LEFT = [
   "packages/iracing-actions/src/actions/session-info/readout-request.ts",
   "packages/iracing-actions/src/actions/session-info/session-info-settings.ts",
   "packages/iracing-actions/src/actions/session-info/session-info.ts",
@@ -158,6 +155,7 @@ export const LEFT = [
   "packages/iracing-actions/src/shared/adjust-styles.ts",
   "packages/iracing-actions/src/shared/car-cycle-focus.ts",
   "packages/iracing-actions/src/shared/car-picks.ts",
+  "packages/iracing-actions/src/shared/race-position-cycling.ts",
   "packages/iracing-actions/src/shared/replay-busy-indicator.ts",
   "packages/iracing-actions/src/shared/setup-view.ts",
 ];

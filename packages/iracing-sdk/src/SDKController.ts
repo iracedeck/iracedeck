@@ -13,7 +13,7 @@ import {
 } from "@iracedeck/logger";
 import type { TemplateContext } from "@iracedeck/template-engine";
 
-import { IRacingSDK } from "./IRacingSDK.js";
+import { IRacingSDK, type SessionInfoHealth } from "./IRacingSDK.js";
 import { type PauseEdge, PauseStateTracker } from "./pause-state-tracker.js";
 import { type ReplaySeekHold, ReplayStateTracker } from "./replay-state-tracker.js";
 import type { PauseState, ReplayState } from "./telemetry-features.js";
@@ -1011,6 +1011,20 @@ export class SDKController implements SimContextBoundarySource, SimPauseSource {
    */
   getSessionInfo(): SessionInfo | null {
     return this.sdk.getSessionInfo();
+  }
+
+  /**
+   * How the session string behind {@link getSessionInfo}'s last answer parsed (#1916)
+   */
+  getSessionInfoHealth(): SessionInfoHealth {
+    return this.sdk.getSessionInfoHealth();
+  }
+
+  /**
+   * That session string as text when it did not parse, else null (#1916)
+   */
+  getUnparsedSessionInfo(): string | null {
+    return this.sdk.getUnparsedSessionInfo();
   }
 
   /**

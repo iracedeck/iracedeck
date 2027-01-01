@@ -17,6 +17,7 @@ import {
   type CameraGroup,
   type CameraInGroup,
   foldCameraGroupName,
+  isNameWithLostLetters,
   normalizeCameraGroupName,
 } from "@iracedeck/iracing-sdk";
 
@@ -154,7 +155,8 @@ export type SessionGroupMatch =
  * `normalizeGroupName`, exactly first, then case-insensitively: a typed
  * `dynamictv` finds `DynamicTV` rather than being a dead press. When two groups
  * of one file differ only in case, the exact match decides; a case-insensitive
- * pass that finds more than one is `ambiguous`, and the caller skips it.
+ * pass that finds more than one is `ambiguous`, and the caller skips it. A name
+ * stored with its accented letters lost (#1916) is tried last.
  *
  * The caller must never fall back to a plugin-side number on `absent` or
  * `ambiguous`: the sim numbers its groups per content, so ours would pick an
@@ -167,7 +169,9 @@ export function matchSessionGroup(sessionGroups: CameraGroup[], name: string): S
   if (exact) return { kind: "found", group: exact };
 
   const folded = foldGroupName(target);
-  const candidates = sessionGroups.filter((g) => foldGroupName(g.groupName) === folded);
+  const sameFold = sessionGroups.filter((g) => foldGroupName(g.groupName) === folded);
+  const candidates =
+    sameFold.length > 0 ? sameFold : sessionGroups.filter((g) => isNameWithLostLetters(target, g.groupName));
 
   if (candidates.length === 1) return { kind: "found", group: candidates[0] };
 
