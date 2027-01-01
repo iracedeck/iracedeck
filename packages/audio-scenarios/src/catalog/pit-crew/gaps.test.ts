@@ -601,6 +601,29 @@ describe.each(GAP_CONTRACT_CASES)("$id under a full-course caution (issue #1171)
     expect(readmit(true)).toBe(false);
   });
 
+  it.each([
+    ["threshold", { side: "ahead", thresholdSeconds: 1, gapSeconds: 0.9 }, 1.4, 1.6],
+    ["closing", { side: "ahead", direction: "closing", gapSeconds: 3 }, 2, 3.6],
+    ["opening", { side: "behind", direction: "opening", gapSeconds: 3 }, 4, 2.4],
+  ] as const)("a %s line that was cut is said again only while the gap is what it says (issue #1995)", (...row) => {
+    const [kind, said, holds, turned] = row;
+    const event = kind === "threshold" ? "gap.thresholdCrossed" : "gap.trendChanged";
+    const build = kind === "threshold" ? buildGapThresholdContract : buildGapTrendContract;
+    const readmit = (gapSeconds: number | null): boolean | undefined => {
+      const gaps = { ahead: null, behind: null, [said.side]: { carIdx: 7, gapSeconds, lapDelta: 0 } };
+      const data = { ...said, carIdx: 7 };
+
+      return build(undefined, undefined, undefined, undefined, () => gaps as never).speakGate?.readmit?.(
+        { event: { event, timestamp: 0, telemetry: null, data }, telemetry: null, data, now: 0, vars: {} } as never,
+        false,
+      );
+    };
+
+    expect(readmit(holds)).toBe(true);
+    expect(readmit(null), "not known").toBe(true);
+    expect(readmit(turned)).toBe(false);
+  });
+
   it("takes no caution resolver for a caution that is never out — the builder's default", () => {
     const plain = build(
       () => false,

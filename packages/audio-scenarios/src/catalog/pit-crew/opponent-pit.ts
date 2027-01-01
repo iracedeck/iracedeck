@@ -18,34 +18,32 @@
  * **No `family` — queue, don't cut.** Same-family preemption replaces an
  * in-flight family-mate regardless of `interrupt: false`, and these five
  * contracts describe DIFFERENT cars: a pit train would truncate "The car
- * ahead is pitting." mid-sentence with the next car's line. Leaving `family` undefined disables preemption entirely, so with
- * `interrupt: false` + `queueable: true` each line either plays to completion
- * or waits in the bus's queue for its turn — never chopped audio. A newer
- * fire of the same contract replaces one still waiting (the default
- * supersede group is the contract id, issue #1185), which is what keeps the
- * nearby line's stash below to one value. Repeat-protection comes from the
+ * ahead is pitting." mid-sentence with the next car's line. Leaving `family`
+ * undefined disables preemption entirely, so with `interrupt: false` +
+ * `queueable: true` each line either plays to completion or waits in the bus's
+ * queue for its turn — never chopped audio. Nearby lines stack
+ * (`supersedeGroup: null`): a wave of two may be the cars two places ahead and
+ * two behind, one line each (#1995). Repeat-protection comes from the
  * translator's per-car cooldown and from the model, which gathers the cars that
  * go in together into one wave and says at most two lines about it (#1995).
  *
  * **Cut, a line comes back once (#1995)**, after a quiet moment (`cutReplay`),
  * while the car is still in the pits and, for the leader and car-ahead lines,
  * still ahead. A late "P17 is pitting" was started three times by a run of
- * traffic calls before.
+ * traffic calls before. The line for the rest of a group waits behind the
+ * others (`queueBehind`), so "other cars as well" never comes before the car it
+ * is said next to.
  *
  * **Weight 65** — the pit-window value: strategic info above chatter, below
  * flags.
  *
- * **Speak-time number (the #922 stash shape).** The nearby line's position
- * resolves through the `opponentPit.number` var from a module-scope stash
- * written by the nearby contract's own `where:` — AFTER the relation check,
- * and only when the opt-in wrappers already passed — so a later
- * `opponentPit.entered` of a different relation (even one whose own contract
- * is opt-in-suppressed) can never repoint a deferred nearby line at the wrong
- * car. The number prefers a live read through the injected resolver (the
+ * **Speak-time number.** The nearby line's position resolves through the
+ * `opponentPit.number` var from the fire's own event, so each of two waiting
+ * lines names its own car. The number prefers a live read through the injected resolver (the
  * plugins wire `getLiveCarPosition`), taken in the projection the event was
  * classified in (the payload's `isMultiClass`, so a transient session-info
  * dropout can't flip a multi-class read to overall space), and falls back to
- * the emit-time payload position. A missing stash aborts the whole callout at
+ * the emit-time payload position. An event without one aborts the whole callout at
  * expansion (#835) — never a fragment, which is why the script step is a
  * required var and not an optional clause.
  *
@@ -62,29 +60,23 @@ import { CUT_REPLAY, poolRef } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 import type { LiveCarPositionQuery, LiveCarPositionResolver, LivePositionResolver } from "./position-readout.js";
 
-/**
- * The pitting car the nearby line speaks about — stashed at `where:` time from
- * the triggering event's payload (class-space position in multi-class). It is
- * the query the live position read is asked with.
- */
-export type OpponentPitPending = LiveCarPositionQuery;
-
 const OPPONENT_PIT_WEIGHT = 65;
 const POSITION_NUMBER_GROUP = "position-number";
 
-let pendingNearby: OpponentPitPending | null = null;
-
-/** Test-isolation hook. */
-export function _resetOpponentPitPending(): void {
-  pendingNearby = null;
-}
-
 /**
- * This file's module state, for the Telemetry Snapshot (issue #1387): the
- * pitting car the nearby line last stashed to speak about. A pure read.
+ * The pitting car an event names, as the live position read is asked about it
+ * (class-space position in multi-class), or `null` when it names none that can
+ * be spoken. A fractional position would build a `position-number/4.5` lookup
+ * with no clip behind it, so whole numbers only.
  */
-export function readOpponentPitDebugState(): { pendingNearby: OpponentPitPending | null } {
-  return { pendingNearby };
+function carOf(data: SimEventOf<"opponentPit.entered">["data"] | null): LiveCarPositionQuery | null {
+  const { carIdx, position, isMultiClass } = data ?? {};
+
+  if (carIdx === undefined || !Number.isInteger(carIdx) || carIdx < 0) return null;
+
+  if (position === undefined || !Number.isInteger(position) || position <= 0) return null;
+
+  return { carIdx, position, isMultiClass: isMultiClass === true };
 }
 
 /**
@@ -98,13 +90,15 @@ export function registerOpponentPitVocabulary(
 ): void {
   engine.defineVar(
     "opponentPit.number",
-    () => {
-      if (!pendingNearby) return null;
+    (ctx) => {
+      const car = carOf(payloadOf(ctx));
 
-      const live = getLiveCarPosition(pendingNearby);
-      const n = live !== null && Number.isInteger(live) && live > 0 ? live : pendingNearby.position;
+      if (car === null) return null;
 
-      return n > 0 ? poolRef(POSITION_NUMBER_GROUP, String(n)) : null;
+      const live = getLiveCarPosition(car);
+      const n = live !== null && Number.isInteger(live) && live > 0 ? live : car.position;
+
+      return poolRef(POSITION_NUMBER_GROUP, String(n));
     },
     'The pitting car\'s race position as a spoken number, drawn from the position-number group (position-number/4 is "P4"). Read live at speak time — class position in a multi-class race — and falling back to the position the event carried. Part of the sentence, so a number that cannot be resolved skips the whole line rather than leaving a gap.',
   );
@@ -188,8 +182,8 @@ function notPassedGate(
 
 function opponentPitContract(
   subject: OpponentPitSubject,
-  speakGate?: SpeakGate,
-  where?: (e: SimEventOf<"opponentPit.entered">) => boolean,
+  extra: Partial<Pick<ScenarioContract, "speakGate" | "supersedeGroup" | "queueBehind">>,
+  where: (e: SimEventOf<"opponentPit.entered">) => boolean = () => true,
 ): ScenarioContract {
   return {
     id: `pit-crew.opponent-pit-${subject}`,
@@ -200,16 +194,14 @@ function opponentPitContract(
     interrupt: false,
     queueable: true,
     cutReplay: CUT_REPLAY,
-    ...(speakGate && { speakGate }),
+    ...extra,
     description: OPPONENT_PIT_DESCRIPTIONS[subject],
     when: {
       event: "opponentPit.entered",
       where: (e) => {
         const ev = e as SimEventOf<"opponentPit.entered">;
 
-        if (ev.data.relation !== subject) return false;
-
-        return where ? where(ev) : true;
+        return ev.data.relation === subject && where(ev);
       },
     },
   };
@@ -224,36 +216,18 @@ export function createOpponentPitContracts(
   const stillInPits = stillInPitsGate(getCarInPitLane);
   const notPassed = notPassedGate(getLiveCarPosition, getLivePosition, stillInPits);
 
-  return [
-    opponentPitContract("leader", notPassed),
-    opponentPitContract("ahead", notPassed),
-    opponentPitContract("behind", stillInPits),
-    opponentPitContract("nearby", stillInPits, (ev) => {
-      const { carIdx, position, isMultiClass } = ev.data;
-
-      // No usable car/position → nothing to speak; reject before firing. A
-      // fractional position would build a `position-number/4.5` lookup with
-      // no clip behind it, so non-negative integers only.
-      if (
-        typeof carIdx !== "number" ||
-        !Number.isInteger(carIdx) ||
-        carIdx < 0 ||
-        typeof position !== "number" ||
-        !Number.isInteger(position) ||
-        position <= 0
-      ) {
-        return false;
-      }
-
-      // Stash AFTER the relation + validity checks and behind the opt-in
-      // wrappers (#922's shape), so only a fully-gated nearby fire can
-      // repoint what a deferred nearby line speaks.
-      pendingNearby = { carIdx, position, isMultiClass: isMultiClass === true };
-
-      return true;
-    }),
-    opponentPitContract("others"),
+  const aboutOneCar = [
+    opponentPitContract("leader", { speakGate: notPassed }),
+    opponentPitContract("ahead", { speakGate: notPassed }),
+    opponentPitContract("behind", { speakGate: stillInPits }),
+    opponentPitContract(
+      "nearby",
+      { speakGate: stillInPits, supersedeGroup: null },
+      (ev) => carOf(ev.data) !== null, // No usable car or position: nothing to speak.
+    ),
   ];
+
+  return [...aboutOneCar, opponentPitContract("others", { queueBehind: aboutOneCar.map((c) => c.id) })];
 }
 
 /** The contracts on no live position, for what reads only their shape. */

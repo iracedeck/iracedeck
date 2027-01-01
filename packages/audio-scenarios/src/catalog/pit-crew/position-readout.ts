@@ -227,6 +227,27 @@ export type ReadoutStash = { intro: IntroDecision | null; position: number | nul
  */
 let pendingReadout: (ReadoutStash & { ctx: ScenarioContext }) | null = null;
 
+/** What the readouts go by: the shared window and the trackers behind the intro. */
+type ReadoutRecord = {
+  announcedAt: number;
+  announcedPosition: number | null;
+  introAt: number;
+  spokenPosition: number;
+};
+
+const readRecord = (): ReadoutRecord => ({
+  announcedAt: lastPositionAnnouncedAt,
+  announcedPosition: lastPositionAnnouncedPosition,
+  introAt: lastIntroAt,
+  spokenPosition: lastSpokenPosition,
+});
+
+/**
+ * The last line a gate admitted, and the record as it was before: what is put
+ * back when the driver does not hear the line (issue #1995).
+ */
+let lastAdmitted: { gate: SpeakGate; line: unknown; before: ReadoutRecord } | null = null;
+
 /**
  * Read-only check of whether the position cooldown window has elapsed — the
  * half every position readout's `where:` runs, so a fire outside the cadence
@@ -486,7 +507,9 @@ export type PositionReadoutSpeakGateOptions =
  *
  * A line that was cut and comes back is asked steps 2 and 3 again (issue
  * #2157), never the window it already holds, and one heard to its end is
- * dropped.
+ * dropped. One that is lost unheard gives its turn back (issue #1995), unless
+ * another line has been admitted since: the next readout need not stay silent
+ * for it.
  */
 export function buildPositionReadoutSpeakGate(
   getLatestTelemetry: LatestTelemetryResolver,
@@ -502,7 +525,7 @@ export function buildPositionReadoutSpeakGate(
   const isRefused = (ctx: ScenarioContext): boolean =>
     playerOnPitRoadOrOutOfCar(getLatestTelemetry(), getPlayerInPitLane()) || refuses(ctx);
 
-  return {
+  const gate: SpeakGate = {
     description,
     admit: (ctx) => {
       // Taken first, dropped on any refusal: nothing was said, so nothing is
@@ -511,9 +534,12 @@ export function buildPositionReadoutSpeakGate(
 
       if (isRefused(ctx)) return false;
 
+      const before = readRecord();
+
       if (!takeWindowTurn(window(ctx), stash.position)) return false;
 
       commitIntroDecision(stash.intro);
+      lastAdmitted = ctx.event ? { gate, line: ctx.event.data, before } : null;
 
       return true;
     },
@@ -522,7 +548,20 @@ export function buildPositionReadoutSpeakGate(
 
       return !wasHeard && !isRefused(ctx);
     },
+    release: (event) => {
+      if (event === null || lastAdmitted?.gate !== gate || lastAdmitted.line !== event.data) return;
+
+      const { announcedAt, announcedPosition, introAt, spokenPosition } = lastAdmitted.before;
+
+      lastPositionAnnouncedAt = announcedAt;
+      lastPositionAnnouncedPosition = announcedPosition;
+      lastIntroAt = introAt;
+      lastSpokenPosition = spokenPosition;
+      lastAdmitted = null;
+    },
   };
+
+  return gate;
 }
 
 /**
@@ -696,6 +735,7 @@ export function _resetPositionReadoutCooldown(): void {
   lastIntroAt = 0;
   lastSpokenPosition = 0;
   pendingReadout = null;
+  lastAdmitted = null;
   reactionRandom = Math.random;
 }
 

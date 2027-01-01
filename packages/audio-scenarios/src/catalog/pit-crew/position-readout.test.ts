@@ -1207,6 +1207,35 @@ describe("the overtake position readouts through the real script (issue #1065)",
     expect(readmit?.(ctx, false)).toBe(false);
   });
 
+  it("a readout that is lost unheard gives its turn back, unless another line took one since (issue #1995)", () => {
+    const gate = buildPositionReadoutSpeakGate(
+      () => ({ IsOnTrack: true, PlayerTrackSurface: TrkLoc.OnTrack }) as never,
+      () => false,
+      { description: "test", window: () => "stamp" },
+    );
+    const lineOf = (position: number): ScenarioContext => {
+      const ctx = { event: { data: {} }, now: 0, vars: {} } as unknown as ScenarioContext;
+
+      stashSpokenPosition(ctx, position);
+
+      return ctx;
+    };
+    const [first, second] = [lineOf(5), lineOf(4)];
+
+    stashSpokenPosition(first, 5);
+    gate.admit(first);
+    expect(canAnnouncePosition()).toBe(false);
+    gate.release?.(first.event);
+    expect(canAnnouncePosition()).toBe(true);
+
+    stashSpokenPosition(first, 5);
+    gate.admit(first);
+    stashSpokenPosition(second, 4);
+    gate.admit(second);
+    gate.release?.(first.event);
+    expect(readPositionReadoutDebugState().lastPositionAnnouncedPosition).toBe(4);
+  });
+
   it("a readout whose expansion aborts stamps no intro tracker either (issues #835/#1138)", () => {
     // The intro var resolves (and decides) before the number var aborts the
     // whole callout — P65 is past the clips this voice ships. Nothing was

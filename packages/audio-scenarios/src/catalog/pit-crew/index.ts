@@ -538,12 +538,10 @@ export {
   registerOpponentFlagVocabulary,
 } from "./opponent-flags.js";
 export {
-  _resetOpponentPitPending,
   OPPONENT_PIT_CLIP_SOURCES,
   OPPONENT_PIT_CONTRACTS,
   OPPONENT_PIT_SCENARIO_IDS,
   type OpponentPitCalloutId,
-  type OpponentPitPending,
   registerOpponentPitVocabulary,
 } from "./opponent-pit.js";
 export {

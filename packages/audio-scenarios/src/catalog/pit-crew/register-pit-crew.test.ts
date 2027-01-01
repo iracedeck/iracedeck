@@ -63,7 +63,6 @@ import { _setFurledRaisedSpoken } from "./flag-alerts.js";
 import { _resetGapCalloutCooldown } from "./gaps.js";
 import { _resetLastIncidentPoints } from "./incidents.js";
 import {
-  _resetOpponentPitPending,
   _resetPositionReadoutCooldown,
   _setReactionRandom,
   type AutoFuelCalloutId,
@@ -597,7 +596,6 @@ beforeEach(() => {
   ]);
   trafficRejoinAvailable = true;
   liveCarPosition = 4;
-  _resetOpponentPitPending();
   rollingStartEnabled = new Map<RollingStartCalloutId, boolean>([["pace-car", true]]);
   fuelEnabled = new Map<FuelCalloutId, boolean>();
   pitLimiterEnabled = new Map<PitLimiterCalloutId, boolean>();

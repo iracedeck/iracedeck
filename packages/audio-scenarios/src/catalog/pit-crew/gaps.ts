@@ -85,7 +85,8 @@
  *
  * A gap call that is cut while PLAYING comes back once, after a quiet moment
  * (`cutReplay`, issue #1995), and is asked both again first (`readmit`): the
- * caution, and whether the car is still on its side.
+ * caution, whether the car is still on its side, and whether the gap still is
+ * what the line says.
  * The caution announcement itself does not interrupt, so a gap call playing
  * as the flag comes out simply finishes: it began under green.
  */
@@ -459,6 +460,32 @@ function hasLeftItsSide(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver): bo
   return here ? here.carIdx !== fire.carIdx : there?.carIdx === fire.carIdx;
 }
 
+/** How far the gap may have moved against what a cut line says before it is no longer true, in seconds. */
+const GAP_MOVED_MARGIN_S = 0.5;
+
+/**
+ * Whether the gap no longer is what the line says (issue #1995), asked of one
+ * that was cut and comes back seconds later: wider than the alert threshold
+ * again, or moved against the trend it tells. A gap that can't be read refuses
+ * nothing.
+ */
+function hasGapTurned(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver): boolean {
+  const fire = gapFireOf(ctx);
+  const gapS = fire && getLiveGaps()?.[fire.side]?.gapSeconds;
+
+  if (gapS === null || gapS === undefined) return false;
+
+  if (ctx.event?.event === "gap.thresholdCrossed") {
+    const { thresholdSeconds } = ctx.data as SimEventOf<"gap.thresholdCrossed">["data"];
+
+    return gapS > thresholdSeconds + GAP_MOVED_MARGIN_S;
+  }
+
+  const { direction, gapSeconds } = ctx.data as SimEventOf<"gap.trendChanged">["data"];
+
+  return direction === "closing" ? gapS > gapSeconds + GAP_MOVED_MARGIN_S : gapS < gapSeconds - GAP_MOVED_MARGIN_S;
+}
+
 /**
  * The shared gap cooldown as a speak-time gate (issue #1137), built per
  * contract because the cooldown resolver is a builder dep. One sentence, one
@@ -474,7 +501,8 @@ function hasLeftItsSide(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver): bo
  *
  * It also records the gap said about the car, and takes that back from a line
  * the driver did not hear; the window stays claimed. A line said again after a
- * cut reads the gap afresh, so it is recorded afresh.
+ * cut is asked whether its gap still is what it says, and reads the gap afresh,
+ * so it is recorded afresh.
  */
 function gapSpeakGate(
   getGapCooldownMs: () => number,
@@ -494,7 +522,9 @@ function gapSpeakGate(
       return true;
     },
     readmit: (ctx) => {
-      if (getUnderFullCourseCaution() || hasLeftItsSide(ctx, getLiveGaps)) return false;
+      if (getUnderFullCourseCaution() || hasLeftItsSide(ctx, getLiveGaps) || hasGapTurned(ctx, getLiveGaps)) {
+        return false;
+      }
 
       recordGap(ctx, getLiveGaps);
 

@@ -19,21 +19,20 @@ import { type CalloutScript } from "@iracedeck/callout-script";
 import type { IEventBus, OpponentPitRelation, SimEventMap, SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { poolRef } from "../../dsl.js";
+import { CUT_REPLAY, NO_FRAME, poolRef } from "../../dsl.js";
 import type { ScenarioContract } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { familyReferences } from "./family-references.test-util.js";
 import {
-  _resetOpponentPitPending,
   createOpponentPitContracts,
   OPPONENT_PIT_CLIP_SOURCES,
   OPPONENT_PIT_CONTRACTS,
   OPPONENT_PIT_SCENARIO_IDS,
-  type OpponentPitPending,
   registerOpponentPitVocabulary,
   SCENARIO_ID_TO_OPPONENT_PIT_ID,
 } from "./opponent-pit.js";
+import type { LiveCarPositionQuery } from "./position-readout.js";
 
 const ALL_RELATIONS: readonly OpponentPitRelation[] = ["leader", "ahead", "behind", "nearby", "others"];
 
@@ -99,6 +98,7 @@ const manifest: AudioAssetsManifest = {
     "sfx/IRD-tick-open.mp3",
     "sfx/IRD-tick-close.mp3",
     "sfx/IRD-ambient-pit.mp3",
+    "test/blocker.mp3",
     ...OPPONENT_PIT_CLIP_SOURCES.map(({ group, base }) => `voice/${VOICE}/${group}/${base}-01.mp3`),
     `voice/${VOICE}/position-number/4.mp3`,
     `voice/${VOICE}/position-number/6.mp3`,
@@ -123,7 +123,7 @@ let bus: ReturnType<typeof createMockBus>;
 let audio: FakeAudio;
 let engine: IScenarioEngine;
 let livePosition: number | null;
-let liveReads: OpponentPitPending[];
+let liveReads: LiveCarPositionQuery[];
 
 function contract(id: string): ScenarioContract {
   const c = OPPONENT_PIT_CONTRACTS.find((x) => x.id === id);
@@ -154,17 +154,16 @@ function voicePaths(): string[] {
   return audio._played.filter((p) => p.channel === AudioChannel.Voice).map((p) => p.path);
 }
 
-function makeVarEngine(): { engine: IScenarioEngine; vars: Map<string, () => unknown> } {
-  const vars = new Map<string, () => unknown>();
+function makeVarEngine(): { engine: IScenarioEngine; vars: Map<string, (ctx: unknown) => unknown> } {
+  const vars = new Map<string, (ctx: unknown) => unknown>();
   const stub = {
-    defineVar: vi.fn((name: string, fn: () => unknown) => vars.set(name, fn)),
+    defineVar: vi.fn((name: string, fn: (ctx: unknown) => unknown) => vars.set(name, fn)),
   } as unknown as IScenarioEngine;
 
   return { engine: stub, vars };
 }
 
 beforeEach(() => {
-  _resetOpponentPitPending();
   livePosition = null;
   liveReads = [];
   bus = createMockBus();
@@ -392,6 +391,62 @@ describe("the log of 2026-12-23, 17:33:41 (#1995)", () => {
   });
 });
 
+describe("two lines of one wave on a busy radio (#1995)", () => {
+  const BLOCKER = "test/blocker.mp3";
+
+  const blocker = (interrupt: boolean): void => {
+    engine.defineScenario({
+      id: "test.blocker",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      weight: 120,
+      interrupt,
+      frame: NO_FRAME,
+      sequence: [BLOCKER],
+    });
+    engine.fire("test.blocker");
+  };
+  const publish = (...args: Parameters<typeof entered>): void =>
+    void bus.publishEvent("opponentPit.entered", entered(...args).data);
+
+  it("the cars two places ahead and two behind are both called", () => {
+    blocker(false);
+    publish("nearby", { carIdx: 4, position: 4 });
+    publish("nearby", { carIdx: 6, position: 6 });
+    flush(audio);
+
+    expect(voicePaths().filter((p) => p.includes("position-number"))).toEqual([
+      `voice/${VOICE}/position-number/4.mp3`,
+      `voice/${VOICE}/position-number/6.mp3`,
+    ]);
+  });
+
+  it('"other cars as well" waits for the line it follows, also when that one was cut', () => {
+    vi.useFakeTimers();
+
+    try {
+      publish("ahead");
+      publish("others");
+      blocker(true);
+      flush(audio);
+
+      expect(voicePaths().at(-1)).toBe(BLOCKER);
+
+      vi.advanceTimersByTime(CUT_REPLAY.quietMs);
+      flush(audio);
+
+      const after = voicePaths().slice(voicePaths().indexOf(BLOCKER) + 1);
+
+      expect(after).toEqual([
+        `voice/${VOICE}/opponent-pit/ahead-01.mp3`,
+        `voice/${VOICE}/opponent-pit/others-01.mp3`,
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("the opponent-pit lines through the real script", () => {
   it.each([
     ["leader", "leader"],
@@ -438,60 +493,27 @@ describe("the opponent-pit lines through the real script", () => {
   });
 });
 
-describe("registerOpponentPitVocabulary + the pending stash", () => {
-  it("resolves the number from the stash payload when no live read is wired", () => {
+describe("the opponentPit.number var", () => {
+  const numberOf = (data: SimEventOf<"opponentPit.entered">["data"] | null, live?: () => number | null): unknown => {
     const { engine: stub, vars } = makeVarEngine();
 
-    registerOpponentPitVocabulary(stub);
+    registerOpponentPitVocabulary(stub, live);
 
-    const resolve = vars.get("opponentPit.number");
+    return vars.get("opponentPit.number")!({ event: data && { data } });
+  };
 
-    expect(resolve).toBeDefined();
-    // No stash yet — a nearby fire hasn't passed its where: → abort (#835).
-    expect(resolve!()).toBeNull();
-
-    contract("pit-crew.opponent-pit-nearby").when?.where?.(entered("nearby", { position: 4 }));
-    expect(resolve!()).toEqual(poolRef("position-number", "4"));
+  it("is the position the fire's own event carries when there is no live read", () => {
+    expect(numberOf(entered("nearby", { position: 4 }).data)).toEqual(poolRef("position-number", "4"));
+    expect(numberOf(entered("nearby", { position: 4 }).data, () => null)).toEqual(poolRef("position-number", "4"));
   });
 
-  it("prefers the live read and hands it the stashed projection context", () => {
-    const { engine: stub, vars } = makeVarEngine();
-    const seen: OpponentPitPending[] = [];
-
-    registerOpponentPitVocabulary(stub, (pending) => {
-      seen.push(pending);
-
-      return 6;
-    });
-
-    contract("pit-crew.opponent-pit-nearby").when?.where?.(
-      entered("nearby", { carIdx: 12, position: 4, isMultiClass: true }),
-    );
-
-    expect(vars.get("opponentPit.number")!()).toEqual(poolRef("position-number", "6"));
-    expect(seen).toEqual([{ carIdx: 12, position: 4, isMultiClass: true }]);
+  it("is nothing for a fire that names no car", () => {
+    expect(numberOf(null)).toBeNull();
+    expect(numberOf(entered("others").data)).toBeNull();
   });
 
-  it("falls back to the payload position when the live read returns null", () => {
-    const { engine: stub, vars } = makeVarEngine();
-
-    registerOpponentPitVocabulary(stub, () => null);
-
-    contract("pit-crew.opponent-pit-nearby").when?.where?.(entered("nearby", { position: 4 }));
-    expect(vars.get("opponentPit.number")!()).toEqual(poolRef("position-number", "4"));
-  });
-
-  it("ignores non-nearby events — they never repoint the stash (#922 shape)", () => {
-    const { engine: stub, vars } = makeVarEngine();
-
-    registerOpponentPitVocabulary(stub);
-
-    contract("pit-crew.opponent-pit-nearby").when?.where?.(entered("nearby", { carIdx: 12, position: 4 }));
-    // A later leader event (its own contract may even be opt-in-suppressed)
-    // must not overwrite what the deferred nearby line speaks.
-    contract("pit-crew.opponent-pit-leader").when?.where?.(entered("leader", { carIdx: 2, position: 1 }));
-
-    expect(vars.get("opponentPit.number")!()).toEqual(poolRef("position-number", "4"));
+  it("prefers the live read", () => {
+    expect(numberOf(entered("nearby", { position: 4 }).data, () => 6)).toEqual(poolRef("position-number", "6"));
   });
 
   it("publishes the number var with a description naming the position-number group, and nothing else", () => {
