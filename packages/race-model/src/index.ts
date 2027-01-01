@@ -144,15 +144,24 @@ export {
   type RoadCarsInput,
   stepRoadCars,
 } from "./road-cars.js";
-export { createOpponentPitState, type OpponentPitState, resetOpponentPitForReplay } from "./opponent-pit-state.js";
+export {
+  createOpponentPitState,
+  type OpponentPitCall,
+  type OpponentPitCarCall,
+  type OpponentPitState,
+  resetOpponentPitForReplay,
+} from "./opponent-pit-state.js";
 export {
   type CarPitPlace,
-  OPPONENT_PIT_AGGREGATE_THRESHOLD,
-  OPPONENT_PIT_AGGREGATE_WINDOW_S,
   OPPONENT_PIT_CAR_COOLDOWN_S,
-  type OpponentPitCall,
+  OPPONENT_PIT_EPISODE_LINES,
+  OPPONENT_PIT_EPISODE_S,
+  OPPONENT_PIT_VISIBLE_AHEAD_S,
+  OPPONENT_PIT_WAVE_MAX_S,
+  OPPONENT_PIT_WAVE_QUIET_S,
   type OpponentPitInput,
   type OpponentPitPlaces,
+  type OpponentRoadPlace,
   type OpponentStanding,
   stepOpponentPit,
 } from "./opponent-pit.js";

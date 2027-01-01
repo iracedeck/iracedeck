@@ -41,6 +41,13 @@ describe("AudioNativeMock", () => {
       expect(mock.playOnChannel(2, "/other.mp3", true, 0.5)).toBe(true);
     });
 
+    it("knows no position and no length, as nothing plays and no file is read (#1998)", () => {
+      mock.playOnChannel(0, "/some/path.mp3");
+
+      expect(mock.getChannelPositionMs(0)).toBeNull();
+      expect(mock.getFileLengthMs("/some/path.mp3")).toBeNull();
+    });
+
     it("accepts every channel, the Feedback (#1455) and Cue (#1161) channels included", () => {
       for (const channel of [
         AudioChannel.Ambient,

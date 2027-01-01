@@ -1,8 +1,8 @@
 import { TrkLoc } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import {
-  OPPONENT_PIT_AGGREGATE_WINDOW_S,
   OPPONENT_PIT_CAR_COOLDOWN_S,
+  OPPONENT_PIT_WAVE_QUIET_S,
   type OpponentPitState,
   resetOpponentPitForReplay,
 } from "@iracedeck/race-model";
@@ -11,13 +11,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createInitialState, type TranslatorState } from "../state.js";
 import { createTickStepBoundary, TickSteps } from "../tick-steps.js";
 import { stepCarPitPlaces } from "./car-pit-place.js";
-import { diffOpponentPit } from "./opponent-pit.js";
+import { diffOpponentPit, type OpponentPitRoad } from "./opponent-pit.js";
 import type { PendingEvent } from "./types.js";
 
 const PLAYER = 0;
 
 // The tests write their times in ms; the diff takes session time in seconds.
-const OPPONENT_PIT_AGGREGATE_WINDOW_MS = OPPONENT_PIT_AGGREGATE_WINDOW_S * 1000;
 const OPPONENT_PIT_CAR_COOLDOWN_MS = OPPONENT_PIT_CAR_COOLDOWN_S * 1000;
 /** `pitEntryConfirmWaitS`, at a track nobody clips. */
 const CONFIRM_WAIT_S = 10;
@@ -61,7 +60,8 @@ function withPitRoad(telemetry: MutableField): MutableField {
   };
 }
 
-function run(
+/** One tick as it is: what it publishes, a wave it opens still being gathered. */
+function tick(
   state: TranslatorState,
   telemetry: MutableField,
   now: number,
@@ -74,6 +74,8 @@ function run(
     pace: number | null;
     positions: number[];
     readings: (number | null)[] | null;
+    road: OpponentPitRoad;
+    isCallEnabled: (relation: string) => boolean;
   }> = {},
 ): PendingEvent[] {
   const out: PendingEvent[] = [];
@@ -95,9 +97,31 @@ function run(
     (ev) => out.push(ev),
     undefined,
     opts.readings ?? null,
+    opts.road,
+    opts.isCallEnabled,
   );
 
   return out;
+}
+
+/** What is called for the cars that went in on the tick just made, with nobody else going in after them. */
+function settle(...[state, telemetry, now, opts]: Parameters<typeof tick>): PendingEvent[] {
+  if (state.opponentPit.wave === null) return [];
+
+  const later = structuredClone({ opponentPit: state.opponentPit, carPitPlace: state.carPitPlace });
+
+  later.opponentPit.pendingEdges = [];
+  state.opponentPit.wave = null;
+
+  return tick(later as TranslatorState, telemetry, now + OPPONENT_PIT_WAVE_QUIET_S * 1000 + 1, opts);
+}
+
+/**
+ * One tick, each tick's entries a wave by themselves (#1995). For who counts,
+ * where the gathering is not in question.
+ */
+function run(...args: Parameters<typeof tick>): PendingEvent[] {
+  return [...tick(...args), ...settle(...args)];
 }
 
 describe("diffOpponentPit", () => {
@@ -506,76 +530,49 @@ describe("diffOpponentPit", () => {
     expect(run(state, t, 2200)).toEqual([]);
   });
 
-  it("collapses the 3rd+ near-simultaneous entries into one aggregate", () => {
-    run(state, makeField(), 1000);
+  it("gathers the cars that go in together, and says two lines of them (#1995)", () => {
+    const t = makeField();
 
-    const a = makeField();
-    a.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
-    expect(run(state, a, 2000)).toEqual([
+    tick(state, t, 1000);
+    t.CarIdxTrackSurface[5] = TrkLoc.AproachingPits;
+    expect(tick(state, t, 2000)).toEqual([]);
+    t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
+    t.CarIdxTrackSurface[4] = TrkLoc.AproachingPits;
+    expect(tick(state, t, 3000)).toEqual([]);
+
+    expect(tick(state, t, 5000)).toEqual([
       { event: "opponentPit.entered", data: { relation: "ahead", carIdx: 3, position: 3, isMultiClass: false } },
-    ]);
-
-    const b = makeField();
-    b.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
-    b.CarIdxTrackSurface[4] = TrkLoc.AproachingPits;
-    expect(run(state, b, 3000)).toEqual([
-      { event: "opponentPit.entered", data: { relation: "behind", carIdx: 4, position: 5, isMultiClass: false } },
-    ]);
-
-    const c = makeField();
-    c.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
-    c.CarIdxTrackSurface[4] = TrkLoc.AproachingPits;
-    c.CarIdxTrackSurface[2] = TrkLoc.AproachingPits;
-    expect(run(state, c, 4000)).toEqual([{ event: "opponentPit.entered", data: { relation: "others" } }]);
-
-    // 4th entry inside the window — silent.
-    const d = makeField();
-    d.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
-    d.CarIdxTrackSurface[4] = TrkLoc.AproachingPits;
-    d.CarIdxTrackSurface[2] = TrkLoc.AproachingPits;
-    d.CarIdxTrackSurface[5] = TrkLoc.AproachingPits;
-    expect(run(state, d, 5000)).toEqual([]);
-  });
-
-  it("announces the leader individually even mid-aggregation", () => {
-    run(state, makeField(), 1000);
-
-    const t = makeField();
-    t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
-    run(state, t, 2000);
-    t.CarIdxTrackSurface[4] = TrkLoc.AproachingPits;
-    run(state, t, 3000);
-    t.CarIdxTrackSurface[2] = TrkLoc.AproachingPits;
-    run(state, t, 4000); // aggregate fired
-
-    t.CarIdxTrackSurface[1] = TrkLoc.AproachingPits;
-    expect(run(state, t, 5000)).toEqual([
-      { event: "opponentPit.entered", data: { relation: "leader", carIdx: 1, position: 1, isMultiClass: false } },
+      { event: "opponentPit.entered", data: { relation: "others" } },
     ]);
   });
 
-  it("resets the aggregation episode after a quiet window", () => {
-    run(state, makeField(), 1000);
-
+  it("waits for a car on its way in, until its entry is confirmed (#1995)", () => {
     const t = makeField();
+    const onPitRoad = Array<boolean>(8).fill(false);
+
+    t.CarIdxOnPitRoad = onPitRoad;
+    tick(state, t, 1000);
     t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
-    run(state, t, 2000);
+    onPitRoad[3] = true;
     t.CarIdxTrackSurface[4] = TrkLoc.AproachingPits;
-    run(state, t, 3000);
-    t.CarIdxTrackSurface[2] = TrkLoc.AproachingPits;
-    run(state, t, 4000); // aggregate fired
+    expect(tick(state, t, 2000)).toEqual([]);
+    expect(tick(state, t, 4500)).toEqual([]);
+    onPitRoad[4] = true;
+    expect(tick(state, t, 5000)).toEqual([]);
 
-    // Quiet tick past the window — episode ends.
-    const quietAt = 4000 + OPPONENT_PIT_AGGREGATE_WINDOW_MS + 1000;
-    run(state, makeField(), quietAt);
-    expect(state.opponentPit.recentEntries).toEqual([]);
-    expect(state.opponentPit.aggregateAnnounced).toBe(false);
+    expect(tick(state, t, 6000).map(({ data }) => data)).toMatchObject([{ relation: "ahead" }, { relation: "behind" }]);
+  });
 
-    // New entry announces individually again (cooldown for carIdx 5 is fresh).
-    const e = makeField();
-    e.CarIdxTrackSurface[5] = TrkLoc.AproachingPits;
-    expect(run(state, e, quietAt + 1000)).toEqual([
-      { event: "opponentPit.entered", data: { relation: "nearby", carIdx: 5, position: 6, isMultiClass: false } },
+  it("leaves a car whose call is switched off out of the wave (#1995)", () => {
+    const t = makeField();
+
+    run(state, t, 1000);
+
+    for (const carIdx of [1, 3, 4]) t.CarIdxTrackSurface[carIdx] = TrkLoc.AproachingPits;
+
+    expect(run(state, t, 2000, { isCallEnabled: (relation) => relation !== "leader" })).toMatchObject([
+      { data: { relation: "ahead" } },
+      { data: { relation: "behind" } },
     ]);
   });
 
@@ -611,27 +608,6 @@ describe("diffOpponentPit", () => {
     t.CarIdxTrackSurface[1] = TrkLoc.AproachingPits; // and the leader
 
     expect(run(state, t, 2000, { player: -1 })).toEqual([]);
-  });
-
-  it("keeps non-leader entries silent for the whole episode once the aggregate fired", () => {
-    run(state, makeField(), 1000);
-
-    const t = makeField();
-    t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
-    run(state, t, 2000);
-    t.CarIdxTrackSurface[4] = TrkLoc.AproachingPits;
-    run(state, t, 3000);
-    t.CarIdxTrackSurface[2] = TrkLoc.AproachingPits;
-    run(state, t, 4000); // aggregate fired
-
-    // 11.5 s later the first three entries have pruned out of the window
-    // (count is back below the threshold) but the episode never went quiet —
-    // the announced flag, not the live count, keeps enumeration collapsed.
-    const late = makeField();
-    late.CarIdxTrackSurface[5] = TrkLoc.AproachingPits;
-
-    expect(run(state, late, 15_000)).toEqual([]);
-    expect(state.opponentPit.aggregateAnnounced).toBe(true);
   });
 
   it("orders the leader's emission before others in the same tick", () => {
@@ -691,7 +667,7 @@ describe("diffOpponentPit", () => {
       expect(run(state, car3(TrkLoc.AproachingPits, true), 362_500)).toEqual([AHEAD_3]);
     });
 
-    it("counts no clip towards the aggregate: a field through the zone is no pit train", () => {
+    it("counts no clip towards a group: a field through the zone is no pit train", () => {
       const clipping = makeField();
 
       clipping.CarIdxTrackSurface = clipping.CarIdxTrackSurface.map((s, i) => (i === 0 ? s : TrkLoc.AproachingPits));
@@ -700,7 +676,7 @@ describe("diffOpponentPit", () => {
       run(state, makeField(), 1000);
       expect(run(state, clipping, 2000)).toEqual([]);
       expect(run(state, makeField(), 3000)).toEqual([]);
-      expect(state.opponentPit.aggregateAnnounced).toBe(false);
+      expect(state.opponentPit.episode).toBeNull();
 
       expect(run(state, car3(TrkLoc.AproachingPits, true), 4000)).toEqual([AHEAD_3]);
     });
@@ -824,7 +800,7 @@ describe("diffOpponentPit", () => {
         ),
       );
 
-      return { events: pending, errors };
+      return { events: [...pending, ...settle(state, t, now)], errors };
     }
 
     /** {@link POSITIONS} whose entry for `carIdx` throws while `fault.on`: only that car's classification reads it. */
@@ -1060,37 +1036,18 @@ describe("diffOpponentPit", () => {
           { event: "opponentPit.entered", data: { relation: "behind", carIdx: 4, position: 5, isMultiClass: false } },
         ]);
       });
-
-      it("retries the tick's edges when the step throws before its units, in the window's prune", () => {
-        run(state, makeField(), 1000);
-        const t = makeField();
-        t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
-        const window = state.opponentPit.recentEntries;
-        state.opponentPit.recentEntries = Object.assign([0.5], {
-          filter: (): number[] => {
-            throw new Error("corrupt window");
-          },
-        });
-
-        expect(() => run(state, t, 2000)).toThrow("corrupt window");
-        expect(state.opponentPit.pendingEdges, "settled before the prune").toEqual([3]);
-
-        state.opponentPit.recentEntries = window;
-
-        expect(run(state, t, 2100)).toEqual([AHEAD_3]);
-      });
     });
   });
 });
 
 describe("resetOpponentPitForReplay (issues #622, #1926)", () => {
-  it("keeps the window, the aggregate flag and the cooldowns, and drops the pending-edge list", () => {
+  it("keeps the episode and the cooldowns, and drops the wave and the pending-edge list", () => {
     const slice: OpponentPitState = {
       readAt: 3,
       lastAheadAt: [0, 0, 0, 0.9],
       carCooldownUntil: [0, 31],
-      recentEntries: [1, 2, 3],
-      aggregateAnnounced: true,
+      wave: { openedAt: 2, lastEntryAt: 3, cars: [{ relation: "leader", carIdx: 1, position: 1 }] },
+      episode: { lastEntryAt: 3, lines: 2 },
       pendingEdges: [3],
     };
 
@@ -1098,32 +1055,32 @@ describe("resetOpponentPitForReplay (issues #622, #1926)", () => {
       readAt: 3,
       lastAheadAt: [],
       carCooldownUntil: [0, 31],
-      recentEntries: [1, 2, 3],
-      aggregateAnnounced: true,
+      wave: null,
+      episode: { lastEntryAt: 3, lines: 2 },
       pendingEdges: [],
     });
   });
 
-  it("keeps a glance mid-pit-train from re-announcing anyone the aggregate covered", () => {
-    const state = createInitialState();
+  describe("a car in front on the road (#1994)", () => {
+    /** One car's trace up to `progress` at 1 s, at 0.01 lap a second. */
+    const traceTo = (progress: number): { progress: number; time: number }[] =>
+      Array.from({ length: 41 }, (_, i) => ({ progress: progress - (40 - i) * 0.0025, time: 1 - (40 - i) * 0.25 }));
+    const pits = (state: TranslatorState, aheadPct: number, traced: boolean): PendingEvent[] => {
+      const t = makeField();
 
-    run(state, makeField(), 1000);
-    const t = makeField();
-    t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
-    run(state, t, 2000);
-    t.CarIdxTrackSurface[4] = TrkLoc.AproachingPits;
-    run(state, t, 3000);
-    t.CarIdxTrackSurface[2] = TrkLoc.AproachingPits;
-    expect(run(state, t, 4000)).toEqual([{ event: "opponentPit.entered", data: { relation: "others" } }]);
+      t.CarIdxLapDistPct[3] = aheadPct;
+      run(state, t, 0);
+      t.CarIdxTrackSurface[3] = TrkLoc.AproachingPits;
 
-    // The replay wipe: the episode is kept, the tracker re-seeds.
-    const kept = resetOpponentPitForReplay(state.opponentPit);
-    const wiped = createInitialState();
-    wiped.opponentPit = kept;
+      const traces = traced ? t.CarIdxLapDistPct.map((pct) => traceTo(10 + pct)) : [];
 
-    run(wiped, t, 5000); // the re-seed tick
-    t.CarIdxTrackSurface[5] = TrkLoc.AproachingPits;
+      return run(state, t, 1000, { road: { traces, trackLengthMeters: 5000 } });
+    };
 
-    expect(run(wiped, t, 6000)).toEqual([]);
+    it("is not called two seconds ahead, and is six seconds ahead or with no trace of it", () => {
+      expect(pits(createInitialState(), 0.42, true)).toEqual([]);
+      expect(pits(createInitialState(), 0.46, true)).toHaveLength(1);
+      expect(pits(createInitialState(), 0.42, false)).toHaveLength(1);
+    });
   });
 });

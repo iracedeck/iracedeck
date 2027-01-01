@@ -6,7 +6,12 @@
 import { type FrameOptions, getScenarioEngine, initializeAudioScenarios } from "@iracedeck/audio-scenarios";
 import { getAudio } from "@iracedeck/audio-service";
 import { type SimRuntime, wireRaceEngineer } from "@iracedeck/race-engineer-wiring";
-import { frameOptionsFromSettings, getGlobalSettings, resolveActiveRaceEngineerVoice } from "@iracedeck/settings";
+import {
+  frameOptionsFromSettings,
+  getGlobalSettings,
+  letLineFinishMsFromSettings,
+  resolveActiveRaceEngineerVoice,
+} from "@iracedeck/settings";
 
 import type { Audio, Core, VoicePacks } from "../types.js";
 
@@ -41,6 +46,7 @@ export function initRaceEngineer(core: Core, sim: SimRuntime, audio: Audio, voic
     core.adapter.createLogger("AudioScenarios"),
     () => resolveActiveRaceEngineerVoice(voicePacks.state.raceEngineerVoices),
     getFrameOptions,
+    () => letLineFinishMsFromSettings(getGlobalSettings()),
   );
 
   // The bus caches, every registerPitCrew dependency and the call (#1349) —

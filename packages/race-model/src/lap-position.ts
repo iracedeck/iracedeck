@@ -18,3 +18,11 @@ export function lapPosition(reading: number): number {
   // A hair under 0 can round to 1, which is the line itself.
   return position < 1 ? position : 0;
 }
+
+/**
+ * How far round the lap it is from one lap-distance reading forward to
+ * another, across the line when that lies between, in [0, 1).
+ */
+export function forwardLaps(from: number, to: number): number {
+  return lapPosition(lapPosition(to) - lapPosition(from));
+}

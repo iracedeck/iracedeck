@@ -69,7 +69,7 @@ import { OnceWarnings } from "./once-warnings.js";
 import { PendingQueue } from "./pending-queue.js";
 import { Playback } from "./playback.js";
 import { PoolStore } from "./pool-store.js";
-import { Scheduler, type SchedulerContextState } from "./scheduler.js";
+import { nextId, nextWeight, Scheduler, type SchedulerContextState } from "./scheduler.js";
 import type { CompiledVoiceScript } from "./script-compiler.js";
 import { ScriptSet } from "./script-set.js";
 import { isStatePartError, readStatePart, type StatePartError } from "./state-part.js";
@@ -129,7 +129,8 @@ export type PlayClipsWhenBusy = "skip" | "interrupt";
  * though a line waiting for that hold does.
  *
  * `onComplete` (issue #1698) runs once when the clip fire leaves the bus,
- * however it leaves: its last clip finished (a clip that fails to play is
+ * however it leaves, or when it is dropped while waiting for a line to end
+ * (issue #1998): its last clip finished (a clip that fails to play is
  * skipped, so a list whose every clip fails finishes at once), a heavier
  * `interrupt` fire or another clip fire cut it, or `stopAll`. It does not
  * run when `playClips` answers `"bus-busy"`: nothing started, and the caller
@@ -144,7 +145,8 @@ export type PlayClipsOptions = {
 
 /**
  * What `playClips` did (issue #1696): took the Voice bus and started the
- * first clip, or found the bus not free and played nothing — under
+ * first clip (or, under `"interrupt"`, will when the line playing has said its
+ * last words, a second or two at most, issue #1998), or found the bus not free and played nothing — under
  * `whenBusy: "skip"` whatever held it, under `"interrupt"` only something
  * heavier than the clips (issue #1698).
  */
@@ -306,6 +308,8 @@ export type ScenarioEngineState = {
     active: { id: string; weight: number; opIndex: number; opCount: number } | null;
     /** What holds the bus back (issue #2109), in the order placed: the spotter's focus floor, say. */
     holds: BusHold[];
+    /** The call that starts when the line in flight ends (issue #1998), ahead of all of `waiting`, or `null`. */
+    next: { id: string; weight: number } | null;
     /** A finished fire's `pendingHoldMs` is delaying the drain of `waiting`. */
     pendingHoldArmed: boolean;
     /**
@@ -569,8 +573,25 @@ export interface IScenarioEngine {
   placeHold(bus: AudioBus, hold: BusHold): void;
   /** Lift a hold and play what waited for it. A no-op when it is not there. */
   liftHold(bus: AudioBus, hold: Pick<BusHold, "owner" | "kind">): void;
+  /**
+   * Keep a bus quiet for `ms` while another voice talks (issue #1996): the
+   * playing line stops, and until the time is up only contracts that pass the
+   * `quiet` kind may start. What comes up meanwhile waits when it is
+   * `queueable` or weighs at least `WEIGHT.SAFETY`, and is dropped otherwise;
+   * a cut line waits by the same rule. Opening it again starts the time again.
+   * A session change, a pause and `stopAll` end it early.
+   */
+  openQuietWindow(bus: AudioBus, ms: number): void;
   /** The id of the line playing on a bus, or `null`. A pure read. */
   playingOn(bus: AudioBus): string | null;
+  /**
+   * The id of the call waiting for a bus's line to say its last words (issue
+   * #1998), or `null`. Its words are not chosen yet: its vars resolve when it
+   * starts. A pure read.
+   */
+  waitingForLineEnd(bus: AudioBus): string | null;
+  /** Drop a call that waits for a line to end, which then plays to its own close. Returns whether `id` was waiting. */
+  withdraw(bus: AudioBus, id: string): boolean;
   /**
    * What the engine is doing right now, for the Telemetry Snapshot (issue
    * #1387) — see `ScenarioEngineState`. A pure read: it logs nothing, compiles
@@ -672,6 +693,7 @@ class ScenarioEngine implements IScenarioEngine {
     logger: ILogger,
     getActiveVoice: () => string | null = () => null,
     getFrameOptions: () => FrameOptions = () => ({ beeps: true, ambience: true }),
+    letLineFinishMs: () => number = () => 0,
   ) {
     this.logger = logger;
     this.getActiveVoice = getActiveVoice;
@@ -708,6 +730,7 @@ class ScenarioEngine implements IScenarioEngine {
       buses,
       {
         busTaken: (bus) => this.scheduler.busTaken(bus),
+        lineHeard: (bus) => this.scheduler.lineHeard(bus),
         fireFinished: (bus, fire) => this.scheduler.fireFinished(bus, fire),
       },
       { pools: this.poolStore },
@@ -718,6 +741,7 @@ class ScenarioEngine implements IScenarioEngine {
       pools: this.poolStore,
       expansion: this.expansion,
       playback: this.playback,
+      letLineFinishMs,
     });
     // The context edges (issue #1759) are subscribed here, before any
     // contract can register, so that on a `session.changed`, a
@@ -1002,6 +1026,18 @@ class ScenarioEngine implements IScenarioEngine {
   liftHold(bus: AudioBus, hold: Pick<BusHold, "owner" | "kind">): void {
     this.scheduler.liftHold(bus, hold);
   }
+
+  waitingForLineEnd(bus: AudioBus): string | null {
+    return this.scheduler.waitingForLineEnd(bus);
+  }
+
+  withdraw(bus: AudioBus, id: string): boolean {
+    return this.scheduler.withdraw(bus, id);
+  }
+
+  openQuietWindow(bus: AudioBus, ms: number): void {
+    this.scheduler.openQuietWindow(bus, ms);
+  }
 }
 
 /**
@@ -1011,6 +1047,7 @@ class ScenarioEngine implements IScenarioEngine {
  */
 function describeBus(bus: AudioBus, state: BusView | undefined): ScenarioEngineState["buses"][number] {
   const fire = state?.transport.active ?? null;
+  const next = state?.schedule.next ?? null;
 
   return {
     bus: AudioBus[bus] ?? String(bus),
@@ -1027,6 +1064,7 @@ function describeBus(bus: AudioBus, state: BusView | undefined): ScenarioEngineS
             opCount: fire.ops.length,
           },
     holds: (state?.schedule.holds ?? []).map(({ owner, kind, floor }) => ({ owner, kind, floor })),
+    next: next === null ? null : { id: nextId(next), weight: nextWeight(next) },
     pendingHoldArmed: (state?.schedule.holdTimer ?? null) !== null,
     waiting: (state?.schedule.queue.ordered() ?? []).map((e) => ({
       id: e.id,
@@ -1050,12 +1088,13 @@ export function initializeAudioScenarios(
   logger: ILogger = silentLogger,
   getActiveVoice: () => string | null = () => null,
   getFrameOptions: () => FrameOptions = () => ({ beeps: true, ambience: true }),
+  letLineFinishMs: () => number = () => 0,
 ): IScenarioEngine {
   if (engine) {
     throw new Error("Audio scenarios already initialized. initializeAudioScenarios() should only be called once.");
   }
 
-  const built = new ScenarioEngine(eventBus, audio, manifest, logger, getActiveVoice, getFrameOptions);
+  const built = new ScenarioEngine(eventBus, audio, manifest, logger, getActiveVoice, getFrameOptions, letLineFinishMs);
   logger.info("Audio scenarios initialized");
   engine = built;
 

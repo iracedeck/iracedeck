@@ -15,7 +15,7 @@ import type { IEventBus, SimEventMap, SimEventName, SimEventOf } from "@iracedec
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { NO_FRAME, type ScenarioContext, type SpeakGate, WEIGHT } from "../../dsl.js";
+import { CUT_REPLAY, NO_FRAME, type ScenarioContext, type SpeakGate, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { familyReferences, frameFragments } from "./family-references.test-util.js";
@@ -1169,7 +1169,9 @@ describe("the overtake position readouts through the real script (issue #1065)",
     engine.fire("test.cutter"); // cuts the readout; it is stashed for a whole replay
     vi.advanceTimersByTime(2000);
     live = { position: 4, classPosition: 4, isMultiClass: false };
-    flush(audio); // the cutter plays, then the readout replays whole and says the live P4
+    flush(audio); // the cutter plays
+    vi.advanceTimersByTime(CUT_REPLAY.quietMs);
+    flush(audio); // after a quiet moment the readout replays whole and says the live P4
 
     expect(voicePaths()).toContain("test/blocker.mp3");
     expect(voicePaths().at(-1)).toBe(`voice/${VOICE}/position-number/4.mp3`);
@@ -1203,6 +1205,35 @@ describe("the overtake position readouts through the real script (issue #1065)",
     expect(readmit?.(ctx, true)).toBe(false);
     inPitLane = true;
     expect(readmit?.(ctx, false)).toBe(false);
+  });
+
+  it("a readout that is lost unheard gives its turn back, unless another line took one since (issue #1995)", () => {
+    const gate = buildPositionReadoutSpeakGate(
+      () => ({ IsOnTrack: true, PlayerTrackSurface: TrkLoc.OnTrack }) as never,
+      () => false,
+      { description: "test", window: () => "stamp", givesTurnBack: true },
+    );
+    const lineOf = (position: number): ScenarioContext => {
+      const ctx = { event: { data: {} }, now: 0, vars: {} } as unknown as ScenarioContext;
+
+      stashSpokenPosition(ctx, position);
+
+      return ctx;
+    };
+    const [first, second] = [lineOf(5), lineOf(4)];
+
+    stashSpokenPosition(first, 5);
+    gate.admit(first);
+    expect(canAnnouncePosition()).toBe(false);
+    gate.release?.(first.event);
+    expect(canAnnouncePosition()).toBe(true);
+
+    stashSpokenPosition(first, 5);
+    gate.admit(first);
+    stashSpokenPosition(second, 4);
+    gate.admit(second);
+    gate.release?.(first.event);
+    expect(readPositionReadoutDebugState().lastPositionAnnouncedPosition).toBe(4);
   });
 
   it("a readout whose expansion aborts stamps no intro tracker either (issues #835/#1138)", () => {

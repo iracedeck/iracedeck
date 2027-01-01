@@ -46,6 +46,12 @@ export function validateScenario(
     errors.push(`weight must be a finite number (got ${String(s.weight)})`);
   }
 
+  // Cutting in at once (issue #1998) is how an `interrupt` cuts, so without
+  // `interrupt` it would be a silent no-op.
+  if (s.cutsAtOnce !== undefined && s.cutsAtOnce !== false && s.interrupt !== true) {
+    errors.push("cutsAtOnce requires interrupt: true (only an interrupt ever cuts a playing line)");
+  }
+
   // Resume semantics (issue #758): only an interrupt-cut QUEUEABLE fire is
   // ever stashed for idle-replay, so `resumable` without `queueable` would be
   // a silent no-op — surface the mismatch at load time.
@@ -64,6 +70,26 @@ export function validateScenario(
 
     if (s.resumable === true) {
       errors.push("dropWhenCut and resumable are mutually exclusive (a fire dropped when cut never resumes)");
+    }
+  }
+
+  // Coming back once after a quiet moment (issue #1995): like the two above,
+  // about a stash, and each of them says something else about the same one.
+  if (s.cutReplay !== undefined) {
+    if (!Number.isFinite(s.cutReplay.quietMs) || s.cutReplay.quietMs <= 0) {
+      errors.push(`cutReplay.quietMs must be a positive number of milliseconds (got ${String(s.cutReplay.quietMs)})`);
+    }
+
+    if (s.queueable !== true) {
+      errors.push("cutReplay requires queueable: true (only a queueable fire is stashed for idle-replay)");
+    }
+
+    if (s.resumable === true) {
+      errors.push("cutReplay and resumable are mutually exclusive (one replays whole, the other from the cut)");
+    }
+
+    if (s.dropWhenCut === true) {
+      errors.push("cutReplay and dropWhenCut are mutually exclusive (a fire dropped when cut never comes back)");
     }
   }
 

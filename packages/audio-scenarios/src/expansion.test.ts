@@ -252,7 +252,10 @@ describe("prepare", () => {
 
     const prepared = expansion.prepare(entry, event);
 
-    expect(prepared?.fire.ops).toContainEqual(play(AudioChannel.Voice, "voice/v1/greet/hi-01.mp3"));
+    expect(prepared?.fire.ops).toContainEqual({
+      ...play(AudioChannel.Voice, "voice/v1/greet/hi-01.mp3"),
+      fromVar: true,
+    });
     expect(prepared?.ctx.vars).toEqual({ greeting: "voice/{voice}/greet/hi-01.mp3" });
     expect(prepared?.ctx.event).toBe(event);
     expect(prepared?.ctx.data).toEqual({ lap: 3 });

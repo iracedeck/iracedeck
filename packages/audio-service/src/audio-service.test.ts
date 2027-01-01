@@ -30,6 +30,8 @@ function createMockNative(): AudioNative {
     stopChannel: vi.fn(),
     setChannelVolume: vi.fn(),
     isChannelPlaying: vi.fn(() => false),
+    getChannelPositionMs: vi.fn((): number | null => null),
+    getFileLengthMs: vi.fn((): number | null => null),
     setChannelEndCallback: vi.fn(),
     stopAllChannels: vi.fn(),
     seekChannelRandom: vi.fn(),
@@ -2442,5 +2444,67 @@ describe("audio root resolution (issue #1034)", () => {
       // plugin root, since no root binds `a::matt` any more.
       expect(posix(String(calls[1][1]))).toBe(posix(path.join(PLUGIN, "voice/a::matt/x/y.mp3")));
     });
+  });
+});
+
+describe("how much of a sound is left (#1998)", () => {
+  const CLIP = path.resolve("/clips/a.mp3");
+
+  function setup(length: number | null, position: number | null) {
+    const native = createMockNative();
+    vi.mocked(native.getFileLengthMs).mockReturnValue(length);
+    vi.mocked(native.getChannelPositionMs).mockReturnValue(position);
+    initializeAudio(mockLogger as never, native);
+    getAudio().init();
+
+    return { native, audio: getAudio() };
+  }
+
+  beforeEach(() => {
+    _resetAudio();
+  });
+
+  afterEach(() => {
+    _resetAudio();
+  });
+
+  it.each([
+    [2000, 500, 1500],
+    [2000, 2100, 0],
+    [null, 500, null],
+    [2000, null, null],
+  ])("a %s ms file at %s ms has %s ms left", (length, position, left) => {
+    const { audio } = setup(length, position);
+    audio.playOnChannel(AudioChannel.Voice, CLIP);
+
+    expect(audio.getChannelTimeLeftMs(AudioChannel.Voice)).toBe(left);
+  });
+
+  it("a channel that played nothing, and one that loops, has no end to come", () => {
+    const { audio } = setup(2000, 500);
+    audio.playOnChannel(AudioChannel.Ambient, CLIP, true);
+
+    expect(audio.getChannelTimeLeftMs(AudioChannel.Voice)).toBeNull();
+    expect(audio.getChannelTimeLeftMs(AudioChannel.Ambient)).toBeNull();
+  });
+
+  it("reads a file once, and again after the roots changed", () => {
+    const { audio, native } = setup(2000, 0);
+
+    expect([audio.getClipLengthMs(CLIP), audio.getClipLengthMs(CLIP)]).toEqual([2000, 2000]);
+    expect(native.getFileLengthMs).toHaveBeenCalledTimes(1);
+    expect(native.getFileLengthMs).toHaveBeenCalledWith(CLIP);
+
+    audio.setRoots([]);
+    audio.getClipLengthMs(CLIP);
+    expect(native.getFileLengthMs).toHaveBeenCalledTimes(2);
+  });
+
+  it("a file that could not be read is tried again", () => {
+    const { audio, native } = setup(null, 0);
+    expect(audio.getClipLengthMs(CLIP)).toBeNull();
+
+    vi.mocked(native.getFileLengthMs).mockReturnValue(900);
+    expect(audio.getClipLengthMs(CLIP)).toBe(900);
   });
 });

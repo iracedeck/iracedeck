@@ -150,9 +150,12 @@ describe("SCENARIO_SHORTCUTS", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("gives every shortcut something to drive — a bus event or a telemetry sequence", () => {
+  it("gives every shortcut something to drive — a bus event, a telemetry sequence or a quiet window", () => {
     for (const shortcut of SCENARIO_SHORTCUTS) {
-      expect(shortcut.event ?? shortcut.telemetrySequence, `shortcut "${shortcut.id}" drives nothing`).toBeDefined();
+      expect(
+        shortcut.event ?? shortcut.telemetrySequence ?? ("quietWindow" in shortcut ? shortcut.quietWindow : undefined),
+        `shortcut "${shortcut.id}" drives nothing`,
+      ).toBeDefined();
     }
   });
 
@@ -929,9 +932,12 @@ describe("the approach-zone shortcuts (issue #1728)", () => {
     return events;
   }
 
-  it.each(["pit-approach-clip", "opponent-pit-leader-clip"])("%s publishes nothing", (id) => {
-    expect(press(id)).toEqual([]);
-  });
+  it.each(["pit-approach-clip", "opponent-pit-leader-clip", "opponent-pit-ahead-in-sight"])(
+    "%s publishes nothing",
+    (id) => {
+      expect(press(id)).toEqual([]);
+    },
+  );
 
   it("pit-approach-entry asks for the readback at the edge of the zone, and again on a second press", () => {
     const once = [
@@ -1023,6 +1029,15 @@ describe("the approach-zone shortcuts (issue #1728)", () => {
     expect(press("opponent-pit-leader-entry")).toEqual([
       { event: "opponentPit.entered", data: { relation: "leader", carIdx: 1, position: 1, isMultiClass: false } },
     ]);
+  });
+
+  it("opponent-pit-ahead-up-the-road names the car ahead, on every press (#1994)", () => {
+    const entered = {
+      event: "opponentPit.entered",
+      data: { relation: "ahead", carIdx: 4, position: 4, isMultiClass: false },
+    };
+
+    expect(press("opponent-pit-ahead-up-the-road", 2)).toEqual([entered, entered]);
   });
 
   it("opponent-pit-leader-entry names the leader on every press, since each starts the session clock again", () => {
@@ -1972,7 +1987,8 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
     // three older caution buttons, for their race order, and "Limiter off on
     // pit road" and "Limiter dropped", which take their car off it, "Pit entry,
     // limiter off, another car's pit call playing" (#2157), and the two retirement buttons, for
-    // their race order (#1874), and no other.
+    // their race order (#1874), and the two cars alongside before a line ends
+    // (#1998), whose car comes after the publish, and no other.
     expect(withTeardown.map((s) => s.id).sort()).toEqual([
       "auto-fuel-off-no-refuel",
       "auto-fuel-off-refuel",
@@ -2001,8 +2017,13 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "limiter-missing",
       "live-view-exit-drops-queued",
       "live-view-exit-keeps-race-result",
+      "opponent-pit-ahead-in-sight",
+      "opponent-pit-ahead-up-the-road",
+      "opponent-pit-cut-by-car-left",
       "opponent-pit-leader-clip",
       "opponent-pit-leader-entry",
+      "opponent-pit-wave-of-four",
+      "opponent-pit-wave-of-two",
       "overtake-gained-class-retirement",
       "overtake-gained-retirement",
       "overtake-pitted-car",
@@ -2028,6 +2049,8 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "position-race-improved",
       "race-status-cadence-hit",
       "race-status-leader",
+      "radar-left-just-before-line-end",
+      "radar-left-long-before-line-end",
       "rolling-start-formation",
       "rolling-start-lineup-changed",
       "rolling-start-multi-class",

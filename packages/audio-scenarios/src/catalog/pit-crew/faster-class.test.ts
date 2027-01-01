@@ -75,6 +75,8 @@ describe("the faster-class contracts (issue #1119)", () => {
   it("cut the background lines only, and never each other", () => {
     for (const contract of FASTER_CLASS_CONTRACTS) {
       expect(contract).toMatchObject({ interrupt: true, weight: WEIGHT.NORMAL });
+      // Only the last call can come so late that a line's last second costs it (#1998).
+      expect(contract.cutsAtOnce).toBe(contract === LAST);
       expect(contract.family).toBeUndefined();
     }
   });

@@ -35,6 +35,7 @@ const IMPLEMENTED_BY: { readonly [K in Query]: keyof typeof translator } = {
   getSessionClass: "getSessionClass",
   getSessionStartConditions: "getSessionStartConditions",
   getTrackDirection: "getTrackDirection",
+  isCarInPitLane: "isCarInPitLane",
   isDamageRepairNeeded: "isDamageRepairNeeded",
   isOvalTrack: "getPlayerOnOvalTrack",
   isPitActionsAllowed: "isPitActionsAllowed",
@@ -60,7 +61,7 @@ describe("createIracingSimRuntime", () => {
       expect(sim[name as Query], name).toBe(translator[implementedBy]);
     }
 
-    expect(Object.keys(sim)).toHaveLength(34);
+    expect(Object.keys(sim)).toHaveLength(35);
   });
 
   it("pins each iRacing getter to the declared signature of the member it implements (type test)", () => {
@@ -91,6 +92,7 @@ describe("createIracingSimRuntime", () => {
     expectTypeOf(translator.getSessionStartConditions).toEqualTypeOf<SimRuntime["getSessionStartConditions"]>();
     expectTypeOf(translator.getSessionClass).toEqualTypeOf<SimRuntime["getSessionClass"]>();
     expectTypeOf(translator.getTrackDirection).toEqualTypeOf<SimRuntime["getTrackDirection"]>();
+    expectTypeOf(translator.isCarInPitLane).toEqualTypeOf<SimRuntime["isCarInPitLane"]>();
     expectTypeOf(translator.isDamageRepairNeeded).toEqualTypeOf<SimRuntime["isDamageRepairNeeded"]>();
     expectTypeOf(translator.getPlayerOnOvalTrack).toEqualTypeOf<SimRuntime["isOvalTrack"]>();
     expectTypeOf(translator.isPitActionsAllowed).toEqualTypeOf<SimRuntime["isPitActionsAllowed"]>();
@@ -104,7 +106,7 @@ describe("createIracingSimRuntime", () => {
     expectTypeOf(translator.isUnderFullCourseCaution).toEqualTypeOf<SimRuntime["isUnderFullCourseCaution"]>();
   });
 
-  it("answers the no-translator values for the reads added in #934, #1172, #1378, #1702, #1926 and #2114 before the translator is initialised", () => {
+  it("answers the no-translator values for the reads added in #934, #1172, #1378, #1702, #1926, #1995 and #2114 before the translator is initialised", () => {
     translator._resetSimEventsIracing();
     const sim = createIracingSimRuntime(createFakeStateSource());
 
@@ -115,6 +117,7 @@ describe("createIracingSimRuntime", () => {
     expect(sim.isPlayerFinalLapStarted()).toBeNull();
     expect(sim.isPlayerInPitLane()).toBeNull();
     expect(sim.isPlayerInPitStall()).toBeNull();
+    expect(sim.isCarInPitLane(3)).toBeNull();
     expect(sim.isPlayerSessionOver()).toBe(false);
     expect(sim.getCarNumber(3)).toBeNull();
     expect(sim.getDriverFirstName(3)).toBeNull();

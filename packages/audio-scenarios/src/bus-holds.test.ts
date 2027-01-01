@@ -6,6 +6,7 @@ import {
   holdInTheWay,
   HOLDS_FOR_A_COMING_CALL,
   holdsAfter,
+  QUIET_WINDOW_HOLD,
   withHold,
   withoutHold,
 } from "./bus-holds.js";
@@ -43,6 +44,13 @@ describe("the list of holds", () => {
     },
   );
 
+  it("ends the quiet window at every edge but leaving the live view, which the driver still listens through", () => {
+    const after = (edge: Parameters<typeof holdsAfter>[1]) => holdsAfter([QUIET_WINDOW_HOLD], edge, HOLD_KINDS);
+
+    expect(after("live view left")).toEqual([QUIET_WINDOW_HOLD]);
+    expect([after("session changed"), after("sim paused"), after("stop all")]).toEqual([[], [], []]);
+  });
+
   it("never counts the focus floor, which protects a call being made, among the holds for a coming one", () => {
     expect(HOLDS_FOR_A_COMING_CALL).not.toContain("focus");
   });
@@ -71,5 +79,11 @@ describe("holdInTheWay", () => {
     expect(holdInTheWay([spotter], { playsWhilePaused: true }, 10, true)).toBeNull();
     expect(holdInTheWay([spotter], { playsWhilePaused: true }, 10, false)).toBe(spotter);
     expect(holdInTheWay([spotter], {}, 10, true)).toBe(spotter);
+  });
+
+  it("is a quiet window for every weight, also for a readout while paused, unless the line passes it", () => {
+    expect(holdInTheWay([QUIET_WINDOW_HOLD], {}, 120, false)).toBe(QUIET_WINDOW_HOLD);
+    expect(holdInTheWay([spotter, QUIET_WINDOW_HOLD], { playsWhilePaused: true }, 10, true)).toBe(QUIET_WINDOW_HOLD);
+    expect(holdInTheWay([QUIET_WINDOW_HOLD], { passes: ["quiet"] }, 10, false)).toBeNull();
   });
 });

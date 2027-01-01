@@ -424,6 +424,34 @@ export const GlobalSettingsSchema = z
       .default(true)
       .catch(true),
     /**
+     * Whether the Race Engineer keeps quiet while the sim's own spotter reads
+     * out a damage report asked for with a Damage Report key (issue #1996).
+     * The spotter's car calls still play. Read at the press. Default: on.
+     */
+    raceEngineerQuietOnDamageReport: z
+      .union([z.boolean(), z.string()])
+      .transform((val) => val === true || val === "true")
+      .default(true)
+      .catch(true),
+    /**
+     * "Let a line finish" (issue #1998): how many seconds the line playing may
+     * have left and still finish when a more important call wants to cut in.
+     * Read at each such call through `letLineFinishMsFromSettings`.
+     */
+    raceEngineerLetLineFinish: z.preprocess(
+      (val) => (typeof val === "number" ? String(val) : val),
+      z.enum(["off", "1", "2"]).default("1").catch("1"),
+    ),
+    /**
+     * "Spotter calls always cut in" (issue #1998): the spotter's car calls stop
+     * a line however little of it is left. Default: off.
+     */
+    raceEngineerSpotterAlwaysCutsIn: z
+      .union([z.boolean(), z.string()])
+      .transform((val) => val === true || val === "true")
+      .default(false)
+      .catch(false),
+    /**
      * Driver name the Race Engineer addresses the user as — a spelling
      * from `_driverNames` (e.g., `"niklas"`, `"geoff"`), resolved to its
      * clip at speak time: per voice, the spelling's own clips when the
@@ -2223,6 +2251,20 @@ export function frameOptionsFromSettings(settings: Record<string, unknown>): Rad
   const on = (value: unknown): boolean => value !== false && value !== "false";
 
   return { beeps: on(settings.raceEngineerRadioBeeps), ambience: on(settings.raceEngineerPitAmbience) };
+}
+
+/**
+ * "Let a line finish" (issue #1998) in ms, 0 for off: how much a playing line
+ * may have left and still finish before a more important call. The one reading
+ * of the setting, for the plugins and the scenario harness alike. Anything the
+ * schema would have caught reads as its default, one second.
+ */
+export function letLineFinishMsFromSettings(settings: Record<string, unknown>): number {
+  const { raceEngineerLetLineFinish: value } = settings;
+
+  if (value === "off") return 0;
+
+  return value === "2" ? 2000 : 1000;
 }
 
 /**

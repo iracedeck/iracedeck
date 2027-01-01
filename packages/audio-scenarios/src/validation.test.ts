@@ -158,6 +158,22 @@ describe("validateScenario", () => {
     expect(errorLogs).toEqual([]);
   });
 
+  it.each([
+    ["without interrupt", false, true],
+    ["with interrupt", true, false],
+  ])("judges cutsAtOnce %s (issue #1998)", (_case, interrupt, flagged) => {
+    engine.defineScenario({
+      id: "bad",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      interrupt,
+      cutsAtOnce: true,
+      sequence: ["pit-crew/greeting/a.mp3"],
+    });
+
+    expect(errorLogs.join("\n").includes("cutsAtOnce")).toBe(flagged);
+  });
+
   it("flags dropWhenCut without queueable (issue #1681)", () => {
     engine.defineScenario({
       id: "bad",
@@ -195,6 +211,27 @@ describe("validateScenario", () => {
     });
 
     expect(errorLogs).toEqual([]);
+  });
+
+  it.each([
+    ["on its own", { queueable: true }, 2000, null],
+    ["without queueable", {}, 2000, "cutReplay requires queueable: true"],
+    ["with resumable", { queueable: true, resumable: true }, 2000, "cutReplay and resumable are mutually exclusive"],
+    ["with dropWhenCut", { queueable: true, dropWhenCut: true }, 2000, "cutReplay and dropWhenCut are mutually"],
+    ["without a time", { queueable: true }, 0, "cutReplay.quietMs must be a positive number"],
+    ["with no number", { queueable: true }, Number.NaN, "cutReplay.quietMs must be a positive number"],
+  ])("judges cutReplay %s (issue #1995)", (_case, fields, quietMs, error) => {
+    engine.defineScenario({
+      id: "cut-replay",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      ...fields,
+      cutReplay: { quietMs },
+      sequence: ["pit-crew/greeting/a.mp3"],
+    });
+
+    if (error === null) expect(errorLogs).toEqual([]);
+    else expect(errorLogs.join("\n")).toContain(error);
   });
 
   it("accepts keepOnLiveViewExit with or without queueable, and contracts() does not surface it (issue #1759)", () => {

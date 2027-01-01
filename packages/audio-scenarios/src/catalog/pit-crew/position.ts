@@ -111,14 +111,13 @@ import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { type CalloutIdOf, POSITION_CALLOUTS } from "@iracedeck/callout-settings";
 import type { SimEventOf } from "@iracedeck/event-bus";
 
-import { poolRef, WEIGHT } from "../../dsl.js";
+import { CUT_REPLAY, poolRef, WEIGHT } from "../../dsl.js";
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
 import type { UnderCautionResolver } from "./caution.js";
 import {
   buildPositionReadoutSpeakGate,
   canAnnouncePosition,
-  getPositionWindow,
   lapEnteredPitRoad,
   type LatestTelemetryResolver,
   liveCurrentlyAnnounceable,
@@ -130,8 +129,6 @@ import {
   POSITION_READOUT_PIT_ROAD_CLAUSE,
   POSITION_READOUT_SPEAK_GATE_DESCRIPTION,
   POSITION_READOUT_SUPERSEDE_GROUP,
-  type PositionWindow,
-  restorePositionWindow,
   selectLivePosition,
   stashSpokenPosition,
 } from "./position-readout.js";
@@ -477,13 +474,11 @@ function isRaceFire(ctx: ScenarioContext): boolean {
  * claim, since a claim followed by a refusal would burn twenty seconds of
  * every position readout for one nobody heard. `wasCaution` stays a
  * `where:`-only check: it is a fact about the completed lap, settled when the
- * event was emitted. The residual `race-status.ts` states applies here too:
- * a readout already admitted and then cut by an interrupting call replays
- * whole without being asked again, whenever the caution came out. Pit road
- * has no such residual for the most part: the contract is ended at pit entry
- * (`POSITION_READOUT_ENDS_ON`, issue #1722), which drops such a stash. What
- * is left is a replay landing while the surface already reads the pit lane
- * and `OnPitRoad`, whose edge the end fires on, has not yet turned true.
+ * event was emitted. A readout that was cut comes back once, after a quiet
+ * moment (`cutReplay`, issue #1995), and is asked pit road and the caution
+ * again first (the gate's `readmit`, issue #2157). The contract is also ended
+ * at pit entry (`POSITION_READOUT_ENDS_ON`, issue #1722), which drops one that
+ * waits.
  *
  * Default `() => false` preserves legacy behavior for tests / the harness
  * that don't supply a closure.
@@ -605,6 +600,7 @@ export function buildPositionContract(
       description: `${POSITION_READOUT_PIT_ROAD_CLAUSE}; in a race, no full-course caution is out and ${lowerFirst(POSITION_READOUT_SPEAK_GATE_DESCRIPTION)}`,
       refuses: (ctx) => isRaceFire(ctx) && getUnderFullCourseCaution(),
       window: (ctx) => (isRaceFire(ctx) ? "claim" : "none"),
+      givesTurnBack: true,
     }),
     // Ended at pit entry (issue #1722): see `POSITION_READOUT_ENDS_ON`.
     endsOn: POSITION_READOUT_ENDS_ON,
@@ -620,6 +616,7 @@ export function buildPositionContract(
     // the full rationale.
     weight: WEIGHT.CHATTER,
     queueable: true,
+    cutReplay: CUT_REPLAY,
     family: "position",
     supersedeGroup: POSITION_READOUT_SUPERSEDE_GROUP,
   };
@@ -754,7 +751,7 @@ function isOvertakenByAPlaceLost(
 
 /** The live reads the pit-stop line asks, every one required: a caller that leaves one out would lose a refusal. */
 export type PositionPitVisitDeps = {
-  /** The player's race is over (`race.finished` latched) — no position line starts after it, a cut line's replay aside. */
+  /** The player's race is over (`race.finished` latched) — no position line starts after it. */
   getRaceFinishedFired: () => boolean;
   /** A full-course caution is out (`PitCrewDeps.getUnderFullCourseCaution`). */
   getUnderFullCourseCaution: UnderCautionResolver;
@@ -799,15 +796,12 @@ export const POSITION_PIT_VISIT_ID = "pit-crew.position-pit-visit";
  * readout can never replace it while it waits. Ended at pit entry like every
  * position line (`POSITION_READOUT_ENDS_ON`).
  *
- * **Cut and not coming back.** The window its stamp started is put back
- * (`release`), so the readout of a place just lost is not held back by a line
- * whose number nobody heard (issue #2027).
- *
- * **Accepted residual.** A line cut while playing replays asking only for a
- * level visit's lost place, so it can land under a caution that came out after
- * the cut, or after the player's chequered flag, ahead of the race result,
- * inside the same 20 s. No `dropWhenCut`, as on its siblings: it would lose
- * this one-shot news to every spotter or traffic call that cuts it.
+ * **After a cut** it comes back once, after a quiet moment (`cutReplay`, issue
+ * #1995), inside the same 20 s, and is asked everything its gate refuses
+ * again. Lost unheard, it gives its turn back, so the readout of a place just
+ * lost is not held back by a number nobody heard (issue #2027). No
+ * `dropWhenCut`, as on its siblings: it would lose this one-shot news to every
+ * spotter or traffic call that cuts it.
  */
 export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): ScenarioContract {
   const { getRaceFinishedFired, getUnderFullCourseCaution, getLatestTelemetry, getPlayerInPitLane, getLivePosition } =
@@ -818,9 +812,8 @@ export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): Scena
     refuses: (ctx) =>
       getUnderFullCourseCaution() || getRaceFinishedFired() || isOvertakenByAPlaceLost(ctx, getLivePosition),
     window: () => "stamp",
+    givesTurnBack: true,
   });
-  /** The window as the last admitted visit started it, and as it stood before. */
-  let stamp: { event: ScenarioContext["event"]; started: PositionWindow; before: PositionWindow } | null = null;
 
   return {
     id: POSITION_PIT_VISIT_ID,
@@ -846,32 +839,14 @@ export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): Scena
         return !getUnderFullCourseCaution();
       },
     },
-    speakGate: {
-      ...gate,
-      admit: (ctx) => {
-        const before = getPositionWindow();
-
-        if (!gate.admit(ctx)) return false;
-
-        stamp = { event: ctx.event, started: getPositionWindow(), before };
-
-        return true;
-      },
-      // A cut line comes back whole with the number read afresh (issue #2027).
-      readmit: (ctx) => !isOvertakenByAPlaceLost(ctx, getLivePosition),
-      release: (event) => {
-        if (stamp === null || stamp.event !== event) return;
-
-        restorePositionWindow(stamp.started, stamp.before);
-        stamp = null;
-      },
-    },
+    speakGate: gate,
     endsOn: POSITION_READOUT_ENDS_ON,
     channel: AudioChannel.Voice,
     bus: AudioBus.Voice,
     base: "voice/{voice}",
     weight: WEIGHT.CHATTER,
     queueable: true,
+    cutReplay: CUT_REPLAY,
     maxQueueWaitMs: 20_000,
     queueBehind: ["pit-crew.pit-readback-exit", "pit-crew.tire-wear-report"],
   };

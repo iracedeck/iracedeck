@@ -350,6 +350,20 @@ export interface IAudioService {
   isChannelPlaying(channel: AudioChannel): boolean;
 
   /**
+   * How long a clip plays, in ms (#1998), or null when its file cannot be
+   * read. Takes the same paths as {@link playOnChannel}. Read from the file
+   * the first time and remembered.
+   */
+  getClipLengthMs(filePath: string): number | null;
+
+  /**
+   * How much of the sound on a channel is still to come, in ms (#1998). Null
+   * when the channel has no sound, when the sound loops and so never ends, or
+   * when the length cannot be read.
+   */
+  getChannelTimeLeftMs(channel: AudioChannel): number | null;
+
+  /**
    * Register a one-shot completion callback for a channel.
    * Fires when the current sound on that channel finishes.
    * Overwrites any previous callback on that channel.
@@ -446,6 +460,10 @@ class AudioService implements IAudioService {
   private logger: ILogger;
   private native: AudioNative;
   private roots: readonly NormalizedRoot[];
+  /** How long each file plays (#1998), by resolved path. Lengths that were read only. */
+  private readonly lengthCache = new Map<string, number>();
+  /** The file each channel last started, or null when it loops: its end is never near (#1998). */
+  private readonly channelFile: (string | null)[] = ALL_CHANNELS.map(() => null);
   /** Memo of logical path -> resolved absolute path. Successful probes only. */
   private readonly resolvedCache = new Map<string, string>();
   private fileProbe: (absolutePath: string) => boolean = (absolutePath) => existsSync(absolutePath);
@@ -721,6 +739,8 @@ class AudioService implements IAudioService {
 
     if (!ok) return false;
 
+    this.channelFile[channel] = loop ? null : resolved;
+
     // False when the playback device failed to start — the queued sound
     // has been unloaded and the play did not actually happen.
     return this.notifyPlaybackStart(channel, resolved);
@@ -742,6 +762,8 @@ class AudioService implements IAudioService {
     const ok = this.native.playOnChannel(channel, resolved, false, volume);
 
     if (!ok) return false;
+
+    this.channelFile[channel] = resolved;
 
     return this.notifyPlaybackStart(channel, resolved);
   }
@@ -897,8 +919,10 @@ class AudioService implements IAudioService {
   setRoots(roots: readonly AudioRootInput[]): void {
     this.roots = normalizeRoots(roots);
     // A path that resolved to the fallback before a pack arrived must be
-    // re-probed, so the memo cannot survive a root change.
+    // re-probed, so the memo cannot survive a root change. Nor can a length:
+    // an updated pack keeps its paths and changes the files behind them.
     this.resolvedCache.clear();
+    this.lengthCache.clear();
     this.logger.debug(`Audio roots: ${this.roots.map((root) => root.dir).join(", ") || "(none)"}`);
   }
 
@@ -973,6 +997,34 @@ class AudioService implements IAudioService {
 
   isChannelPlaying(channel: AudioChannel): boolean {
     return this.native.isChannelPlaying(channel);
+  }
+
+  getClipLengthMs(filePath: string): number | null {
+    return this.fileLengthMs(this.resolvePath(filePath));
+  }
+
+  getChannelTimeLeftMs(channel: AudioChannel): number | null {
+    const file = this.channelFile[channel];
+    const position = file === null ? null : this.native.getChannelPositionMs(channel);
+
+    if (file === null || position === null) return null;
+
+    const length = this.fileLengthMs(file);
+
+    return length === null ? null : Math.max(0, length - position);
+  }
+
+  /** How long a resolved file plays, remembered once read. */
+  private fileLengthMs(resolved: string): number | null {
+    const known = this.lengthCache.get(resolved);
+
+    if (known !== undefined) return known;
+
+    const length = this.native.getFileLengthMs(resolved);
+
+    if (length !== null) this.lengthCache.set(resolved, length);
+
+    return length;
   }
 
   onChannelComplete(channel: AudioChannel, callback: () => void): void {

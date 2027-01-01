@@ -15,6 +15,13 @@ import type { SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import type { HoldKind } from "./bus-holds.js";
 
 /**
+ * How a short line with news comes back after a cut (`ScenarioContract.cutReplay`,
+ * issue #1995): once, after two quiet seconds. Shared by the opponent-pit, gap
+ * and position lines.
+ */
+export const CUT_REPLAY = { quietMs: 2_000 } as const;
+
+/**
  * Named scheduling-weight bands (issue #652). A scenario's `weight` decides
  * which fire wins a busy bus — higher always wins. Bands are conventions for
  * readability; any integer is valid, and the gaps leave room for custom tuning.
@@ -320,6 +327,14 @@ export type ScenarioContract = {
    */
   interrupt?: boolean;
   /**
+   * With `interrupt`: cut in at once even when the running line has only a
+   * moment left. Without it the call waits for a line that ends within the
+   * user's "Let a line finish" limit (issue #1998). For a line whose moment is
+   * exact: the start lights, a count, a car right there. A function is asked
+   * at each cut, for a choice the user makes.
+   */
+  cutsAtOnce?: boolean | (() => boolean);
+  /**
    * When this fire cannot take the bus right now (a higher- or equal-weight
    * fire is playing, or it is below an exclusive-focus floor), defer it and
    * replay when the bus next idles (`true`) instead of dropping it outright
@@ -368,6 +383,28 @@ export type ScenarioContract = {
    * (both validated at load time).
    */
   dropWhenCut?: boolean;
+  /**
+   * How this queueable line comes back when an `interrupt` cuts it (issue
+   * #1995): once, whole, after a quiet moment, instead of at once and as often
+   * as it is cut. For a short line whose news outlives the call that cut it.
+   *
+   * - It waits until its bus has been idle for `quietMs`. A line that takes the
+   *   bus meanwhile starts that wait again, time under a hold does not count,
+   *   and the other waiting lines go past it. `maxQueueWaitMs` still bounds the
+   *   whole wait, from the due time.
+   * - A second cut drops it (`dropped — cut twice`).
+   * - It does not come back when the driver heard most of it (`dropped — mostly
+   *   heard`): more than half of its own clips by time, the frame not counted,
+   *   with every clip a `{{var}}` drew at least started, since a number is the
+   *   news in such a line. What its gate claimed then stands. When a length
+   *   cannot be read, the line comes back.
+   *
+   * A line may stop being true while it waits, so its `speakGate` should have a
+   * `readmit`. A wait before the line ever played is unaffected. Requires
+   * `queueable: true`, and excludes `resumable` and `dropWhenCut` (all validated
+   * at load time).
+   */
+  cutReplay?: { readonly quietMs: number };
   /**
    * Keep this fire through the live car view leaving the screen (`true`;
    * issue #1759) — the driver opening a replay or getting out of the car.

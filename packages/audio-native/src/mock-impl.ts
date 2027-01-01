@@ -49,6 +49,15 @@ export class AudioNativeMock {
     return false;
   }
 
+  getChannelPositionMs(_channel: number): number | null {
+    // Nothing plays here, so there is no position and no file is read.
+    return null;
+  }
+
+  getFileLengthMs(_filePath: string): number | null {
+    return null;
+  }
+
   setChannelEndCallback(_channel: number, _callback: () => void): void {}
 
   stopAllChannels(): void {}

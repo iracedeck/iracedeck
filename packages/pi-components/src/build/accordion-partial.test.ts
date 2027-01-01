@@ -247,6 +247,9 @@ describe("race-engineer partials", () => {
       "radarVolume",
       "raceEngineerRadioBeeps",
       "raceEngineerPitAmbience",
+      "raceEngineerLetLineFinish",
+      "raceEngineerSpotterAlwaysCutsIn",
+      "raceEngineerQuietOnDamageReport",
     ]) {
       expect(html, key).toContain(`setting="${key}"`);
     }

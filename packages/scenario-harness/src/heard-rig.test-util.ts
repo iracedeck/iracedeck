@@ -18,8 +18,13 @@
  * their resets are not exported, so the engine and the wiring are set up once
  * on one bus and the translator is the part restarted per test.
  */
-import { _resetAudioScenarios, getScenarioEngine, initializeAudioScenarios } from "@iracedeck/audio-scenarios";
-import { AudioChannel } from "@iracedeck/audio-service";
+import {
+  _resetAudioScenarios,
+  getScenarioEngine,
+  initializeAudioScenarios,
+  SPOTTER_REPORT_QUIET_MS,
+} from "@iracedeck/audio-scenarios";
+import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
 import {
   _resetEventBus,
@@ -33,7 +38,9 @@ import { silentLogger } from "@iracedeck/logger";
 import {
   _resetGlobalSettings,
   createMemorySettingsStore,
+  getGlobalSettings,
   initGlobalSettings,
+  letLineFinishMsFromSettings,
   whenSettingsStoreSettled,
 } from "@iracedeck/settings";
 import { _resetSimEventsIracing, initializeSimEventsIracing } from "@iracedeck/sim-events-iracing";
@@ -78,6 +85,9 @@ const OTHER_CLIP_MS = 300;
 function createClockedAudio(clipMs: ClipDurations): FakeAudio {
   const audio = createFakeAudio();
   const tokens = new Map<AudioChannel, number>();
+  const endsAt = new Map<AudioChannel, number>();
+  const lengthOf = (path: string): number =>
+    clipMs.find(([pattern]) => pattern.test(path.replaceAll("\\", "/")))?.[1] ?? OTHER_CLIP_MS;
   const playing = new Set<AudioChannel>();
   const play = audio.playOnChannel.getMockImplementation();
   const stop = audio.stopChannel.getMockImplementation();
@@ -94,10 +104,13 @@ function createClockedAudio(clipMs: ClipDurations): FakeAudio {
     const started = play?.(channel, path, loop) ?? true;
 
     playing.add(channel);
+    endsAt.delete(channel);
 
     if (loop === true) return started;
 
-    const ms = clipMs.find(([pattern]) => pattern.test(path.replaceAll("\\", "/")))?.[1] ?? OTHER_CLIP_MS;
+    const ms = lengthOf(path);
+
+    endsAt.set(channel, Date.now() + ms);
 
     setTimeout(() => {
       if (tokens.get(channel) !== token) return;
@@ -112,6 +125,12 @@ function createClockedAudio(clipMs: ClipDurations): FakeAudio {
     nextToken(channel);
     playing.delete(channel);
     stop?.(channel);
+  });
+  audio.getClipLengthMs.mockImplementation(lengthOf);
+  audio.getChannelTimeLeftMs.mockImplementation((channel) => {
+    const end = endsAt.get(channel);
+
+    return end === undefined || !playing.has(channel) ? null : end - Date.now();
   });
   audio.isChannelPlaying.mockImplementation((channel) => playing.has(channel));
 
@@ -150,6 +169,8 @@ export type HeardRig = {
    * the end.
    */
   press: (id: string) => void;
+  /** What a Damage Report key does to the engineer, as `/api/quiet-window` does it (issue #1996). No listening after it. */
+  openQuietWindow: () => void;
   /**
    * The header's **Pause sim** / **Resume sim** (issue #1759): the mock's
    * session clock held or let run, as `/api/sim/pause` does. The mock keeps
@@ -200,7 +221,16 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
 
     // `main.ts`'s order: the engine, the wiring (which registers the
     // contracts), then the scripts that compile against them, then settings.
-    initializeAudioScenarios(bus, audio, getAudioAssetsManifest(), silentLogger, () => VOICE);
+    initializeAudioScenarios(
+      bus,
+      audio,
+      getAudioAssetsManifest(),
+      silentLogger,
+      () => VOICE,
+      undefined,
+      // As `main.ts` reads it: a line about to end is left to finish (#1998).
+      () => letLineFinishMsFromSettings(getGlobalSettings()),
+    );
     wireHarnessRaceEngineer(bus, silentLogger, voices);
     getScenarioEngine().setScripts(loadBundledVoiceScripts());
     initGlobalSettings(adapter, silentLogger, createMemorySettingsStore());
@@ -264,6 +294,9 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
     } as SimEventOf<SimEventName>);
   };
 
+  const openQuietWindow: HeardRig["openQuietWindow"] = () =>
+    getScenarioEngine().openQuietWindow(AudioBus.Voice, SPOTTER_REPORT_QUIET_MS);
+
   const clipsOn = (channel: AudioChannel): string[] =>
     audio._played
       .filter((p) => p.channel === channel)
@@ -311,6 +344,8 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
 
       apply(shortcut.telemetrySequence);
 
+      if ("quietWindow" in shortcut) openQuietWindow();
+
       if (shortcut.event !== undefined) {
         for (const preceding of shortcut.precedingEvents ?? []) publish(preceding.event, preceding.data);
 
@@ -321,6 +356,7 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
       // Past the end, so a line that only started late is still counted.
       vi.advanceTimersByTime(10_000);
     },
+    openQuietWindow,
     heard,
     radio: () => clipsOn(AudioChannel.SFX),
     pauseSim: (paused) => running().setSimClockPaused(paused),

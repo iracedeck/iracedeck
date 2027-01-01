@@ -355,7 +355,26 @@ export type TelemetrySequenceShortcut = ScenarioShortcutBase & {
   carAhead?: never;
 };
 
-export type ScenarioShortcut = BusEventShortcut | TelemetrySequenceShortcut;
+/**
+ * A shortcut that opens the quiet window on the Voice bus, as a Damage Report
+ * key does (issue #1996). No bus event carries it, since the key is a deck
+ * action, so the UI posts `/api/quiet-window` and the tester presses other
+ * buttons into the silence.
+ */
+export type QuietWindowShortcut = ScenarioShortcutBase & {
+  quietWindow: true;
+  event?: never;
+  data?: never;
+  precedingEvents?: never;
+  telemetryPatch?: never;
+  telemetrySequence?: never;
+  teardownSequence?: never;
+  qualifyingInvalidationSnapshot?: never;
+  raceStartSnapshot?: never;
+  sectorComparisonSnapshot?: never;
+};
+
+export type ScenarioShortcut = BusEventShortcut | TelemetrySequenceShortcut | QuietWindowShortcut;
 
 /**
  * The teardown the UI applies after a FAILED run (issues #1167, #1113): the
@@ -513,6 +532,50 @@ export function atRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
     description: shortcut.description === undefined ? note : `${shortcut.description} ${note}`,
     requires: [...(shortcut.requires ?? []), "sdk-connected"],
     telemetrySequence: [AT_RACING_SPEED, ...(shortcut.telemetrySequence ?? [])],
+  };
+}
+
+/** How long the red flag's line takes from its publish: the radio's opening tick, then the default voice's one take. */
+const RED_FLAG_LINE_MS = 220 + 6400;
+
+/** A car alongside for long enough to hear the call, then gone. */
+const CAR_LEFT_THEN_CLEAR: readonly TelemetryStep[] = [
+  { patch: { CarLeftRight: CarLeftRight.CarLeft }, holdMs: 2500, tick: true },
+  { patch: { CarLeftRight: CarLeftRight.Clear }, tick: true },
+];
+
+/**
+ * A long line with a car coming alongside `leftMs` before its end (issue
+ * #1998): what a more important call does to it. The car is a teardown, since
+ * that is what runs after the publish.
+ */
+function carDuringLine(id: string, label: string, leftMs: number, expectation: string): BusEventShortcut {
+  return {
+    id,
+    category: "Radar",
+    label,
+    description: `The red flag's line, with a car on the left ${leftMs / 1000} s before its end (default voice). ${expectation} The Race Engineer settings "Let a Line Finish" and "Spotter calls always cut in" change it. Needs the mock SDK CONNECTED, and no Lone Qualify preset, where the spotter is silent.`,
+    requires: ["sdk-connected"],
+    telemetrySequence: [
+      {
+        patch: {
+          ...AT_RACING_SPEED.patch,
+          IsReplayPlaying: true,
+          OnPitRoad: false,
+          CarLeftRight: CarLeftRight.Clear,
+        },
+        tick: true,
+      },
+      { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+      SEEDED_TICK,
+    ],
+    event: "flag.red.raised",
+    data: {},
+    teardownSequence: [
+      { patch: {}, holdMs: RED_FLAG_LINE_MS - leftMs },
+      ...CAR_LEFT_THEN_CLEAR,
+      ...CLOSE_REPLAY_TEARDOWN,
+    ],
   };
 }
 
@@ -3059,17 +3122,38 @@ const APPROACH_RACE_POSITION = 5;
 /** The leader {@link pitStopRaceOrder} puts first: the first car after the pace car. */
 const APPROACH_LEADER_CAR_IDX = 1;
 
-/** Every car on the racing surface but the leader, which reads `surface`, with its pit-road flag as given. */
-function leaderOn(surface: TrkLoc, onPitRoad = false): TelemetryStep["patch"] {
+/** Every car on the racing surface but one, which reads `surface`, with its pit-road flag as given. */
+function carOn(carIdx: number, surface: TrkLoc, onPitRoad = false): TelemetryStep["patch"] {
   const surfaces = new Array<TrkLoc>(RACE_PRESET_FIELD_SIZE).fill(TrkLoc.OnTrack);
   const flags = new Array<boolean>(RACE_PRESET_FIELD_SIZE).fill(false);
 
   surfaces[RACE_PRESET_PACE_CAR_IDX] = TrkLoc.NotInWorld;
-  surfaces[APPROACH_LEADER_CAR_IDX] = surface;
-  flags[APPROACH_LEADER_CAR_IDX] = onPitRoad;
+  surfaces[carIdx] = surface;
+  flags[carIdx] = onPitRoad;
 
   return { CarIdxTrackSurface: surfaces, CarIdxOnPitRoad: flags };
 }
+
+/** {@link carOn} for the leader. */
+const leaderOn = (surface: TrkLoc, onPitRoad = false): TelemetryStep["patch"] =>
+  carOn(APPROACH_LEADER_CAR_IDX, surface, onPitRoad);
+
+/** Takes the race order of an opponent's run out inside a bracket, so it reads as no place gained or lost. */
+const APPROACH_ORDER_TEARDOWN: readonly TelemetryStep[] = [
+  {
+    patch: {
+      IsReplayPlaying: true,
+      ...RACE_ORDER_CLEAR,
+      LapCompleted: null,
+      CarIdxTrackSurface: null,
+      CarIdxOnPitRoad: null,
+      SessionTime: null,
+    },
+    holdMs: AUTO_FUEL_SEED_MS,
+    tick: true,
+  },
+  ...CLOSE_REPLAY_TEARDOWN,
+];
 
 /**
  * `SessionTime` (s) at the start of {@link leaderApproachShortcut}'s run. Every
@@ -3077,6 +3161,49 @@ function leaderOn(surface: TrkLoc, onPitRoad = false): TelemetryStep["patch"] {
  * the leader's 30 s cooldown with it (#2108).
  */
 const LEADER_RUN_START_S = 1000;
+
+/** How often a run's session clock is moved on while it is listened to. */
+const SESSION_CLOCK_STEP_MS = 250;
+
+/**
+ * Listening for `ms` with the session clock running, from `fromS` seconds on:
+ * the mock holds `SessionTime` still, and the cars that go in together are
+ * gathered on it (issue #1995), so a pit call comes only once it moves.
+ */
+function listenOnSessionClock(fromS: number, ms: number): TelemetryStep[] {
+  return Array.from({ length: Math.ceil(ms / SESSION_CLOCK_STEP_MS) }, (_, i) => ({
+    patch: { SessionTime: fromS + ((i + 1) * SESSION_CLOCK_STEP_MS) / 1000 },
+    holdMs: SESSION_CLOCK_STEP_MS,
+    tick: true,
+  }));
+}
+
+/**
+ * The setup of an opponent's run: the player on the circuit in a race, the
+ * order seeded and every car on the track, inside a replay-mode bracket.
+ */
+const OPPONENT_RUN_SETUP: readonly TelemetryStep[] = [
+  {
+    patch: {
+      IsReplayPlaying: true,
+      IsOnTrack: true,
+      OnPitRoad: false,
+      PlayerCarInPitStall: false,
+      PlayerTrackSurface: TrkLoc.OnTrack,
+      SessionState: SessionState.Racing,
+      SessionFlags: 0,
+      // A car left alongside by another run would hold these calls back.
+      CarLeftRight: CarLeftRight.Clear,
+      ...pitStopRaceOrder(APPROACH_RACE_POSITION),
+      ...leaderOn(TrkLoc.OnTrack),
+      SessionTime: LEADER_RUN_START_S,
+    },
+    holdMs: AUTO_FUEL_SEED_MS,
+    tick: true,
+  },
+  { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+  SEEDED_TICK,
+];
 
 /**
  * {@link playerApproachShortcut}'s pair for a rival (issue #1728): the race
@@ -3094,48 +3221,15 @@ function leaderApproachShortcut(
     id,
     category: "Opponent Pit",
     label,
-    description: `${description} Needs the Race or Race (oval) session preset.`,
+    description: `${description} Needs the Race or Race (oval) session preset, and the mock SDK CONNECTED.`,
     requires: ["race-preset-roster", "race-session", "sdk-connected"],
     telemetrySequence: [
-      {
-        patch: {
-          IsReplayPlaying: true,
-          IsOnTrack: true,
-          OnPitRoad: false,
-          PlayerCarInPitStall: false,
-          PlayerTrackSurface: TrkLoc.OnTrack,
-          SessionState: SessionState.Racing,
-          SessionFlags: 0,
-          ...pitStopRaceOrder(APPROACH_RACE_POSITION),
-          ...leaderOn(TrkLoc.OnTrack),
-          SessionTime: LEADER_RUN_START_S,
-        },
-        holdMs: AUTO_FUEL_SEED_MS,
-        tick: true,
-      },
-      { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
-      SEEDED_TICK,
+      ...OPPONENT_RUN_SETUP,
       { patch: leaderOn(TrkLoc.AproachingPits), holdMs: APPROACH_ZONE_MS, tick: true },
-      {
-        patch: { ...afterTheZone, SessionTime: LEADER_RUN_START_S + APPROACH_ZONE_MS / 1000 },
-        holdMs: APPROACH_LISTEN_MS,
-        tick: true,
-      },
+      { patch: { ...afterTheZone, SessionTime: LEADER_RUN_START_S + APPROACH_ZONE_MS / 1000 }, tick: true },
+      ...listenOnSessionClock(LEADER_RUN_START_S + APPROACH_ZONE_MS / 1000, APPROACH_LISTEN_MS),
     ],
-    teardownSequence: [
-      {
-        patch: {
-          IsReplayPlaying: true,
-          ...RACE_ORDER_CLEAR,
-          CarIdxTrackSurface: null,
-          CarIdxOnPitRoad: null,
-          SessionTime: null,
-        },
-        holdMs: AUTO_FUEL_SEED_MS,
-        tick: true,
-      },
-      ...CLOSE_REPLAY_TEARDOWN,
-    ],
+    teardownSequence: APPROACH_ORDER_TEARDOWN,
   };
 }
 
@@ -3149,9 +3243,197 @@ const LEADER_CLIP_SHORTCUT = leaderApproachShortcut(
 const LEADER_ENTRY_SHORTCUT = leaderApproachShortcut(
   "opponent-pit-leader-entry",
   "Leader drives into the pits",
-  'Drives the TRANSLATOR: the race leader runs through the approach zone, then over the pit-road line. Expect silence in the zone for a second, then "The leader is pitting."',
+  'Drives the TRANSLATOR: the race leader runs through the approach zone, then over the pit-road line. Expect silence in the zone for a second and about two seconds more, while he waits for other cars, then "The leader is pitting."',
   leaderOn(TrkLoc.AproachingPits, true),
 );
+
+/** The car one place ahead of a player in {@link APPROACH_RACE_POSITION}, as {@link pitStopRaceOrder} orders the field. */
+const APPROACH_AHEAD_CAR_IDX = 4;
+
+/** How fast the field drives in {@link carAheadPitsShortcut}: an 80 s lap. */
+const ROAD_LAPS_PER_S = 1 / 80;
+
+/** How long (s) the field drives first, so that the gap to the car ahead can be measured: past the longer of the two. */
+const ROAD_RUN_S = 7;
+
+/** One reading of the run every this many seconds of session time, sent faster than that. */
+const ROAD_STEP_S = 0.25;
+const ROAD_STEP_HOLD_MS = 40;
+
+/**
+ * The car ahead turns into the pits while the driver follows it (issue #1994):
+ * the whole field at racing speed, that car `gapS` in front on the road.
+ */
+function carAheadPitsShortcut(id: string, label: string, expects: string, gapS: number): TelemetrySequenceShortcut {
+  /** The order of {@link pitStopRaceOrder}, moved round the lap to where it is `t` seconds into the run. */
+  const fieldAt = (t: number): TelemetryStep["patch"] => {
+    const order = pitStopRaceOrder(APPROACH_RACE_POSITION);
+    const playerAt = order.CarIdxLapDistPct[RACE_PRESET_PLAYER_CAR_IDX];
+    const aheadAt = order.CarIdxLapDistPct[APPROACH_AHEAD_CAR_IDX];
+
+    return {
+      // On the first lap, when the cars this near are not introduced (#1199).
+      LapCompleted: 0,
+      CarIdxLapCompleted: order.CarIdxLapCompleted.map((laps) => Math.min(laps, 0)),
+      CarIdxLapDistPct: order.CarIdxLapDistPct.map((at) => {
+        const fromAhead = at - aheadAt;
+        const offset = at >= aheadAt ? gapS * ROAD_LAPS_PER_S + fromAhead : at - playerAt;
+
+        return 0.5 + offset + t * ROAD_LAPS_PER_S;
+      }),
+      SessionTime: LEADER_RUN_START_S + t,
+    };
+  };
+
+  return {
+    id,
+    category: "Opponent Pit",
+    label,
+    description: `Drives the TRANSLATOR: you follow the car ahead at racing speed, ${gapS} seconds behind it, and it drives into the pits. ${expects} Needs the Race or Race (oval) session preset, and the mock SDK CONNECTED.`,
+    requires: ["race-preset-roster", "race-session", "sdk-connected"],
+    telemetrySequence: [
+      {
+        patch: {
+          IsReplayPlaying: true,
+          IsOnTrack: true,
+          OnPitRoad: false,
+          PlayerCarInPitStall: false,
+          PlayerTrackSurface: TrkLoc.OnTrack,
+          SessionState: SessionState.Racing,
+          SessionFlags: 0,
+          ...carOn(APPROACH_AHEAD_CAR_IDX, TrkLoc.OnTrack),
+          ...fieldAt(0),
+        },
+        holdMs: AUTO_FUEL_SEED_MS,
+        tick: true,
+      },
+      { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+      SEEDED_TICK,
+      ...Array.from({ length: ROAD_RUN_S / ROAD_STEP_S }, (_, i) => ({
+        patch: fieldAt((i + 1) * ROAD_STEP_S),
+        holdMs: ROAD_STEP_HOLD_MS,
+        tick: true,
+      })),
+      {
+        patch: {
+          ...carOn(APPROACH_AHEAD_CAR_IDX, TrkLoc.AproachingPits, true),
+          ...fieldAt(ROAD_RUN_S + ROAD_STEP_S),
+        },
+        tick: true,
+      },
+      ...listenOnSessionClock(LEADER_RUN_START_S + ROAD_RUN_S + ROAD_STEP_S, APPROACH_LISTEN_MS),
+    ],
+    teardownSequence: APPROACH_ORDER_TEARDOWN,
+  };
+}
+
+const AHEAD_PITS_IN_SIGHT_SHORTCUT = carAheadPitsShortcut(
+  "opponent-pit-ahead-in-sight",
+  "Car ahead pits, 2 s in front (silent)",
+  "Expect NOTHING: you can see it go in.",
+  2,
+);
+
+const AHEAD_PITS_UP_THE_ROAD_SHORTCUT = carAheadPitsShortcut(
+  "opponent-pit-ahead-up-the-road",
+  "Car ahead pits, 6 s in front",
+  'Expect "The car ahead is pitting."',
+  6,
+);
+
+/** The cars around a player in {@link APPROACH_RACE_POSITION}, behind the one ahead. */
+const APPROACH_BEHIND_CAR_IDX = 5;
+const APPROACH_TWO_BEHIND_CAR_IDX = 6;
+
+/** How long after the one before it each car of a wave crosses the pit-road line. */
+const WAVE_STEP_MS = 500;
+
+/**
+ * Cars going into the pits one after another (issue #1995), over the pit-road
+ * line half a second apart, then `after` with every one of them still there.
+ */
+function pitWaveShortcut(
+  id: string,
+  label: string,
+  description: string,
+  carIdxs: readonly number[],
+  after: (fromS: number) => TelemetryStep[] = (fromS) => listenOnSessionClock(fromS, APPROACH_LISTEN_MS),
+): TelemetrySequenceShortcut {
+  const inPits = (count: number): TelemetryStep["patch"] => {
+    const on = carIdxs.slice(0, count);
+
+    return {
+      CarIdxTrackSurface: Array.from({ length: RACE_PRESET_FIELD_SIZE }, (_, idx) =>
+        idx === RACE_PRESET_PACE_CAR_IDX
+          ? TrkLoc.NotInWorld
+          : on.includes(idx)
+            ? TrkLoc.AproachingPits
+            : TrkLoc.OnTrack,
+      ),
+      CarIdxOnPitRoad: Array.from({ length: RACE_PRESET_FIELD_SIZE }, (_, idx) => on.includes(idx)),
+    };
+  };
+
+  return {
+    id,
+    category: "Opponent Pit",
+    label,
+    description: `Drives the TRANSLATOR: ${description} Needs the Race or Race (oval) session preset, and the mock SDK CONNECTED.`,
+    requires: ["race-preset-roster", "race-session", "sdk-connected"],
+    telemetrySequence: [
+      ...OPPONENT_RUN_SETUP,
+      ...carIdxs.map((_, i) => ({
+        patch: { ...inPits(i + 1), SessionTime: LEADER_RUN_START_S + (i * WAVE_STEP_MS) / 1000 },
+        holdMs: WAVE_STEP_MS,
+        tick: true,
+      })),
+      ...after(LEADER_RUN_START_S + ((carIdxs.length - 1) * WAVE_STEP_MS) / 1000),
+    ],
+    teardownSequence: APPROACH_ORDER_TEARDOWN,
+  };
+}
+
+const PIT_WAVE_OF_TWO_SHORTCUT = pitWaveShortcut(
+  "opponent-pit-wave-of-two",
+  "Two cars go in together",
+  'the car ahead of you and the car behind go into the pits half a second apart. Expect about two seconds of silence after the second, then "The car ahead is pitting." and "The car behind is pitting."',
+  [APPROACH_BEHIND_CAR_IDX, APPROACH_AHEAD_CAR_IDX],
+);
+
+const PIT_WAVE_OF_FOUR_SHORTCUT = pitWaveShortcut(
+  "opponent-pit-wave-of-four",
+  "Four cars go in together",
+  'the leader and three cars around you go into the pits half a second apart. Expect two lines and no more: "The leader is pitting." and "And it seems there are other cars pitting as well."',
+  [APPROACH_TWO_BEHIND_CAR_IDX, APPROACH_BEHIND_CAR_IDX, APPROACH_AHEAD_CAR_IDX, APPROACH_LEADER_CAR_IDX],
+);
+
+/** How long after the car went in "Car left" cuts its call: the two seconds the wave waits, and about a second of the line. */
+const PIT_CALL_CUT_AFTER_MS = 3000;
+
+/** How long the car that cut it stays alongside. */
+const PIT_CALL_CUT_BY_MS = 1000;
+
+const PIT_CALL_CUT_BY_CAR_LEFT_SHORTCUT: TelemetrySequenceShortcut = {
+  ...pitWaveShortcut(
+    "opponent-pit-cut-by-car-left",
+    'Pit call cut by "Car left"',
+    'the car two places behind you goes into the pits, and a car comes alongside about a second into its call. Expect "The car in…" cut by "Car left.", then "Clear.", two quiet seconds, and the call once more, whole.',
+    [APPROACH_TWO_BEHIND_CAR_IDX],
+    (fromS) => [
+      { patch: { Speed: 40, CarLeftRight: CarLeftRight.Clear }, tick: true },
+      ...listenOnSessionClock(fromS, PIT_CALL_CUT_AFTER_MS - WAVE_STEP_MS),
+      { patch: { CarLeftRight: CarLeftRight.CarLeft }, tick: true },
+      ...listenOnSessionClock(fromS + PIT_CALL_CUT_AFTER_MS / 1000, PIT_CALL_CUT_BY_MS),
+      { patch: { CarLeftRight: CarLeftRight.Clear }, tick: true },
+      ...listenOnSessionClock(fromS + (PIT_CALL_CUT_AFTER_MS + PIT_CALL_CUT_BY_MS) / 1000, APPROACH_LISTEN_MS),
+    ],
+  ),
+  // A run that stopped halfway must not leave a car alongside.
+  teardownSequence: [
+    { patch: { IsReplayPlaying: true, Speed: null, CarLeftRight: CarLeftRight.Clear }, tick: true },
+    ...APPROACH_ORDER_TEARDOWN,
+  ],
+};
 
 /** How far into the other car's pit call the reminder comes: past the open click, inside a sentence of over a second. */
 const PIT_CALL_MID_LINE_MS = 1000;
@@ -5226,10 +5508,15 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   // `opponentPit.entered` directly — bypasses the diff's race-only /
   // aggregation gating so each relation line is auditionable on demand. The
   // nearby number speaks the payload position (the harness snapshot resolver
-  // reads the cached payload; there's no live telemetry read here). The two
-  // translator-driven buttons (#1728) are the ones that show when it fires.
+  // reads the cached payload; there's no live telemetry read here). The
+  // translator-driven buttons (#1728, #1994, #1995) show when it fires.
   LEADER_CLIP_SHORTCUT,
   LEADER_ENTRY_SHORTCUT,
+  AHEAD_PITS_IN_SIGHT_SHORTCUT,
+  AHEAD_PITS_UP_THE_ROAD_SHORTCUT,
+  PIT_WAVE_OF_TWO_SHORTCUT,
+  PIT_WAVE_OF_FOUR_SHORTCUT,
+  PIT_CALL_CUT_BY_CAR_LEFT_SHORTCUT,
   {
     id: "opponent-pit-leader",
     category: "Opponent Pit",
@@ -5266,7 +5553,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     id: "opponent-pit-others",
     category: "Opponent Pit",
     label: "Several cars pitting",
-    description: 'The aggregate tail — "And it seems there are other cars pitting as well."',
+    description: 'The line for the rest of a wave — "And it seems there are other cars pitting as well."',
     event: "opponentPit.entered",
     data: { relation: "others" },
   },
@@ -5440,6 +5727,14 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   },
 
   // ── Damage ──
+  {
+    id: "damage-report-quiet",
+    category: "Damage",
+    label: "Damage Report key",
+    description:
+      'What a Damage Report key does to the engineer: five seconds of quiet for iRacing\'s own spotter, which the harness cannot play. The mock SDK must be CONNECTED for the Radar button. Press it while a line plays, then press "Yellow (local)" under Flags and "Left" under Radar within the five seconds: the line stops, the spotter call plays at once, and the flag and the stopped line come after the five seconds.',
+    quietWindow: true,
+  },
   // Bypasses the rising-edge + 3000 ms debounce in
   // `sim-events-iracing/diff/damage.ts` — fires the bus event directly
   // so you hear the audio without waiting for the diff to settle. Use
@@ -5727,6 +6022,18 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   radar("Both Sides", "clear", "both"),
   radar("Two Left", "left", "two-left"),
   radar("Two Right", "right", "two-right"),
+  carDuringLine(
+    "radar-left-long-before-line-end",
+    "Left, 3 s before a line ends",
+    3000,
+    '"Car left" cuts the line off at once.',
+  ),
+  carDuringLine(
+    "radar-left-just-before-line-end",
+    "Left, 0.5 s before a line ends",
+    500,
+    'The line says its last words, and "Car left" follows at once.',
+  ),
 
   // ── Traffic (issue #1113) ──
   // `traffic.rejoin` / `traffic.pitExit` / `traffic.pitExitMerge` directly —

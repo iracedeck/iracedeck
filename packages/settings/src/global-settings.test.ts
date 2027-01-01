@@ -32,6 +32,7 @@ import {
   isCalloutChosen,
   isCalloutEnabled,
   isSettingsStoreReady,
+  letLineFinishMsFromSettings,
   LOAD_ATTEMPTS,
   LOAD_RETRY_DELAY_MS,
   MIGRATION_ABANDONED_KEY,
@@ -677,6 +678,48 @@ describe("briefing settings (issue #1117)", () => {
       "name",
       "name",
     ]);
+  });
+});
+
+describe("letting a line finish (issue #1998)", () => {
+  const parse = (settings: Record<string, unknown>): Record<string, unknown> => GlobalSettingsSchema.parse(settings);
+
+  it.each([
+    [undefined, "1", 1000],
+    ["off", "off", 0],
+    ["1", "1", 1000],
+    [1, "1", 1000],
+    ["2", "2", 2000],
+    [2, "2", 2000],
+    ["5", "1", 1000],
+    [null, "1", 1000],
+  ])("stored %s reads as %s, %s ms", (stored, value, ms) => {
+    const settings = parse({ raceEngineerLetLineFinish: stored });
+
+    expect(settings.raceEngineerLetLineFinish).toBe(value);
+    expect(letLineFinishMsFromSettings(settings)).toBe(ms);
+  });
+
+  it("is a second before the settings have loaded", () => {
+    expect(letLineFinishMsFromSettings({})).toBe(1000);
+  });
+
+  it("the spotter always cuts in only when that was turned on, the stored string included", () => {
+    const readBy = (value: unknown): unknown =>
+      parse({ raceEngineerSpotterAlwaysCutsIn: value }).raceEngineerSpotterAlwaysCutsIn;
+
+    expect([undefined, false, "false", 42].map(readBy)).toEqual([false, false, false, false]);
+    expect([true, "true"].map(readBy)).toEqual([true, true]);
+  });
+});
+
+describe("quiet during a Damage Report (issue #1996)", () => {
+  it("is on unless it was turned off, the stored string included", () => {
+    const readBy = (value: unknown): unknown =>
+      GlobalSettingsSchema.parse({ raceEngineerQuietOnDamageReport: value }).raceEngineerQuietOnDamageReport;
+
+    expect([undefined, true, "true", 42].map(readBy)).toEqual([true, true, true, true]);
+    expect([false, "false"].map(readBy)).toEqual([false, false]);
   });
 });
 

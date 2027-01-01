@@ -85,7 +85,8 @@ The four overridden snapshots have an `/api/<name>/snapshot` endpoint each. A sh
 A shortcut that publishes one bus event injects **past** the translator, so it auditions a callout's content and never a translator DECISION, such as the silence after a full-course caution. `ScenarioShortcut` is therefore a union:
 
 - a **`BusEventShortcut`** carries `event` + `data`, plus optional snapshots, a `telemetryPatch`, a setup `telemetrySequence` played before the publish and a `teardownSequence` played after it;
-- a **`TelemetrySequenceShortcut`** carries an ordered `{ patch, holdMs, tick? }` list the UI applies through `/api/telemetry`, with no publish at all, and an optional teardown.
+- a **`TelemetrySequenceShortcut`** carries an ordered `{ patch, holdMs, tick? }` list the UI applies through `/api/telemetry`, with no publish at all, and an optional teardown;
+- a **`QuietWindowShortcut`** (#1996) opens the engine's quiet window through `/api/quiet-window`, as a Damage Report key does, since no bus event carries a deck key press.
 
 What each button does, which capture it replays and what it should sound like are in its `description` and the comment above it in `src/scenario-shortcuts.ts`; its events are pinned in the shortcut tests and what is heard in the `*-heard.test.ts` files. The rules a new or changed one has to keep:
 
@@ -127,7 +128,7 @@ The buttons' groups and labels are what the reference voice's script `test` line
 
 ## API surface
 
-HTTP for writes, WebSocket (`/ws`) for the live stream of `event` / `state` / `audio` messages. Routes (`src/server.ts`): `/api/state` (full snapshot incl. event templates, shortcuts, preset names), `/api/connection`, `/api/tick` + `/api/tick/once`, `/api/sim/pause` (409 on a mock without a session clock), `/api/telemetry` (+`/preset`), `/api/session` (+`/preset`), `/api/settings`, `/api/audio/device|refresh|wipe-cache`, the snapshot endpoints above, `/api/shortcut/start` (204 to proceed, 409 with the reason to refuse), and `/api/bus/publish` (raw event injection, name-checked against the catalog).
+HTTP for writes, WebSocket (`/ws`) for the live stream of `event` / `state` / `audio` messages. Routes (`src/server.ts`): `/api/state` (full snapshot incl. event templates, shortcuts, preset names), `/api/connection`, `/api/tick` + `/api/tick/once`, `/api/sim/pause` (409 on a mock without a session clock), `/api/telemetry` (+`/preset`), `/api/session` (+`/preset`), `/api/settings`, `/api/audio/device|refresh|wipe-cache`, the snapshot endpoints above, `/api/quiet-window`, `/api/shortcut/start` (204 to proceed, 409 with the reason to refuse), and `/api/bus/publish` (raw event injection, name-checked against the catalog).
 
 ## UI
 

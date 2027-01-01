@@ -24,9 +24,9 @@ import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testin
 import { type CalloutScript } from "@iracedeck/callout-script";
 import type { IEventBus, SimEventMap, SimEventName, SimEventOf } from "@iracedeck/event-bus";
 import type { LiveGaps } from "@iracedeck/sim-events-iracing";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { NO_FRAME, WEIGHT } from "../../dsl.js";
+import { CUT_REPLAY, NO_FRAME, WEIGHT } from "../../dsl.js";
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
@@ -589,6 +589,42 @@ describe.each(GAP_CONTRACT_CASES)("$id under a full-course caution (issue #1171)
     expect(canClaimGapCallout(Date.now(), 30_000)).toBe(false);
   });
 
+  it("a line that was cut is not said again under the caution (issue #1995)", () => {
+    const readmit = (caution: boolean): boolean | undefined =>
+      build(
+        () => false,
+        () => null,
+        () => 30_000,
+        () => caution,
+      ).speakGate?.readmit?.({ event: null, telemetry: null, data: null, now: Date.now(), vars: {} }, false);
+
+    expect(readmit(false)).toBe(true);
+    expect(readmit(true)).toBe(false);
+  });
+
+  it.each([
+    ["threshold", { side: "ahead", thresholdSeconds: 1, gapSeconds: 0.9 }, 1.4, 1.6],
+    ["closing", { side: "ahead", direction: "closing", gapSeconds: 3 }, 2, 3.6],
+    ["opening", { side: "behind", direction: "opening", gapSeconds: 3 }, 4, 2.4],
+  ] as const)("a %s line that was cut is said again only while the gap is what it says (issue #1995)", (...row) => {
+    const [kind, said, holds, turned] = row;
+    const event = kind === "threshold" ? "gap.thresholdCrossed" : "gap.trendChanged";
+    const build = kind === "threshold" ? buildGapThresholdContract : buildGapTrendContract;
+    const readmit = (gapSeconds: number | null): boolean | undefined => {
+      const gaps = { ahead: null, behind: null, [said.side]: { carIdx: 7, gapSeconds, lapDelta: 0 } };
+      const data = { ...said, carIdx: 7 };
+
+      return build(undefined, undefined, undefined, undefined, () => gaps as never).speakGate?.readmit?.(
+        { event: { event, timestamp: 0, telemetry: null, data }, telemetry: null, data, now: 0, vars: {} } as never,
+        false,
+      );
+    };
+
+    expect(readmit(holds)).toBe(true);
+    expect(readmit(null), "not known").toBe(true);
+    expect(readmit(turned)).toBe(false);
+  });
+
   it("takes no caution resolver for a caution that is never out — the builder's default", () => {
     const plain = build(
       () => false,
@@ -703,6 +739,9 @@ describe("the gap lines through the real script", () => {
     });
 
     it("takes the gap back from a line that was cut for good, and gets the new one from a line said again", () => {
+      vi.useFakeTimers();
+      onTestFinished(() => void vi.useRealTimers());
+
       const cut = (): void => {
         engine.fire("test.cut");
       };
@@ -721,6 +760,8 @@ describe("the gap lines through the real script", () => {
       cut();
       currentGaps = liveGaps(1.2, null);
       flush(audio);
+      vi.advanceTimersByTime(CUT_REPLAY.quietMs);
+      flush(audio);
       expect(lastSaid(3, "gap")?.value).toBe(1.2);
 
       cooldownMs = 0;
@@ -732,10 +773,10 @@ describe("the gap lines through the real script", () => {
     });
   });
 
-  it.each([
-    { then: "comes back without a gap", replayGap: null, clips: 6, said: 1.6 },
-    { then: "comes back with a new gap", replayGap: 1.25, clips: 9, said: 1.3 },
-  ])("keeps the record right for a line cut after its last clip that $then (issue #2110)", (c) => {
+  it("a line cut after its last clip was heard: it does not come back, and the gap it said stands (issue #1995)", () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+
     engine.defineScenario({
       id: "test.cut",
       channel: AudioChannel.Voice,
@@ -760,12 +801,12 @@ describe("the gap lines through the real script", () => {
 
     audio._triggerChannelEnd(AudioChannel.Voice);
     engine.fire("test.cut");
-    currentGaps = c.replayGap === null ? null : liveGaps(c.replayGap, null);
+    flush(audio);
+    vi.advanceTimersByTime(CUT_REPLAY.quietMs);
     flush(audio);
 
-    expect(voicePaths()[5]).toBe(`voice/${VOICE}/gap/ahead-closing-01.mp3`);
-    expect(clipsSaid()).toBe(c.clips);
-    expect(lastSaid(3, "gap")?.value).toBe(c.said);
+    expect(clipsSaid()).toBe(5);
+    expect(lastSaid(3, "gap")?.value).toBe(1.6);
   });
 
   it("a threshold crossing plays the side's threshold line and says no gap (issue #2240)", () => {
