@@ -213,6 +213,8 @@ async function main(): Promise<void> {
 
   // Always read session info (needed for markdown driver names)
   const sessionInfo = sdk.getSessionInfo() ?? null;
+  const sessionInfoRaw = sdk.getUnparsedSessionInfo();
+  const sessionInfoFailure = sdk.getSessionInfoHealth().failed;
 
   // Freeze a single timestamp so the JSON `timestamp`, the generated filename,
   // and the Markdown header all describe the same instant (and don't drift
@@ -225,6 +227,8 @@ async function main(): Promise<void> {
     sessionInfo as Record<string, unknown> | null,
     options.includeSession,
     now,
+    undefined,
+    sessionInfoRaw,
   );
 
   // Disconnect
@@ -256,6 +260,8 @@ async function main(): Promise<void> {
     telemetry as unknown as Record<string, unknown>,
     sessionInfo as Record<string, unknown> | null,
     now,
+    [],
+    sessionInfoFailure,
   );
 
   // Output

@@ -279,6 +279,7 @@ describe("USAGE_WARNING_IDS (#1814)", () => {
         "native-addon-audio",
         "native-addon-iracing",
         "native-addon-rasterizer",
+        "session-info-legacy-mode",
         "settings-file-rejected",
         "settings-window-open",
         "settings-window-server",

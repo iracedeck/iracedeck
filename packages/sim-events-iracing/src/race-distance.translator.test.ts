@@ -103,6 +103,7 @@ describe("the race distance events on the bus", () => {
       getReplayState: () => replayState.read(nowMs),
       onPauseChange: () => () => undefined,
       getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
+      getSessionInfoHealth: () => ({ repairedKeys: [], failed: null, legacyMode: false }),
     } as unknown as SDKController;
 
     events = [];

@@ -16,6 +16,7 @@ import { fileURLToPath } from "url";
 import type { BroadcastMsg, ElevationStatus, IRSDKHeader, VarHeader } from "./defines.js";
 import { FocusResult, PointerMoveResult } from "./defines.js";
 import { IRacingNativeMock } from "./mock-impl.js";
+import { decodeSessionInfoBytes } from "./session-string.js";
 
 // Re-export all types and enums from defines
 export * from "./defines.js";
@@ -197,11 +198,15 @@ export class IRacingNative {
   }
 
   /**
-   * Get session info YAML string
+   * Get session info YAML string, decoded from the bytes iRacing wrote (#1916)
    * @returns Session info string or null
    */
   getSessionInfoStr(): string | null {
-    return this.addon ? this.addon.getSessionInfoStr() : this.getMock().getSessionInfoStr();
+    if (!this.addon) return this.getMock().getSessionInfoStr();
+
+    const bytes: Buffer | null = this.addon.getSessionInfoBytes();
+
+    return bytes && decodeSessionInfoBytes(bytes);
   }
 
   /**

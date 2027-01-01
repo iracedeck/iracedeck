@@ -110,7 +110,9 @@ iRaceDeck's own state is what the plugin has built up over the session, which on
 - What the Race Engineer was saying, and what he had queued to say next
 - Your iRaceDeck settings, and any warning banners iRaceDeck was showing
 
-How that part of the `.json` file is laid out follows iRaceDeck's internals and may change between releases, so don't build anything that depends on it. The file is also larger than it used to be: up to a few megabytes in a full field.
+If iRaceDeck could not read the session info iRacing sent, the `.json` file holds iRacing's original text of it instead, and the report says so.
+
+How iRaceDeck's own state is laid out in the `.json` file follows iRaceDeck's internals and may change between releases, so don't build anything that depends on it. The file is also larger than it used to be: up to a few megabytes in a full field.
 
 :::caution[Before you share a snapshot]
 The files hold personal data. As before, the session info names every driver in the session with their iRacing customer ID. The `.json` file now also holds your iRaceDeck settings, including the driver name you set for the Race Engineer, and the warning banners iRaceDeck was showing, whose text can include the path of your settings file, which normally contains your Windows user name.

@@ -66,6 +66,21 @@ What stops working depends on which file was blocked:
 
 Then restart your deck software (Stream Deck, Stream Dock or Ulanzi Deck). The banner goes away once the component loads. If it is still there after that, [capture the plugin log](#capturing-logs-for-support) and attach it to your report.
 
+## "iRacing sent names in this session in its older text format"
+
+iRacing can write the session info, which holds the driver names, car classes and track details, in two formats, and it uses the older one unless you change a setting. In that format, a name with a special character in the wrong place, such as a league name like `Carlos Acosta *`, can make the whole session info unreadable. iRaceDeck repairs what it can, so names, positions and the Race Engineer normally keep working, and shows this banner at the top of every action's settings (Property Inspector) and in the Settings window so that you can switch to the newer format.
+
+If the banner says iRaceDeck **could not read the session info** instead, the repair did not work: driver names, positions and the calls that use them are missing until iRacing sends session info that can be read. If that banner asks for a snapshot rather than naming `app.ini`, iRacing already uses the newer format, so skip the steps below and send us the files.
+
+**Fix:** switch iRacing to the newer format.
+
+1. Close iRacing.
+2. Open `app.ini` in your `Documents\iRacing` folder with Notepad.
+3. Find the line that starts with `irsdkUTF8SessionStr=` and change it to `irsdkUTF8SessionStr=1`. Leave anything after the number on that line as it is.
+4. Save the file and start iRacing again.
+
+The banner goes away once you join a session whose names come through cleanly. If it stays, or if it says the session info could not be read, press a [Take Snapshot](/docs/actions/cockpit/telemetry-control/#take-snapshot) key in that session and attach the files to your report.
+
 ## Keyboard shortcuts not working
 
 If an action uses keyboard shortcuts (like black box selection), make sure:

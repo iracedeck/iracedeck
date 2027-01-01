@@ -3379,6 +3379,8 @@ export function readSimState(): SimStateSnapshot {
     freshConnectReplaySkipLogged: self.freshConnectReplaySkipLogged,
     pitSpeedLimitMps: self.pitSpeedLimitMps,
     pitSpeedLimitKey: self.pitSpeedLimitKey,
+    // A call, but one that only hands back a field of the SDK's
+    sessionInfoRepairedKeys: self.controller.getSessionInfoHealth().repairedKeys,
   };
   // The replay recorder's state (issue #1468), which left `TranslatorState`
   // for its own subscriber. A call, but one that only hands back three fields
