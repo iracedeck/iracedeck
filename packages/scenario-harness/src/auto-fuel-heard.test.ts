@@ -14,7 +14,6 @@ import { type ClipDurations, useHeardRig } from "./heard-rig.test-util.js";
 
 /** The committed `default` clips, the slower first-party voice, measured on 2026-12-25 and rounded up. */
 const CLIP_MS: ClipDurations = [
-  [/\/pit-readback\/opener-entry-limiter/, 1750],
   [/\/pit-readback\/opener-entry/, 1450],
   [/\/pit-readback\/fuel-/, 1450],
   [/\/pit-readback\/empty-fallback/, 3100],
@@ -39,7 +38,7 @@ describe("what the autofuel buttons are heard to do (issue #1869)", () => {
     expect(heardAfterThePress()).toEqual([
       // The switch settles on pit road, so the readback is cut on its first clip
       // and starts over as a refire, which has no opener.
-      "pit-readback/opener-entry-limiter",
+      "pit-readback/opener-entry",
       "pit-readback/fuel-off",
       "pit-readback/tires-skip-rr",
       "pit-readback/fast-repair-on",
@@ -56,7 +55,6 @@ describe("what the autofuel buttons are heard to do (issue #1869)", () => {
     press("auto-fuel-takeover-every-service");
 
     expect(heardAfterThePress()).toEqual([
-      "pit-readback/opener-entry-limiter",
       "pit-readback/opener-entry",
       "pit-readback/fuel-on",
       "pit-readback/tires-skip-rr",
@@ -82,7 +80,6 @@ describe("what the autofuel buttons are heard to do (issue #1869)", () => {
     press("auto-fuel-takeover");
 
     expect(heardAfterThePress()).toEqual([
-      "pit-readback/opener-entry-limiter",
       "pit-readback/opener-entry",
       "pit-readback/fuel-on",
       "pit-readback/tires-off",

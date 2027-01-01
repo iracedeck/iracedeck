@@ -49,7 +49,14 @@ export type NamedCarMemoryDeps<E extends NamingEpisode> = {
 export type NamedCarMemory<E extends NamingEpisode> = {
   /** The record itself, for the Telemetry Snapshot (issue #1387). A pure read. */
   read: () => LastNamedCar | null;
-  /** A speak-time gate that also records the car the call names — on admission only. */
+  /**
+   * A speak-time gate that also records the car the call names — on admission
+   * only. A call that was cut and comes back is asked again (issue #2157): a
+   * limiter line can cut it at a pit entry, and by the time it returns the car
+   * may be out of the lineup. It is asked `gate.readmit`, or `gate.admit`
+   * where there is none, so a gate that claims anything needs its own. A call
+   * heard to its end doesn't come back.
+   */
   naming: (gate: SpeakGate) => SpeakGate;
   /**
    * The change call's judgement, and its record: whether the car ahead NOW is
@@ -84,6 +91,13 @@ export function createNamedCarMemory<E extends NamingEpisode>({
       description: gate.description,
       admit: (ctx) => {
         if (!gate.admit(ctx)) return false;
+
+        recordNamed();
+
+        return true;
+      },
+      readmit: (ctx, wasHeard) => {
+        if (wasHeard || !(gate.readmit?.(ctx, wasHeard) ?? gate.admit(ctx))) return false;
 
         recordNamed();
 
