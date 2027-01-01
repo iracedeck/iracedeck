@@ -35,7 +35,7 @@ const ON_CAMERA = {
   beside: {
     onTrack: { behind: "12", ahead: "07" },
     byNumber: { previous: "12", next: "07" },
-    byPosition: { previous: 1, next: 3 },
+    byPosition: { previous: 1, current: 2, next: 3 },
   },
 };
 
@@ -94,6 +94,48 @@ describe("the camera group", () => {
     expect(createGroup(() => [0, 3, 2, 1]).capture()().position).toBe(3);
   });
 
+  describe("outside a race", () => {
+    const withSession = (type: string) => ({
+      ...SESSION,
+      SessionInfo: {
+        Sessions: [
+          { SessionNum: 0, SessionType: type },
+          { SessionNum: 1, SessionType: "Race" },
+        ],
+      },
+    });
+    /** By laps driven the car on camera is third; the sim has it second. */
+    const byLaps = () => [0, 3, 2, 1];
+
+    it("tells the sim's standings, and steps through the order all the same", () => {
+      see({ sessionInfo: withSession("Open Qualify") }, { SessionNum: 0 });
+
+      expect(createGroup(byLaps).capture()()).toMatchObject({
+        position: 2,
+        beside: { byPosition: { previous: 2, current: 3, next: 1 } },
+      });
+
+      see({ sessionInfo: withSession("Race") }, { SessionNum: 0 });
+      expect(createGroup(byLaps).capture()().position).toBe(3);
+    });
+
+    it("goes by the session the replay is in", () => {
+      const inReplay = { sessionInfo: withSession("Practice"), isOnScreen: true, isSavedReplay: true, position: at() };
+
+      see(inReplay, { SessionNum: 1, ReplaySessionNum: 0 });
+      expect(createGroup(byLaps).capture()().position).toBe(2);
+
+      see(inReplay, { SessionNum: 0, ReplaySessionNum: 1 });
+      expect(createGroup(byLaps).capture()().position).toBe(3);
+    });
+
+    it("knows no place for a car without one in the standings", () => {
+      see({ sessionInfo: withSession("Practice") }, { SessionNum: 0, CarIdxPosition: [0, 0, 0, 0] });
+
+      expect(createGroup(byLaps).capture()().position).toBeNull();
+    });
+  });
+
   it("knows no car with none on camera, and still where a step enters the order", () => {
     see({}, { CamCarIdx: -1 });
 
@@ -108,7 +150,7 @@ describe("the camera group", () => {
     see({}, { CamCarIdx: 0 });
     expect(createGroup().capture()()).toMatchObject({
       position: null,
-      beside: { byPosition: { previous: 3, next: 1 } },
+      beside: { byPosition: { previous: 3, current: null, next: 1 } },
     });
   });
 

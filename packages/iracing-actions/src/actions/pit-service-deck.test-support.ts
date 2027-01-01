@@ -213,6 +213,12 @@ export class PitDeck {
     });
   }
 
+  /** The sim goes away or comes back, and the plugin sees it. */
+  async setConnected(connected: boolean): Promise<void> {
+    this.service.connected = connected;
+    await wait(12_000);
+  }
+
   /** The commands since the last call. */
   takeSent(): string[] {
     const { sent } = this.service;

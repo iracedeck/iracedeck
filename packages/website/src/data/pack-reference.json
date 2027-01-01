@@ -3037,6 +3037,130 @@
       }
     },
     {
+      "id": "pit-crew.pace-comparison-ahead",
+      "family": "sector-comparison",
+      "event": "lap.completed",
+      "description": "You cross the line in a race on a clean lap and your pace against the car ahead in your class, at any distance, is new or has moved clearly.",
+      "frame": "radio",
+      "weight": 10,
+      "weightBand": "CHATTER",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "No new lap since, no full-course caution, the named car still where the call puts it, no gap told or moving against a pace line, and no other sector call this lap; speaking it records what was said.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "The driver ahead by first name, or the car by number where the voice doesn't record the name or the user chose numbers, and how much quicker or slower than us they are over a lap, at any distance, with the one sector that makes the most of it; at the line after the lap time.",
+      "test": "Harness → Sectors → Pace, car ahead slower (Pace, car ahead quicker). In-sim: an offline AI race; run three clean laps more than three seconds behind a car and cross the line from lap 4 on.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "sector-comparison/gain-most",
+          "sector-comparison/loss-largest",
+          "sector-comparison/loss-most",
+          "sector-comparison/pace-ahead-quicker",
+          "sector-comparison/pace-ahead-slower"
+        ],
+        "vars": [
+          "sectorComparison.carNumber",
+          "sectorComparison.driverName",
+          "sectorComparison.gainSector",
+          "sectorComparison.lossSector",
+          "sectorComparison.paceDecimal",
+          "sectorComparison.paceSeconds"
+        ],
+        "conds": [
+          "sectorComparison.hasDriverName"
+        ],
+        "cases": [
+          {
+            "name": "sectorComparison.gainShape",
+            "keys": [
+              "largest",
+              "most"
+            ]
+          },
+          {
+            "name": "sectorComparison.lossShape",
+            "keys": [
+              "largest",
+              "most"
+            ]
+          },
+          {
+            "name": "sectorComparison.paceShape",
+            "keys": [
+              "quicker",
+              "slower"
+            ]
+          }
+        ],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
+      "id": "pit-crew.pace-comparison-behind",
+      "family": "sector-comparison",
+      "event": "lap.completed",
+      "description": "You cross the line in a race on a clean lap and your pace against the car behind in your class, at any distance, is new or has moved clearly.",
+      "frame": "radio",
+      "weight": 10,
+      "weightBand": "CHATTER",
+      "queueable": true,
+      "interrupt": false,
+      "speakGate": "No new lap since, no full-course caution, the named car still where the call puts it, no gap told or moving against a pace line, and no other sector call this lap; speaking it records what was said.",
+      "endsOn": null,
+      "base": "voice/{voice}",
+      "comment": "The driver behind by first name, or the car by number where the voice doesn't record the name or the user chose numbers, and how much quicker or slower than us they are over a lap, at any distance, with the one sector that makes the most of it; at the line after the lap time.",
+      "test": "Harness → Sectors → Pace, car behind quicker (Pace, car behind slower). In-sim: an offline AI race; run three clean laps more than three seconds ahead of a car and cross the line from lap 4 on.",
+      "skip": false,
+      "references": {
+        "pools": [
+          "sector-comparison/gain-most",
+          "sector-comparison/loss-largest",
+          "sector-comparison/loss-most",
+          "sector-comparison/pace-behind-quicker",
+          "sector-comparison/pace-behind-slower"
+        ],
+        "vars": [
+          "sectorComparison.carNumber",
+          "sectorComparison.driverName",
+          "sectorComparison.gainSector",
+          "sectorComparison.lossSector",
+          "sectorComparison.paceDecimal",
+          "sectorComparison.paceSeconds"
+        ],
+        "conds": [
+          "sectorComparison.hasDriverName"
+        ],
+        "cases": [
+          {
+            "name": "sectorComparison.gainShape",
+            "keys": [
+              "largest",
+              "most"
+            ]
+          },
+          {
+            "name": "sectorComparison.lossShape",
+            "keys": [
+              "largest",
+              "most"
+            ]
+          },
+          {
+            "name": "sectorComparison.paceShape",
+            "keys": [
+              "quicker",
+              "slower"
+            ]
+          }
+        ],
+        "includes": [],
+        "frames": []
+      }
+    },
+    {
       "id": "pit-crew.pit-box-five",
       "family": "pit-box",
       "event": "pitBox.countdown",
@@ -4931,20 +5055,23 @@
       "weightBand": "CHATTER",
       "queueable": true,
       "interrupt": false,
-      "speakGate": "No new lap since, no full-course caution, the named car still on its side and in range, and no other sector call this lap; speaking it records what was said.",
+      "speakGate": "No new lap since, no full-course caution, the named car still where the call puts it, no gap told or moving against a pace line, and no other sector call this lap; speaking it records what was said.",
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "The driver ahead by first name, or the car by number where the voice doesn't record the name or the user chose numbers, and the sector where they are slower than us, at the line after the lap time.",
+      "comment": "The driver ahead by first name, or the car by number where the voice doesn't record the name or the user chose numbers, and the sector where they are slower than us with what it is worth, at the line after the lap time.",
       "test": "Harness → Sectors → Chance on the car ahead (and \"by name\", with the race session preset). In-sim: an offline AI race; close to within three seconds of a car that is slow through one sector and cross the line on a clean lap.",
       "skip": false,
       "references": {
         "pools": [
-          "sector-comparison/ahead-slower"
+          "sector-comparison/ahead-slower",
+          "sector-comparison/sector-worth"
         ],
         "vars": [
           "sectorComparison.carNumber",
           "sectorComparison.driverName",
-          "sectorComparison.gainSector"
+          "sectorComparison.gainSector",
+          "sectorComparison.sectorDecimal",
+          "sectorComparison.sectorSeconds"
         ],
         "conds": [
           "sectorComparison.hasDriverName"
@@ -4964,20 +5091,23 @@
       "weightBand": "CHATTER",
       "queueable": true,
       "interrupt": false,
-      "speakGate": "No new lap since, no full-course caution, the named car still on its side and in range, and no other sector call this lap; speaking it records what was said.",
+      "speakGate": "No new lap since, no full-course caution, the named car still where the call puts it, no gap told or moving against a pace line, and no other sector call this lap; speaking it records what was said.",
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "The driver behind by first name, or the car by number where the voice doesn't record the name or the user chose numbers, and the sector where they are quicker than us, at the line after the lap time.",
+      "comment": "The driver behind by first name, or the car by number where the voice doesn't record the name or the user chose numbers, and the sector where they are quicker than us with what it is worth, at the line after the lap time.",
       "test": "Harness → Sectors → Car behind quicker (and \"by name\", with the race session preset). In-sim: an offline AI race; let a car that is quick through one sector close to within three seconds and cross the line on a clean lap.",
       "skip": false,
       "references": {
         "pools": [
-          "sector-comparison/behind-quicker"
+          "sector-comparison/behind-quicker",
+          "sector-comparison/sector-worth"
         ],
         "vars": [
           "sectorComparison.carNumber",
           "sectorComparison.driverName",
-          "sectorComparison.lossSector"
+          "sectorComparison.lossSector",
+          "sectorComparison.sectorDecimal",
+          "sectorComparison.sectorSeconds"
         ],
         "conds": [
           "sectorComparison.hasDriverName"
@@ -4991,17 +5121,17 @@
       "id": "pit-crew.sector-comparison-leader",
       "family": "sector-comparison",
       "event": "lap.completed",
-      "description": "You cross the line in a race on a clean lap and your pace gap to the class leader is new, has moved or was last said 8 laps ago, from lap 4 on, at most every other lap.",
+      "description": "You cross the line in a race on a clean lap and you and the class leader differ in pace, at most every 15 minutes unless you are fighting for the lead.",
       "frame": "radio",
       "weight": 10,
       "weightBand": "CHATTER",
       "queueable": true,
       "interrupt": false,
-      "speakGate": "No new lap since, no full-course caution, the named car still on its side and in range, and no other sector call this lap; speaking it records what was said.",
+      "speakGate": "No new lap since, no full-course caution, the named car still where the call puts it, no gap told or moving against a pace line, and no other sector call this lap; speaking it records what was said.",
       "endsOn": null,
       "base": "voice/{voice}",
-      "comment": "Pace check against the class leader at the line, after the lap time: how much quicker the leader is over a lap and where most of it is lost (or that we're slower in every sector), with the sector where we're quicker; or that we're quicker than the leader, with the sector where they're quicker.",
-      "test": "Harness → Sectors → Leader pace, most of it with a gain (Leader pace, the most; Leader pace, every sector; Quicker than the leader). In-sim: an offline AI race at a track with three or more sectors; run three clean laps and cross the line from lap 4 on.",
+      "comment": "Pace check against the class leader at the line, after the lap time: how much quicker the leader is over a lap, or that we're quicker. In the fight for the lead also where most of it is lost and the sector where we're quicker, or the sector where they're quicker. The every branch is no longer reached.",
+      "test": "Harness → Sectors → Leader pace, most of it with a gain (Leader pace, the most; Leader pace, every sector; Quicker than the leader; Leader pace, the short line). In-sim: an offline AI race at a track with three or more sectors; run three clean laps and cross the line from lap 4 on.",
       "skip": false,
       "references": {
         "pools": [
@@ -7052,6 +7182,8 @@
         "name": "sectorComparison.carNumber",
         "description": "The number of the car the call is about, as the session spells it, from the car-number clip group; nothing when the sim gave the car no number, which skips a line that needs it.",
         "usedBy": [
+          "pit-crew.pace-comparison-ahead",
+          "pit-crew.pace-comparison-behind",
           "pit-crew.sector-comparison-ahead",
           "pit-crew.sector-comparison-behind"
         ]
@@ -7060,38 +7192,64 @@
         "name": "sectorComparison.driverName",
         "description": "The first name of the driver the line is about, drawn from the names group (names/adam): the clips of the name itself, else of a name it sounds the same as, else of a close one. Names are recorded to open a sentence (\"Adam,\"), so put it first. Nothing when the voice records no such name or the user chose car numbers under Call other drivers by, so ask sectorComparison.hasDriverName first.",
         "usedBy": [
+          "pit-crew.pace-comparison-ahead",
+          "pit-crew.pace-comparison-behind",
           "pit-crew.sector-comparison-ahead",
           "pit-crew.sector-comparison-behind"
         ]
       },
       {
         "name": "sectorComparison.gainSector",
-        "description": "The sector where the driver gains the most on the car the call is about (on the leader, or where the car ahead is slower), from the sector-comparison-sector clip group; a sector with no clip skips the call.",
+        "description": "The sector where the driver gains the most on the car the call is about (the sector where that car is slower), from the sector-comparison-sector clip group; a sector with no clip skips the call.",
         "usedBy": [
+          "pit-crew.pace-comparison-ahead",
+          "pit-crew.pace-comparison-behind",
           "pit-crew.sector-comparison-ahead",
           "pit-crew.sector-comparison-leader"
         ]
       },
       {
         "name": "sectorComparison.lossSector",
-        "description": "The sector where the driver loses the most to the car the call is about (the leader's quicker sector, or the sector where the car behind is quicker), from the sector-comparison-sector clip group; a sector with no clip skips the call.",
+        "description": "The sector where the driver loses the most to the car the call is about (the sector where that car is quicker), from the sector-comparison-sector clip group; a sector with no clip skips the call.",
         "usedBy": [
+          "pit-crew.pace-comparison-ahead",
+          "pit-crew.pace-comparison-behind",
           "pit-crew.sector-comparison-behind",
           "pit-crew.sector-comparison-leader"
         ]
       },
       {
         "name": "sectorComparison.paceDecimal",
-        "description": "The tenths of the pace gap to the class leader (\"point five seconds.\"), from the lap-time-decimal clip group; nothing for a call about the car ahead or behind.",
+        "description": "The tenths of the pace gap over a lap to the car the call is about (\"point five seconds.\"), from the lap-time-decimal clip group; nothing for a call about one sector.",
         "usedBy": [
+          "pit-crew.pace-comparison-ahead",
+          "pit-crew.pace-comparison-behind",
           "pit-crew.sector-comparison-leader"
         ]
       },
       {
         "name": "sectorComparison.paceSeconds",
-        "description": "The whole seconds of the pace gap to the class leader over a lap, rounded to the tenth, from the lap-time-second clip group; nothing for a call about the car ahead or behind.",
+        "description": "The whole seconds of the pace gap over a lap to the car the call is about, rounded to the tenth, from the lap-time-second clip group; nothing for a call about one sector.",
         "usedBy": [
+          "pit-crew.pace-comparison-ahead",
+          "pit-crew.pace-comparison-behind",
           "pit-crew.sector-comparison-leader"
+        ]
+      },
+      {
+        "name": "sectorComparison.sectorDecimal",
+        "description": "The tenths that the sector of a call about one sector is worth (\"point two seconds.\"), from the lap-time-decimal clip group; nothing for a call about the pace over a lap.",
+        "usedBy": [
+          "pit-crew.sector-comparison-ahead",
+          "pit-crew.sector-comparison-behind"
+        ]
+      },
+      {
+        "name": "sectorComparison.sectorSeconds",
+        "description": "The whole seconds that the sector of a call about one sector is worth, rounded to the tenth, from the lap-time-second clip group; nothing for a call about the pace over a lap.",
+        "usedBy": [
+          "pit-crew.sector-comparison-ahead",
+          "pit-crew.sector-comparison-behind"
         ]
       },
       {
@@ -7484,6 +7642,8 @@
         "name": "sectorComparison.hasDriverName",
         "description": "The user calls other drivers by first name and the voice records this one, so sectorComparison.driverName resolves. Give the other branch the line with sectorComparison.carNumber.",
         "usedBy": [
+          "pit-crew.pace-comparison-ahead",
+          "pit-crew.pace-comparison-behind",
           "pit-crew.sector-comparison-ahead",
           "pit-crew.sector-comparison-behind"
         ]
@@ -7784,25 +7944,41 @@
         ]
       },
       {
-        "name": "sectorComparison.lossShape",
-        "description": "How the time lost to a quicker leader is spread: mostly in one sector, the largest share in one sector, or in every sector; nothing when the driver is quicker or no sector stands out.",
+        "name": "sectorComparison.gainShape",
+        "description": "How the time gained on a slower car ahead or behind is spread: mostly in one sector, or the largest share in one sector; nothing when the driver is slower, no sector stands out, or the call is about the leader.",
         "keys": {
-          "most": "One sector carries at least half of the time the driver loses to the leader.",
-          "largest": "The time lost is spread, and one sector loses the most of it.",
-          "every": "The driver is slower than the leader in every sector of a track with three or more."
+          "most": "One sector carries at least half of the time the driver gains over the lap.",
+          "largest": "The time gained is spread, and one sector gains the most of it."
         },
         "usedBy": [
+          "pit-crew.pace-comparison-ahead",
+          "pit-crew.pace-comparison-behind"
+        ]
+      },
+      {
+        "name": "sectorComparison.lossShape",
+        "description": "How the time lost to a quicker car is spread: mostly in one sector, or the largest share in one sector; nothing when the driver is quicker, no sector stands out, or the call gives the pace alone.",
+        "keys": {
+          "most": "One sector carries at least half of the time the driver loses over the lap.",
+          "largest": "The time lost is spread, and one sector loses the most of it.",
+          "every": "No longer produced: a driver slower in every sector now hears the worst one, under most or largest. Kept so that a script with this branch still loads."
+        },
+        "usedBy": [
+          "pit-crew.pace-comparison-ahead",
+          "pit-crew.pace-comparison-behind",
           "pit-crew.sector-comparison-leader"
         ]
       },
       {
         "name": "sectorComparison.paceShape",
-        "description": "Whether the class leader is quicker than the driver over a lap or the driver is quicker than the leader; nothing for a call about the car ahead or behind.",
+        "description": "Whether the driver is slower or quicker over a lap than the car the call is about; nothing for a call about one sector.",
         "keys": {
-          "slower": "The class leader is quicker than the driver over a lap.",
-          "quicker": "The driver is quicker than the class leader over a lap."
+          "slower": "The car the call is about is quicker than the driver over a lap.",
+          "quicker": "The driver is quicker than the car the call is about over a lap."
         },
         "usedBy": [
+          "pit-crew.pace-comparison-ahead",
+          "pit-crew.pace-comparison-behind",
           "pit-crew.sector-comparison-leader"
         ]
       },
@@ -47402,7 +47578,8 @@
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
-            "sectorComparison.paceDecimal"
+            "sectorComparison.paceDecimal",
+            "sectorComparison.sectorDecimal"
           ],
           "playedBy": null
         },
@@ -47418,7 +47595,8 @@
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
-            "sectorComparison.paceDecimal"
+            "sectorComparison.paceDecimal",
+            "sectorComparison.sectorDecimal"
           ],
           "playedBy": null
         },
@@ -47434,7 +47612,8 @@
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
-            "sectorComparison.paceDecimal"
+            "sectorComparison.paceDecimal",
+            "sectorComparison.sectorDecimal"
           ],
           "playedBy": null
         },
@@ -47450,7 +47629,8 @@
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
-            "sectorComparison.paceDecimal"
+            "sectorComparison.paceDecimal",
+            "sectorComparison.sectorDecimal"
           ],
           "playedBy": null
         },
@@ -47466,7 +47646,8 @@
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
-            "sectorComparison.paceDecimal"
+            "sectorComparison.paceDecimal",
+            "sectorComparison.sectorDecimal"
           ],
           "playedBy": null
         },
@@ -47482,7 +47663,8 @@
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
-            "sectorComparison.paceDecimal"
+            "sectorComparison.paceDecimal",
+            "sectorComparison.sectorDecimal"
           ],
           "playedBy": null
         },
@@ -47498,7 +47680,8 @@
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
-            "sectorComparison.paceDecimal"
+            "sectorComparison.paceDecimal",
+            "sectorComparison.sectorDecimal"
           ],
           "playedBy": null
         },
@@ -47514,7 +47697,8 @@
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
-            "sectorComparison.paceDecimal"
+            "sectorComparison.paceDecimal",
+            "sectorComparison.sectorDecimal"
           ],
           "playedBy": null
         },
@@ -47530,7 +47714,8 @@
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
-            "sectorComparison.paceDecimal"
+            "sectorComparison.paceDecimal",
+            "sectorComparison.sectorDecimal"
           ],
           "playedBy": null
         },
@@ -47546,7 +47731,8 @@
             "fastestLap.gapDecimal",
             "gap.decimal",
             "lapTime.decimal",
-            "sectorComparison.paceDecimal"
+            "sectorComparison.paceDecimal",
+            "sectorComparison.sectorDecimal"
           ],
           "playedBy": null
         }
@@ -47743,7 +47929,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -47762,7 +47949,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -47781,7 +47969,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -47800,7 +47989,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -47819,7 +48009,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -47838,7 +48029,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -47857,7 +48049,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -47876,7 +48069,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -47895,7 +48089,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -47914,7 +48109,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -47933,7 +48129,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -47952,7 +48149,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -47971,7 +48169,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -47990,7 +48189,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48009,7 +48209,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48028,7 +48229,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48047,7 +48249,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48066,7 +48269,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48085,7 +48289,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48104,7 +48309,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48123,7 +48329,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48142,7 +48349,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48161,7 +48369,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48180,7 +48389,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48199,7 +48409,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48218,7 +48429,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48237,7 +48449,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48256,7 +48469,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48275,7 +48489,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48294,7 +48509,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48313,7 +48529,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48332,7 +48549,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48351,7 +48569,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48370,7 +48589,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48389,7 +48609,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48408,7 +48629,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48427,7 +48649,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48446,7 +48669,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48465,7 +48689,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48484,7 +48709,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48503,7 +48729,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48522,7 +48749,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48541,7 +48769,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48560,7 +48789,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48579,7 +48809,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48598,7 +48829,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48617,7 +48849,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48636,7 +48869,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48655,7 +48889,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48674,7 +48909,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48693,7 +48929,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48712,7 +48949,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48731,7 +48969,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48750,7 +48989,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48769,7 +49009,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48788,7 +49029,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48807,7 +49049,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48826,7 +49069,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48845,7 +49089,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         },
@@ -48864,7 +49109,8 @@
             "gap.second",
             "lapTime.clock",
             "lapTime.second",
-            "sectorComparison.paceSeconds"
+            "sectorComparison.paceSeconds",
+            "sectorComparison.sectorSeconds"
           ],
           "playedBy": null
         }
@@ -86586,6 +86832,19 @@
           "playedBy": null
         },
         {
+          "base": "gain-most",
+          "texts": [
+            "We gain the most in"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.pace-comparison-ahead",
+            "pit-crew.pace-comparison-behind"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
           "base": "leader-gain",
           "texts": [
             "They're quicker in"
@@ -86640,6 +86899,8 @@
           ],
           "takes": 1,
           "usedBy": [
+            "pit-crew.pace-comparison-ahead",
+            "pit-crew.pace-comparison-behind",
             "pit-crew.sector-comparison-leader"
           ],
           "viaVar": [],
@@ -86652,7 +86913,70 @@
           ],
           "takes": 1,
           "usedBy": [
+            "pit-crew.pace-comparison-ahead",
+            "pit-crew.pace-comparison-behind",
             "pit-crew.sector-comparison-leader"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "pace-ahead-quicker",
+          "texts": [
+            "ahead is quicker than us by"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.pace-comparison-ahead"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "pace-ahead-slower",
+          "texts": [
+            "ahead is slower than us by"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.pace-comparison-ahead"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "pace-behind-quicker",
+          "texts": [
+            "behind is quicker than us by"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.pace-comparison-behind"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "pace-behind-slower",
+          "texts": [
+            "behind is slower than us by"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.pace-comparison-behind"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "sector-worth",
+          "texts": [
+            "That's worth"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.sector-comparison-ahead",
+            "pit-crew.sector-comparison-behind"
           ],
           "viaVar": [],
           "playedBy": null

@@ -53,7 +53,7 @@ const ON_CAMERA: Partial<CameraState> = {
   beside: {
     onTrack: { behind: "7", ahead: "8" },
     byNumber: { previous: "3", next: "99" },
-    byPosition: { previous: 3, next: 5 },
+    byPosition: { previous: 3, current: 4, next: 5 },
   },
 };
 
@@ -283,7 +283,15 @@ describe("what the dial shows", () => {
       left: null,
       right: null,
     });
-    expect(shown({ mode: "race-position" }, { ...ON_CAMERA, position: null })).toMatchObject({
+    expect(
+      shown(
+        { mode: "race-position" },
+        {
+          ...ON_CAMERA,
+          beside: { ...ON_CAMERA.beside!, byPosition: { previous: 3, current: null, next: 5 } },
+        },
+      ),
+    ).toMatchObject({
       center: "42",
       position: null,
       left: "5",

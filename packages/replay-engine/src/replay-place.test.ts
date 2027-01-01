@@ -358,6 +358,23 @@ describe("the lap readout without a recorded lap: the lap from telemetry where t
     expect(readout(car4Completed(13), { laps: LAPS })).toBe("3/25");
   });
 
+  describe("where the record leaves laps out after lap 2, or ends with it", () => {
+    const [first, second] = lapsAt([50_000, 53_000]);
+    const gap = [first, second, { ...second, frame: 90_000, lap: 9 }];
+
+    it("reads the lap telemetry counts", () => {
+      expect(readout(car4Completed(4), { laps: gap })).toBe("5/25");
+      expect(readout(car4Completed(4), { laps: [first, second] })).toBe("5/25");
+      // A second before the line telemetry is a lap behind what the turn landed on.
+      expect(readout(car4Completed(0), { laps: gap })).toBe("2/25");
+    });
+
+    it("without telemetry, knows no lap in the gap, and the last one at the end", () => {
+      expect(readout(car4Completed(4), { laps: gap, saved: false })).toBe("--/25");
+      expect(readout(car4Completed(4), { laps: [first, second], saved: false })).toBe("2/25");
+    });
+  });
+
   it("scrubbed back in an in-session replay, where the arrays read the live field, still reads --/25", () => {
     expect(readout(car4Completed(13, { ReplayFrameNumEnd: 40_182 }), { saved: false })).toBe("--/25");
     expect(readout(car4Completed(13), { saved: false })).toBe("--/25");

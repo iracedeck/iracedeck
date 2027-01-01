@@ -430,7 +430,11 @@ export interface ReplayState {
 export interface CameraState {
   /** Its number as it is written, or `null` with no car on camera. */
   readonly carNumber: string | null;
-  /** Its race position, or `null` when it has none or the sim doesn't say for the moment on screen. */
+  /**
+   * Where it stands, for showing: its place in the race order, or in the
+   * official standings outside a race. `null` when it has none or the sim
+   * doesn't say for the moment on screen.
+   */
   readonly position: number | null;
   /** Whether the driver has a car the camera can go to. */
   readonly canShowMyCar: boolean;
@@ -449,12 +453,18 @@ export interface CameraState {
    * The cars the camera would go to one step either way, each `null` while that
    * can't be told: the numbers of those behind and ahead on the track, and of
    * the next lower and higher number, and the next better and worse position
-   * someone holds. The last car's next is the first.
+   * someone holds. The last car's next is the first. Positions here are of the
+   * order the camera steps through, which outside a race is not the standings;
+   * `current` is the place in it of the car on camera, `null` when it has none.
    */
   readonly beside: {
     readonly onTrack: { readonly behind: string; readonly ahead: string } | null;
     readonly byNumber: { readonly previous: string; readonly next: string } | null;
-    readonly byPosition: { readonly previous: number; readonly next: number } | null;
+    readonly byPosition: {
+      readonly previous: number;
+      readonly current: number | null;
+      readonly next: number;
+    } | null;
   };
 }
 

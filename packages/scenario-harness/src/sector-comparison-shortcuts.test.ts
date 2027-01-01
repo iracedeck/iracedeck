@@ -1,14 +1,14 @@
 /**
- * The Sectors buttons (issue #1572): each composes the comparison its label
+ * The Sectors buttons (issues #1572, #2251): each composes the comparison its label
  * promises, and the family's own selection (`selectSectorCall`, the one
- * function the three contracts' `where:` ask) picks the target it is built for,
+ * function the contracts' `where:` ask) picks the line it is built for,
  * pressed one after another in the list's order and again in reverse.
  */
 import {
   type SectorCallMemory,
   type SectorComparisonInput,
+  type SectorLine,
   type SectorPicture,
-  type SectorTarget,
   selectSectorCall,
   type SpokenSectorPicture,
 } from "@iracedeck/audio-scenarios/pit-crew";
@@ -22,25 +22,43 @@ import { composeSectorComparison, validateSectorComparison } from "./sector-comp
 
 const SECTORS = SCENARIO_SHORTCUTS.filter((s) => s.category === "Sectors");
 
-const EXPECTED: Readonly<
-  Record<string, { target: SectorTarget; shape?: string; lossShape?: string; lossSector?: number; gainSector?: number }>
-> = {
+const EXPECTED: Readonly<Record<string, Pick<SectorPicture, "line"> & Partial<SectorPicture>>> = {
   "Leader pace, most of it with a gain": {
-    target: "leader",
+    line: "leader",
     shape: "slower",
     lossShape: "most",
     lossSector: 1,
     gainSector: 3,
   },
-  "Leader pace, the most": { target: "leader", shape: "slower", lossShape: "largest", lossSector: 1 },
-  "Leader pace, every sector": { target: "leader", shape: "slower", lossShape: "every" },
-  "Quicker than the leader": { target: "leader", shape: "quicker", lossSector: 3 },
-  "Chance on the car ahead": { target: "ahead", gainSector: 1 },
-  "Car behind quicker": { target: "behind", lossSector: 2 },
-  "Same picture twice": { target: "ahead", gainSector: 3 },
-  "Chance on the car ahead, by name": { target: "ahead", gainSector: 2 },
-  "Car behind quicker, by name": { target: "behind", lossSector: 1 },
+  "Leader pace, the most": { line: "leader", shape: "slower", lossShape: "largest", lossSector: 1 },
+  "Leader pace, every sector": {
+    line: "leader",
+    shape: "slower",
+    lossShape: "largest",
+    lossSector: 2,
+  },
+  "Quicker than the leader": { line: "leader", shape: "quicker", lossSector: 3 },
+  "Chance on the car ahead": { line: "ahead", gainSector: 1 },
+  "Car behind quicker": { line: "behind", lossSector: 2 },
+  "Same picture twice": { line: "ahead", gainSector: 3 },
+  "Chance on the car ahead, by name": { line: "ahead", gainSector: 2 },
+  "Car behind quicker, by name": { line: "behind", lossSector: 1 },
+  "Pace, car ahead slower": { line: "pace-ahead", shape: "quicker", gainShape: "most", gainSector: 2 },
+  "Pace, car ahead quicker": { line: "pace-ahead", shape: "slower", lossShape: "largest", lossSector: 1 },
+  "Pace, car behind quicker": { line: "pace-behind", shape: "slower", lossShape: "most", lossSector: 3 },
+  "Pace, car behind slower": { line: "pace-behind", shape: "quicker", gainShape: "largest", gainSector: 2 },
+  "Leader pace, the short line": { line: "leader-short", shape: "slower" },
 };
+
+type Memory = {
+  spoken: Map<SectorLine, SpokenSectorPicture>;
+  lastCallLap: number | null;
+  lastLeaderAt: number | null;
+};
+
+const emptyMemory = (): Memory => ({ spoken: new Map(), lastCallLap: null, lastLeaderAt: null });
+
+const context = (memory: SectorCallMemory) => ({ isSelectable: () => true, memory, now: 0, holds: () => true });
 
 function snapshotOf(label: string): SectorComparisonInput {
   const shortcut = SECTORS.find((s) => s.label === label);
@@ -57,20 +75,22 @@ function lapOf(label: string): number {
 }
 
 /** A press: select as the contracts' `where:` would, and record a spoken picture as a gate's claim does. */
-function press(label: string, memory: { spoken: Map<SectorTarget, SpokenSectorPicture>; lastCallLap: number | null }) {
+function press(label: string, memory: Memory) {
   const lap = lapOf(label);
-  const picture = selectSectorCall(snapshotOf(label), lap, () => true, memory as SectorCallMemory);
+  const picture = selectSectorCall(snapshotOf(label), lap, context(memory));
 
   if (picture !== null) {
-    memory.spoken.set(picture.target, { picture, lap });
+    memory.spoken.set(picture.line, { picture, lap });
     memory.lastCallLap = lap;
+
+    if (picture.target === "leader") memory.lastLeaderAt = 0;
   }
 
   return picture;
 }
 
 describe("the Sectors shortcuts", () => {
-  it("are the nine the voice scripts' test lines name", () => {
+  it("are the ones the voice scripts' test lines name", () => {
     expect(SECTORS.map((s) => s.label)).toEqual(Object.keys(EXPECTED));
   });
 
@@ -87,12 +107,13 @@ describe("the Sectors shortcuts", () => {
   });
 
   it.each(Object.entries(EXPECTED))("%s selects its own picture and only that", (label, expected) => {
-    const picture = press(label, { spoken: new Map(), lastCallLap: null });
+    const picture = press(label, emptyMemory());
 
-    expect(picture).toMatchObject({ target: expected.target });
+    expect(picture).toMatchObject({ line: expected.line });
     expect(picture?.shape ?? undefined).toBe(expected.shape);
     expect(picture?.lossShape ?? undefined).toBe(expected.lossShape);
     expect(picture?.lossSector ?? undefined).toBe(expected.lossSector);
+    expect(picture?.gainShape ?? undefined).toBe(expected.gainShape);
     expect(picture?.gainSector ?? undefined).toBe(expected.gainSector);
   });
 
@@ -143,16 +164,18 @@ describe("the Sectors shortcuts", () => {
 
   it("each speak once when pressed one after another, in the list's order and in reverse", () => {
     for (const order of [Object.keys(EXPECTED), Object.keys(EXPECTED).reverse()]) {
-      const memory = { spoken: new Map<SectorTarget, SpokenSectorPicture>(), lastCallLap: null as number | null };
-      const heard = order.map((label) => press(label, memory)?.target ?? null);
+      // The short leader line is silent for 15 minutes after another leader button.
+      const labels = order[0] === "Leader pace, the short line" ? order : order.slice(0, -1);
+      const memory = emptyMemory();
+      const heard = labels.map((label) => press(label, memory)?.line ?? null);
 
-      expect(heard).toEqual(order.map((label) => EXPECTED[label].target));
+      expect(heard).toEqual(labels.map((label) => EXPECTED[label].line));
     }
   });
 
   it("is silent the second time the same button is pressed", () => {
     for (const label of Object.keys(EXPECTED)) {
-      const memory = { spoken: new Map<SectorTarget, SpokenSectorPicture>(), lastCallLap: null as number | null };
+      const memory = emptyMemory();
 
       expect(press(label, memory)).not.toBeNull();
       expect(press(label, memory)).toBeNull();
@@ -162,11 +185,11 @@ describe("the Sectors shortcuts", () => {
   it("is silent the second time even once the spacing is out of the way", () => {
     // "Same picture twice": the picture, not only the spacing, silences it.
     const label = "Same picture twice";
-    const memory = { spoken: new Map<SectorTarget, SpokenSectorPicture>(), lastCallLap: null as number | null };
+    const memory = emptyMemory();
     const first = press(label, memory) as SectorPicture;
 
-    expect(first.target).toBe("ahead");
-    expect(selectSectorCall(snapshotOf(label), lapOf(label) + 5, () => true, memory as SectorCallMemory)).toBeNull();
+    expect(first.line).toBe("ahead");
+    expect(selectSectorCall(snapshotOf(label), lapOf(label) + 5, context(memory))).toBeNull();
   });
 });
 
@@ -192,6 +215,7 @@ describe("validateSectorComparison", () => {
   it.each([
     ["a non-object", 42, "body must be an object or null"],
     ["a bad sector count", { ...VALID, sectorCount: -1 }, "sectorCount must be a non-negative integer"],
+    ["a bad class position", { ...VALID, classPosition: 0 }, "classPosition must be a positive integer or null"],
     ["a missing player", { ...VALID, player: undefined }, "player must be an object"],
     [
       "a bad car index",

@@ -268,6 +268,32 @@ describe("getSectorComparison (#1572)", () => {
     expect(snapshot.behind?.carIdx).toBe(4);
   });
 
+  it("gives the player's position in class, not the overall one", () => {
+    start(sessionInfo());
+    drive(MID_FIELD, 100, 3);
+
+    expect(getLiveRacePositions()?.[PLAYER]).toBe(4);
+    expect(comparison().classPosition).toBe(3);
+  });
+
+  it("gives the overall position as the class position in a one-class field, and 1 to the class leader", () => {
+    start(sessionInfo());
+    drive(MID_FIELD, 100, 3, { CarIdxClass: MID_FIELD.map(() => GT3) });
+    expect(comparison().classPosition).toBe(4);
+
+    _resetSimEventsIracing();
+    start(sessionInfo());
+    drive([5.85, 5.9, 5.8, 5.5, 5.3], 100, 3);
+    expect(comparison().classPosition).toBe(1);
+  });
+
+  it("gives no class position when the cars' classes are unknown", () => {
+    start(sessionInfo());
+    drive(MID_FIELD, 100, 3, { CarIdxClass: undefined });
+
+    expect(comparison().classPosition).toBeNull();
+  });
+
   it("spells each car's number as the session does", () => {
     start(sessionInfo());
     drive(MID_FIELD, 100, 3);

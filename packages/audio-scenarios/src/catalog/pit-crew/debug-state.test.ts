@@ -178,7 +178,7 @@ const UNTOUCHED_FAMILIES = {
   },
   rollingStart: { lastNamed: null },
   saidAboutCar: { registered: false, said: [] },
-  sectorComparison: { spokenPictures: {}, lastCallLap: null, pendingSelections: 0 },
+  sectorComparison: { spokenPictures: {}, lastCallLap: null, lastLeaderAt: null, unheard: [], pendingSelections: 0 },
   spotter: {
     registered: false,
     state: "clear",
@@ -773,6 +773,7 @@ describe("the family readers", () => {
     const sectors = (times: number[]) => [1, 2, 3].map((lap) => ({ lap, sectorTimes: times, clean: true }));
     const comparison = {
       sectorCount: 2,
+      classPosition: 2,
       player: { carIdx: 0, carNumber: "1", gapSeconds: null, lapsCompleted: 3, recentLaps: sectors([30, 40]) },
       leader: null,
       ahead: { carIdx: 12, carNumber: "12", gapSeconds: 1, lapsCompleted: 3, recentLaps: sectors([30, 40.5]) },
@@ -780,6 +781,7 @@ describe("the family readers", () => {
     };
     const [, ahead] = buildSectorComparison({
       getSectorComparison: () => comparison,
+      getRacingClassNeighbors: () => undefined,
       getSessionClass: () => classifySession("Race"),
       getUnderFullCourseCaution: () => false,
       getRaceFinishedFired: () => false,
@@ -790,9 +792,21 @@ describe("the family readers", () => {
     }).contracts;
     const envelope = { event: "lap.completed", timestamp: 1, data: { lap: 3 } } as never;
 
-    expect(readSectorComparisonDebugState()).toEqual({ spokenPictures: {}, lastCallLap: null, pendingSelections: 0 });
+    expect(readSectorComparisonDebugState()).toEqual({
+      spokenPictures: {},
+      lastCallLap: null,
+      lastLeaderAt: null,
+      unheard: [],
+      pendingSelections: 0,
+    });
     expect(ahead.when?.where?.(envelope)).toBe(true);
-    expect(readSectorComparisonDebugState()).toEqual({ spokenPictures: {}, lastCallLap: null, pendingSelections: 1 });
+    expect(readSectorComparisonDebugState()).toEqual({
+      spokenPictures: {},
+      lastCallLap: null,
+      lastLeaderAt: null,
+      unheard: ["ahead"],
+      pendingSelections: 1,
+    });
     expect(ahead.speakGate?.admit({ event: envelope, now: 0 } as unknown as ScenarioContext)).toBe(true);
     expect(readSectorComparisonDebugState()).toMatchObject({
       spokenPictures: { ahead: { lap: 3, picture: { carIdx: 12, gainSector: 2 } } },

@@ -172,7 +172,7 @@ The tables have a column for each. A value that is not available, such as tracti
 | Variable | Description | Shows | In an expression |
 |----------|-------------|-------|------------------|
 | `{{ird.camera.carNumber}}` | The number of the car on camera | a text | a text |
-| `{{ird.camera.position}}` | The race position of the car on camera | a whole number | a whole number |
+| `{{ird.camera.position}}` | Where the car on camera stands among all cars | a whole number | a whole number |
 | `{{ird.camera.canShowMyCar}}` | Whether you have a car the camera can go to | Yes or No | true or false |
 | `{{ird.camera.group}}` | The camera group in use, such as TV1 | a text | a text |
 | `{{ird.camera.subCamera}}` | The camera of that group in use | a text | a text |

@@ -901,6 +901,24 @@
       }
     },
     "shown without the sim": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #b5c4c1b44856",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #ccb635804549",
+      "{\"mode\":\"change-compound\"}": "D | STAYING ON | DRY #a66f80744bf6",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "D | STAYING ON | DRY #04c9285b8ad5",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #100bf3294155",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #100bf3294155",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #9a0b6c436998",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #9a0b6c436998",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #d53b5868eb89",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #d53b5868eb89",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #506e01ecd2d0",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #506e01ecd2d0",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #269a36336b94",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #269a36336b94",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #b3b8d879ff5f"
+    },
+    "sent without the sim": [],
+    "shown once it is back": {
       "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
       "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
       "{\"mode\":\"change-compound\"}": "D | STAYING ON | DRY #b96e7cabe5e0",
@@ -916,42 +934,6 @@
       "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
       "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
       "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #7374d1a537f1"
-    },
-    "sent without the sim": [
-      "chat #t",
-      "pit.clearTires",
-      "pit.tireCompound 1",
-      "pit.tireCompound 0",
-      "pit.clearTires",
-      "chat #!t",
-      "chat #!t",
-      "pit.clearTires",
-      "chat #!l",
-      "chat #!l",
-      "pit.clearTires",
-      "chat #!rf",
-      "chat #!rf",
-      "pit.clearTires",
-      "chat #!rr !lf",
-      "chat #!rr !lf",
-      "chat #!lf !rf"
-    ],
-    "shown once it is back": {
-      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
-      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
-      "{\"mode\":\"change-compound\"}": "D | STAYING ON | DRY #b96e7cabe5e0",
-      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "D | STAYING ON | DRY #d8194e34f187",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #068a6159239c",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #068a6159239c",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #c5aeb9862c8f",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #c5aeb9862c8f",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #9f4dc2dd6ec8",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #9f4dc2dd6ec8",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #ffe897496c1e",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #ffe897496c1e",
-      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
-      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
-      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #dea89f8fa6a9"
     }
   },
   "a car that takes whole gallons": {
@@ -1856,6 +1838,24 @@
       }
     },
     "shown without the sim": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #b5c4c1b44856",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #ccb635804549",
+      "{\"mode\":\"change-compound\"}": "D | STAYING ON | DRY #a66f80744bf6",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "D | STAYING ON | DRY #04c9285b8ad5",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #100bf3294155",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #100bf3294155",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #9a0b6c436998",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #9a0b6c436998",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #d53b5868eb89",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #d53b5868eb89",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #506e01ecd2d0",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #506e01ecd2d0",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #269a36336b94",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #269a36336b94",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #b3b8d879ff5f"
+    },
+    "sent without the sim": [],
+    "shown once it is back": {
       "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
       "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
       "{\"mode\":\"change-compound\"}": "H | STAYING ON | HARD #22306b97e360",
@@ -1871,42 +1871,6 @@
       "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
       "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
       "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #2b64b4c2a346"
-    },
-    "sent without the sim": [
-      "chat #t",
-      "pit.clearTires",
-      "pit.tireCompound 0",
-      "pit.tireCompound 0",
-      "pit.clearTires",
-      "chat #!t",
-      "chat #!t",
-      "pit.clearTires",
-      "chat #!t",
-      "chat #!t",
-      "pit.clearTires",
-      "chat #!t",
-      "chat #!t",
-      "pit.clearTires",
-      "chat #!t",
-      "chat #!t",
-      "chat #!t"
-    ],
-    "shown once it is back": {
-      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
-      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
-      "{\"mode\":\"change-compound\"}": "H | STAYING ON | HARD #22306b97e360",
-      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "H | STAYING ON | HARD #a4ee5decd423",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
-      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
-      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
-      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #057f10f4f5b8"
     }
   },
   "a car on an oval": {
@@ -2811,6 +2775,24 @@
       }
     },
     "shown without the sim": {
+      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #b5c4c1b44856",
+      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #ccb635804549",
+      "{\"mode\":\"change-compound\"}": "D | STAYING ON | DRY #a66f80744bf6",
+      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "D | STAYING ON | DRY #04c9285b8ad5",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #100bf3294155",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #100bf3294155",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #9a0b6c436998",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #9a0b6c436998",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #d53b5868eb89",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #d53b5868eb89",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #506e01ecd2d0",
+      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #506e01ecd2d0",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #269a36336b94",
+      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #269a36336b94",
+      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #b3b8d879ff5f"
+    },
+    "sent without the sim": [],
+    "shown once it is back": {
       "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
       "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
       "{\"mode\":\"change-compound\"}": "S | STAYING ON | Soft #818c9bdee123",
@@ -2826,42 +2808,6 @@
       "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
       "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
       "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #2b64b4c2a346"
-    },
-    "sent without the sim": [
-      "chat #t",
-      "pit.clearTires",
-      "pit.tireCompound 1",
-      "pit.tireCompound 2",
-      "pit.clearTires",
-      "chat #!t",
-      "chat #!t",
-      "pit.clearTires",
-      "chat #!l",
-      "chat #!l",
-      "pit.clearTires",
-      "chat #!r",
-      "chat #!r",
-      "pit.clearTires",
-      "chat #!t",
-      "chat #!t",
-      "chat #!t"
-    ],
-    "shown once it is back": {
-      "{\"mode\":\"change-all-tires\"}": "ALL TIRES | CHANGE #3df5298513d5",
-      "{\"mode\":\"clear-tires\"}": "TIRES | CLEAR #f1ccd6606dc8",
-      "{\"mode\":\"change-compound\"}": "H | CHANGE TO | Hard #020fce2e33b4",
-      "{\"mode\":\"change-compound\",\"borderOverrides\":{\"enabled\":true}}": "H | CHANGE TO | Hard #3787764d3808",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"rf\",\"lr\",\"rr\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"select\"}": "TIRES #4a8ce9733d9a",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"lf\",\"lr\"],\"toggleMode\":\"toggle\"}": "TIRES #4a8ce9733d9a",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"select\"}": "TIRES #4b8452cb8243",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"rf\"],\"toggleMode\":\"toggle\"}": "TIRES #4b8452cb8243",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"select\"}": "TIRES #b0a9f5304667",
-      "{\"mode\":\"toggle-tires\",\"tires\":[\"rr\",\"lf\"],\"toggleMode\":\"toggle\"}": "TIRES #b0a9f5304667",
-      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"select\"}": "TIRES #33db6457f882",
-      "{\"mode\":\"toggle-tires\",\"tires\":[],\"toggleMode\":\"toggle\"}": "TIRES #33db6457f882",
-      "{\"mode\":\"toggle-tires\",\"lf\":true,\"rf\":true,\"lr\":false,\"rr\":false,\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #057f10f4f5b8"
     }
   }
 }
