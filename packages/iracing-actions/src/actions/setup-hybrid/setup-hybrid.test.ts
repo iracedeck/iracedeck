@@ -84,10 +84,8 @@ describe.each(HELD)("%s", (setting, binding) => {
     expect(deck.release.mock.calls).toEqual([["key-1"]]);
   });
 
-  it("sounds as a hold", () => {
-    deck.set({ dualPressThresholdMs: 700 });
-
-    expect(action.keyPressShape(keyEvent({ setting }))).toEqual({ kind: "hold", thresholdMs: 700 });
+  it("sounds as a tap, however long it is held (#2267)", () => {
+    expect(action.keyPressShape(keyEvent({ setting }))).toEqual({ kind: "tap" });
   });
 });
 
