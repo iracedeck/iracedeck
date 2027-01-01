@@ -17,7 +17,8 @@
  * the lap a crossing starts, `completed + 1`), but only where the per-car
  * arrays are the replay's own (`replay-car-arrays.ts`: a saved replay, or the
  * live edge of an in-session one) and on a reading that is the replay's, not
- * while a jump is under way. Otherwise it is unknown (`--`). Where
+ * while a jump is under way. Otherwise it is unknown (`--`). A recorded lap
+ * the record doesn't hold the end of is not trusted alone: see `lapAt`. Where
  * the session record places the cursor in an instance of that session, only
  * that instance's laps count: a restarted offline event numbers its sessions
  * from 0 again, and the first instance's laps are not the second's. The laps
@@ -31,6 +32,7 @@ import { findSession, sessionLapCount } from "./replay-lap-count.js";
 import type { SimReading } from "./replay-moment.js";
 import type { ReplayPosition } from "./replay-position-state.js";
 import {
+  LAP_SPANS,
   listRecord,
   NO_CAR_IDX,
   type RecordListing,
@@ -202,6 +204,36 @@ export function telemetryLapAt(reading: SimReading, position: ReplayPosition): n
   return typeof completed === "number" && Number.isInteger(completed) && completed >= 0 ? completed + 1 : null;
 }
 
+/**
+ * The lap on screen: the recorded one while the next one is recorded too.
+ * Where the record then leaves laps out, or ends, the car may be laps further
+ * on, which telemetry says if it can. With neither, the lap is unknown from
+ * the line on, since an old one would pass for the right one; at the very end
+ * of what is recorded of a session the last lap stands.
+ */
+function lapAt(
+  reading: SimReading,
+  position: ReplayPosition,
+  laps: RecordListing,
+  { sessionNum, sessionUniqueId }: SessionOnScreen,
+): number | null {
+  const start = recordedLapStartAt(position.frame, laps, sessionNum, sessionUniqueId);
+  const counted = telemetryLapAt(reading, position);
+
+  if (start === null || !laps.hit || laps.list !== "lap") return counted;
+
+  const next = laps.entries[laps.entries.indexOf(start) + 1];
+
+  if (next !== undefined && LAP_SPANS.adjacent(start, next)) return start.lap;
+
+  // Up to a second before the line, telemetry still counts the lap before.
+  if (counted !== null) return Math.max(start.lap, counted);
+
+  const hasGap = next?.sessionNum === start.sessionNum && next.sessionUniqueId === start.sessionUniqueId;
+
+  return hasGap && position.frame > start.frame ? null : start.lap;
+}
+
 /** What {@link replayPlaceAt} says of where the replay is. */
 export interface ReplayPlace {
   readonly time: number | null;
@@ -260,12 +292,11 @@ export function replayPlaceAt(
   }
 
   const { sessionNum, sessionUniqueId } = session;
-  const start = recordedLapStartAt(position.frame, laps, sessionNum, sessionUniqueId);
 
   return {
     ...place,
     sessionName: sessionNameOf(sessionInfo, sessionNum),
-    lap: start?.lap ?? telemetryLapAt(reading, position),
+    lap: lapAt(reading, position, laps, session),
     lapsTotal: sessionLapCount(
       sessionInfo,
       sessionNum,
