@@ -2734,6 +2734,8 @@ export type SectorComparisonSnapshot = {
   /** How many sectors the track has: the count the timer measured the recorded laps against. */
   sectorCount: number;
   player: SectorCarSnapshot;
+  /** The player's class position in the canonical order, 1 for the class leader; `null` when the order does not rank them. */
+  classPosition: number | null;
   /**
    * The player's class leader; `null` when the player leads the class or no
    * leader is known. It may be the same car as {@link ahead}: whether one car
@@ -2791,9 +2793,14 @@ export function getSectorComparison(): SectorComparisonSnapshot | null {
   // A target ahead of the player in the race: the gap from it back to the player.
   const carAhead = (carIdx: number): SectorCarSnapshot => car(carIdx, liveGapBetween(self, carIdx, playerCarIdx));
 
+  const classPosition =
+    carPositionInOrder(readCanonicalOrder(self, telemetry, sessionInfo), telemetry, sessionInfo, playerCarIdx)
+      ?.classPosition ?? 0;
+
   return {
     sectorCount,
     player: car(playerCarIdx, null),
+    classPosition: classPosition > 0 ? classPosition : null,
     leader: leaderIdx < 0 || leaderIdx === playerCarIdx ? null : carAhead(leaderIdx),
     ahead: aheadIdx < 0 ? null : carAhead(aheadIdx),
     behind: behindIdx < 0 ? null : car(behindIdx, liveGapBetween(self, playerCarIdx, behindIdx)),
