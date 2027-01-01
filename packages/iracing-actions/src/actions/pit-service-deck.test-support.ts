@@ -347,10 +347,14 @@ export async function startPitDeck(deck: PitDeck): Promise<PitDeck> {
 
 /** After each test: the running deck off the screen, and everything it set up gone. */
 export async function endPitTest(): Promise<void> {
-  await running?.deck.stop();
-  running = null;
-  _resetKeyboard();
-  vi.useRealTimers();
+  // Stopping throws what the deck logged as an error, which must not fail the next test as well.
+  try {
+    await running?.deck.stop();
+  } finally {
+    running = null;
+    _resetKeyboard();
+    vi.useRealTimers();
+  }
 }
 
 export type Settings = Record<string, unknown>;

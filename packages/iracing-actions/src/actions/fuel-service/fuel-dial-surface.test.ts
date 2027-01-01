@@ -1587,6 +1587,7 @@ describe("FuelService dial surface", () => {
         bank: 0,
         level: 0,
         refuel: false,
+        autofuelOn: false,
         autofuelAvailable: false,
       });
       const unavailable = await appearHeld("hp11", {});
@@ -1594,7 +1595,14 @@ describe("FuelService dial surface", () => {
       expect(unavailable.setDialCanvas).not.toHaveBeenCalled();
       await action.onDialUp(basicEvent(unavailable, {}) as never);
 
-      sim.set({ units: "metric", bank: 0, level: 0, refuel: false });
+      vi.spyOn(sim.commander, "routeOf").mockReturnValue({ method: "binding", binding: "fuelServiceToggleAutofuel" });
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: false, autofuelOn: false, autofuelAvailable: true });
+      deck.bind("fuelServiceToggleAutofuel");
+      const bound = await appearHeld("hp12b", {});
+      vi.advanceTimersByTime(600);
+      expect(stripCanvas(bound.setDialCanvas.mock.calls[0]?.[0])).toContain(">AUTO ON<");
+      await action.onDialUp(basicEvent(bound, {}) as never);
+
       deck.set({ fuelServiceToggleAutofuel: "" });
       const unbound = await appearHeld("hp12", {});
       vi.advanceTimersByTime(600);
