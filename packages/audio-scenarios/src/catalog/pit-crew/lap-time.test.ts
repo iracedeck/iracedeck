@@ -32,7 +32,7 @@ import type { AudioAssetsManifest } from "../../interpreter.js";
 import { _resetAudioScenarios, getScenarioEngine, initializeAudioScenarios } from "../../interpreter.js";
 import { descriptionNamesGroup } from "../../reference/pack-reference.js";
 import { familyGate } from "./callout-gate.test-util.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { registerPitCrew } from "./index.js";
 import { splitLapTime } from "./lap-time-readout.js";
 import {
@@ -165,7 +165,7 @@ const LAST_ENTRY = {
 const BEST_LAP_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: { "pit-crew.lap-time-best": SCRIPT.scenarios["pit-crew.lap-time-best"] },
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /** The script the fires run against: the bundled best-lap entry and the hand-built every-lap one. */
@@ -188,7 +188,7 @@ function withBestLapOf(script: CalloutScript): CalloutScript {
       "pit-crew.lap-time-best": script.scenarios["pit-crew.lap-time-best"],
       "pit-crew.lap-time-last": LAST_ENTRY,
     },
-    fragments: {},
+    fragments: frameFragments(script),
   };
 }
 

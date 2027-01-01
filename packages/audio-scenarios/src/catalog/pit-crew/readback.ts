@@ -74,6 +74,7 @@ import type { PitReadbackSnapshot, SimEventOf } from "@iracedeck/event-bus";
 import { WEIGHT } from "../../dsl.js";
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import type { IScenarioEngine } from "../../interpreter.js";
+import { PIT_ENTRY_ENDS_ON } from "./pit-entry-end.js";
 
 type ReadbackEventData = SimEventOf<"pitService.readbackRequested">["data"];
 
@@ -392,6 +393,8 @@ function readbackContract(reason: "entry" | "exit"): ScenarioContract {
     maxQueueWaitMs: READBACK_MAX_QUEUE_WAIT_MS,
     supersedeGroup: "pit-readback",
     family: "pit-readback",
+    // The plan of a stop the driver calls off is no longer worth hearing.
+    ...(isEntry ? { endsOn: PIT_ENTRY_ENDS_ON } : {}),
   };
 }
 

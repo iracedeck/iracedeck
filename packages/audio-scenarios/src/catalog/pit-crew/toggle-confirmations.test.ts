@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { READBACK_MAX_QUEUE_WAIT_MS } from "./readback.js";
 import {
   AUTO_FUEL_CLIP_SOURCES,
@@ -129,7 +129,11 @@ const SCRIPT = defaultScript as CalloutScript;
 
 /** The bundled script narrowed to the given entries, and to no fragments — none of them includes one. */
 function narrowScript(ids: readonly string[]): CalloutScript {
-  return { ...SCRIPT, scenarios: Object.fromEntries(ids.map((id) => [id, SCRIPT.scenarios[id]])), fragments: {} };
+  return {
+    ...SCRIPT,
+    scenarios: Object.fromEntries(ids.map((id) => [id, SCRIPT.scenarios[id]])),
+    fragments: frameFragments(SCRIPT),
+  };
 }
 
 /** The family's twenty-four entries — what `TOGGLE_CONFIRMATION_CLIP_SOURCES` is held against. */

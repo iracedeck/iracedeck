@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NO_FRAME, type ScenarioContext, type SpeakGate, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
 import {
   _resetPositionReadoutCooldown,
@@ -862,7 +862,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const READOUT_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(OVERTAKE_POSITION_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 const MANIFEST = manifestJson as AudioAssetsManifest;

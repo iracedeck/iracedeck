@@ -114,7 +114,8 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1051-pit-limiter-pit-speed-two-families.md` — **Pit limiter / pit speed families** (#1051): a gate on wording becomes a second family split by remedy; a negated fail-safe predicate fails loud; corrected by #1407, #1548; refined by #2157.
 - `1407-limiter-dropped-ends-at-the-pit.md` — **Limiter dropped ends at pit exit** (#1407): corrects #1051 — `endsOn` ends a line only true while a state holds; a frame's `cut` tail abandons it audibly.
 - `1548-a-gate-reads-the-signal-its.md` — **Limiter gates read the engaged bit** (#1548): corrects #1051 — a gate reads the signal its trigger's emitter reads (`EngineWarnings.PitSpeedLimiter`); extended by #1742.
-- `2157-an-urgent-line-out-of-a-recap.md` — **Limiter reminder out of the readback** (#2157): refines #476/#1051/#1869 — an urgent step gets its own contract, one below the flags with `interrupt`; check what used to wait behind the long line.
+- `2157-an-urgent-line-out-of-a-recap.md` — **Limiter reminder out of the readback** (#2157): refines #476/#1051/#1869 — an urgent step gets its own contract, one below the flags with `interrupt`; check what used to wait behind the long line; extended by #2034.
+- `2034-a-call-taken-back-when-you-stay-out.md` — **Pit entry taken back** (#2034): extends #1407/#1728/#2157 — a call made on a guess ends on its own event, silent after a finished line; a frame of its own gives the cut its own words.
 - `1108-tire-wear-report-after-a-pit.md` — **Tire wear after a stop** (#1108): read a box-only value at its settled tick, gate on how the car reached the stall, publish behind another event on the same tick; refined by #1185, extended by #1211.
 - `1180-empty-pit-stop-release.md` — **Empty pit stop release** (#1180): infer a state the sim never reports, bounded to the captured shape; hold a line on the consumer so a one-tick state goes unsaid.
 

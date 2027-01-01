@@ -44,7 +44,7 @@ import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
@@ -169,7 +169,11 @@ const SCRIPT = defaultScript as CalloutScript;
 
 /** The bundled script narrowed to `ids` (F7-trap i): only their entries compile. */
 function narrowed(ids: readonly string[]): CalloutScript {
-  return { ...SCRIPT, scenarios: Object.fromEntries(ids.map((id) => [id, SCRIPT.scenarios[id]])), fragments: {} };
+  return {
+    ...SCRIPT,
+    scenarios: Object.fromEntries(ids.map((id) => [id, SCRIPT.scenarios[id]])),
+    fragments: frameFragments(SCRIPT),
+  };
 }
 
 /** The player's car out on track and driving. */

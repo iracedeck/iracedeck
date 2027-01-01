@@ -37,7 +37,7 @@ import {
   poolMemberPattern,
 } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { registerPitCrew, type TrackConditionsCalloutId } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
@@ -137,7 +137,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const TRACK_CONDITIONS_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(TRACK_CONDITIONS_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 function flush(audio: FakeAudio, iterations = 30): void {

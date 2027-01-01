@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NO_FRAME, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest } from "../../interpreter.js";
 import { _resetAudioScenarios, getScenarioEngine, initializeAudioScenarios } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   _resetSpotterEngine,
   readSpotterDebugState,
@@ -98,7 +98,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const SPOTTER_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(SPOTTER_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 const SCRIPT_VOICES = ["luca", "elena"] as const;
 

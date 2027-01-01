@@ -31,7 +31,7 @@ import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { descriptionNamesGroup } from "../../reference/pack-reference.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   _resetGapCalloutCooldown,
   buildGapThresholdContract,
@@ -139,6 +139,7 @@ const GAP_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(GAP_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
   fragments: {
+    ...frameFragments(SCRIPT),
     "gap-readout": SCRIPT.fragments!["gap-readout"],
     "gap-trend-number": SCRIPT.fragments!["gap-trend-number"],
   },

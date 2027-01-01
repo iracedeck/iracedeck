@@ -30,7 +30,7 @@ import {
   poolMemberPattern,
 } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
@@ -227,7 +227,7 @@ const BRIEF_ID = "pit-crew.race-start";
 const RACE_START_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: { [BRIEF_ID]: SCRIPT.scenarios[BRIEF_ID] },
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /**
@@ -238,7 +238,7 @@ const RACE_START_SCRIPT: CalloutScript = {
 const RACE_START_FAMILY_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(RACE_START_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /**

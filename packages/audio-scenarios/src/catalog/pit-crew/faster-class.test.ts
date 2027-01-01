@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { ScenarioContext, VocabularyResolver } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
 import { poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   _resetFasterClassCalls,
   FASTER_CLASS_CLIP_SOURCES,
@@ -209,7 +209,7 @@ describe("the last call (issue #1119)", () => {
 /** The faster-class part of the bundled script. */
 const SCRIPT: CalloutScript = {
   ...(defaultScript as unknown as CalloutScript),
-  fragments: {},
+  fragments: frameFragments(defaultScript as unknown as CalloutScript),
   scenarios: Object.fromEntries(
     Object.entries((defaultScript as unknown as CalloutScript).scenarios).filter(([id]) =>
       FASTER_CLASS_SCENARIO_IDS.includes(id),

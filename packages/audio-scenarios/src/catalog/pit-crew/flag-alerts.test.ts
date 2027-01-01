@@ -19,7 +19,7 @@ import type { ScenarioContract } from "../../dsl.js";
 import { WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import {
   _getFurledRaisedSpoken,
   _setFurledRaisedSpoken,
@@ -180,7 +180,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const FLAG_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(FLAG_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 function flush(audio: FakeAudio, iterations = 30): void {

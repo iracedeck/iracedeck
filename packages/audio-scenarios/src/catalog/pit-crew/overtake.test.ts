@@ -24,7 +24,7 @@ import { type ScenarioContext, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { _resetPositionReadoutCooldown, registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import {
@@ -156,7 +156,7 @@ const REACTION_IDS = ["pit-crew.overtake-gained", "pit-crew.overtake-lost"] as c
 const REACTION_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(REACTION_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /**
@@ -169,7 +169,7 @@ const CLIP_SOURCE_SCRIPT: CalloutScript = {
   scenarios: Object.fromEntries(
     [...REACTION_IDS, "pit-crew.overtake-pitted-cars"].map((id) => [id, SCRIPT.scenarios[id]]),
   ),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 const MANIFEST = manifestJson as AudioAssetsManifest;

@@ -31,7 +31,7 @@ import { WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
@@ -161,14 +161,14 @@ const manifest: AudioAssetsManifest = {
 const LAPS_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(RACE_LAPS_LEFT_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /** The bundled script narrowed to the time-to-go entries. */
 const TIME_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(RACE_TIME_LEFT_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /** The bundled script narrowed to every race-distance entry. */
@@ -179,7 +179,7 @@ const ALL_SCRIPT: CalloutScript = {
     ...TIME_SCRIPT.scenarios,
     [RACE_HALFWAY_SCENARIO_ID]: SCRIPT.scenarios[RACE_HALFWAY_SCENARIO_ID],
   },
-  fragments: {},
+  fragments: frameFragments(TIME_SCRIPT),
 };
 
 function flush(audio: FakeAudio, iterations = 30): void {

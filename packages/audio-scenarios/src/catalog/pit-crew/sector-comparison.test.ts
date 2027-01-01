@@ -24,6 +24,7 @@ import { _resetAudioScenarios, getScenarioEngine, initializeAudioScenarios } fro
 import { descriptionNamesGroup } from "../../reference/pack-reference.js";
 import { GAP_JUST_SAID_MS, type RacingClassNeighborsResolver } from "./briefing.js";
 import { familyGate } from "./callout-gate.test-util.js";
+import { frameFragments } from "./family-references.test-util.js";
 import type { FastestLapData } from "./fastest-lap.js";
 import { registerPitCrew } from "./index.js";
 import type { LapCompletedSnapshot } from "./lap-time.js";
@@ -1107,7 +1108,7 @@ function testScript(sectorEntries: Partial<Record<SectorLine, CalloutScriptEntry
     scenarios[SECTOR_COMPARISON_CONTRACT_IDS[target as SectorLine]] = entry;
   }
 
-  return { ...SCRIPT, scenarios, fragments: {} };
+  return { ...SCRIPT, scenarios, fragments: frameFragments(SCRIPT) };
 }
 
 /** A voice written before the pace lines (#2251): it keeps its neighbour calls. */

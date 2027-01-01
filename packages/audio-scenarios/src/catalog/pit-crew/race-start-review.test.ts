@@ -21,7 +21,7 @@ import { NO_FRAME, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, getScenarioEngine, initializeAudioScenarios } from "../../interpreter.js";
 import { familyGate } from "./callout-gate.test-util.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { registerPitCrew } from "./index.js";
 import { _resetLimiterCueEngine } from "./limiter-cue-engine.js";
 import { _resetPitExitCueEngine } from "./pit-exit-cue-engine.js";
@@ -93,7 +93,7 @@ const SCRIPT = defaultScript as CalloutScript;
 const REVIEW_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: { [RACE_START_REVIEW_SCENARIO_ID]: SCRIPT.scenarios[RACE_START_REVIEW_SCENARIO_ID] },
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 const ON_TRACK = { IsOnTrack: true, OnPitRoad: false, PlayerTrackSurface: TrkLoc.OnTrack };

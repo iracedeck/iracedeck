@@ -30,7 +30,7 @@ import { NO_FRAME, WEIGHT } from "../../dsl.js";
 import type { AudioAssetsManifest, IScenarioEngine } from "../../interpreter.js";
 import { _resetAudioScenarios, initializeAudioScenarios, poolMemberPattern } from "../../interpreter.js";
 import { descriptionNamesGroup } from "../../reference/pack-reference.js";
-import { familyReferences } from "./family-references.test-util.js";
+import { familyReferences, frameFragments } from "./family-references.test-util.js";
 import { PIT_READBACK_CONTRACTS, PIT_READBACK_SCENARIO_IDS, registerReadbackVocabulary } from "./readback.js";
 import {
   hasSpeakableTreads,
@@ -150,14 +150,14 @@ const TIRE_WEAR_SCRIPT: CalloutScript = {
   scenarios: Object.fromEntries(
     [...TIRE_WEAR_SCENARIO_IDS, "pit-crew.pit-readback-exit"].map((id) => [id, SCRIPT.scenarios[id]]),
   ),
-  fragments: { "readback-body": SCRIPT.fragments?.["readback-body"] ?? { sequence: [] } },
+  fragments: { ...frameFragments(SCRIPT), "readback-body": SCRIPT.fragments?.["readback-body"] ?? { sequence: [] } },
 };
 
 /** The report entry alone — what the reference/coverage checks below read. */
 const REPORT_ONLY_SCRIPT: CalloutScript = {
   ...SCRIPT,
   scenarios: Object.fromEntries(TIRE_WEAR_SCENARIO_IDS.map((id) => [id, SCRIPT.scenarios[id]])),
-  fragments: {},
+  fragments: frameFragments(SCRIPT),
 };
 
 /** The bundled manifest, for the clip-existence half of the sources check. */
@@ -638,7 +638,7 @@ describe("tires that read the same share one figure (issue #2026)", () => {
             {
               ...script,
               scenarios: Object.fromEntries(TIRE_WEAR_SCENARIO_IDS.map((id) => [id, script.scenarios[id]])),
-              fragments: {},
+              fragments: frameFragments(script),
             },
           ],
         ]),
