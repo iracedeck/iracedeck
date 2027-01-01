@@ -95,6 +95,9 @@ export { PI_WARNING_LEVELS, PI_WARNINGS_KEY, type PiWarning, type PiWarningLevel
 // Press sounds (issue #269)
 export { DEFAULT_PRESS_SOUND_MODE, PRESS_SOUND_KEY, PRESS_SOUND_MODES, type PressSoundMode } from "./press-sound.js";
 
+// Race Engineer test mode (issue #2200)
+export { RACE_ENGINEER_CALLOUT_TEST_MODE_KEY } from "./callout-test-mode.js";
+
 // Automatic profile switching by session kind (issue #1111)
 export {
   PROFILE_AUTO_SWITCH_ENABLED_KEY,

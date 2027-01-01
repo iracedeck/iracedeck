@@ -7,8 +7,10 @@ import {
   PROFILE_AUTO_SWITCH_EXCLUDED_DECKS_KEY,
   PROFILE_FOR_SESSION_KIND_KEYS,
   PROFILE_SWITCH_SESSION_KINDS,
+  RACE_ENGINEER_CALLOUT_TEST_MODE_KEY,
   USAGE_DATA_ENABLED_KEY,
 } from "@iracedeck/app-constants";
+import { CALLOUT_SETTING_KEYS } from "@iracedeck/callout-settings";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,6 +29,7 @@ import {
   hostMirrorPayload,
   initGlobalSettings,
   type InitGlobalSettingsOptions,
+  isCalloutChosen,
   isCalloutEnabled,
   isSettingsStoreReady,
   LOAD_ATTEMPTS,
@@ -344,6 +347,59 @@ describe("isCalloutEnabled (#1350)", () => {
     updateGlobalSettings({ calloutEnabledFlagGreen: false, calloutEnabledFuelLapsLeft10: true });
     expect(isCalloutEnabled("calloutEnabledFlagGreen")).toBe(false);
     expect(isCalloutEnabled("calloutEnabledFuelLapsLeft10")).toBe(true);
+  });
+});
+
+describe("Race Engineer test mode (#2200)", () => {
+  // One on, one switched off, one off by default and left alone.
+  const ON = "calloutEnabledFlagBlue";
+  const OFF = "calloutEnabledFlagGreen";
+  const OFF_BY_DEFAULT = "calloutEnabledFuelLapsLeft10";
+
+  beforeEach(async () => {
+    _resetGlobalSettings();
+    await initWithStore();
+    setCalloutEnabled(OFF, false);
+  });
+
+  it("is off by default, and its key is the one the settings window's note reads", () => {
+    expect(getGlobalSettings().raceEngineerCalloutTestMode).toBe(false);
+    expect(Object.keys(GlobalSettingsSchema.shape)).toContain(RACE_ENGINEER_CALLOUT_TEST_MODE_KEY);
+  });
+
+  it("enables every callout in the registry while on, and no longer once off", () => {
+    updateGlobalSettings({ raceEngineerCalloutTestMode: true });
+    expect(CALLOUT_SETTING_KEYS.filter((key) => !isCalloutEnabled(key))).toEqual([]);
+
+    updateGlobalSettings({ raceEngineerCalloutTestMode: false });
+    expect(isCalloutEnabled(ON)).toBe(true);
+    expect(isCalloutEnabled(OFF)).toBe(false);
+    expect(isCalloutEnabled(OFF_BY_DEFAULT)).toBe(false);
+  });
+
+  it("never changes what isCalloutChosen answers", () => {
+    const chosen = () => CALLOUT_SETTING_KEYS.filter((key) => isCalloutChosen(key));
+    const before = chosen();
+
+    expect(before).toContain(ON);
+    expect(before).not.toContain(OFF);
+    expect(before).not.toContain(OFF_BY_DEFAULT);
+
+    updateGlobalSettings({ raceEngineerCalloutTestMode: true });
+    expect(chosen()).toEqual(before);
+  });
+
+  it("leaves every stored switch as it was, and keeps one changed meanwhile", () => {
+    const before = getGlobalSettings();
+
+    updateGlobalSettings({ raceEngineerCalloutTestMode: true });
+    expect(getGlobalSettings()).toEqual({ ...before, raceEngineerCalloutTestMode: true });
+
+    setCalloutEnabled(ON, false);
+    updateGlobalSettings({ raceEngineerCalloutTestMode: false });
+
+    expect(getGlobalSettings()).toEqual({ ...before, [ON]: false });
+    expect(isCalloutEnabled(ON)).toBe(false);
   });
 });
 

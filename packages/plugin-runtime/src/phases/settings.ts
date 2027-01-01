@@ -22,7 +22,8 @@
  *    (#1814) for the Usage data card's commands and its preview.
  * 6. `createStoreReadyStep` — the one-shot block, which arms the notices with the window's opener,
  *    publishes the settings file's and the track data folder's paths, and starts the window's server.
- * 7. `createSettingsListener` / `createPropertyInspectorAppearHandler` — the two listeners,
+ * 7. `createCalloutTestModeLog` — the log line that says the Race Engineer's test mode is on (#2200).
+ * 8. `createSettingsListener` / `createPropertyInspectorAppearHandler` — the two listeners,
  *    composed from the steps above.
  *
  * Each step's constructor is either free of side effects or makes exactly the
@@ -35,6 +36,7 @@ import type { UsageData } from "@iracedeck/usage-data";
 
 import type { Audio, Core, Settings, Sim, TrackData, VoicePacks } from "../types.js";
 import { createAudioDeviceSync } from "./settings/audio-devices.js";
+import { createCalloutTestModeLog } from "./settings/callout-test-mode-log.js";
 import { createPropertyInspectorAppearHandler, createSettingsListener } from "./settings/listeners.js";
 import { createNativeAddonWarnings } from "./settings/native-addon-warnings.js";
 import { initSettingsStore } from "./settings/settings-store.js";
@@ -86,7 +88,13 @@ export function initSettings(
   const storeReady = createStoreReadyStep({ audio, voicePacks, store, trackDataPath, settingsWindow, notices });
 
   onGlobalSettingsChange(
-    createSettingsListener({ audioDevices, storeReady, voicePacks, nativeAddonWarnings: nativeAddonWarnings.current }),
+    createSettingsListener({
+      audioDevices,
+      storeReady,
+      voicePacks,
+      nativeAddonWarnings: nativeAddonWarnings.current,
+      calloutTestModeLog: createCalloutTestModeLog(() => core.adapter.createLogger("RaceEngineer")),
+    }),
   );
   nativeAddonWarnings.setOnSettle();
   core.adapter.onPropertyInspectorDidAppear(createPropertyInspectorAppearHandler({ audioDevices, voicePacks }));

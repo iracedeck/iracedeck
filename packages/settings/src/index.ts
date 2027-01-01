@@ -30,6 +30,7 @@ export {
   LOAD_RETRY_DELAY_MS,
   LOAD_ATTEMPTS,
   getGlobalSettings,
+  isCalloutChosen,
   isCalloutEnabled,
   setCalloutEnabled,
   setCalloutsEnabled,

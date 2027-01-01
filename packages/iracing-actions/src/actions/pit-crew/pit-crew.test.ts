@@ -65,7 +65,10 @@ const hoisted = vi.hoisted(() => {
     updateGlobalSettings(Object.fromEntries(keys.map((key) => [key, enabled]))),
   );
   // The real lookup reads the parsed cache; here it reads the same mocked settings object.
-  const isCalloutEnabled = vi.fn((key: string) => getGlobalSettings()[key] !== false);
+  const isCalloutChosen = vi.fn((key: string) => getGlobalSettings()[key] !== false);
+  const isCalloutEnabled = vi.fn(
+    (key: string) => getGlobalSettings().raceEngineerCalloutTestMode === true || isCalloutChosen(key),
+  );
   const globalSettingsListeners = new Set<() => void>();
   const onGlobalSettingsChange = vi.fn((listener: () => void) => {
     globalSettingsListeners.add(listener);
@@ -109,6 +112,7 @@ const hoisted = vi.hoisted(() => {
     setCalloutEnabled,
     setCalloutsEnabled,
     getGlobalSettings,
+    isCalloutChosen,
     isCalloutEnabled,
     globalSettingsListeners,
     onGlobalSettingsChange,
@@ -295,6 +299,7 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => {
 vi.mock("@iracedeck/settings", () => ({
   getGlobalColors: vi.fn(() => ({})),
   getGlobalSettings: hoisted.getGlobalSettings,
+  isCalloutChosen: hoisted.isCalloutChosen,
   isCalloutEnabled: hoisted.isCalloutEnabled,
   onGlobalSettingsChange: hoisted.onGlobalSettingsChange,
   resolveActiveDriverName: voiceResolvers.resolveActiveDriverName,

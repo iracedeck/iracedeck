@@ -803,6 +803,19 @@ export const GlobalSettingsSchema = z
       .array(z.object({ id: z.string(), name: z.string() }))
       .default([])
       .catch([]),
+    /**
+     * The Race Engineer's test mode (issue #2200), off by default: while it is
+     * on, {@link isCalloutEnabled} answers `true` for every callout. An overlay
+     * over the opt-ins below, which it never writes, so turning it off brings
+     * back the user's own choices with nothing to restore. It stays on across a
+     * restart. The key name is `RACE_ENGINEER_CALLOUT_TEST_MODE_KEY` in
+     * `@iracedeck/app-constants`; a test holds the two equal.
+     */
+    raceEngineerCalloutTestMode: z
+      .union([z.boolean(), z.string()])
+      .transform((val) => val === true || val === "true")
+      .default(false)
+      .catch(false),
     // Every Race Engineer callout opt-in (#1350): declared in @iracedeck/callout-settings.
     ...calloutEnabledFields(),
   })
@@ -1753,12 +1766,35 @@ export function getGlobalSettings(): GlobalSettings {
 }
 
 /**
- * Whether the user has this Race Engineer callout switched on — the one
- * lookup every gate uses (#1350). Read live, so a settings change applies to
- * the next callout. The parsed cache always holds a boolean (the schema
- * default fills an absent key), so `!== false` and `=== true` agree.
+ * Whether this Race Engineer callout may play under `settings`: the user has
+ * it switched on, or test mode is on (#2200). The one rule, pure, for a caller
+ * that is handed the settings; every other gate asks {@link isCalloutEnabled}.
+ */
+export function isCalloutEnabledIn<K extends CalloutSettingKey>(
+  settings: Pick<GlobalSettings, K | "raceEngineerCalloutTestMode">,
+  key: K,
+): boolean {
+  return settings.raceEngineerCalloutTestMode || settings[key] !== false;
+}
+
+/**
+ * Whether this Race Engineer callout may play — the one lookup every gate
+ * uses (#1350). `true` for every callout while test mode is on (#2200), else
+ * the user's own choice. Read live, so a settings change applies to the next
+ * callout. To show or flip a callout's switch, read {@link isCalloutChosen}.
  */
 export function isCalloutEnabled(key: CalloutSettingKey): boolean {
+  return isCalloutEnabledIn(getGlobalSettings(), key);
+}
+
+/**
+ * Whether the user has this Race Engineer callout switched on, whatever test
+ * mode says (#2200) — for a key that shows or flips the switch itself. A flip
+ * computed from {@link isCalloutEnabled} could only ever switch it off while
+ * test mode is on. The parsed cache always holds a boolean (the schema default
+ * fills an absent key), so `!== false` and `=== true` agree.
+ */
+export function isCalloutChosen(key: CalloutSettingKey): boolean {
   return getGlobalSettings()[key] !== false;
 }
 
