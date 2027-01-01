@@ -3006,6 +3006,8 @@ const OPPONENT_RUN_SETUP: readonly TelemetryStep[] = [
       PlayerTrackSurface: TrkLoc.OnTrack,
       SessionState: SessionState.Racing,
       SessionFlags: 0,
+      // A car left alongside by another run would hold these calls back.
+      CarLeftRight: CarLeftRight.Clear,
       ...pitStopRaceOrder(APPROACH_RACE_POSITION),
       ...leaderOn(TrkLoc.OnTrack),
       SessionTime: LEADER_RUN_START_S,
