@@ -93,6 +93,12 @@ export type EventTemplate = {
 export const EVENT_TEMPLATES = [
   // ── Pit lane / stall ──
   { name: "pitLane.approaching", description: "Approaching pit entry", data: {} },
+  {
+    name: "pitLane.entryAbandoned",
+    description:
+      "Stayed out after a called pit entry (issue #2034) — ends the limiter reminder and the entry readback while they wait or are being spoken; says nothing of its own",
+    data: {},
+  },
   { name: "pitLane.entered", description: "Crossed onto pit road", data: {} },
   { name: "pitLane.exited", description: "Left pit road", data: {} },
   {

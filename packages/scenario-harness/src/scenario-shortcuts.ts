@@ -2749,6 +2749,75 @@ const APPROACH_ENTRY_SHORTCUT = playerApproachShortcut(
   OVER_THE_PIT_ROAD_LINE,
 );
 
+/** Session time the #2034 buttons reach the approach zone at, in seconds. */
+const STAY_OUT_AT_S = 200;
+
+/** One step of a #2034 button: where the car is, how fast, and for how long, the session clock running with it. */
+type StayOutLeg = { surface: TrkLoc; speed: number; seconds: number; also?: TelemetryStep["patch"] };
+
+/**
+ * A pit entry that is called at the zone's edge, and what the driver then does
+ * (issue #2034), driven through the TRANSLATOR: it takes the call back only
+ * once the car speeds up on the track or stays there, so the run moves the
+ * speed and the session clock, which no preset sets. Tires and a tearoff are
+ * queued, so the readback is long enough to be cut.
+ */
+function stayOutShortcut(
+  id: string,
+  label: string,
+  description: string,
+  legs: readonly StayOutLeg[],
+): TelemetrySequenceShortcut {
+  const [bracket, ...settled] = ON_CIRCUIT_LIMITER_OFF;
+  let at = STAY_OUT_AT_S;
+  const driven = legs.map(({ surface, speed, seconds, also = {} }): TelemetryStep => {
+    const patch = { PlayerTrackSurface: surface, Speed: speed, SessionTime: at, ...also };
+
+    at += seconds;
+
+    return { patch, holdMs: seconds * 1000, tick: true };
+  });
+
+  return {
+    id,
+    category: "Pit Lane",
+    label,
+    description,
+    requires: ["sdk-connected"],
+    telemetrySequence: [
+      { ...bracket, patch: { ...bracket.patch, PitSvFlags: AUTO_FUEL_OTHER_SERVICES } },
+      ...settled,
+      { patch: { SessionTime: STAY_OUT_AT_S - 1 }, holdMs: AUTO_FUEL_SEED_MS, tick: true },
+      ...driven,
+    ],
+    teardownSequence: limiterCutTeardownWith({ LapCompleted: null, SessionTime: null, PitSvFlags: 0 }),
+  };
+}
+
+const STAY_OUT_SHORTCUT = stayOutShortcut(
+  "pit-entry-abandoned",
+  "Drive through the pit entry and stay out",
+  'Drives the TRANSLATOR: into the approach zone for three seconds, which calls the pit entry, and back onto the track gaining speed. Expect the limiter reminder and the start of the pit readback, then the readback cut off mid-way and a few words that take it back, such as "Oh, you didn\'t pit. My bad.", and nothing more of the plan after them.',
+  [
+    { surface: TrkLoc.AproachingPits, speed: 50, seconds: 3 },
+    { surface: TrkLoc.OnTrack, speed: 50, seconds: 0.5 },
+    { surface: TrkLoc.OnTrack, speed: 52, seconds: 0.5 },
+    { surface: TrkLoc.OnTrack, speed: 54, seconds: 4 },
+  ],
+);
+
+const WAVER_SHORTCUT = stayOutShortcut(
+  "pit-entry-waver",
+  "Waver at the pit entry, then pit",
+  "Drives the TRANSLATOR: into the approach zone, back onto the track for a third of a second, into the zone again and over the pit-road line. Expect the limiter reminder and the whole pit readback, and nothing taken back: a car wide of the pit entry for a moment is still on its way in.",
+  [
+    { surface: TrkLoc.AproachingPits, speed: 50, seconds: 0.5 },
+    { surface: TrkLoc.OnTrack, speed: 50, seconds: 0.35 },
+    { surface: TrkLoc.AproachingPits, speed: 45, seconds: 1 },
+    { surface: TrkLoc.AproachingPits, speed: 16, seconds: 10, also: OVER_THE_PIT_ROAD_LINE },
+  ],
+);
+
 /** The track of the pit entry pace buttons: the race presets' length, and where their approach zone starts and ends. */
 const PACE_TRACK_M = 2050;
 const PACE_ZONE_PCT = 0.6;
@@ -4787,6 +4856,8 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   PACE_TRAFFIC_SHORTCUT,
   PACE_SLOW_EXIT_SHORTCUT,
   KNOWN_CLIPPED_TRACK_SHORTCUT,
+  STAY_OUT_SHORTCUT,
+  WAVER_SHORTCUT,
   { id: "pit-approaching", category: "Pit Lane", label: "Approaching", event: "pitLane.approaching", data: {} },
   { id: "pit-entered", category: "Pit Lane", label: "Entered Pit Lane", event: "pitLane.entered", data: {} },
 
