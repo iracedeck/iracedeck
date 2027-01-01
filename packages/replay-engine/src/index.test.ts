@@ -366,8 +366,9 @@ describe("the barrel exports the types its functions take and return (#1502)", (
         .map(([name]) => name);
 
       // 47 functions and the typed consts (`PAUSED`, `RECORD_STEPS`) on 2026-10-31.
-      expect(functions.length).toBeGreaterThanOrEqual(40);
-      expect(scan.signatures.length).toBeGreaterThan(functions.length);
+      // 25 on 2026-12-31 (#2143): what Replay Control's dial read is the engine's own now.
+      expect(functions.length).toBeGreaterThanOrEqual(20);
+      expect(scan.signatures.length).toBeGreaterThanOrEqual(functions.length);
       expect(functions.filter((name) => !scan.signatures.includes(name))).toEqual([]);
     });
 

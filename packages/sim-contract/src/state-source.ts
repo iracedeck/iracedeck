@@ -7,7 +7,7 @@
  * kept, frozen, until the next change. So an update costs what the visible
  * keys read, and a group nobody reads costs nothing.
  */
-import type { SimState, SimStateGroup } from "./state.js";
+import type { CameraState, ReplayState, SimState, SimStateGroup } from "./state.js";
 
 /** The sim's state now, and word of every change to it. */
 export interface SimStateSource {
@@ -43,17 +43,43 @@ export interface StateGroupProvider<Group extends SimStateGroup> {
    * reading of it. Called for every state, so it only keeps references to
    * values the sim replaces and never changes; the work belongs in what it
    * returns, which runs at most once, when someone reads the group, perhaps
-   * after the sim has moved on. That must make a new object, which is frozen.
+   * after the sim has moved on. A record that grows and is dear to copy may be
+   * looked up there, for the moment taken hold of. What it returns must make a
+   * new object, which is frozen.
    */
   readonly capture: () => () => SimState[Group];
 }
 
 export type StateGroupProviders = { readonly [Group in SimStateGroup]: StateGroupProvider<Group> };
 
-/** The `replay` group of a program that shows and controls none. */
-export const NO_REPLAY: StateGroupProvider<"replay"> = {
-  signal: { onChange: () => () => {}, moment: () => null },
-  capture: () => () => ({ speed: null, hasRace: null }),
+const NEVER_CHANGES: StateSignal = { onChange: () => () => {}, moment: () => null };
+
+/** A replay the sim says nothing about, and none on screen. */
+export const UNKNOWN_REPLAY: ReplayState = {
+  isOnScreen: false,
+  speed: null,
+  hasRace: null,
+  resumeSpeed: null,
+  time: null,
+  sessionName: null,
+  lap: null,
+  lapsTotal: null,
+  canStep: { lap: { back: true, forward: true }, session: { back: true, forward: true } },
+  search: null,
+};
+
+/** No car on camera that the sim says anything about. */
+export const UNKNOWN_CAMERA: CameraState = {
+  carNumber: null,
+  position: null,
+  canShowMyCar: false,
+  beside: { onTrack: null, byNumber: null, byPosition: null },
+};
+
+/** The `replay` and `camera` groups of a program that shows and controls neither. */
+export const NO_REPLAY: { readonly [Group in "replay" | "camera"]: StateGroupProvider<Group> } = {
+  replay: { signal: NEVER_CHANGES, capture: () => () => structuredClone(UNKNOWN_REPLAY) },
+  camera: { signal: NEVER_CHANGES, capture: () => () => structuredClone(UNKNOWN_CAMERA) },
 };
 
 export interface SimStateSourceOptions {
@@ -93,7 +119,8 @@ function readOnce(read: () => object): GroupReading {
  * the state.
  *
  * A state answers for its own moment however late it is read, so an older one
- * can be compared with the latest.
+ * can be compared with the latest. Only what a group takes from a record that
+ * grows, as the lap of a replay, is as the record stands at the read.
  */
 export function createSimStateSource({ isPresent, groups, runListener }: SimStateSourceOptions): SimStateSource {
   const names = Object.keys(groups) as SimStateGroup[];

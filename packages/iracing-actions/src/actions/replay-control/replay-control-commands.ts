@@ -1,11 +1,13 @@
 /**
- * What each key mode of Replay Control asks for (#714), declared once: the
- * key, its missing-binding warning, the settings page's status line and the
- * docs all read it. No icons, so the generator of `data/action-comms.json`
+ * What each mode of Replay Control's keys and dial asks for (#714), declared
+ * once: the action, its missing-binding warning, the settings page's status
+ * line and the docs all read it. No icons, so the generator of `data/action-comms.json`
  * can import it too.
  */
 import type { ModeNeeds } from "@iracedeck/deck-core";
-import { bySetting, one } from "@iracedeck/sim-contract";
+import { all, bySetting, type ModeCommands, one, type SteppedIntent } from "@iracedeck/sim-contract";
+
+import type { ReplayControlDialGesture, ReplayControlDialMode } from "./replay-control-dial-settings.js";
 
 /**
  * Every mode that talks to the sim. Focus Select Car opens a profile of the
@@ -50,3 +52,51 @@ export const REPLAY_CONTROL_COMMANDS = {
   "next-car": one("camera.nextCar"),
   "prev-car": one("camera.previousCar"),
 } satisfies Readonly<Record<string, ModeNeeds>>;
+
+/** The two ways a turn steps. */
+export interface TurnSteps<Intent extends SteppedIntent = SteppedIntent> {
+  readonly clockwise: Intent;
+  readonly counterClockwise: Intent;
+}
+
+/** Every mode of the dial whose turn takes steps of its own; the rest walk the ladder of speeds. */
+export const REPLAY_DIAL_STEPS = {
+  "frame-jog": { clockwise: "replay.frameForward", counterClockwise: "replay.frameBackward" },
+  lap: { clockwise: "replay.nextLap", counterClockwise: "replay.previousLap" },
+  session: { clockwise: "replay.nextSession", counterClockwise: "replay.previousSession" },
+  incident: { clockwise: "replay.nextIncident", counterClockwise: "replay.previousIncident" },
+  // Next Car is the car ahead on the track.
+  "track-order": { clockwise: "camera.nextCar", counterClockwise: "camera.previousCar" },
+  // Clockwise the number gets lower, as on every dial that shows one: P4, then P3.
+  "car-number": { clockwise: "camera.previousCarNumber", counterClockwise: "camera.nextCarNumber" },
+  "race-position": { clockwise: "camera.previousPosition", counterClockwise: "camera.nextPosition" },
+} as const satisfies Readonly<Record<string, TurnSteps>>;
+
+const eitherWay = ({ clockwise, counterClockwise }: TurnSteps): ModeCommands => all(clockwise, counterClockwise);
+
+/** What the dial's turns ask for. */
+export const REPLAY_DIAL_TURN_COMMANDS = {
+  speed: one("replay.setSpeed"),
+  "frame-jog": eitherWay(REPLAY_DIAL_STEPS["frame-jog"]),
+  lap: eitherWay(REPLAY_DIAL_STEPS.lap),
+  session: eitherWay(REPLAY_DIAL_STEPS.session),
+  incident: eitherWay(REPLAY_DIAL_STEPS.incident),
+  "track-order": eitherWay(REPLAY_DIAL_STEPS["track-order"]),
+  "car-number": eitherWay(REPLAY_DIAL_STEPS["car-number"]),
+  "race-position": eitherWay(REPLAY_DIAL_STEPS["race-position"]),
+} satisfies Readonly<Record<ReplayControlDialMode, ModeCommands>>;
+
+/** What its button and touch strip ask for. */
+export const REPLAY_DIAL_GESTURE_COMMANDS = {
+  "play-pause": all("replay.stop", "replay.setSpeed"),
+  "set-1x-play": one("replay.setSpeed"),
+  reverse: one("replay.reverse"),
+  "jump-to-live": one("replay.jumpToLive"),
+  "jump-to-race-start": one("replay.jumpToRaceStart"),
+  "jump-to-my-car": one("camera.myCar"),
+  "focus-on-leader": one("camera.leader"),
+  "focus-on-incident": one("camera.incident"),
+  "focus-on-most-exciting": one("camera.mostExciting"),
+  // One of the two, by the mode.
+  "mode-default": all("camera.myCar", "replay.setSpeed"),
+} satisfies Readonly<Record<Exclude<ReplayControlDialGesture, "none">, ModeCommands>>;

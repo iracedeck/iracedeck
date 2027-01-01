@@ -1,10 +1,12 @@
-import type { TelemetryData } from "@iracedeck/iracing-sdk";
+import { UNKNOWN_REPLAY } from "@iracedeck/sim-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { pressReplayCommand } from "./replay-command-gate.js";
 import { fakeReplay, type FakeReplay } from "./replay-command-gate.test-support.js";
+import { engineLogger } from "./replay-engine-env.js";
 import { resetEngine } from "./replay-engine-reset.test-support.js";
 import { pressReplayKey, pressReplaySpeed } from "./replay-key-presses.js";
+import { queueReplaySearch } from "./replay-search-queue.js";
 import { REPLAY_SPEED_HOLD_MS } from "./replay-speed-state.js";
 import { createReplayStateGroup } from "./replay-state-group.js";
 
@@ -13,13 +15,12 @@ const PRACTICE = { SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: "Prac
 const by = { origin: "key-1" };
 
 let sim: FakeReplay;
-let latest: TelemetryData | null;
 let sessionInfo: unknown;
+let isOnScreen: boolean;
 const ticks = new Set<() => void>();
 
 const group = () =>
   createReplayStateGroup({
-    latestTelemetry: () => latest,
     onTick: (listener) => {
       ticks.add(listener);
 
@@ -27,10 +28,8 @@ const group = () =>
     },
   });
 
-/** A tick of the replay as it is now. */
+/** One update of the sim. */
 function tick(): void {
-  latest = sim.telemetry();
-
   for (const listener of ticks) listener();
 }
 
@@ -38,13 +37,13 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(1_000_000);
   sim = fakeReplay({ speed: { speed: 1, slowMotion: false } });
-  latest = null;
   sessionInfo = null;
+  isOnScreen = true;
   ticks.clear();
   resetEngine({
     replay: () => sim.replay,
     readTelemetry: () => sim.telemetry(),
-    inReplay: () => true,
+    inReplay: () => isOnScreen,
     connected: () => true,
     now: () => Date.now(),
     controller: { getSessionInfo: () => sessionInfo } as never,
@@ -60,14 +59,14 @@ describe("the replay group's reading", () => {
   it("knows nothing before there is telemetry", () => {
     vi.spyOn(sim, "telemetry").mockReturnValue(null as never);
 
-    expect(group().signal?.moment()).toEqual({ speed: null, hasRace: null });
+    expect(group().capture()()).toEqual({ ...UNKNOWN_REPLAY, isOnScreen: true, resumeSpeed: 1 });
   });
 
   it("has the speed as a signed number", () => {
     sim.replay.setPlaySpeed(-4, true);
     tick();
 
-    expect(group().signal?.moment()).toMatchObject({ speed: -0.25 });
+    expect(group().capture()()).toMatchObject({ speed: -0.25 });
   });
 
   it.each([
@@ -78,31 +77,33 @@ describe("the replay group's reading", () => {
     sessionInfo = info;
     tick();
 
-    expect(group().signal?.moment()).toMatchObject({ hasRace });
+    expect(group().capture()()).toMatchObject({ hasRace });
   });
 
   it("has a speed set from iRacing's own bar that no tick has told of", () => {
-    const { signal } = group();
+    const provider = group();
 
     tick();
     sim.replay.pause();
 
-    expect(signal?.moment()).toMatchObject({ speed: 0 });
+    expect(provider.capture()()).toMatchObject({ speed: 0 });
   });
 
-  it("is the same object until a value in it changes", () => {
+  it("is of the same moment until the sim or the engine moves on", () => {
     const { signal } = group();
+    const seen = vi.spyOn(sim, "telemetry").mockReturnValue(sim.telemetry());
+    const first = signal.moment();
 
-    tick();
+    expect(signal.moment()).toBe(first);
 
-    const first = signal?.moment();
+    pressReplaySpeed(4, by);
 
-    tick();
-    expect(signal?.moment()).toBe(first);
+    const second = signal.moment();
 
-    sim.replay.pause();
-    tick();
-    expect(signal?.moment()).not.toBe(first);
+    expect(second).not.toBe(first);
+
+    seen.mockReturnValue({ ...sim.telemetry() });
+    expect(signal.moment()).not.toBe(second);
   });
 
   it("is captured as it was, a copy each time", () => {
@@ -121,19 +122,24 @@ describe("the replay group's reading", () => {
 });
 
 describe("the replay group's change signal", () => {
-  /** Every speed told of, from a group listened to since its first tick. */
+  /** Every speed told of that differs from the one before, from a group listened to since its first tick. */
   function listen(): { told: (number | null)[]; end: () => void } {
     const provider = group();
     const told: (number | null)[] = [];
 
     tick();
 
-    const end = provider.signal!.onChange(() => told.push(provider.capture()().speed));
+    const first = provider.capture()().speed;
+    const end = provider.signal.onChange(() => {
+      const { speed } = provider.capture()();
+
+      if (speed !== (told.at(-1) ?? first)) told.push(speed);
+    });
 
     return { told, end };
   }
 
-  it("tells of a tick only when it changed something", () => {
+  it("tells of a speed set from iRacing's own bar", () => {
     const { told } = listen();
 
     tick();
@@ -215,5 +221,213 @@ describe("the replay group's change signal", () => {
 
     expect(told).toEqual([16]);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  /** How often a group that is listened to has told of a change. */
+  function listenTo(provider = group()): ReturnType<typeof vi.fn<() => void>> {
+    const listener = vi.fn<() => void>();
+
+    provider.signal.onChange(listener);
+
+    return listener;
+  }
+
+  it("tells of every tick while a replay is on screen, and of its end", () => {
+    const listener = listenTo();
+
+    vi.advanceTimersByTime(17);
+    tick();
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    isOnScreen = false;
+    vi.advanceTimersByTime(17);
+    tick();
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells of no tick live, where the sim's own update brings the rest", () => {
+    sim.leave();
+    isOnScreen = false;
+
+    const listener = listenTo();
+
+    vi.advanceTimersByTime(17);
+    tick();
+    vi.advanceTimersByTime(17);
+    tick();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("tells when a paused replay will play the other way", async () => {
+    sim.replay.pause();
+
+    const provider = group();
+    const listener = listenTo(provider);
+
+    await pressReplayKey("reverse", { ...by, isDial: true });
+
+    expect(listener).toHaveBeenCalled();
+    expect(provider.capture()()).toMatchObject({ speed: 0, resumeSpeed: -1 });
+  });
+
+  it("tells of a dial's frame step on a paused replay, with no tick and nobody reading", () => {
+    sim.replay.pause();
+
+    const provider = group();
+
+    listenTo(provider);
+
+    const { frame } = provider.signal.moment().position!;
+    const seen: (number | undefined)[] = [];
+
+    provider.signal.onChange(() => seen.push(provider.signal.moment().position?.frame));
+    vi.advanceTimersByTime(5_000);
+    seen.length = 0;
+    // As a turn does, with no origin that the gate would tell.
+    pressReplayCommand({ kind: "step", direction: 1 }, { by: "dial-frame" });
+    vi.advanceTimersByTime(100);
+
+    expect(seen).toContain(frame + 1);
+  });
+
+  it("tells of another car on camera in a paused replay, with no tick", () => {
+    sim.replay.pause();
+
+    const listener = listenTo(group());
+    const telemetry = { ...sim.telemetry(), CamCarIdx: 9 };
+
+    vi.advanceTimersByTime(1_000);
+    listener.mockClear();
+    vi.spyOn(sim, "telemetry").mockReturnValue(telemetry);
+    vi.advanceTimersByTime(100);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("logs a paused replay's move once however many listen", () => {
+    sim.replay.pause();
+
+    const provider = group();
+
+    listenTo(provider);
+    listenTo(provider);
+    tick();
+
+    const debug = vi.spyOn(engineLogger("ReplayTrace"), "debug");
+    const before = debug.mock.calls.length;
+
+    vi.spyOn(sim, "telemetry").mockReturnValue({ ...sim.telemetry(), ReplayFrameNum: 123 });
+    tick();
+    expect(debug.mock.calls.length - before).toBe(1);
+  });
+
+  it("follows a jump on a paused replay to its landing with no tick, and stops looking once it plays", () => {
+    sim.replay.pause();
+
+    const provider = group();
+    const listener = listenTo(provider);
+
+    pressReplayCommand({ kind: "jump", frame: 900_000 }, { by: "marker" });
+    // Where the jump leads, at once.
+    expect(provider.capture()().time).not.toBeNull();
+    listener.mockClear();
+    vi.advanceTimersByTime(10_000);
+
+    expect(sim.frame()).toBe(900_000);
+    expect(listener).toHaveBeenCalled();
+    expect(provider.signal.moment().position).toMatchObject({ frame: 900_000, seeking: false });
+    sim.replay.setPlaySpeed(1, false);
+    vi.advanceTimersByTime(1_000);
+    listener.mockClear();
+    // Its ticks tell from here on.
+    vi.advanceTimersByTime(10_000);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("says what iRacing's search is still working for", () => {
+    const provider = group();
+    const listener = listenTo(provider);
+
+    queueReplaySearch({ target: "incident", ticks: -3, origin: "dial-1", owner: "dial" });
+
+    expect(listener).toHaveBeenCalled();
+    expect(provider.capture()().search).toEqual({ for: "incident", stepsLeft: expect.any(Number) });
+  });
+});
+
+describe("where the replay is", () => {
+  it("stays as it was through a reading that can't say, and goes when the replay is left", () => {
+    const provider = group();
+    const midSeek = { ...sim.telemetry(), IsReplayPlaying: false, ReplayFrameNum: 0, ReplaySessionTime: 0 };
+    const seen = vi.spyOn(sim, "telemetry").mockReturnValue({
+      ...sim.telemetry(),
+      ReplaySessionTime: 83.5,
+      ReplaySessionNum: 0,
+    });
+
+    sessionInfo = RACE;
+    expect(provider.capture()()).toMatchObject({ time: 83.5, sessionName: "Race" });
+
+    seen.mockReturnValue(midSeek);
+    expect(provider.capture()()).toMatchObject({ isOnScreen: true, time: 83.5, sessionName: "Race" });
+
+    const midSeekRead = provider.capture();
+
+    isOnScreen = false;
+    expect(provider.capture()()).toMatchObject({ isOnScreen: false, time: null, sessionName: null });
+    // Captured before the end, so it says what was so then.
+    expect(midSeekRead()).toMatchObject({ isOnScreen: true, time: 83.5, sessionName: "Race" });
+  });
+
+  it("is forgotten once nobody listens, since the replay may be left and another opened unseen", () => {
+    const provider = group();
+    const stop = provider.signal.onChange(() => {});
+    const seen = vi.spyOn(sim, "telemetry").mockReturnValue({
+      ...sim.telemetry(),
+      ReplaySessionTime: 83.5,
+      ReplaySessionNum: 0,
+    });
+
+    tick();
+    expect(provider.capture()()).toMatchObject({ time: 83.5 });
+
+    stop();
+    seen.mockReturnValue({ ...sim.telemetry(), IsReplayPlaying: false, ReplayFrameNum: 0, ReplaySessionTime: 0 });
+    tick();
+
+    expect(provider.capture()()).toMatchObject({ isOnScreen: true, time: null });
+  });
+
+  it("is the later of two states', whichever is read first", () => {
+    const provider = group();
+    const seen = vi.spyOn(sim, "telemetry");
+    const at = (ReplaySessionTime: number): ReturnType<typeof provider.capture> => {
+      seen.mockReturnValue({ ...telemetry, ReplaySessionTime });
+
+      return provider.capture();
+    };
+    const telemetry = sim.telemetry();
+    const first = at(83.5);
+    const second = at(90);
+
+    first();
+    second();
+    seen.mockReturnValue({ ...telemetry, IsReplayPlaying: false, ReplayFrameNum: 0, ReplaySessionTime: 0 });
+
+    expect(provider.capture()().time).toBe(90);
+  });
+
+  it("is not taken from a state of the replay before, first read once that one is left", () => {
+    const provider = group();
+    const midSeek = { ...sim.telemetry(), IsReplayPlaying: false, ReplayFrameNum: 0, ReplaySessionTime: 0 };
+    const seen = vi.spyOn(sim, "telemetry").mockReturnValue({ ...sim.telemetry(), ReplaySessionTime: 83.5 });
+    const readLate = provider.capture();
+
+    isOnScreen = false;
+    provider.capture()();
+    expect(readLate().time).toBe(83.5);
+
+    isOnScreen = true;
+    seen.mockReturnValue(midSeek);
+    expect(provider.capture()()).toMatchObject({ isOnScreen: true, time: null });
   });
 });

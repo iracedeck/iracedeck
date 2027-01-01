@@ -82,9 +82,9 @@ export interface GuardedPress {
 }
 
 /**
- * Decides when a binding is pressed, for one that must not go out in the
- * middle of something the sim's own code has under way. Not asked for a
- * binding the user has not set.
+ * Decides when a binding is pressed, for one that must not go out in the middle
+ * of something the sim's own code has under way. Asked for one the user has not
+ * set too, whose press says so and presses nothing.
  */
 export type BindingGuard = (options: SendOptions, guarded: GuardedPress) => Promise<SendOutcome> | SendOutcome;
 
@@ -243,9 +243,7 @@ export function createRoutedCommander<Table extends SimRouteTable>(
         if (route.method === "binding") {
           const guard = guardOf(intent);
 
-          return guard && getBindingDispatcher().isConfigured(route.binding)
-            ? await sendGuarded(guard, route.binding, options)
-            : await sendBinding(route.binding, options);
+          return guard ? await sendGuarded(guard, route.binding, options) : await sendBinding(route.binding, options);
         }
 
         const sender = senderOf(intent);

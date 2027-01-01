@@ -933,7 +933,7 @@ export abstract class BaseAction<T = Record<string, unknown>> implements IDeckAc
     return this.simViews.local(contextId);
   }
 
-  /** Changes what the action remembers for the context, and draws it at once if that shows. */
+  /** Changes what the action remembers for the context, and draws it if that shows: a key at once, a dial at most ten times a second. */
   protected setViewLocal(contextId: string, local: unknown): void {
     this.simViews.setLocal(contextId, local);
   }

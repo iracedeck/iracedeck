@@ -25,7 +25,8 @@ export type SimRouteTable = Readonly<Record<SimIntent, IntentRoute>>;
  * What came of a command:
  *
  * - `sent`: it went out.
- * - `waiting`: it goes out once something under way has finished.
+ * - `waiting`: it goes out once something under way has finished. A dial's turn that joins the ones
+ *   before it answers this too, also when it can go out at once.
  * - `not-sent`: nothing went out and nothing will: nothing bound, no sim, a refused send, no longer
  *   wanted, or nothing to do beside what is under way.
  */
@@ -35,8 +36,13 @@ export type SendOutcome = "sent" | "waiting" | "not-sent";
 export interface CommandOrigin {
   /** The key or dial pressed. */
   readonly contextId: string;
-  /** Whether it is a held key repeating rather than a new press. */
+  /**
+   * Whether it goes on from the press before it rather than being a new one: a
+   * held key repeating, or a dial being turned.
+   */
   readonly isRepeat?: boolean;
+  /** Whether it is a dial. A turn repeats too; without that it is the dial's button or touch strip. */
+  readonly isDial?: boolean;
 }
 
 /** Everything a sender may be handed. What a caller may pass for an intent is {@link SendOptionsFor}. */

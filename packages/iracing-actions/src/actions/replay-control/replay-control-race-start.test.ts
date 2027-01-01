@@ -11,20 +11,17 @@ import { createIracingCommander } from "@iracedeck/deck-iracing";
 import { COMMAND_PROGRESS } from "@iracedeck/deck-iracing/testing";
 import { getCarNumberRawFromSessionInfo, type ReplayPosMode, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { pressJumpToRaceStart } from "@iracedeck/replay-engine";
-import {
-  _activeLapPress,
-  IN_RACE,
-  type RaceWeekendOptions,
-  raceWeekendReplay,
-  WEEKEND,
-  WEEKEND_TYPES,
-  withSteppedReplayState,
-} from "@iracedeck/replay-engine/testing";
+import { _activeLapPress, withSteppedReplayState } from "@iracedeck/replay-engine/testing";
 import type { GreenLookup, GreenQuery, LapStartLookup, LapStartQuery, LapStartRecord } from "@iracedeck/replay-store";
 import { getGlobalSettings } from "@iracedeck/settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { actionUnderTest, pressSettled, sendThrough } from "../../shared/commanding-action.test-support.js";
+import {
+  actionUnderTest,
+  pressSettled,
+  sdkControllerOf,
+  sendThrough,
+} from "../../shared/commanding-action.test-support.js";
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { engineOverDeck, replayControlScopeOn } from "../../shared/replay-engine-deck.test-support.js";
 import { ReplayControl } from "./replay-control.js";
@@ -33,29 +30,6 @@ vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@iracedeck/iracing-sdk")>()),
   getCarNumberRawFromSessionInfo: vi.fn(),
   getAllCarNumbers: vi.fn(() => []),
-}));
-
-// The dial surface has its own suite (`replay-control-dial-surface.test.ts`), the dial's Jump to Race Start
-// gesture included; here the action only needs one to construct.
-const dialHost = vi.hoisted(() => ({
-  current: null as { jumpToRaceStart(origin: string): void; canJumpToRaceStart(): boolean } | null,
-}));
-
-vi.mock("./replay-control-dial-surface.js", () => ({
-  ReplayControlDialSurface: class MockReplayControlDialSurface {
-    constructor(host: { jumpToRaceStart(origin: string): void; canJumpToRaceStart(): boolean }) {
-      dialHost.current = host;
-    }
-
-    willAppear = vi.fn(async () => {});
-    willDisappear = vi.fn();
-    didReceiveSettings = vi.fn(async () => {});
-    rotate = vi.fn();
-    down = vi.fn();
-    up = vi.fn(async () => {});
-    touchTap = vi.fn();
-    onTick = vi.fn();
-  },
 }));
 
 // The SDK accessors in their own module, where iRacing's commander reads them.
@@ -153,7 +127,7 @@ vi.mock("@iracedeck/replay-engine", async (importOriginal) => {
 });
 
 configureEngine();
-sendThrough(createIracingCommander);
+sendThrough((logger) => createIracingCommander(logger, { racePositions: () => null }));
 
 type KeyEvent = Parameters<ReplayControl["onKeyDown"]>[0];
 
@@ -199,11 +173,6 @@ const mockStore = {
   },
 };
 
-/** The race weekend of `options` over this action's controller (`race-weekend-replay.test-support.ts` in the engine). */
-function fakeReplay(action: ReplayControl, options: RaceWeekendOptions): ReturnType<typeof raceWeekendReplay> {
-  return raceWeekendReplay(action["sdkController"], { replay: mockReplay, camera: mockCamera }, options);
-}
-
 function setJumpPlayback(mode: "remember" | "play" | "stopped"): void {
   vi.mocked(getGlobalSettings).mockReturnValue({
     fastestLapSearchDelayMs: 400,
@@ -218,16 +187,6 @@ describe("Replay Control: Jump to Race Start (#1354)", () => {
     await action.onKeyDown(fakeEvent(contextId, settings) as unknown as KeyEvent);
     await pressSettled();
   }
-
-  const greenAt = (frame: number, matchedBy: "pair" | "sessionNum" = "pair", sessionUniqueId = 3): void => {
-    mockStore.greens.findGreen.mockImplementation(() => ({
-      hit: true,
-      frame,
-      sessionTimeMs: 56_980,
-      matchedBy,
-      sessionUniqueId,
-    }));
-  };
 
   let stopTelling = (): void => {};
 
@@ -272,9 +231,9 @@ describe("Replay Control: Jump to Race Start (#1354)", () => {
     // The press is the engine's (#1467): it reads this action's controller
     // and logs on its logger.
     configureEngine({
-      controller: action["sdkController"],
+      controller: sdkControllerOf(action),
       logger: replayControlScopeOn(action["logger"]),
-      readTelemetry: () => action["sdkController"].getCurrentTelemetry(),
+      readTelemetry: () => sdkControllerOf(action).getCurrentTelemetry(),
       inReplay: () => true,
     });
   });
@@ -300,59 +259,6 @@ describe("Replay Control: Jump to Race Start (#1354)", () => {
       await press("ctx-1");
 
       expect(busy.toldFailed).toHaveBeenCalledExactlyOnceWith("ctx-1");
-    });
-
-    it("an ignored press of the dial's gesture is reported under the dial's token", async () => {
-      vi.mocked(pressJumpToRaceStart).mockReturnValueOnce({ kind: "ignored" });
-
-      dialHost.current?.jumpToRaceStart("dial-1");
-      await pressSettled();
-
-      expect(pressJumpToRaceStart).toHaveBeenCalledExactlyOnceWith({ origin: "dial-1" });
-      expect(busy.toldFailed).toHaveBeenCalledExactlyOnceWith("dial-1");
-    });
-  });
-
-  describe("the dial's gesture slot", () => {
-    const host = () => dialHost.current as NonNullable<typeof dialHost.current>;
-
-    it("runs the keypad's own press: the same lookup, the same single jump", async () => {
-      fakeReplay(action, { sessionTypes: WEEKEND_TYPES, layout: WEEKEND, cursor: IN_RACE });
-      greenAt(30_215);
-
-      host().jumpToRaceStart("dial-1");
-      await vi.runAllTimersAsync();
-
-      expect(mockStore.greens.findGreen.mock.calls[0][0]).toMatchObject({ sessionNum: 2, sessionUniqueId: 3 });
-      expect(mockReplay.setPlayPosition).toHaveBeenCalledExactlyOnceWith(expect.anything(), 29_915);
-      expect(mockReplay.setPlaySpeed).toHaveBeenCalledExactlyOnceWith(1, false);
-      expect(mockCamera.switchNum).not.toHaveBeenCalled();
-    });
-
-    it("shares the keypad's guards and its in-flight slot", async () => {
-      fakeReplay(action, { sessionTypes: WEEKEND_TYPES, layout: WEEKEND, cursor: IN_RACE });
-      mockReplay.setPlayPosition.mockImplementation(() => true);
-      greenAt(30_215);
-
-      await press("ctx-key");
-      await vi.advanceTimersByTimeAsync(200);
-      host().jumpToRaceStart("dial-1");
-
-      expect(mockReplay.setPlayPosition).toHaveBeenCalledTimes(1);
-      expect(action["logger"].info).toHaveBeenCalledWith(
-        "Jump to race start: previous jump still in flight; press ignored",
-      );
-      expect(_activeLapPress()?.origin).toBe("ctx-key");
-    });
-
-    it("says whether a press has a race to aim at, which is what the hold preview shows", () => {
-      expect(host().canJumpToRaceStart()).toBe(false);
-
-      fakeReplay(action, { sessionTypes: ["Practice"], layout: [WEEKEND[0]], cursor: 5_000 });
-      expect(host().canJumpToRaceStart()).toBe(false);
-
-      fakeReplay(action, { sessionTypes: WEEKEND_TYPES, layout: WEEKEND, cursor: 5_000 });
-      expect(host().canJumpToRaceStart()).toBe(true);
     });
   });
 });

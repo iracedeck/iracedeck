@@ -53,7 +53,11 @@ import {
 import { SUB_CAMERA_BINDING_KEYS } from "./camera-controls/sub-camera-bindings.js";
 import { WIPERS_AND_VISOR_BINDING_KEYS } from "./car-control/wipers-and-visor-bindings.js";
 import { describeModes } from "./describe-commands.js";
-import { REPLAY_CONTROL_COMMANDS } from "./replay-control/replay-control-commands.js";
+import {
+  REPLAY_CONTROL_COMMANDS,
+  REPLAY_DIAL_GESTURE_COMMANDS,
+  REPLAY_DIAL_TURN_COMMANDS,
+} from "./replay-control/replay-control-commands.js";
 import { SETUP_AERO_COMMANDS, SETUP_AERO_DIAL_COMMANDS } from "./setup-aero/setup-aero-modes.js";
 import { SETUP_BRAKES_COMMANDS, SETUP_BRAKES_DIAL_COMMANDS } from "./setup-brakes/setup-brakes-modes.js";
 import { SETUP_CHASSIS_COMMANDS, SETUP_CHASSIS_DIAL_COMMANDS } from "./setup-chassis/setup-chassis-modes.js";
@@ -677,42 +681,14 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
   "replay-control": entry("mode", describeModes(REPLAY_CONTROL_COMMANDS, IRACING_ROUTES)),
 
   // The dial surface of Replay Control (#1316). Rotation is keyed by `dial.mode`:
-  // Speed Control walks the speed ladder with one `setPlaySpeed` broadcast per
-  // turn, and Frame Jog (#1317) steps frames with one frame-step or
-  // `setPlayPosition` broadcast. Lap, Session and Incident (#801) step by
-  // waited record jumps and iRacing's own searches, every one a broadcast; Track Order
-  // taps iRacing's Next / Previous Car binding, clockwise and counter-clockwise,
-  // so either one unset warns — the `pair` form Camera Controls' Track Order
-  // dial uses for the same two keys. Car # and Position (#1448) switch the
-  // camera to a car number (`camera.switchNum`), a broadcast, as Camera
-  // Controls' dial does in the same modes. The gesture-slot values (dial.pressAction /
-  // .longPressAction / .tapAction / .longTouchAction) share the map, as on the
-  // other dials: each is a broadcast — a replay command, or Jump to My Car's
-  // camera switch; "mode-default" resolves to Jump to My Car or Set 1x and
-  // Play, both broadcasts. "none" is omitted (it issues no command). Separate from the keypad map above because `play-pause`,
-  // `jump-to-live` and `jump-to-race-start` are values of both surfaces.
-  "replay-control-dial": entry("dial.mode", {
-    speed: api,
-    "frame-jog": api,
-    lap: api,
-    session: api,
-    incident: api,
-    "track-order": pair(CAR_CYCLE_BINDING_KEYS.next, CAR_CYCLE_BINDING_KEYS.previous),
-    "car-number": api,
-    "race-position": api,
-    "play-pause": api,
-    "set-1x-play": api,
-    reverse: api,
-    "jump-to-live": api,
-    "jump-to-race-start": api,
-    "jump-to-my-car": api,
-    // iRacing's director one-shots (#1806), the camera broadcasts Camera
-    // Controls' dial gestures of the same names send.
-    "focus-on-leader": api,
-    "focus-on-incident": api,
-    "focus-on-most-exciting": api,
-    "mode-default": api,
-  }),
+  // The gesture-slot values (dial.pressAction / .longPressAction / .tapAction /
+  // .longTouchAction) share the map, as on the other dials. "none" is omitted:
+  // it issues no command. Separate from the keypad map above because
+  // `play-pause`, `jump-to-live` and `jump-to-race-start` are values of both.
+  "replay-control-dial": entry(
+    "dial.mode",
+    describeModes({ ...REPLAY_DIAL_TURN_COMMANDS, ...REPLAY_DIAL_GESTURE_COMMANDS }, IRACING_ROUTES),
+  ),
 
   "replay-navigation": entry(
     "navigation",

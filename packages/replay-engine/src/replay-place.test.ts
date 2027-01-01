@@ -1,27 +1,30 @@
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
-import { listRecord } from "@iracedeck/replay-engine";
 import type { LapStartListEntry } from "@iracedeck/replay-store";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import {
-  lapOfLapsReadout,
-  recordedLapAt,
-  recordedMaxLap,
-  recordedSessionAt,
-  telemetryLapAt,
-} from "./replay-dial-lap-readout.js";
-import { fakeStepIo, lapsAt, recordSource, sessionsAt } from "./replay-dial-step-io.test-support.js";
+import type { SimReading } from "./replay-moment.js";
+import { recordedLapAt, recordedMaxLap, recordedSessionAt, replayPlaceAt, telemetryLapAt } from "./replay-place.js";
+import { lapsAt, recordSource, sessionsAt } from "./replay-place.test-support.js";
+import type { ReplayPosition } from "./replay-position-state.js";
+import { listRecord, type RecordStepSource } from "./replay-record-step.js";
 
-vi.mock("@iracedeck/settings", () => ({ getGlobalSettings: vi.fn(() => ({})) }));
+/** An in-session replay that says what `values` names. */
+const reading = (values: Partial<SimReading>): SimReading => ({
+  telemetry: null,
+  sessionInfo: null,
+  isOnScreen: true,
+  isSavedReplay: false,
+  ...values,
+});
 
-vi.mock("@iracedeck/deck-iracing", () => ({
-  getCommands: vi.fn(() => {
-    throw new Error("a readout sends nothing");
-  }),
-  getController: vi.fn(() => {
-    throw new Error("a readout reads nothing but through its io");
-  }),
-}));
+/** The lap over the laps in the session, `--` for one that is not known. A cool-down lap is past the count: a button caps it. */
+function lapReadout(values: Partial<SimReading>, position: ReplayPosition, source: RecordStepSource): string {
+  const { lap, lapsTotal } = replayPlaceAt(reading(values), position, source);
+
+  if (lap === null) return lapsTotal === null ? "--" : `--/${lapsTotal}`;
+
+  return lapsTotal === null ? String(lap) : `${lap}/${lapsTotal}`;
+}
 
 /** Laps 1-4 of car 4 in session 2, the line crossed at 50 000, 53 000, 56 000 and 59 000. */
 const LAPS = lapsAt([50_000, 53_000, 56_000, 59_000]);
@@ -143,7 +146,7 @@ describe("recordedMaxLap", () => {
   });
 });
 
-describe("lapOfLapsReadout in a restarted event", () => {
+describe("the lap readout in a restarted event", () => {
   /** An offline event restarted at 50 000: session 0 again, a new instance. */
   const RESTARTED = [
     { sessionNum: 0, sessionUniqueId: 1, frame: 0 },
@@ -162,15 +165,8 @@ describe("lapOfLapsReadout in a restarted event", () => {
     frame: number,
     sessions: typeof RESTARTED | null = RESTARTED,
     laps: LapStartListEntry[] = LAPS_BOTH,
-  ): string | null {
-    const io = fakeStepIo();
-    const source = recordSource(laps, sessions);
-
-    io.recordSource.mockReturnValue(source);
-    io.sessionInfo.mockReturnValue(UNLIMITED);
-    io.telemetry.mockReturnValue(onCar4(0));
-
-    return lapOfLapsReadout(io, at(frame), listRecord("lap", source));
+  ): string {
+    return lapReadout({ sessionInfo: UNLIMITED, telemetry: onCar4(0) }, at(frame), recordSource(laps, sessions));
   }
 
   it("reads -- with no denominator before the car's first crossing of the second instance", () => {
@@ -191,62 +187,96 @@ describe("lapOfLapsReadout in a restarted event", () => {
   });
 });
 
-describe("lapOfLapsReadout", () => {
+describe("the lap over the laps in the session", () => {
+  const midSeek = { IsReplayPlaying: false, ReplayFrameNum: 0, CamCarIdx: 4 } as TelemetryData;
+
   it("is the viewed car's recorded lap over the session's laps, on the replay's own reading", () => {
-    const io = fakeStepIo();
-    const source = recordSource(LAPS, SESSIONS);
+    const values = { sessionInfo: SCHEDULED, telemetry: onCar4(2) };
 
-    io.recordSource.mockReturnValue(source);
-    io.sessionInfo.mockReturnValue(SCHEDULED);
-    io.telemetry.mockReturnValue(onCar4(2));
-
-    expect(lapOfLapsReadout(io, at(57_000), listRecord("lap", source))).toBe("3/25");
-  });
-
-  it("is null on a tick read mid-seek, so the box keeps what it showed", () => {
-    const io = fakeStepIo();
-
-    expect(lapOfLapsReadout(io, null, listRecord("lap", recordSource(LAPS, SESSIONS)))).toBeNull();
+    expect(lapReadout(values, at(57_000), recordSource(LAPS, SESSIONS))).toBe("3/25");
   });
 
   it("reads -- when the replay reads no session", () => {
-    const io = fakeStepIo();
+    const telemetry = { IsReplayPlaying: true, CamCarIdx: 4 } as TelemetryData;
 
-    io.sessionInfo.mockReturnValue(SCHEDULED);
-    io.telemetry.mockReturnValue({ IsReplayPlaying: true, CamCarIdx: 4 } as TelemetryData);
-
-    expect(lapOfLapsReadout(io, at(57_000), listRecord("lap", recordSource(LAPS, SESSIONS)))).toBe("--");
+    expect(lapReadout({ sessionInfo: SCHEDULED, telemetry }, at(57_000), recordSource(LAPS, SESSIONS))).toBe("--");
   });
 
-  it("while a jump is under way reads the session from the record, by a session list it is handed", () => {
-    const io = fakeStepIo();
-    const lapListing = listRecord("lap", recordSource(LAPS, null));
-    const sessionListing = listRecord("session", recordSource(null, SESSIONS));
+  it("while a jump is under way reads the session from the record", () => {
+    const values = { sessionInfo: SCHEDULED, telemetry: midSeek };
+    const landing = at(59_000 - 60, true);
 
-    // The io's own source has no session list: only the one handed in can place the landing.
-    io.recordSource.mockReturnValue(recordSource(LAPS, null));
-    io.sessionInfo.mockReturnValue(SCHEDULED);
-    // Mid-seek the reading says nothing of the session.
-    io.telemetry.mockReturnValue({ IsReplayPlaying: false, ReplayFrameNum: 0, CamCarIdx: 4 } as TelemetryData);
-
-    expect(lapOfLapsReadout(io, at(59_000 - 60, true), lapListing, sessionListing)).toBe("4/25");
-    // Not handed one, it reads the io's, which places nothing.
-    expect(lapOfLapsReadout(io, at(59_000 - 60, true), lapListing)).toBe("--");
-  });
-
-  it("while a jump is under way reads the io's session list when not handed one", () => {
-    const io = fakeStepIo();
-    const source = recordSource(LAPS, SESSIONS);
-
-    io.recordSource.mockReturnValue(source);
-    io.sessionInfo.mockReturnValue(SCHEDULED);
-    io.telemetry.mockReturnValue({ IsReplayPlaying: false, ReplayFrameNum: 0, CamCarIdx: 4 } as TelemetryData);
-
-    expect(lapOfLapsReadout(io, at(59_000 - 60, true), listRecord("lap", source))).toBe("4/25");
+    expect(lapReadout(values, landing, recordSource(LAPS, SESSIONS))).toBe("4/25");
+    // With no session recorded, nothing places the landing.
+    expect(lapReadout(values, landing, recordSource(LAPS, null))).toBe("--");
   });
 });
 
-describe("lapOfLapsReadout: the numerator and the denominator count the same laps", () => {
+describe("the session's name", () => {
+  const sessionInfo = {
+    SessionInfo: {
+      Sessions: [
+        { SessionNum: 0, SessionType: "Practice" },
+        { SessionNum: 1, SessionType: "Open Qualify" },
+        { SessionNum: 2, SessionType: " " },
+      ],
+    },
+  };
+  const nameAt = (
+    telemetry: TelemetryData,
+    position: ReplayPosition,
+    sessions = SESSIONS,
+    last: string | null = null,
+  ) =>
+    replayPlaceAt(reading({ sessionInfo, telemetry }), position, recordSource(null, sessions), { sessionName: last })
+      .sessionName;
+
+  it("is the sim's own, and the number of one that has none", () => {
+    expect(nameAt(onCar4(1), at(20_000))).toBe("Open Qualify");
+    expect(nameAt(onCar4(2), at(50_000))).toBe("S2");
+    expect(nameAt(onCar4(3), at(50_000))).toBe("S3");
+  });
+
+  it("is none when the replay reads none", () => {
+    expect(nameAt({ ReplaySessionNum: -1 } as TelemetryData, at(20_000), SESSIONS, "Practice")).toBeNull();
+  });
+
+  it("is where a jump under way lands, or stays when the record can't place that", () => {
+    expect(nameAt(onCar4(1), at(5_000, true))).toBe("Practice");
+    expect(nameAt(onCar4(1), at(5_000, true), [], "Open Qualify")).toBe("Open Qualify");
+  });
+});
+
+describe("whether there is a step to take", () => {
+  const canStep = (frame: number, source: RecordStepSource) =>
+    replayPlaceAt(reading({ telemetry: onCar4(2) }), at(frame), source).canStep;
+
+  it("is no only where the record has entries and none lies that way", () => {
+    const source = recordSource(null, sessionsAt([0, 60_000, 150_000]));
+
+    // In the first session, at its landing: nothing before it.
+    expect(canStep(120, source).session).toEqual({ back: false, forward: true });
+    expect(canStep(100_000, source).session).toEqual({ back: true, forward: true });
+    // In the last, past its landing's window: back to its start, and nothing after it.
+    expect(canStep(160_000, source).session).toEqual({ back: true, forward: false });
+  });
+
+  it("is yes with no record, since iRacing's search may still move", () => {
+    const both = { back: true, forward: true };
+
+    expect(canStep(5_000, recordSource(null, null))).toEqual({ lap: both, session: both });
+    expect(canStep(5_000, { ...recordSource(null, null), store: null })).toEqual({ lap: both, session: both });
+  });
+
+  it("is yes at the last recorded lap, whose end the record does not hold", () => {
+    expect(canStep(57_000, recordSource(lapsAt([50_000, 53_000, 56_000]), null)).lap).toEqual({
+      back: true,
+      forward: true,
+    });
+  });
+});
+
+describe("the lap readout: the numerator and the denominator count the same laps", () => {
   /** Car 4's lap starts 1 … `count` of session 0 (instance 1), a lap every 3 000 frames from 3 000. */
   const lapStarts = (count: number): LapStartListEntry[] =>
     Array.from({ length: count }, (_, i) => ({
@@ -257,20 +287,17 @@ describe("lapOfLapsReadout: the numerator and the denominator count the same lap
     }));
   const ONE_SESSION = sessionsAt([0]);
 
-  function readout(laps: LapStartListEntry[], session: Record<string, unknown>, frame: number): string | null {
-    const io = fakeStepIo();
-    const source = recordSource(laps, ONE_SESSION);
-
-    io.recordSource.mockReturnValue(source);
-    io.sessionInfo.mockReturnValue({ SessionInfo: { Sessions: [{ SessionNum: 0, ...session }] } });
-    io.telemetry.mockReturnValue(onCar4(0));
-
-    return lapOfLapsReadout(io, at(frame), listRecord("lap", source));
+  function readout(laps: LapStartListEntry[], session: Record<string, unknown>, frame: number): string {
+    return lapReadout(
+      { sessionInfo: { SessionInfo: { Sessions: [{ SessionNum: 0, ...session }] } }, telemetry: onCar4(0) },
+      at(frame),
+      recordSource(laps, ONE_SESSION),
+    );
   }
 
-  it("a 25-lap race's finisher on the cool-down lap reads 25/25, not the recorder's 26", () => {
+  it("a 25-lap race's finisher on the cool-down lap is on lap 26 of 25", () => {
     // The finish crossing at 78 000 is recorded as lap 26's start.
-    expect(readout(lapStarts(26), { SessionLaps: 25 }, 79_000)).toBe("25/25");
+    expect(readout(lapStarts(26), { SessionLaps: 25 }, 79_000)).toBe("26/25");
     expect(readout(lapStarts(26), { SessionLaps: 25 }, 76_000)).toBe("25/25");
     expect(readout(lapStarts(26), { SessionLaps: 25 }, 73_000)).toBe("24/25");
   });
@@ -284,16 +311,16 @@ describe("lapOfLapsReadout: the numerator and the denominator count the same lap
     expect(readout(lapStarts(13), live, 39_500)).toBe("13/13");
   });
 
-  it("after a timed race's flag, with 16 complete, reads 16/16 on the cool-down lap and k/16 before it", () => {
+  it("after a timed race's flag, with 16 complete, reads 17/16 on the cool-down lap and k/16 before it", () => {
     const over = { SessionLaps: "unlimited", ResultsOfficial: 1, ResultsPositions: [{ CarIdx: 4, LapsComplete: 16 }] };
 
     // The crossing that completed lap 16 is recorded as lap 17's start, at 51 000.
-    expect(readout(lapStarts(17), over, 52_000)).toBe("16/16");
+    expect(readout(lapStarts(17), over, 52_000)).toBe("17/16");
     expect(readout(lapStarts(17), over, 16_000)).toBe("5/16");
   });
 });
 
-describe("lapOfLapsReadout without a recorded lap: the lap from telemetry where the arrays are the replay's", () => {
+describe("the lap readout without a recorded lap: the lap from telemetry where the arrays are the replay's", () => {
   /** Telemetry on session 2, the camera on car 4, its `CarIdxLapCompleted` reading `completed`. */
   function car4Completed(completed: number, extra: Partial<TelemetryData> = {}): TelemetryData {
     return { ...onCar4(2), CarIdxLapCompleted: [3, 0, 7, 9, completed, 2], ...extra } as TelemetryData;
@@ -308,16 +335,12 @@ describe("lapOfLapsReadout without a recorded lap: the lap from telemetry where 
       sessionInfo = SCHEDULED as unknown,
       seeking = false,
     } = {},
-  ): string | null {
-    const io = fakeStepIo();
-    const source = recordSource(laps, SESSIONS);
-
-    io.recordSource.mockReturnValue(source);
-    io.sessionInfo.mockReturnValue(sessionInfo);
-    io.telemetry.mockReturnValue(telemetry);
-    io.isSavedReplay.mockReturnValue(saved);
-
-    return lapOfLapsReadout(io, at(57_000, seeking), listRecord("lap", source));
+  ): string {
+    return lapReadout(
+      { sessionInfo: sessionInfo, telemetry: telemetry, isSavedReplay: saved },
+      at(57_000, seeking),
+      recordSource(laps, SESSIONS),
+    );
   }
 
   it("in a saved replay iRaceDeck never recorded, reads CarIdxLapCompleted + 1 over the session's laps", () => {
@@ -335,6 +358,23 @@ describe("lapOfLapsReadout without a recorded lap: the lap from telemetry where 
     expect(readout(car4Completed(13), { laps: LAPS })).toBe("3/25");
   });
 
+  describe("where the record leaves laps out after lap 2, or ends with it", () => {
+    const [first, second] = lapsAt([50_000, 53_000]);
+    const gap = [first, second, { ...second, frame: 90_000, lap: 9 }];
+
+    it("reads the lap telemetry counts", () => {
+      expect(readout(car4Completed(4), { laps: gap })).toBe("5/25");
+      expect(readout(car4Completed(4), { laps: [first, second] })).toBe("5/25");
+      // A second before the line telemetry is a lap behind what the turn landed on.
+      expect(readout(car4Completed(0), { laps: gap })).toBe("2/25");
+    });
+
+    it("without telemetry, knows no lap in the gap, and the last one at the end", () => {
+      expect(readout(car4Completed(4), { laps: gap, saved: false })).toBe("--/25");
+      expect(readout(car4Completed(4), { laps: [first, second], saved: false })).toBe("2/25");
+    });
+  });
+
   it("scrubbed back in an in-session replay, where the arrays read the live field, still reads --/25", () => {
     expect(readout(car4Completed(13, { ReplayFrameNumEnd: 40_182 }), { saved: false })).toBe("--/25");
     expect(readout(car4Completed(13), { saved: false })).toBe("--/25");
@@ -350,8 +390,8 @@ describe("lapOfLapsReadout without a recorded lap: the lap from telemetry where 
     expect(readout({ ...car4Completed(13), CamCarIdx: 9 } as TelemetryData)).toBe("--/25");
   });
 
-  it("caps the lap at the count: a finisher's cool-down lap, 25 of 25 completed, reads 25/25", () => {
-    expect(readout(car4Completed(25))).toBe("25/25");
+  it("counts on past the last lap: a finisher's cool-down lap, 25 of 25 completed, is lap 26", () => {
+    expect(readout(car4Completed(25))).toBe("26/25");
   });
 
   it("keeps an unlimited session's denominator from its results, and none without them", () => {
@@ -395,17 +435,12 @@ describe("lapOfLapsReadout without a recorded lap: the lap from telemetry where 
 
     expect(recorded.map((start) => start.lap)).toEqual([1, 2, 3, 4, 5]);
 
-    const lapAt = (frame: number, completed: number, laps: LapStartListEntry[] | null): string | null => {
-      const io = fakeStepIo();
-      const source = recordSource(laps, SESSIONS);
-
-      io.recordSource.mockReturnValue(source);
-      io.sessionInfo.mockReturnValue(SCHEDULED);
-      io.telemetry.mockReturnValue(car4Completed(completed));
-      io.isSavedReplay.mockReturnValue(true);
-
-      return lapOfLapsReadout(io, at(frame), listRecord("lap", source));
-    };
+    const lapAt = (frame: number, completed: number, laps: LapStartListEntry[] | null): string =>
+      lapReadout(
+        { sessionInfo: SCHEDULED, telemetry: car4Completed(completed), isSavedReplay: true },
+        at(frame),
+        recordSource(laps, SESSIONS),
+      );
 
     // Every reading from the first crossing on. None falls in the second before
     // a crossing, where the record already reads the lap its step lands on.
@@ -420,18 +455,13 @@ describe("lapOfLapsReadout without a recorded lap: the lap from telemetry where 
 
 describe("telemetryLapAt", () => {
   it("is CarIdxLapCompleted + 1 of the camera car where the arrays are trusted and the reading is the replay's", () => {
-    const io = fakeStepIo();
+    const lapOf = (telemetry: TelemetryData | null, position: ReplayPosition) =>
+      telemetryLapAt(reading({ isSavedReplay: true, telemetry }), position);
+    const camera = (CamCarIdx: number) => ({ CamCarIdx, CarIdxLapCompleted: [5, 0] }) as TelemetryData;
 
-    io.isSavedReplay.mockReturnValue(true);
-    io.telemetry.mockReturnValue({ CamCarIdx: 1, CarIdxLapCompleted: [5, 0] } as TelemetryData);
-
-    expect(telemetryLapAt(io, at(1_000))).toBe(1);
-    expect(telemetryLapAt(io, at(1_000, true))).toBeNull();
-
-    io.telemetry.mockReturnValue({ CamCarIdx: 255, CarIdxLapCompleted: [5, 0] } as TelemetryData);
-    expect(telemetryLapAt(io, at(1_000))).toBeNull();
-
-    io.telemetry.mockReturnValue(null);
-    expect(telemetryLapAt(io, at(1_000))).toBeNull();
+    expect(lapOf(camera(1), at(1_000))).toBe(1);
+    expect(lapOf(camera(1), at(1_000, true))).toBeNull();
+    expect(lapOf(camera(255), at(1_000))).toBeNull();
+    expect(lapOf(null, at(1_000))).toBeNull();
   });
 });

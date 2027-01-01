@@ -617,6 +617,8 @@ describe("a setup action's dial", () => {
       ctx.setDialCanvas.mockClear();
 
       await action.onDialUp(basicEvent(ctx, settings) as never);
+      // The preview was drawn this very moment, so its end is the next image.
+      vi.advanceTimersByTime(100);
 
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
       const decoded = lastBox(ctx);
@@ -626,7 +628,7 @@ describe("a setup action's dial", () => {
       expect(decoded).toContain(">3<");
     });
 
-    it("reverts at once on a push+turn mid-hold", async () => {
+    it("reverts on a push+turn mid-hold", async () => {
       const ctx = dialContext("hp5");
       const settings = held();
       await appear(ctx, settings);
@@ -638,6 +640,7 @@ describe("a setup action's dial", () => {
       ctx.setDialCanvas.mockClear();
 
       await action.onDialRotate(rotateEvent(ctx, settings, 1, true) as never);
+      vi.advanceTimersByTime(100);
 
       expect(ctx.setDialCanvas).toHaveBeenCalled();
       expect(lastBox(ctx)).not.toContain("data-pending-bar");

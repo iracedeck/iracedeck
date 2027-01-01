@@ -251,7 +251,7 @@ describe("Replay Control's camera keys against a real replay jump (#1428 / #1435
 
     vi.spyOn(dispatcher, "isConfigured").mockReturnValue(true);
     vi.spyOn(dispatcher, "tap").mockImplementation(tap);
-    commander = createIracingCommander(silentLogger);
+    commander = createIracingCommander(silentLogger, { racePositions: () => null });
     configureEngine({
       replay: () => sim.replay,
       readTelemetry: () => read(),

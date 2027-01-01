@@ -213,7 +213,8 @@ async function requestStep(drain: Drain, asked: string): Promise<boolean> {
       io.tapCarStep(direction, () => {
         isOvertaken = newerPresses() !== pressesAt;
 
-        return !isOvertaken && io.stillValid();
+        // Asked of the dial that turned last: a turn made while the tap waited took the steps over.
+        return !isOvertaken && drain.io.stillValid();
       }),
     );
 

@@ -30,7 +30,7 @@ function fakeSim() {
       fuel: { signal, capture: () => fuelState },
       pit: { signal, capture: () => pitState },
       car: { signal, capture },
-      replay: NO_REPLAY,
+      ...NO_REPLAY,
     },
     runListener: (listener) => {
       try {

@@ -85,6 +85,11 @@ export type StateField =
       readonly description: string;
     }
   | {
+      /** A name the sim gives, shown as it is. */
+      readonly kind: "text";
+      readonly description: string;
+    }
+  | {
       /** How fast a replay plays, 1 as it was driven. */
       readonly kind: "playback-speed";
       readonly description: string;
@@ -115,6 +120,9 @@ export const STRUCTURED_FIELDS: Readonly<Record<StructuredFieldPath, true>> = {
   "race.gapBehind": true,
   "fuel.usedPerLap": true,
   "pit.lastStopTireTemperatures": true,
+  "replay.canStep": true,
+  "replay.search": true,
+  "camera.beside": true,
 };
 
 export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
@@ -264,4 +272,16 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   },
   "replay.speed": { kind: "playback-speed", description: "How fast the replay plays, 1 as it was driven and 0 paused" },
   "replay.hasRace": { kind: "flag", description: "Whether the replay has a race in it" },
+  "replay.isOnScreen": { kind: "flag", description: "Whether a replay is on screen" },
+  "replay.resumeSpeed": {
+    kind: "playback-speed",
+    description: "How fast the replay plays once resumed, negative backwards",
+  },
+  "replay.time": { kind: "duration", description: "Where in the session the replay is" },
+  "replay.sessionName": { kind: "text", description: "The session the replay is in" },
+  "replay.lap": { kind: "count", description: "The lap the car on camera is on in the replay" },
+  "replay.lapsTotal": { kind: "count", description: "Laps in the session the replay is in" },
+  "camera.carNumber": { kind: "text", description: "The number of the car on camera" },
+  "camera.position": { kind: "count", description: "Where the car on camera stands among all cars" },
+  "camera.canShowMyCar": { kind: "flag", description: "Whether you have a car the camera can go to" },
 };

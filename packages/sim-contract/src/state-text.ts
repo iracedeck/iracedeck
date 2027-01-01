@@ -67,6 +67,7 @@ export function unitsOfField(field: StateField): FieldUnits {
       return { value: "true or false", metric: "Yes or No", imperial: "Yes or No" };
     case "change":
     case "choice":
+    case "text":
     case "count":
     case "playback-speed":
       return same(null);
@@ -109,5 +110,7 @@ function numberText(field: StateField, value: number, unitSystem: UnitSystem): s
 export function stateValueText(field: StateField, value: number | string | boolean, unitSystem: UnitSystem): string {
   if (typeof value === "boolean") return formatFlagText(value);
 
-  return typeof value === "string" ? formatChoiceText(value) : numberText(field, value, unitSystem);
+  if (typeof value === "string") return field.kind === "text" ? value : formatChoiceText(value);
+
+  return numberText(field, value, unitSystem);
 }

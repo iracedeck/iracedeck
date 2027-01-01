@@ -1,3 +1,4 @@
+import type { UnitSystem } from "@iracedeck/app-constants";
 import {
   applyBindingWarning,
   assembleIcon,
@@ -45,7 +46,6 @@ import starterIcon from "@iracedeck/icons/car-control/starter.svg";
 import tearOffVisorIcon from "@iracedeck/icons/car-control/tear-off-visor.svg";
 import towIcon from "@iracedeck/icons/car-control/tow.svg";
 import {
-  DisplayUnits,
   EngineWarnings,
   hasFlag,
   hasPitLimiter,
@@ -220,22 +220,21 @@ export const STARTER_CHUK_MS = 200;
  * @internal Exported for testing
  *
  * The unit the Pit Speed Limiter key draws in (issue #1476): `kmh` and `mph` as set; `auto`
- * follows iRacing's `DisplayUnits`, English (0) showing mph. Metric, a missing `DisplayUnits`
- * and no telemetry at all show km/h, as Session Info and the translator read it. Anything but
+ * follows the units the sim shows, and no sim shows km/h. Anything but
  * `kmh` / `mph` counts as `auto`, so a settings object that never went through the schema
  * still draws.
  */
-export function resolvePitSpeedDisplayUnit(unit: PitSpeedUnit, displayUnits: number | undefined): "kmh" | "mph" {
+export function resolvePitSpeedDisplayUnit(unit: PitSpeedUnit, unitSystem: UnitSystem | undefined): "kmh" | "mph" {
   if (unit === "kmh" || unit === "mph") return unit;
 
-  return displayUnits === DisplayUnits.English ? "mph" : "kmh";
+  return unitSystem === "imperial" ? "mph" : "kmh";
 }
 
 /**
  * @internal Exported for testing
  *
  * The whole number the Pit Speed Limiter key draws (issue #1476), from the parsed
- * `TrackPitSpeedLimit`, the key's Unit setting and iRacing's `DisplayUnits`.
+ * `TrackPitSpeedLimit`, the key's Unit setting and the units the sim shows.
  *
  * The conversion starts from the full published value and only the result is rounded, to
  * the nearest whole number: a limit posted as 45 mph is published as `"72.42 kph"`, which is
@@ -245,10 +244,10 @@ export function resolvePitSpeedDisplayUnit(unit: PitSpeedUnit, displayUnits: num
 export function displayedPitSpeedLimit(
   parsed: Pick<ParsedPitSpeedLimit, "value" | "unit"> | null,
   unit: PitSpeedUnit,
-  displayUnits: number | undefined,
+  unitSystem: UnitSystem | undefined,
 ): number {
   const limit = parsed ?? { value: DEFAULT_PIT_SPEED_KMH, unit: "kmh" };
-  const target = resolvePitSpeedDisplayUnit(unit, displayUnits);
+  const target = resolvePitSpeedDisplayUnit(unit, unitSystem);
 
   if (limit.unit === target) return Math.round(limit.value);
 
@@ -1641,7 +1640,7 @@ export class CarControl extends SimIRacingAction<CarControlSettings> {
     if (control === "pit-speed-limiter") {
       state.pitLimiterActive = isPitLimiterActive(telemetry);
       state.pitLimiterAvailable = isPitLimiterAvailable(telemetry);
-      state.pitSpeedLimit = this.getDisplayedPitSpeedLimit(telemetry, settings.pitSpeedUnit);
+      state.pitSpeedLimit = this.getDisplayedPitSpeedLimit(settings.pitSpeedUnit);
     } else if (control === "push-to-pass") {
       if (telemetry) state.pushToPassActive = isPushToPassActive(telemetry);
     } else if (control === "drs") {
@@ -1666,13 +1665,13 @@ export class CarControl extends SimIRacingAction<CarControlSettings> {
   }
 
   /** The pit speed limit as the key draws it, from the session's `TrackPitSpeedLimit` (issue #1476). */
-  private getDisplayedPitSpeedLimit(telemetry: TelemetryData | null, unit: PitSpeedUnit): number {
+  private getDisplayedPitSpeedLimit(unit: PitSpeedUnit): number {
     const weekendInfo = this.sdkController.getSessionInfo()?.WeekendInfo as Record<string, unknown> | undefined;
 
     return displayedPitSpeedLimit(
       parseTrackPitSpeedLimit(weekendInfo?.TrackPitSpeedLimit),
       unit,
-      telemetry?.DisplayUnits,
+      this.simState()?.display.unitSystem,
     );
   }
 
