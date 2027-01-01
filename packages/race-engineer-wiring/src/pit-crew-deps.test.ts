@@ -117,7 +117,14 @@ describe("buildPitCrewDeps", () => {
 
     expect(built.getSectorComparison()).toBeNull();
 
-    snapshot = { sectorCount: 3, player: car(5, null), leader: car(1, 4.2), ahead: car(3, 1.1), behind: null };
+    snapshot = {
+      sectorCount: 3,
+      classPosition: 4,
+      player: car(5, null),
+      leader: car(1, 4.2),
+      ahead: car(3, 1.1),
+      behind: null,
+    };
     expect(built.getSectorComparison()).toEqual(snapshot);
   });
 

@@ -99,6 +99,7 @@ export {
   readRoadGap,
   type RoadGapCar,
 } from "./pair-gap.js";
+export { computeRacePositionTarget } from "./position-walk.js";
 export { isRacingSpreadOut, type RaceMoment } from "./race-moment.js";
 export { type ClosingCarSide, type ClosingCarState, createClosingCarState } from "./closing-car-state.js";
 export {

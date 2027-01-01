@@ -268,10 +268,11 @@ export function carNumberStepTarget(
  * replaces the one switch waiting behind a replay jump nor interrupts a walk.
  * Warns the refusal. Only whether a step exists is judged here: the car
  * stepped to is still worked out when the switch goes out
- * ({@link sendCarNumberStep}), from the camera's car then.
+ * ({@link sendCarNumberStep}), from the camera's car then. Which way makes no
+ * difference: a step that lands back on the camera's car does so either way.
  */
-export function canStepCarNumber(reads: CarPickReads): boolean {
-  const target = carNumberStepTarget(reads.telemetry(), reads.sessionInfo(), "next");
+export function canStepCarNumber(reads: CarPickReads, steps = 1): boolean {
+  const target = carNumberStepTarget(reads.telemetry(), reads.sessionInfo(), "next", steps);
 
   if (!("miss" in target)) return true;
 
@@ -285,8 +286,8 @@ export function canStepCarNumber(reads: CarPickReads): boolean {
  * the car beside the one on camera then, group and camera kept. With no such
  * car it warns and sends nothing.
  */
-export function sendCarNumberStep(direction: CarWalkDirection, reads: CarPickReads): boolean {
-  const target = carNumberStepTarget(reads.telemetry(), reads.sessionInfo(), direction);
+export function sendCarNumberStep(direction: CarWalkDirection, reads: CarPickReads, steps = 1): boolean {
+  const target = carNumberStepTarget(reads.telemetry(), reads.sessionInfo(), direction, steps);
 
   if ("miss" in target) {
     reads.logger.warn(target.miss);

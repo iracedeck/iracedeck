@@ -24,11 +24,13 @@ const GROUP_HEADINGS = {
   pit: "Next pit stop",
   car: "Your car",
   replay: "Replay",
+  camera: "Camera",
   display: "Display",
 };
 
 /** What a kind without a unit is, as [a plain placeholder, an expression]. */
 const UNITLESS = {
+  text: ["a text", "a text"],
   setting: ["the number", "a number"],
   count: ["a whole number", "a whole number"],
   change: ["a whole number with its sign, such as `+31`", "a number"],

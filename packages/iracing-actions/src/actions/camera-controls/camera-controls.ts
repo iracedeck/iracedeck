@@ -36,9 +36,11 @@ import { carCycleBindingKey } from "@iracedeck/deck-iracing/car-cycle-bindings";
 import {
   canAskFocusOn,
   canAskMyCar,
+  cancelTrackOrderSteps,
   canStepCarNumber,
   canSwitchByPosition,
   type CarPickReads,
+  describeCarStep,
   FOCUS_ON_SWITCH_NAMES,
   type FocusOnTarget,
   noteCameraKeyTap,
@@ -50,6 +52,7 @@ import {
   sendMyCar,
   sendSwitchByCarNumber,
   sendSwitchByPosition,
+  stepTrackOrder,
 } from "@iracedeck/deck-iracing/car-picks";
 // Cycle icons
 import cameraNextSvg from "@iracedeck/icons/camera-cycle/camera-next.svg";
@@ -121,7 +124,6 @@ import { carPickFields } from "../../shared/car-pick-settings.js";
 import { pressFocusSelectCar } from "../../shared/focus-select-car.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { selectorGridProfilesUpdate } from "../../shared/profile-entries.js";
-import { cancelTrackOrderSteps, describeCarStep, stepTrackOrder } from "../../shared/track-order-steps.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import {
   autoGroupNames,
@@ -1978,7 +1980,7 @@ export class CameraControls extends SimIRacingAction<CameraControlsSettings> {
    *
    * A key press is one tap. A dial's rotate event is one step whatever its
    * ticks (kept by #1840 for this moved mode), made by the bounded steps Replay
-   * Control's Track Order dial shares (`shared/track-order-steps.ts`, #1911): a
+   * Control's Track Order dial shares (`track-order-steps.ts` in `deck-iracing`, #1911): a
    * fast spin leaves at most five behind it, and a newer press ends them.
    */
   private cycleTrackOrder(direction: Direction, ask: CameraSwitchAsk): void {

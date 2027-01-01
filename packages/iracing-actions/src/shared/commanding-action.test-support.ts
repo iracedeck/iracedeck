@@ -24,6 +24,7 @@ import {
   getBindingDispatcher,
   initializeBindingDispatcher,
 } from "@iracedeck/deck-core/testing";
+import type { SDKController } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
 import type { SendOptionsFor, SendOutcome, SimCommander, SimIntent } from "@iracedeck/sim-contract";
 import { vi } from "vitest";
@@ -57,6 +58,15 @@ export function actionUnderTest(): ActionUnderTest {
   if (!current) throw new Error("No action has been built yet");
 
   return current;
+}
+
+/**
+ * The stand-in controller the test's subclass gives `action`. An action on the
+ * neutral contract has none of its own: what iRacing's side reads of the sim
+ * is this one, through the test's mock of the SDK accessors.
+ */
+export function sdkControllerOf(action: object): SDKController {
+  return (action as { readonly sdkController: SDKController }).sdkController;
 }
 
 function pointBindingsAt(action: ActionUnderTest): void {

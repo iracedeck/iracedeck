@@ -57,15 +57,6 @@ import { formatSpeedDisplay } from "./replay-speed-format.js";
 type RecordedGreenLookup = GreenLookup | { hit: false; reason: "no store" };
 
 /**
- * Whether a press has a race to aim at: the race session the cursor is in,
- * else the last race session of the replay (`resolveGreenFlagTarget`). What
- * the dial's hold preview of the gesture shows.
- */
-export function canJumpToRaceStart(): boolean {
-  return resolveGreenFlagTarget(readSessionInfo(), engineReads().readTelemetry()) !== null;
-}
-
-/**
  * The recorded race start of a session, from the per-session replay record
  * (#1354). Degrades to a miss when no store was initialized (tests, a plugin
  * without one), so the press still falls back.

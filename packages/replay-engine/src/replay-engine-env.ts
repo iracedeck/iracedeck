@@ -77,6 +77,8 @@ export interface ReplayEngineReads {
   readTelemetry(): TelemetryData | null;
   /** Whether a replay is on screen: the controller's debounced replay state (#1324). */
   inReplay(): boolean;
+  /** Whether the loaded session is a saved replay: the controller's sticky answer (#604). */
+  isSavedReplay(): boolean;
   /** Whether the SDK is connected to the sim. */
   connected(): boolean;
   /** Tells the debounced replay state that the plugin itself left the replay for live (#1324). */
@@ -117,6 +119,13 @@ const derivedReads: ReplayEngineReads = {
   inReplay: () => {
     try {
       return env.controller?.getReplayState().inReplay ?? false;
+    } catch {
+      return false;
+    }
+  },
+  isSavedReplay: () => {
+    try {
+      return env.controller?.getReplayState().replayOnlySession ?? false;
     } catch {
       return false;
     }
@@ -166,8 +175,15 @@ export function setReplayEngineEnv(next: ReplayEngineEnv): void {
  * {@link ReplayEngineReads} key replaces the read the controller would give.
  */
 export function _configureReplayEngine(overrides: Partial<ReplayEngineEnv> & Partial<ReplayEngineReads>): void {
-  const { readTelemetry, inReplay, connected, leftForLive, seekHold, ...envOverrides } = overrides;
-  const readOverrides: Partial<ReplayEngineReads> = { readTelemetry, inReplay, connected, leftForLive, seekHold };
+  const { readTelemetry, inReplay, isSavedReplay, connected, leftForLive, seekHold, ...envOverrides } = overrides;
+  const readOverrides: Partial<ReplayEngineReads> = {
+    readTelemetry,
+    inReplay,
+    isSavedReplay,
+    connected,
+    leftForLive,
+    seekHold,
+  };
 
   env = { ...UNCONFIGURED, ...definedOnly(envOverrides) };
   reads = { ...derivedReads, ...definedOnly(readOverrides) };

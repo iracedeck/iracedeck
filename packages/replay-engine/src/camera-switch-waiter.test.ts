@@ -2,7 +2,7 @@
  * The one camera-switch waiter (#1467, Decision 3): the dial's Track Order
  * turn, its Jump to My Car gesture and every camera key's switch wait behind
  * a position jump as one newest-wins switch for the whole plugin. Moved here
- * with the waiter from `replay-control-track-order-mode.test.ts`.
+ * with the waiter from the dial's own tests.
  */
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";

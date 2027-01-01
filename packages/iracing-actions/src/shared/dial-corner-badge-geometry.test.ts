@@ -55,7 +55,7 @@ import { MODE_TITLE } from "../actions/camera-controls/camera-dial-surface.js";
 import { MODE_LABEL as CAMERA_EDITOR_LABELS } from "../actions/camera-editor-adjustments/camera-editor-adjustments-dial-surface.js";
 import { MODE_ABBR as COCKPIT_MISC_LABELS } from "../actions/cockpit-misc/cockpit-misc-dial-surface.js";
 import { MODE_ABBR as FORCE_FEEDBACK_LABELS } from "../actions/force-feedback/force-feedback-dial-surface.js";
-import { REPLAY_DIAL_MODE_LABELS } from "../actions/replay-control/replay-control-dial-surface.js";
+import { REPLAY_DIAL_MODE_LABELS } from "../actions/replay-control/replay-control-dial-modes.js";
 import { DIAL_LABEL as REPLAY_MARKERS_LABEL } from "../actions/replay-markers/replay-markers-dial-surface.js";
 import { SETUP_AERO_DIAL } from "../actions/setup-aero/setup-aero-dial.js";
 import { SETUP_BRAKES_DIAL } from "../actions/setup-brakes/setup-brakes-dial.js";
@@ -449,9 +449,9 @@ const SURFACE_LABELS: Readonly<Record<string, readonly string[]>> = {
 
 const ACTIONS_DIR = join(import.meta.dirname, "../actions");
 
-/** Whether a folder's file draws a dial box: in a surface of its own, or in the setup actions' (`setup-dial-surface.ts`). */
+/** Whether a folder's file draws a dial box: in a surface or view of its own, or in the setup actions' (`setup-dial-surface.ts`). */
 function drawsDialBox(file: string, text: string): boolean {
-  if (file.endsWith("-dial-surface.ts")) return /\brenderDialBox\s*\(/.test(text);
+  if (/-dial-(surface|view)\.ts$/.test(file)) return /\brenderDialBox\s*\(/.test(text);
 
   return !file.includes(".test") && /\bextends SetupAction</.test(text);
 }

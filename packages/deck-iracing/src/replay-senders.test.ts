@@ -1,9 +1,4 @@
-import {
-  pressJumpToFastestLap,
-  pressJumpToRaceStart,
-  pressReplayKey,
-  pressReplaySpeed,
-} from "@iracedeck/replay-engine";
+import { pressJumpToFastestLap, pressJumpToRaceStart, pressReplay, pressReplaySpeed } from "@iracedeck/replay-engine";
 import { SIM_INTENTS } from "@iracedeck/sim-contract";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,7 +6,7 @@ import { reportFailedPress } from "./command-progress.js";
 import { outcomeOf, REPLAY_SENDERS } from "./replay-senders.js";
 
 vi.mock("@iracedeck/replay-engine", () => ({
-  pressReplayKey: vi.fn(async () => ({ kind: "sent", ok: true })),
+  pressReplay: vi.fn(async () => ({ kind: "sent", ok: true })),
   pressReplaySpeed: vi.fn(() => ({ kind: "held" })),
   pressJumpToFastestLap: vi.fn(() => ({ kind: "started" })),
   pressJumpToRaceStart: vi.fn(() => ({ kind: "ignored" })),
@@ -30,7 +25,15 @@ describe("REPLAY_SENDERS", () => {
 
   it("hands the engine who pressed, whether it repeats and how far", async () => {
     expect(await REPLAY_SENDERS["replay.fastForward"]({ origin, steps: 3 })).toBe("sent");
-    expect(pressReplayKey).toHaveBeenCalledWith("fast-forward", { origin: "key-1", repeat: true, steps: 3 });
+    expect(pressReplay).toHaveBeenCalledWith("fast-forward", { origin: "key-1", repeat: true, steps: 3 });
+
+    await REPLAY_SENDERS["replay.nextLap"]({ origin: { ...origin, isDial: true }, steps: 2 });
+    expect(pressReplay).toHaveBeenLastCalledWith("next-lap", {
+      origin: "key-1",
+      repeat: true,
+      isDial: true,
+      steps: 2,
+    });
   });
 
   it("asks for a command of its own per intent", async () => {
@@ -38,7 +41,7 @@ describe("REPLAY_SENDERS", () => {
 
     for (const [, send] of keys) await send({ origin, value: 1 });
 
-    const commands = vi.mocked(pressReplayKey).mock.calls.map(([command]) => command);
+    const commands = vi.mocked(pressReplay).mock.calls.map(([command]) => command);
 
     expect(commands).toEqual([
       "play-pause",
@@ -52,6 +55,7 @@ describe("REPLAY_SENDERS", () => {
       "frame-backward",
       "speed-increase",
       "speed-decrease",
+      "reverse",
       "next-session",
       "prev-session",
       "next-lap",

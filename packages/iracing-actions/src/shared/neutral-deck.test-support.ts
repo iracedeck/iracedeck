@@ -28,13 +28,15 @@ import {
 import { createIracingCommander } from "@iracedeck/deck-iracing";
 import { silentLogger } from "@iracedeck/logger";
 import { _resetGlobalSettings, initGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
-import type { CarState } from "@iracedeck/sim-contract";
+import type { CarState, SimCommander } from "@iracedeck/sim-contract";
 import { createFakeStateSource, simState } from "@iracedeck/sim-contract/testing";
 import { type Mock, vi } from "vitest";
 
 export interface NeutralDeckOptions {
   /** The plugin's version, which a new key is stamped with; no stamp without one. */
   readonly version?: string;
+  /** What carries the commands out instead of iRacing's commander, for a test of what is asked for. */
+  readonly commander?: SimCommander;
 }
 
 const BOUND_KEY = JSON.stringify({ type: "keyboard", key: "f3", code: "F3", modifiers: [] });
@@ -69,7 +71,7 @@ export class NeutralDeck {
       { path: "", load: async () => ({}), save: () => {}, flush: async () => {}, flushSync: () => true },
     );
     initializeSimState(deck.source);
-    initializeSimCommander(createIracingCommander(silentLogger));
+    initializeSimCommander(options.commander ?? createIracingCommander(silentLogger, { racePositions: () => null }));
     await Promise.resolve();
 
     return deck;

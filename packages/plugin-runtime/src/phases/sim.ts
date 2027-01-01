@@ -11,6 +11,7 @@ import { getPluginPlatform, initializeSimCommander, initializeSimState } from "@
 import {
   createCameraCatalogRejectionReporter,
   createCameraCatalogService,
+  createCameraStateGroup,
   createIracingCommander,
   onIRacingTerminated,
   resolveCameraCatalogPath,
@@ -21,7 +22,6 @@ import { createReplayStateGroup } from "@iracedeck/replay-engine";
 import { resolveSettingsStorePath } from "@iracedeck/settings";
 import {
   createIracingStateSource,
-  getLatestTelemetry,
   getLiveRacePositions,
   getSessionDescriptor,
   getSessionKind,
@@ -84,12 +84,16 @@ export function initSim(core: Core, trackData: TrackData): Sim {
   // state every button and callout reads, and the commander every button sends
   // through. The state is built right after the translator, so that it hears of
   // a tick before any reader does.
+  const replay = createReplayStateGroup({ onTick: onTranslatorTick });
   const state = createIracingStateSource(core.adapter.createLogger("SimState"), {
-    replay: createReplayStateGroup({ latestTelemetry: getLatestTelemetry, onTick: onTranslatorTick }),
+    replay,
+    camera: createCameraStateGroup({ replay, onTick: onTranslatorTick, racePositions: getLiveRacePositions }),
   });
 
   initializeSimState(state);
-  initializeSimCommander(createIracingCommander(core.adapter.createLogger("SimCommander")));
+  initializeSimCommander(
+    createIracingCommander(core.adapter.createLogger("SimCommander"), { racePositions: getLiveRacePositions }),
+  );
 
   // Feed the translator's live per-car race order into the template-context builder
   // so Telemetry Display / Chat / Race Admin driver prefixes report the same

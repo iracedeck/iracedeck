@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatLapOfLaps, sessionLapCount } from "./replay-lap-count.js";
+import { sessionLapCount } from "./replay-lap-count.js";
 
 /** A session info listing `sessions`, each given its `SessionNum` by position. */
 function info(...sessions: Array<Record<string, unknown>>): unknown {
@@ -90,19 +90,5 @@ describe("sessionLapCount", () => {
     expect(sessionLapCount(info({ SessionLaps: 25 }), 3, 4, null)).toBeNull();
     expect(sessionLapCount(null, 0, 4, null)).toBeNull();
     expect(sessionLapCount(null, 0, 4, 6)).toBe(6);
-  });
-});
-
-describe("formatLapOfLaps", () => {
-  it.each<[number | null, number | null, string]>([
-    [12, 25, "12/25"],
-    [12, null, "12"],
-    [null, 25, "--/25"],
-    [null, null, "--"],
-    // Never past the count: a finisher's cool-down lap is the recorder's lap 26 of 25.
-    [26, 25, "25/25"],
-    [25, 25, "25/25"],
-  ])("formats lap %s of %s as %j", (lap, laps, expected) => {
-    expect(formatLapOfLaps(lap, laps)).toBe(expected);
   });
 });

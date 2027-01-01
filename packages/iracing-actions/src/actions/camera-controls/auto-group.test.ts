@@ -25,9 +25,7 @@ import { resetEngine } from "@iracedeck/replay-engine/testing";
 import type { SendOptionsFor, SimIntent } from "@iracedeck/sim-contract";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { focusOnFromDial } from "../replay-control/replay-control-camera-gestures.js";
-import { REPLAY_CONTROL_COMMANDS } from "../replay-control/replay-control-commands.js";
-import type { ReplayDialStepIo } from "../replay-control/replay-control-dial-mode.js";
+import { REPLAY_CONTROL_COMMANDS, REPLAY_DIAL_GESTURE_COMMANDS } from "../replay-control/replay-control-commands.js";
 import type { AutoGroupPick } from "./auto-group-pick.js";
 import {
   _resetAutoGroup,
@@ -1300,16 +1298,16 @@ describe("auto group under iRacing's director focus (#1656)", () => {
         ["focus-on-most-exciting", FocusAtExiting],
       ] as const;
 
-      /** What a Replay Control key's press asks of the sim, as the action sends it. */
-      function askAsKey<Intent extends SimIntent>(intent: Intent, value?: string): Promise<unknown> {
-        return createIracingCommander(logger).send(intent, {
-          origin: { contextId: "rc-key" },
+      /** What a press of Replay Control's key or dial asks of the sim, as the action sends it. */
+      function ask<Intent extends SimIntent>(intent: Intent, value?: string, isDial = false): Promise<unknown> {
+        return createIracingCommander(logger, { racePositions: () => null }).send(intent, {
+          origin: { contextId: "rc", isDial },
           value,
         } as unknown as SendOptionsFor<Intent>);
       }
 
       it.each(FOCUS_MODES)("a Replay Control %s key press keeps the director", async (mode, focus) => {
-        await askAsKey(REPLAY_CONTROL_COMMANDS[mode].intent);
+        await ask(REPLAY_CONTROL_COMMANDS[mode].intent);
 
         // Through the engine's camera-switch waiter, as every camera key goes.
         expect(engine.requestCameraSwitch).toHaveBeenCalledOnce();
@@ -1324,18 +1322,7 @@ describe("auto group under iRacing's director focus (#1656)", () => {
       });
 
       it.each(FOCUS_MODES)("a Replay Control dial's %s gesture keeps the director", async (mode, focus) => {
-        // The gesture's whole send path (replay-control-camera-gestures.ts),
-        // over a dial io reading the stand-in controller, quiet and on screen.
-        const io = {
-          logger,
-          telemetry: () => fake.controller.getCurrentTelemetry(),
-          sessionInfo: () => fake.controller.getSessionInfo(),
-          isStillOnScreen: () => true,
-          isJumpUnderWay: () => false,
-          waitForJumpsToSettle: () => Promise.resolve(),
-        } as unknown as ReplayDialStepIo;
-
-        await focusOnFromDial(io, mode, "Focus");
+        await ask(REPLAY_DIAL_GESTURE_COMMANDS[mode].intent, undefined, true);
 
         expect(engine.requestCameraSwitch).toHaveBeenCalledOnce();
         expect(camera.focusModeInEffect()).toBe(focus);
@@ -1365,7 +1352,7 @@ describe("auto group under iRacing's director focus (#1656)", () => {
 
       it("a Replay Control Switch by Car Number key in between ends it: the group switch keeps the car", async () => {
         camera.focusOnLeader(G.Nose, 0);
-        await askAsKey("camera.carNumber", "106");
+        await ask("camera.carNumber", "106");
 
         expect(camera.focusModeInEffect()).toBeNull();
 

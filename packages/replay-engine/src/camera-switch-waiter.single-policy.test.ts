@@ -234,13 +234,13 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           "actions/camera-controls/camera-controls.ts",
           "actions/race-admin/race-admin.ts",
           "actions/replay-control/replay-control.ts",
-          "actions/replay-control/replay-control-camera-car-modes.ts",
-          "actions/replay-control/replay-control-track-order-mode.ts",
+          "deck-iracing/camera-senders.ts",
           "deck-iracing/car-picks/car-picks.ts",
         ]),
       );
       expect(scan.waiterCalls).toBeGreaterThanOrEqual(5);
-      expect(scan.wrappers).toEqual(expect.arrayContaining(["requestCarStep(2)", "requestSwitch(2)"]));
+      // Camera Controls' and the commander's (#2143); Replay Control's own two went with its dial.
+      expect(scan.wrappers).toEqual(["requestSwitch(2)", "requestSwitch(2)"]);
       expect(scan.stateCalls).toBeGreaterThanOrEqual(3);
     });
 
@@ -252,7 +252,8 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       // 17 and 14 since 2026-11-28 (#1806): each car pick both actions made is one shared send.
       // 16 and 13 since 2026-12-25 (#1989): the Car Selector's focus press is the shared send too.
       // 15 since 2026-12-29 (#2141): Replay Control's keys tap theirs in `deck-iracing/camera-senders.ts`, below.
-      expect(inside.length).toBeGreaterThanOrEqual(15);
+      // 14 since 2026-12-31 (#2143): the car picks of its dial are the commander's too, one send less.
+      expect(inside.length).toBeGreaterThanOrEqual(14);
       expect(commands.length).toBeGreaterThanOrEqual(13);
       expect(keystrokes.length).toBeGreaterThanOrEqual(2);
       expect(new Set(commands.map((send) => send.file))).toEqual(
@@ -276,8 +277,8 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       );
       // Camera Controls' Cycle Sub-Camera and Track Order taps, their key reaching `tapBinding` as a parameter.
       expect(keystrokes.map(sendKey)).toContain("actions/camera-controls/camera-controls.ts:tapCycleKey");
-      // Replay Control's dial Track Order turn, tapping through its io.
-      expect(keystrokes.map(sendKey)).toContain("actions/replay-control/replay-control-track-order-mode.ts:tapCarStep");
+      // Replay Control's dial Track Order turn, which the commander taps (#2143).
+      expect(keystrokes.map(sendKey)).toContain("deck-iracing/camera-senders.ts:tapCarStep");
     });
 
     it("names where each real keystroke's key became a camera key, starting at a camera key binding (#1846)", () => {
@@ -288,7 +289,7 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       expect(keystrokes.map(sendKey)).toEqual(
         expect.arrayContaining([
           "actions/camera-controls/camera-controls.ts:tapCycleKey",
-          "actions/replay-control/replay-control-track-order-mode.ts:tapCarStep",
+          "deck-iracing/camera-senders.ts:tapCarStep",
         ]),
       );
       expect(keystrokes.filter((send) => !/^camera key \w+ \([^)]+:\d+\)/.test(send.source ?? ""))).toEqual([]);
@@ -491,6 +492,29 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
         "13 false",
         "19 false",
       ]);
+    });
+
+    it("reports a camera key tapped on deck-core's dispatcher outside the waiter, and takes no scanned `tap` for it", () => {
+      const planted = (from: string): string =>
+        `${WAITER_IMPORT}import { getBindingDispatcher } from "${from}";\n` +
+        `import { CAR_CYCLE_BINDING_KEYS } from "./keys.js";\n` +
+        `export function inside(): void {\n` +
+        `  void requestCameraSwitch(() => getBindingDispatcher().tap(CAR_CYCLE_BINDING_KEYS.next), ${OPTS});\n` +
+        `}\n` +
+        `export function outside(): void {\n` +
+        `  void getBindingDispatcher().tap(CAR_CYCLE_BINDING_KEYS.next);\n` +
+        `}\n`;
+      const keys = `export const CAR_CYCLE_BINDING_KEYS = { next: "replayControlNextCar" } as const;\n`;
+      // An action's helper of the same name, which taps an ordinary key.
+      const other = `export class Other {\n  deps = { tap: (key: string) => this.tapBinding(key) };\n}\n`;
+      const keystrokes = (from: string): string[] =>
+        scanPlanted({ "keys.ts": keys, "a.ts": planted(from), "other.ts": other })
+          .filter((send) => send.kind === "keystroke")
+          .map((send) => `${send.file}:${send.line} ${send.inWaiter}`);
+
+      expect(keystrokes("@iracedeck/deck-core")).toEqual(["a.ts:6 true", "a.ts:9 false"]);
+      // A dispatcher from anywhere else is not deck-core's: its `tap` may be any scanned one.
+      expect(keystrokes("./dispatcher.js")).toEqual(["other.ts:2 false"]);
     });
 
     it("reports a camera surface that escapes, even inside a waiter callback", () => {
@@ -1452,16 +1476,15 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       expect(unnoted(scan.keyTaps)).toEqual([]);
     });
 
-    it("finds the real taps: Camera Controls' cycle and Replay Control's dial io's plumbing", () => {
-      // The dial's Track Order send reaches the action's sender through the
-      // io's `tapBinding`, whose own tap is the one judged. A camera key an
+    it("finds the real taps: Camera Controls' cycle and the Track Order steps of Replay Control's dial", () => {
+      // The dial's steps are tapped in `deck-iracing/camera-senders.ts` (#2143). A camera key an
       // intent names (Replay Control's two car keys, #2141) is tapped by the
       // commander, which no scan follows: `deck-iracing`'s own tests hold its
       // guard in `camera-senders.ts` to the waiter and to the note.
       expect(scan.keyTaps.map((tap) => `${tap.file}:${tap.context}`)).toEqual(
         expect.arrayContaining([
           "actions/camera-controls/camera-controls.ts:tapCycleKey",
-          "actions/replay-control/replay-control.ts:tapBinding",
+          "deck-iracing/camera-senders.ts:tapCarStep",
         ]),
       );
       expect(scan.keyTaps.length).toBeGreaterThanOrEqual(2);
@@ -1525,10 +1548,10 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
           "tapCycleKey",
         ],
         [
-          "Replay Control's dial io",
-          "actions/replay-control/replay-control.ts",
-          "noteCameraKeyTap(settingKey);",
-          "tapBinding",
+          "The Track Order steps of Replay Control's dial",
+          "deck-iracing/camera-senders.ts",
+          "noteCameraKeyTap(key);",
+          "tapCarStep",
         ],
       ] as const;
 

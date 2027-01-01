@@ -8,7 +8,7 @@ import {
   type LapPressResult,
   pressJumpToFastestLap,
   pressJumpToRaceStart,
-  pressReplayKey,
+  pressReplay,
   pressReplaySpeed,
   type ReplayKeyCommand,
   type ReplayKeyPress,
@@ -41,13 +41,13 @@ export function outcomeOf(result: ReplayPressResult | LapPressResult): SendOutco
 }
 
 function pressBy({ origin, steps }: SendOptions): ReplayKeyPress {
-  return { origin: origin.contextId, repeat: origin.isRepeat, steps };
+  return { origin: origin.contextId, repeat: origin.isRepeat, isDial: origin.isDial, steps };
 }
 
 const key =
   (command: ReplayKeyCommand) =>
   async (options: SendOptions): Promise<SendOutcome> =>
-    outcomeOf(await pressReplayKey(command, pressBy(options)));
+    outcomeOf(await pressReplay(command, pressBy(options)));
 
 /**
  * What came of a press that jumps to a lap. One turned away behind another
@@ -78,6 +78,7 @@ export const REPLAY_SENDERS = {
   "replay.speedDown": key("speed-decrease"),
   "replay.setSpeed": (options) =>
     Number.isFinite(options.value) ? outcomeOf(pressReplaySpeed(options.value, pressBy(options))) : "not-sent",
+  "replay.reverse": key("reverse"),
   "replay.nextSession": key("next-session"),
   "replay.previousSession": key("prev-session"),
   "replay.nextLap": key("next-lap"),
