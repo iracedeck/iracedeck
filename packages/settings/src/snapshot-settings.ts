@@ -11,6 +11,7 @@ import { z } from "zod";
 import {
   FUEL_MARGIN_DEFAULT_MIGRATED_KEY,
   SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY,
+  UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY,
 } from "./global-settings-migrations.js";
 import { getGlobalSettings, MIGRATION_ABANDONED_KEY, MIGRATION_PENDING_KEY } from "./global-settings.js";
 import { parseStoredWarnings } from "./pi-warnings.js";
@@ -60,7 +61,8 @@ function readStoredMigrationPending(stored: unknown): number | undefined {
  * migration, #1679 and #2192), whose writers share that shape.
  */
 function readStoredVersionMarker(stored: unknown): string | true | undefined {
-  return stored === true ? true : readStoredVersion(stored);
+  // A Property Inspector field stores text, so its marker is `"true"` (#2279).
+  return stored === true || stored === "true" ? true : readStoredVersion(stored);
 }
 
 /**
@@ -142,6 +144,9 @@ function readStoredVoicePacks(stored: unknown): z.infer<typeof SnapshotVoicePack
  *   run yet.
  * - `_swappedBindingDefaultsMigrated` — the same for the swapped camera editor
  *   defaults (#2192), the question behind "my + and - keys turned round".
+ * - `_unreadableBindingDefaultsRestored` — whether Take Giant Screenshot's
+ *   default was put back (#2279): an empty binding under the marker was cleared
+ *   by the user, and one without it is still waiting for its default.
  *
  * **Not here, and not to be added by reflex:**
  *
@@ -167,6 +172,7 @@ const KEPT_INTERNAL_KEY_READERS: ReadonlyMap<string, KeptInternalKeyReader> = ne
   [VOICE_PACKS_KEY, readStoredVoicePacks],
   [FUEL_MARGIN_DEFAULT_MIGRATED_KEY, readStoredVersionMarker],
   [SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY, readStoredVersionMarker],
+  [UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY, readStoredVersionMarker],
 ]);
 
 /** What the snapshot records for each deck left out of the profile switch (#1969), in place of its id and name. */

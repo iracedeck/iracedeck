@@ -1482,9 +1482,8 @@ describe("restoreUnreadableBindingDefaults (#2279)", () => {
     ["a SimHub role", '{"type":"simhub","role":"Shot"}'],
     ["null", null],
     ["a value that cannot be read", "{not json"],
-    ["a binding never stored, which its field gives the default", undefined],
   ])("marks it and leaves %s alone", async (_name, value) => {
-    initWithStore(value === undefined ? {} : { shotKey: value });
+    initWithStore({ shotKey: value });
     await tick();
     const before = cache().shotKey;
     const logger = createMockLogger();
@@ -1514,8 +1513,38 @@ describe("restoreUnreadableBindingDefaults (#2279)", () => {
     expect(next.saved).toHaveLength(savesBefore);
   });
 
+  it("leaves a binding never stored to its field, and restores an empty one an older version stores later", async () => {
+    const store = initWithStore({});
+    await tick();
+    run();
+    expect(cache()).not.toHaveProperty("shotKey");
+    expect(cache()).not.toHaveProperty(MARKER);
+
+    _resetGlobalSettings();
+    initWithStore({ ...store.saved.at(-1), shotKey: "" });
+    await tick();
+    run();
+
+    expect(cache()).toMatchObject({ shotKey: DEFAULT_VALUE, [MARKER]: VERSION });
+  });
+
+  it("keeps a Clear that reached only the host, by the marker its field stored with it", async () => {
+    const { adapter, echo } = createEchoAdapter();
+    initGlobalSettings(
+      adapter,
+      createMockLogger(),
+      createMemorySettingsStore(defaultsFile({ [MIGRATION_PENDING_KEY]: 1 })),
+    );
+    run();
+    await tick();
+    echo({ shotKey: "", [MARKER]: "true" });
+
+    expect(getSettingsStoreHostDerivation()).toBe("host-derived");
+    expect(cache()).toMatchObject({ shotKey: "", [MARKER]: "true" });
+  });
+
   it("marks true when the running version is unknown", async () => {
-    initWithStore({});
+    initWithStore({ shotKey: "" });
     await tick();
 
     restoreUnreadableBindingDefaults(DEFAULTS, undefined);

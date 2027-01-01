@@ -666,13 +666,16 @@ export const UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY = "_unreadableBindingDefau
  * lasted past the next opening of its panel. Only exactly `""` is replaced. A
  * binding never stored gets its default from its field, as always.
  *
- * The marker is {@link migrateFuelMarginDefault}'s. When it runs differs: a
- * binding the file holds wins over whatever the host still sends, so once every
- * binding is stored there is nothing to wait for, on any store. A binding absent
- * from a store that is not read from the host may still arrive from it as `""`,
- * so that store waits. If the binding is stored while it waits, this version's
- * field stored it, and an empty one was cleared by the user: the migration is
- * then marked done and restores only what was empty at the start.
+ * The marker is {@link migrateFuelMarginDefault}'s. When it runs differs: once
+ * every binding is stored, whatever the store's state, since a binding in the
+ * file wins over anything the host still sends. An absent one may yet arrive from
+ * the host as `""`, so it waits. If the binding is stored while it waits, this
+ * version's field stored it, and an empty one was cleared by the user: the
+ * migration is then marked done and restores only what was empty at the start.
+ *
+ * A panel without a settings channel saves a Clear to the host alone, where it
+ * looks like the old field's `""`. The field therefore stores the marker with an
+ * empty value (`cleared-marker` on `<ird-key-binding>`).
  *
  * @param defaults - Map of global-settings key → default binding string
  * @param pluginVersion - The running plugin version (`getPluginVersion()`)
@@ -730,13 +733,13 @@ export function restoreUnreadableBindingDefaults(
     const emptyKeys = new Set(bindings.map(([key]) => key).filter((key) => settings[key] === ""));
     const allStored = (): boolean => bindings.every(([key]) => getGlobalSettings()[key] !== undefined);
 
-    if (getSettingsStoreHostDerivation() === "host-derived" || allStored()) {
+    if (allStored()) {
       finish(emptyKeys);
 
       return;
     }
 
-    logger?.debug("Unreadable binding defaults not restored yet: the deck host may still hold a binding");
+    logger?.debug("Unreadable binding defaults not restored yet: a binding has not been stored");
     stopWaiting = onGlobalSettingsChange(() => {
       if (!allStored()) return;
 

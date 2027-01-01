@@ -319,6 +319,12 @@ class KeyBindingInput extends HTMLElement {
   private roleTypedAway = false;
   private isSimHubMode = false;
   private saveToStreamDeck: ((value: string) => void) | null = null;
+  /**
+   * Stores `"true"` under the setting `cleared-marker` names, which tells a migration
+   * that an empty binding is the user's own and not an older version's (#2279).
+   */
+  private saveClearedMarker: (() => void) | null = null;
+  private hasClearedMarker = false;
   private layoutMap: KeyboardLayoutMapLike | null = null;
   private boundCloseDropdown: ((e: MouseEvent) => void) | null = null;
 
@@ -479,6 +485,19 @@ class KeyBindingInput extends HTMLElement {
 
       const [, save] = useSettingsHook(settingName, this.createSettingHandler(), null);
       this.saveToStreamDeck = save;
+
+      const marker = this.getAttribute("cleared-marker");
+
+      if (marker) {
+        const [, saveMarker] = useSettingsHook(
+          marker,
+          (value: unknown) => {
+            this.hasClearedMarker = Boolean(value);
+          },
+          null,
+        );
+        this.saveClearedMarker = () => saveMarker("true");
+      }
     }
 
     if (!window.SDPIComponents && defaultValue && !this.currentValue) {
@@ -917,6 +936,13 @@ class KeyBindingInput extends HTMLElement {
     this.stored = this.value;
     this.replaced.delete(this.stored);
     this.roleTypedAway = false;
+
+    // First, so an empty binding is never stored without it.
+    if (this.value === "" && !this.hasClearedMarker) {
+      this.hasClearedMarker = true;
+      this.saveClearedMarker?.();
+    }
+
     this.saveToStreamDeck?.(this.value);
     this.updateButtons();
   }
