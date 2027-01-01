@@ -158,6 +158,22 @@ describe("validateScenario", () => {
     expect(errorLogs).toEqual([]);
   });
 
+  it.each([
+    ["without interrupt", false, true],
+    ["with interrupt", true, false],
+  ])("judges cutsAtOnce %s (issue #1998)", (_case, interrupt, flagged) => {
+    engine.defineScenario({
+      id: "bad",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      interrupt,
+      cutsAtOnce: true,
+      sequence: ["pit-crew/greeting/a.mp3"],
+    });
+
+    expect(errorLogs.join("\n").includes("cutsAtOnce")).toBe(flagged);
+  });
+
   it("flags dropWhenCut without queueable (issue #1681)", () => {
     engine.defineScenario({
       id: "bad",
