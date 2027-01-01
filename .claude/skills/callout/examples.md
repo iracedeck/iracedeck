@@ -75,6 +75,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 ## Opponents, gaps and traffic
 
 - `622-opponent-pit-entries.md` — **Opponent pit entries** (#622): the first per-car array diff, burst aggregation, family-less queueing, and values stashed in `where:` for speak-time reads; extended by #936, refined by #1728.
+- `1994-no-pit-call-for-a-car-in-sight.md` — **No pit call for a car in sight** (#1994): refines #622/#1728 — visibility judged on the road, decided where entries are counted, silent only on a gap that was read.
 - `936-opponent-penalty-flags-leader-s-final.md` — **Opponent penalty flags + leader's final lap** (#936): a store/policy split, a per-episode announce, an absorb-only crossing marker; window and wording superseded by #1274.
 - `1274-opponent-flags-only-for-the-cars.md` — **Opponent flags for the cars you race** (#1274, #1273): supersedes #936's window and wording — a driver-set range read live, a speak-time var reading the fire's payload.
 - `933-gap-relevance-callouts-projection-driven-emission.md` — **Gap relevance callouts** (#933): emit by projected relevance (laps to contact), not by derivative, with episode latches, a shared cooldown; trend corrected by #1285, extended by #1572 and #1172.

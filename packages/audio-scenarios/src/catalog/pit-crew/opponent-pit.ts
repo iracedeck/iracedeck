@@ -115,13 +115,13 @@ type OpponentPitSubject = "leader" | "ahead" | "behind" | "nearby" | "others";
  */
 const OPPONENT_PIT_DESCRIPTIONS: Record<OpponentPitSubject, string> = {
   leader:
-    "The race leader, or your class leader in a multi-class race, heads into the pits during a race, between the green and the checkered flag.",
+    "The race leader, or your class leader in a multi-class race, heads into the pits under green in a race, unless it is right in front of you on the road.",
   ahead:
-    "The car one place ahead of you in your class, on the same lap, heads into the pits during a race, between the green and the checkered flag.",
+    "The car one place ahead of you in your class, on the same lap, heads into the pits under green in a race, unless it is right in front of you on the road.",
   behind:
     "The car one place behind you in your class, on the same lap, heads into the pits during a race, between the green and the checkered flag.",
   nearby:
-    "A car two places ahead of or behind you in your class, on the same lap, heads into the pits during a race, between the green and the checkered flag.",
+    "A car two places ahead of or behind you in your class, on the same lap, heads into the pits under green in a race, unless it is right in front of you on the road.",
   others:
     "A third car around you heads into the pits within twelve seconds of the first two in a race, and further stops stay uncalled until the burst has passed.",
 };
