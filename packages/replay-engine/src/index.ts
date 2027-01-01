@@ -39,6 +39,7 @@ export { type LapPressResult, pressJumpToFastestLap } from "./fastest-lap-press.
 export { pressJumpToRaceStart } from "./race-start-press.js";
 export { pressReplay } from "./replay-dial-turns.js";
 export { areCarArraysOnScreen } from "./replay-car-arrays.js";
+export { findSession } from "./replay-lap-count.js";
 export { createReplayMomentReader, isMidSeek, isMoving, type ReplayMoment, type SimReading } from "./replay-moment.js";
 export { pressReplaySpeed, type ReplayKeyCommand, type ReplayKeyPress } from "./replay-key-presses.js";
 export {
