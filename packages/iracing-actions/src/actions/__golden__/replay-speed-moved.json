@@ -1,0 +1,62 @@
+{
+  "keys 0": {
+    "shown in a replay": {
+      "{\"direction\":\"increase\"}": "REPLAY | FASTER #235233383533",
+      "{\"direction\":\"decrease\"}": "REPLAY | SLOWER #1713ace31033",
+      "{\"direction\":\"increase\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 #8eff4b8bd5c1"
+    },
+    "{\"direction\":\"increase\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.fastForward"
+        ],
+        "soon": "REPLAY | FASTER #235233383533",
+        "atRest": "REPLAY | FASTER #235233383533"
+      },
+      "held": {
+        "sent": [
+          "replay.fastForward"
+        ],
+        "soon": "REPLAY | FASTER #235233383533",
+        "atRest": "REPLAY | FASTER #235233383533"
+      }
+    },
+    "{\"direction\":\"decrease\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.rewind"
+        ],
+        "soon": "REPLAY | SLOWER #1713ace31033",
+        "atRest": "REPLAY | SLOWER #1713ace31033"
+      },
+      "held": {
+        "sent": [
+          "replay.rewind"
+        ],
+        "soon": "REPLAY | SLOWER #1713ace31033",
+        "atRest": "REPLAY | SLOWER #1713ace31033"
+      }
+    },
+    "{\"direction\":\"increase\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.fastForward"
+        ],
+        "soon": "LAP 2 #8eff4b8bd5c1",
+        "atRest": "LAP 2 #8eff4b8bd5c1"
+      },
+      "held": {
+        "sent": [
+          "replay.fastForward"
+        ],
+        "soon": "LAP 2 #8eff4b8bd5c1",
+        "atRest": "LAP 2 #8eff4b8bd5c1"
+      }
+    },
+    "shown without the sim": {
+      "{\"direction\":\"increase\"}": "REPLAY | FASTER #089f841f4a96",
+      "{\"direction\":\"decrease\"}": "REPLAY | SLOWER #366c0a71a2be",
+      "{\"direction\":\"increase\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP  #ea80c2d8bfe8"
+    }
+  }
+}

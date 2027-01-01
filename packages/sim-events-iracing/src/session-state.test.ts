@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { readSessionState } from "./session-state.js";
 import type { RaceReadings } from "./translator.js";
 
-function read(tick: Partial<TelemetryData>, { type = "Race", isInReplay = false } = {}) {
+function read(tick: Partial<TelemetryData>, { type = "Race", isInReplay = false, session = {} } = {}) {
   const readings: RaceReadings = {
     telemetry: { SessionNum: 0, SessionState: 4, ...tick } as TelemetryData,
-    sessionInfo: { SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: type }] } },
+    sessionInfo: { SessionInfo: { Sessions: [{ SessionNum: 0, SessionType: type }] }, ...session },
     order: [1],
     raceFinish: null,
     gaps: null,
@@ -29,6 +29,61 @@ const NO_LAPS = { SessionLapsRemainEx: IRSDK_UNLIMITED_LAPS, SessionLapsTotal: I
 const NO_CLOCK = { SessionTimeRemain: IRSDK_UNLIMITED_TIME };
 
 describe("readSessionState", () => {
+  it.each([
+    ["Offline Testing", "test"],
+    ["Practice", "practice"],
+    ["Lone Practice", "practice"],
+    ["Open Qualify", "qualifying"],
+    ["Lone Qualify", "qualifying"],
+    ["Warmup", "warmup"],
+    ["Race", "race"],
+    ["", null],
+  ])("knows a %j session as %s", (type, expected) => {
+    expect(read({}, { type }).kind).toBe(expected);
+  });
+
+  it("lists the cars entered by number, without the pace car and those who only watch", () => {
+    const session = {
+      DriverInfo: {
+        Drivers: [
+          { CarIdx: 0, CarNumber: "0", CarNumberRaw: 0, UserName: "Pace Car", CarIsPaceCar: 1 },
+          { CarIdx: 4, CarNumber: "24", CarNumberRaw: 24, UserName: "John van der Berg", IsSpectator: 0 },
+          { CarIdx: 7, CarNumber: "007", CarNumberRaw: 3007, UserName: "Lando" },
+          { CarIdx: 9, CarNumber: "3", CarNumberRaw: 3, UserName: "Only Watching", IsSpectator: 1 },
+        ],
+      },
+    };
+
+    expect(read({}, { session }).entries).toEqual([
+      { id: 7, number: "007", lastName: null },
+      { id: 4, number: "24", lastName: "van der Berg" },
+    ]);
+  });
+
+  it("reads the entries around an empty one and a driver named with digits", () => {
+    const session = {
+      DriverInfo: { Drivers: [null, { CarIdx: 4, CarNumber: "24", CarNumberRaw: 24, UserName: 12345 }] },
+    };
+
+    expect(read({}, { session }).entries).toEqual([{ id: 4, number: "24", lastName: null }]);
+  });
+
+  it("has no entries where the session info lists no drivers", () => {
+    expect(read({}).entries).toBeNull();
+  });
+
+  it("has started from the green flag on, and is unknown where iRacing gives no phase", () => {
+    expect([1, 2, 3, 4, 5, 6].map((SessionState) => read({ SessionState }).hasStarted)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+    ]);
+    expect(read({ SessionState: undefined }).hasStarted).toBeNull();
+  });
+
   it("reads the laps, and has none where iRacing says no limit or no lap", () => {
     expect(read({ Lap: 3, SessionLapsTotal: 15, SessionLapsRemainEx: 13 })).toMatchObject({
       lap: 3,

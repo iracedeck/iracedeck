@@ -6,6 +6,7 @@ import {
   extractRawViewBox,
   extractValuePlaceholders,
   findLeftoverPlaceholders,
+  parseFaceTitles,
   parseIconImports,
   parseTitlesMaps,
   renderDynamicTemplate,
@@ -80,6 +81,22 @@ import { z } from "zod";
 
   it("returns an empty array when no icon imports exist", () => {
     expect(parseIconImports(`import { z } from "zod";`)).toEqual([]);
+  });
+});
+
+describe("parseFaceTitles", () => {
+  it("gives each imported icon the title it is drawn with, and none to one drawn with several", () => {
+    const src = `
+import nextIconSvg from "@iracedeck/icons/splits-delta-cycle/next.svg";
+import enterCarIcon from "@iracedeck/icons/car-control/enter-car.svg";
+import local from "../../../icons/local.svg";
+const FACE: KeyFace = { iconSvg: nextIconSvg, title: "DELTA\\nNEXT" };
+const SAME = { iconSvg: nextIconSvg, title: "DELTA\\nNEXT", background: null };
+const TEST = { iconSvg: enterCarIcon, title: "TEST" };
+const RACE = { iconSvg: enterCarIcon, title: "RACE" };
+const LOCAL = { iconSvg: local, title: "LOCAL" };
+`;
+    expect(parseFaceTitles(src)).toEqual({ "splits-delta-cycle/next": "DELTA\nNEXT" });
   });
 });
 

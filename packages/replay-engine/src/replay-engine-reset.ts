@@ -12,6 +12,7 @@ import { _resetReplayCommandGate } from "./replay-command-gate.js";
 import { _resetReplayCursor } from "./replay-cursor.js";
 import { _resetReplayEngineEnv } from "./replay-engine-env.js";
 import { _resetReplayLeft } from "./replay-left.js";
+import { _resetMarkerPresses } from "./replay-marker-presses.js";
 import { _resetReplayPositionState } from "./replay-position-state.js";
 import { _resetReplayRecordWalk } from "./replay-record-walk.js";
 import { _resetReplaySearchQueue } from "./replay-search-queue.js";
@@ -32,6 +33,7 @@ export function _resetReplayEngine(): void {
   _resetFastestLapSessionCache();
   _resetReplayCommandGate();
   _resetReplayCursor();
+  _resetMarkerPresses();
   _resetReplayPositionState();
   _resetReplaySpeedState();
   _resetReplayEngineEnv();

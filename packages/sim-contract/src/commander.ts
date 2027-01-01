@@ -8,13 +8,16 @@ import type { IntentValues, PlainIntent, ReplayIntent, SimIntent, SteppedIntent 
  * How a sim carries out one intent:
  *
  * - `api`: a command of the sim's own.
- * - `binding`: a key or role the user has bound, stored under `binding`.
+ * - `binding`: a key or role the user has bound, stored under `binding`. A hold
+ *   of it lasts at least `minHoldMs`, for a sim that would miss a shorter press.
+ * - `fixed-key`: a key of the sim's own that the user can't change, so there is nothing to bind.
  * - `chat`: a text sent to the sim's chat.
  * - `none`: this sim can't.
  */
 export type IntentRoute =
   | { readonly method: "api" }
-  | { readonly method: "binding"; readonly binding: string }
+  | { readonly method: "binding"; readonly binding: string; readonly minHoldMs?: number }
+  | { readonly method: "fixed-key" }
   | { readonly method: "chat" }
   | { readonly method: "none" };
 

@@ -9,31 +9,16 @@
  * with a stub that has no funnel, no presence and no `showsDisconnected`, so
  * these tests cannot live there.
  */
-import {
-  _resetBindingDispatcher,
-  _resetSimConnection,
-  initializeBindingDispatcher,
-  initializeSimConnection,
-  isSimAbsent,
-} from "@iracedeck/deck-core";
+import { _resetSimConnection, initializeSimConnection, isSimAbsent } from "@iracedeck/deck-core";
 import { createFakeSimConnection, type FakeSimConnection } from "@iracedeck/deck-core/testing";
-import { applyDisconnectedLook } from "@iracedeck/icon-composer";
+import { applyDisconnectedLook, dataUriToSvg } from "@iracedeck/icon-composer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { textsOf } from "../../shared/deck-events.test-support.js";
+import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { SwitchProfile } from "./switch-profile.js";
 
 const ABSENT_DELAY_MS = 1000;
-
-const { mockGetGlobalSettings } = vi.hoisted(() => ({
-  mockGetGlobalSettings: vi.fn((): Record<string, unknown> => ({ showDisconnectedState: true })),
-}));
-
-vi.mock("@iracedeck/settings", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/settings")>()),
-  getGlobalSettings: mockGetGlobalSettings,
-  getGlobalColors: () => ({}),
-  onGlobalSettingsChange: vi.fn(() => () => {}),
-}));
 
 function keyAction(id: string) {
   return {
@@ -78,20 +63,20 @@ function lastImage(action: KeyAction): string {
 
 describe("Switch Profile and the disconnected look (#1599)", () => {
   let sim: FakeSimConnection;
+  let deck: NeutralDeck;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers();
-    mockGetGlobalSettings.mockReturnValue({ showDisconnectedState: true });
     _resetSimConnection();
-    _resetBindingDispatcher();
-    initializeBindingDispatcher();
+    deck = await NeutralDeck.start();
+    deck.set({ showDisconnectedState: true });
     sim = createFakeSimConnection({ connected: false });
     initializeSimConnection(sim.connection, { absentDelayMs: ABSENT_DELAY_MS });
   });
 
   afterEach(() => {
     _resetSimConnection();
-    _resetBindingDispatcher();
+    deck.stop();
     vi.useRealTimers();
   });
 
@@ -110,7 +95,10 @@ describe("Switch Profile and the disconnected look (#1599)", () => {
     async function shownKey(action: SwitchProfile, contextId: string): Promise<{ key: KeyAction; drawn: string }> {
       const key = keyAction(contextId);
 
-      await action.onWillAppear({ action: key, payload: { settings: { profile: "race" } } } as never);
+      await action.onWillAppear({
+        action: key,
+        payload: { settings: { profile: "iRaceDeck Race", titleOverrides: { showTitle: true } } },
+      } as never);
 
       return { key, drawn: lastImage(key) };
     }
@@ -128,6 +116,24 @@ describe("Switch Profile and the disconnected look (#1599)", () => {
 
       expect(isSimAbsent()).toBe(true);
       expect(lastImage(key)).toBe(drawn);
+    });
+
+    it("shows the profile it switches to, and follows new settings", async () => {
+      const action = new SwitchProfile();
+      const { key } = await shownKey(action, "ctx-1");
+      const texts = () => textsOf(dataUriToSvg(lastImage(key)));
+
+      expect(texts()).toEqual(["RACE"]);
+
+      await action.onDidReceiveSettings({
+        action: key,
+        payload: {
+          settings: { profile: "iRaceDeck Practice", titleOverrides: { showTitle: true, titleText: "DRIVE" } },
+        },
+      } as never);
+
+      expect(texts()).toEqual(["DRIVE"]);
+      expect(key.setTitle).toHaveBeenCalledWith("");
     });
 
     it("POSITIVE CONTROL: the same key with the base class's answer is decorated", async () => {

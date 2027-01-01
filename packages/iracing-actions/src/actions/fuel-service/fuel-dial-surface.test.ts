@@ -1,243 +1,25 @@
+/**
+ * Fuel Service's dial on the neutral contract (#714): what each turn, press
+ * and touch asks the sim for, how a request is kept up as fuel burns, and what
+ * the screen then shows. The pure half is `fuel-dial-view.test.ts`'s; that the
+ * images are the recorded ones is `fuel-dial.replay.test.ts`'s.
+ */
 import { matchDeprecations } from "@iracedeck/app-constants";
+import { dataUriToSvg } from "@iracedeck/deck-core";
 import { arrivalEventFields, ContextEventOrder } from "@iracedeck/deck-core/testing";
 import { silentLogger } from "@iracedeck/logger";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
-import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
-import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { describeLateInput } from "../../shared/dial-late-input.test-support.js";
 import { describePressThreshold } from "../../shared/dial-press-threshold.test-support.js";
+import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { actionPressShapes, describePressShapes } from "../../shared/press-shape.test-support.js";
-import {
-  buildTriggerDescription,
-  clampTargetLtr,
-  computeAddLtr,
-  computeTotalLtr,
-  type HoldPreviewInputs,
-  isAtMaxRequest,
-  readEffectiveMaxLtr,
-  readFuelLevel,
-  resolveAutofuelAddLtr,
-  resolveDialDisplayMode,
-  resolveFuelFillState,
-  resolveHoldPreview,
-  roundToWholeDisplayLtr,
-} from "./fuel-dial-surface.js";
-import { resolveDisplayUnits } from "./fuel-service-settings.js";
 import { FUEL_SERVICE_UUID, FuelService } from "./fuel-service.js";
+import { FuelSim, type FuelValues } from "./fuel-service.test-support.js";
 import { FUEL_STEP_WATCH_MS, type FuelStepper } from "./fuel-step.js";
 
-const {
-  mockPitClearFuel,
-  mockPitFuel,
-  mockGetCommands,
-  mockGetSessionInfo,
-  mockGetCurrentTelemetry,
-  mockTapBinding,
-  mockDualPressThreshold,
-} = vi.hoisted(() => ({
-  mockPitClearFuel: vi.fn(() => true),
-  mockPitFuel: vi.fn((_liters: number) => true),
-  mockGetCommands: vi.fn(() => ({
-    pit: { clearFuel: mockPitClearFuel, fuel: mockPitFuel },
-  })),
-  mockGetSessionInfo: vi.fn<() => unknown>(() => null),
-  mockGetCurrentTelemetry: vi.fn<() => unknown>(() => null),
-  mockTapBinding: vi.fn().mockResolvedValue(undefined),
-  // Mutable "Long-press threshold" global setting value (ms) for tests.
-  mockDualPressThreshold: { value: 500 },
-}));
-
-// PitSvFlags.FuelFill is bit 4 (value 16 / 0x0010) in the real enum.
-const FUEL_FILL = 0x0010;
-
-vi.mock("@iracedeck/iracing-sdk", () => ({
-  DisplayUnits: { English: 0, Metric: 1 },
-  PitSvFlags: { FuelFill: 0x0010 },
-  unitSystemOf: (displayUnits: number | undefined) => (displayUnits === 1 ? "metric" : "imperial"),
-  hasFlag: (value: number | undefined, flag: number) => ((value ?? 0) & flag) === flag,
-}));
-
-vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/deck-iracing")>()),
-  getCommands: mockGetCommands,
-  fuelToDisplayUnits: vi.fn((liters: number, displayUnits: number | undefined) =>
-    displayUnits === 1 ? liters : liters * 0.264172,
-  ),
-  fuelFromDisplayUnits: vi.fn((amount: number, displayUnits: number | undefined) =>
-    displayUnits === 1 ? amount : amount * 3.78541,
-  ),
-  getFuelUnitSuffix: vi.fn((displayUnits: number | undefined) => (displayUnits === 1 ? "L" : "gal")),
-  // Shared fuel telemetry readers (deck-iracing); behave like the real impls.
-  isFuelFillOn: (t: any) => !!t && t.PitSvFlags !== undefined && (t.PitSvFlags & 0x10) === 0x10,
-  isAutofuelActive: (t: any) => !!t && t.dpFuelAutoFillActive !== undefined && t.dpFuelAutoFillActive !== 0,
-  isAutofuelEnabled: (t: any) => (!t || t.dpFuelAutoFillEnabled === undefined ? true : t.dpFuelAutoFillEnabled !== 0),
-  isPitstopActive: (t: any) => !!t && t.PitstopActive === true,
-}));
-
-vi.mock("@iracedeck/deck-core", async () => {
-  const { z } = await import("zod");
-
-  return {
-    // REAL zod semantics for the extended settings schema (defaults, the `dial`
-    // prefault, enum validation) — only the CommonSettings base fields are absent.
-    CommonSettings: {
-      extend: (shape: never) => z.object(shape).passthrough(),
-    },
-    // The base's settings half is the REAL per-context record, so a dial
-    // gesture's write runs its real semantics (#1929).
-    ConnectionStateAwareAction: class MockConnectionStateAwareAction
-      extends (await import("../../shared/context-settings-action.test-support.js")).ContextSettingsActionBase
-    {
-      setDialImage = passThroughDialFunnel().setDialImage;
-      setDialNameCard = passThroughDialFunnel().setDialNameCard;
-      logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-      sdkController = {
-        subscribe: vi.fn(),
-        unsubscribe: vi.fn(),
-        getCurrentTelemetry: mockGetCurrentTelemetry,
-        getSessionInfo: mockGetSessionInfo,
-      };
-      setKeyImage = vi.fn().mockResolvedValue(undefined);
-      setRegenerateCallback = vi.fn();
-      updateKeyImage = vi.fn().mockResolvedValue(false);
-      tapBinding = mockTapBinding;
-      holdBinding = vi.fn().mockResolvedValue(undefined);
-      releaseBinding = vi.fn().mockResolvedValue(undefined);
-      isBindingMissing = vi.fn(() => false);
-    },
-    getGlobalBorderSettings: vi.fn(() => ({})),
-    getGlobalTitleSettings: vi.fn(() => ({})),
-    generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
-    resolveBorderSettings: vi.fn(() => ({
-      enabled: false,
-      borderWidth: 7,
-      borderColor: "#00aaff",
-      glowEnabled: true,
-      glowWidth: 18,
-    })),
-    resolveIconColors: vi.fn(() => ({ graphic1Color: "#ffffff", textColor: "#ffffff", backgroundColor: "#2a3340" })),
-    resolveTitleSettings: vi.fn(() => ({
-      showTitle: true,
-      showGraphics: true,
-      titleText: "FUEL",
-      bold: true,
-      fontSize: 18,
-      position: "top" as const,
-      customPosition: 0,
-    })),
-    renderIconTemplate: vi.fn(
-      (_template: string, data: Record<string, string>) =>
-        `<svg>${data.titleContent || ""}${data.iconContent || ""}</svg>`,
-    ),
-    escapeXml: (str: string) => str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"),
-    svgToDataUri: vi.fn((svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`),
-    // #612 binding-missing overlay — appends a recognizable marker for assertions.
-    applyBindingWarning: (content: string) => `${content}<binding-warning/>`,
-    // "Long-press threshold" global setting reader (drives the dial release classifier).
-    getDualPressThresholdMs: () => mockDualPressThreshold.value,
-    // Shared dial-gesture convention (release-time classifier + paired-action resolver).
-    DIAL_LONG_PRESS_THRESHOLD_MS: 500,
-    classifyDialRelease: (args: {
-      pressStartMs: number;
-      nowMs: number;
-      rotatedWhilePressed: boolean;
-      thresholdMs?: number;
-    }) => {
-      if (args.rotatedWhilePressed) return "push-turn";
-
-      return args.nowMs - args.pressStartMs >= (args.thresholdMs ?? 500) ? "long" : "short";
-    },
-    resolvePairedAction: (pair: { cw: unknown; ccw: unknown } | null | undefined, ticks: number) => {
-      if (!pair) return null;
-
-      if (ticks > 0) return pair.cw;
-
-      if (ticks < 0) return pair.ccw;
-
-      return null;
-    },
-    NOOP_HOLD_PREVIEW: (await import("@iracedeck/deck-core/testing")).NOOP_HOLD_PREVIEW,
-    // Display-only hold preview (#1120) — mirrors deck-core's createHoldPreview:
-    // one timer armed at down, drawing at the threshold, reverting on up/rotated.
-    createHoldPreview: (args: { onThreshold: () => boolean; onCancel: () => void; thresholdMs?: () => number }) => {
-      let timer: ReturnType<typeof setTimeout> | null = null;
-      let showing = false;
-      const disarm = () => {
-        if (timer !== null) {
-          clearTimeout(timer);
-          timer = null;
-        }
-      };
-      const revert = () => {
-        disarm();
-
-        if (!showing) return;
-
-        showing = false;
-        args.onCancel();
-      };
-
-      return {
-        down() {
-          revert();
-          timer = setTimeout(
-            () => {
-              timer = null;
-              showing = args.onThreshold();
-            },
-            Math.max(0, args.thresholdMs ? args.thresholdMs() : 500),
-          );
-        },
-        up: revert,
-        rotated: revert,
-        dispose() {
-          disarm();
-          showing = false;
-        },
-        get showing() {
-          return showing;
-        },
-      };
-    },
-    // Keypad-icon exports used by fuel-service.ts (not exercised by the dial suite).
-    assembleIcon: vi.fn(() => "data:image/svg+xml,assembled"),
-    resolveGraphicSettings: vi.fn(() => ({ scaleMode: "inherit" as const, scale: 100 })),
-    getGlobalGraphicSettings: vi.fn(() => ({})),
-    generateTitleText: vi.fn(() => ""),
-  };
-});
-
-vi.mock("@iracedeck/settings", () => ({
-  getGlobalColors: vi.fn(() => ({})),
-  getGlobalSettings: vi.fn(() => ({})),
-}));
-
-// fuel-service.ts pulls the keypad icon SVGs; vitest has no .svg loader, so mock them.
-vi.mock("../../../icons/fuel-service.svg", () => ({
-  default: '<svg xmlns="http://www.w3.org/2000/svg">{{iconContent}} {{backgroundColor}}</svg>',
-}));
-vi.mock("@iracedeck/icons/fuel-service/add-fuel.svg", () => ({
-  default: "<svg>add-fuel-icon</svg>",
-}));
-vi.mock("@iracedeck/icons/fuel-service/reduce-fuel.svg", () => ({
-  default: "<svg>reduce-fuel-icon</svg>",
-}));
-vi.mock("@iracedeck/icons/fuel-service/set-fuel-amount.svg", () => ({
-  default: "<svg>set-fuel-amount-icon</svg>",
-}));
-vi.mock("@iracedeck/icons/fuel-service/clear-fuel.svg", () => ({
-  default: "<svg>clear-fuel-icon</svg>",
-}));
-vi.mock("@iracedeck/icons/fuel-service/toggle-autofuel.svg", () => ({
-  default: "<svg>toggle-autofuel-icon</svg>",
-}));
-vi.mock("@iracedeck/icons/fuel-service/lap-margin-increase.svg", () => ({
-  default: "<svg>lap-margin-increase-icon</svg>",
-}));
-vi.mock("@iracedeck/icons/fuel-service/lap-margin-decrease.svg", () => ({
-  default: "<svg>lap-margin-decrease-icon</svg>",
-}));
+let deck: NeutralDeck;
+let sim: FuelSim;
 
 /**
  * Translates this suite's FLAT dial settings (the pre-#759 Fuel Dial shape) into
@@ -319,521 +101,51 @@ function touchTapEvent(action: ReturnType<typeof dialContext>, settings: Record<
   return { action, payload: { settings: toMergedSettings(settings), tapPos: [0, 0] as [number, number], hold } };
 }
 
-/** Decodes a pushed dial-canvas data URI to raw SVG. */
+/** The SVG of an image that was drawn; empty for none. */
 function stripCanvas(dataUri: string | undefined): string {
-  return decodeURIComponent(String(dataUri ?? ""));
+  return dataUri ? dataUriToSvg(dataUri) : "";
 }
 
-/** Pulls the telemetry callback registered by onWillAppear via the mocked subscribe. */
-function getTelemetryCallback(act: FuelService): (telemetry: unknown) => void {
-  const subscribe = (act as unknown as { sdkController: { subscribe: ReturnType<typeof vi.fn> } }).sdkController
-    .subscribe;
-
-  return subscribe.mock.calls.at(-1)?.[1] as (telemetry: unknown) => void;
+/** A car that banks whole litres, like the Porsche 911 GT3 (#1314), so that a fuel step check lands on its first request. */
+function bankWholeLiters(values: FuelValues): void {
+  sim.set(values);
+  sim.banks(Math.trunc);
 }
-
-/**
- * Gives the dial a car that banks whole liters, like the Porsche 911 GT3
- * (#1314): every `pit.fuel(n)` with n > 0 moves `PitSvFuel` to n (the native
- * layer truncates), so a fuel step check lands on its first send. Returns the
- * live telemetry object the mocked controller now serves.
- */
-function bankWholeLiters(base: Record<string, unknown>): Record<string, unknown> {
-  const telemetry = { ...base };
-  mockGetCurrentTelemetry.mockReturnValue(telemetry);
-  mockPitFuel.mockImplementation((liters: number) => {
-    if (liters > 0) telemetry.PitSvFuel = Math.trunc(liters);
-
-    return true;
-  });
-
-  return telemetry;
-}
-
-const SESSION_90L = { DriverInfo: { DriverCarFuelMaxLtr: 90, DriverCarMaxFuelPct: 1 } };
-const SESSION_110L = { DriverInfo: { DriverCarFuelMaxLtr: 110, DriverCarMaxFuelPct: 1 } };
-
-describe("fuel-dial-surface pure helpers", () => {
-  describe("resolveDisplayUnits", () => {
-    it("forces metric for liters", () => {
-      expect(resolveDisplayUnits("l", 0)).toBe(1);
-    });
-
-    it("forces english for gallons", () => {
-      expect(resolveDisplayUnits("g", 1)).toBe(0);
-    });
-
-    it("follows telemetry in auto mode", () => {
-      expect(resolveDisplayUnits("auto", 0)).toBe(0);
-      expect(resolveDisplayUnits("auto", 1)).toBe(1);
-    });
-
-    it("defaults to metric in auto mode when telemetry unknown", () => {
-      expect(resolveDisplayUnits("auto", undefined)).toBe(1);
-    });
-
-    it("treats keypad-only kg like auto (no dial representation)", () => {
-      expect(resolveDisplayUnits("k", 0)).toBe(0);
-      expect(resolveDisplayUnits("k", 1)).toBe(1);
-      expect(resolveDisplayUnits("k", undefined)).toBe(1);
-    });
-  });
-
-  describe("readEffectiveMaxLtr", () => {
-    it("returns capacity × pct", () => {
-      expect(readEffectiveMaxLtr({ DriverInfo: { DriverCarFuelMaxLtr: 100, DriverCarMaxFuelPct: 0.9 } } as never)).toBe(
-        90,
-      );
-    });
-
-    it("defaults pct to 1 when missing", () => {
-      expect(readEffectiveMaxLtr({ DriverInfo: { DriverCarFuelMaxLtr: 110 } } as never)).toBe(110);
-    });
-
-    it("returns undefined when capacity unknown", () => {
-      expect(readEffectiveMaxLtr(null)).toBeUndefined();
-      expect(readEffectiveMaxLtr({ DriverInfo: {} } as never)).toBeUndefined();
-      expect(readEffectiveMaxLtr({ DriverInfo: { DriverCarFuelMaxLtr: 0 } } as never)).toBeUndefined();
-    });
-  });
-
-  describe("clampTargetLtr", () => {
-    it("clamps to [0, max]", () => {
-      expect(clampTargetLtr(50, 100)).toBe(50);
-      expect(clampTargetLtr(150, 100)).toBe(100);
-      expect(clampTargetLtr(-5, 100)).toBe(0);
-    });
-
-    it("only enforces lower bound when max unknown", () => {
-      expect(clampTargetLtr(150, undefined)).toBe(150);
-      expect(clampTargetLtr(-5, undefined)).toBe(0);
-    });
-  });
-
-  describe("roundToWholeDisplayLtr", () => {
-    it("snaps liters to a whole liter in metric", () => {
-      expect(roundToWholeDisplayLtr(64.7, 1)).toBe(65);
-      expect(roundToWholeDisplayLtr(64.2, 1)).toBe(64);
-    });
-
-    it("snaps to a whole gallon in english (rounds in display units)", () => {
-      // 100L ≈ 26.42 gal -> rounds to 26 gal -> 26 * 3.78541 ≈ 98.42 L
-      expect(roundToWholeDisplayLtr(100, 0)).toBeCloseTo(26 * 3.78541, 4);
-    });
-  });
-
-  describe("readFuelLevel", () => {
-    it("reads finite FuelLevel", () => {
-      expect(readFuelLevel({ FuelLevel: 45 } as never)).toBe(45);
-    });
-
-    it("treats unknown/non-finite as 0", () => {
-      expect(readFuelLevel(null)).toBe(0);
-      expect(readFuelLevel({} as never)).toBe(0);
-      expect(readFuelLevel({ FuelLevel: -3 } as never)).toBe(0);
-    });
-  });
-
-  describe("computeAddLtr", () => {
-    it("add-amount returns the dialed amount as the FIXED add (no auto-change)", () => {
-      // current 45, max 90; dialed 20 is the requested add — NOT reduced by current
-      expect(computeAddLtr("add-amount", 20, 45, 90, 1)).toBe(20);
-      // current 80, dialed 20 stays 20 even though headroom is only 10 (iRacing clamps at the pump)
-      expect(computeAddLtr("add-amount", 20, 80, 90, 1)).toBe(20);
-    });
-
-    it("add-amount spans the full tank range [0, capacity], not remaining space", () => {
-      // dialed 90 (= full tank) with 45 current is allowed; clamp is capacity, not headroom
-      expect(computeAddLtr("add-amount", 90, 45, 90, 1)).toBe(90);
-      // dialed above capacity clamps to capacity
-      expect(computeAddLtr("add-amount", 120, 45, 90, 1)).toBe(90);
-    });
-
-    it("add-amount only enforces lower bound when capacity unknown", () => {
-      expect(computeAddLtr("add-amount", 120, 45, undefined, 1)).toBe(120);
-      expect(computeAddLtr("add-amount", -5, 45, undefined, 1)).toBe(0);
-    });
-
-    it("add-amount sends the dialed add verbatim (no fill-to round-up touches it)", () => {
-      // The fill-to round-up must never touch add-amount mode.
-      expect(computeAddLtr("add-amount", 48, 42, 100, 1)).toBe(48);
-      expect(computeAddLtr("add-amount", 20, 45, 90, 1)).toBe(20);
-    });
-
-    it("fill-to returns target minus current, rounded UP to a whole display unit (no buffer)", () => {
-      // target 90, current 43.9 -> need 46.1 -> ceil 47 (issue #681)
-      expect(computeAddLtr("fill-to", 90, 43.9, 110, 1)).toBe(47);
-      // target 90, current 44.0 -> need 46.0 -> already whole -> 46 (no +1)
-      expect(computeAddLtr("fill-to", 90, 44.0, 110, 1)).toBe(46);
-      // a whole-number gap is not bumped up: target 65, current 45 -> need 20 -> 20
-      expect(computeAddLtr("fill-to", 65, 45, 90, 1)).toBe(20);
-    });
-
-    it("fill-to rounds the add UP so current + add never finishes under target", () => {
-      // target 65, current 45.3 -> rawAdd 19.7 -> rounds up to 20 (no buffer)
-      expect(computeAddLtr("fill-to", 65, 45.3, 110, 1)).toBe(20);
-      // current + add = 45.3 + 20 = 65.3 >= 65, so the stop finishes at/above target
-      expect(45.3 + computeAddLtr("fill-to", 65, 45.3, 110, 1)).toBeGreaterThanOrEqual(65);
-      // a tiny fractional gap rounds up to a full whole unit
-      expect(computeAddLtr("fill-to", 65, 64.1, 110, 1)).toBe(1); // ceil(0.9)=1
-    });
-
-    it("fill-to rounds the add UP in display units (english/gallons)", () => {
-      // displayUnits 0 (gallons): rawAdd in liters is rounded up to a whole gallon.
-      // target 100L, current 90L -> rawAdd 10L ≈ 2.64 gal -> ceil 3 gal -> 3*3.78541 ≈ 11.36 L
-      expect(computeAddLtr("fill-to", 100, 90, 200, 0)).toBeCloseTo(3 * 3.78541, 4);
-    });
-
-    it("fill-to does NOT clamp the add to remaining tank space at the full tank (#681)", () => {
-      // target == capacity 90, current 41.9 -> need 48.1 -> ceil 49 (NOT clamped to
-      // headroom 48.1/48). The request may exceed the CURRENT remaining space because
-      // more fuel burns before the stop; iRacing fills only up to capacity anyway.
-      expect(computeAddLtr("fill-to", 90, 41.9, 90, 1)).toBe(49);
-      // target 90, current 43.9 -> need 46.1 -> ceil 47 (unclamped).
-      expect(computeAddLtr("fill-to", 90, 43.9, 90, 1)).toBe(47);
-      // target 90, current 44.0 -> need 46.0 -> already whole -> 46.
-      expect(computeAddLtr("fill-to", 90, 44.0, 90, 1)).toBe(46);
-      // target 90, current 0 -> need 90 -> 90 (add never exceeds capacity since target ≤ capacity).
-      expect(computeAddLtr("fill-to", 90, 0, 90, 1)).toBe(90);
-      // a whole-number gap at full tank is not bumped: target 90, current 50 -> 40.
-      expect(computeAddLtr("fill-to", 90, 50, 90, 1)).toBe(40);
-    });
-
-    it("fill-to returns 0 when already at/above target (so the 0 → clearFuel path fires)", () => {
-      // need ≤ 0 must resolve to exactly 0 so the 0 → clearFuel path still fires.
-      expect(computeAddLtr("fill-to", 40, 50, 90, 1)).toBe(0);
-      expect(computeAddLtr("fill-to", 50, 50, 90, 1)).toBe(0);
-    });
-  });
-
-  describe("computeTotalLtr", () => {
-    it("sums current and add", () => {
-      expect(computeTotalLtr(45, 20, 90)).toBe(65);
-    });
-
-    it("caps at capacity", () => {
-      expect(computeTotalLtr(80, 30, 90)).toBe(90);
-    });
-
-    it("does not cap when capacity unknown", () => {
-      expect(computeTotalLtr(80, 30, undefined)).toBe(110);
-    });
-  });
-
-  describe("buildTriggerDescription", () => {
-    it("rides the dial-button long-press on push as a hold hint; Tap Display → touch", () => {
-      const desc = buildTriggerDescription({
-        mode: "add-amount",
-        pressAction: "toggle-fueling",
-        longPressAction: "toggle-autofuel-mode",
-        pushTurnAction: "none",
-        tapAction: "fill-to-max",
-        longTouchAction: "none",
-      } as never);
-
-      expect(desc.rotate).toBe("Adjust fuel / autofuel margin");
-      // The dial-button long press has no dedicated SDK field — it rides on push.
-      expect(desc.push).toBe("Toggle fueling (hold: Toggle autofuel)");
-      expect(desc.longTouch).toBeUndefined();
-      expect(desc.touch).toBe("Toggle full / no fuel");
-    });
-
-    it("uses the fill-to rotate label, plain push when no long-press, and omits none slots", () => {
-      const desc = buildTriggerDescription({
-        mode: "fill-to",
-        pressAction: "fill-to-max",
-        longPressAction: "none",
-        pushTurnAction: "none",
-        tapAction: "none",
-        longTouchAction: "none",
-      } as never);
-
-      expect(desc.rotate).toBe("Adjust target / autofuel margin");
-      expect(desc.push).toBe("Toggle full / no fuel");
-      expect(desc.longTouch).toBeUndefined();
-      expect(desc.touch).toBeUndefined();
-    });
-
-    it("maps the Long Touch slot to longTouch", () => {
-      const desc = buildTriggerDescription({
-        mode: "add-amount",
-        pressAction: "none",
-        longPressAction: "none",
-        pushTurnAction: "none",
-        tapAction: "none",
-        longTouchAction: "toggle-autofuel-mode",
-      } as never);
-
-      expect(desc.longTouch).toBe("Toggle autofuel");
-      expect(desc.push).toBeUndefined();
-    });
-  });
-
-  describe("resolveDialDisplayMode", () => {
-    it("is manual when autofuel is not active", () => {
-      expect(resolveDialDisplayMode({ dpFuelAutoFillActive: 0 } as never)).toBe("manual");
-      expect(resolveDialDisplayMode({} as never)).toBe("manual");
-      expect(resolveDialDisplayMode(null)).toBe("manual");
-    });
-
-    it("is autofuel when active and enabled (enabled defaults true when absent)", () => {
-      expect(resolveDialDisplayMode({ dpFuelAutoFillActive: 1, dpFuelAutoFillEnabled: 1 } as never)).toBe("autofuel");
-      expect(resolveDialDisplayMode({ dpFuelAutoFillActive: 1 } as never)).toBe("autofuel");
-    });
-
-    it("is autofuel-off when active but disabled for the car/series", () => {
-      expect(resolveDialDisplayMode({ dpFuelAutoFillActive: 1, dpFuelAutoFillEnabled: 0 } as never)).toBe(
-        "autofuel-off",
-      );
-    });
-  });
-
-  describe("resolveFuelFillState", () => {
-    it("is on/off from the live fuel-fill checkbox", () => {
-      expect(resolveFuelFillState("manual", { PitSvFlags: FUEL_FILL } as never)).toBe("on");
-      expect(resolveFuelFillState("manual", { PitSvFlags: 0 } as never)).toBe("off");
-      expect(resolveFuelFillState("autofuel", { PitSvFlags: FUEL_FILL } as never)).toBe("on");
-      expect(resolveFuelFillState("autofuel", { PitSvFlags: 0 } as never)).toBe("off");
-    });
-
-    it("is n/a when there is no telemetry (mirrors Fuel Service)", () => {
-      expect(resolveFuelFillState("manual", null)).toBe("na");
-    });
-
-    it("is n/a when autofuel is engaged but unavailable, regardless of the checkbox", () => {
-      expect(resolveFuelFillState("autofuel-off", { PitSvFlags: FUEL_FILL } as never)).toBe("na");
-      expect(resolveFuelFillState("autofuel-off", { PitSvFlags: 0 } as never)).toBe("na");
-    });
-  });
-
-  describe("resolveAutofuelAddLtr", () => {
-    it("is autofuel's requested add while fueling is on", () => {
-      expect(resolveAutofuelAddLtr({ PitSvFlags: FUEL_FILL, PitSvFuel: 30 } as never)).toBe(30);
-    });
-
-    it("is 0 while fueling is unchecked, whatever autofuel requested (#1226)", () => {
-      expect(resolveAutofuelAddLtr({ PitSvFlags: 0, PitSvFuel: 30 } as never)).toBe(0);
-    });
-
-    it("is 0 without telemetry or a requested add", () => {
-      expect(resolveAutofuelAddLtr(null)).toBe(0);
-      expect(resolveAutofuelAddLtr({ PitSvFlags: FUEL_FILL } as never)).toBe(0);
-    });
-  });
-
-  describe("isAtMaxRequest", () => {
-    it("is at max within half a litre of capacity", () => {
-      expect(isAtMaxRequest(110, 110)).toBe(true);
-      expect(isAtMaxRequest(109.6, 110)).toBe(true);
-      expect(isAtMaxRequest(109.4, 110)).toBe(false);
-      expect(isAtMaxRequest(0, 110)).toBe(false);
-    });
-  });
-
-  describe("resolveHoldPreview (#1120)", () => {
-    const GREEN = "#2ecc71";
-    const RED = "#e74c3c";
-    /** Manual mode, fueling OFF, 45 L in a 90 L tank, +20 dialed. */
-    const base: HoldPreviewInputs = {
-      telemetry: { DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 45, PitSvFlags: 0 } as never,
-      dialMode: "add-amount",
-      dialValueLtr: 20,
-      maxLtr: 90,
-      displayUnits: 1,
-      autofuelBindingMissing: false,
-    };
-    const withTelemetry = (telemetry: Record<string, unknown>): HoldPreviewInputs => ({
-      ...base,
-      telemetry: telemetry as never,
-    });
-
-    it("none previews nothing", () => {
-      expect(resolveHoldPreview("none", base)).toBeNull();
-    });
-
-    describe("toggle-fueling", () => {
-      it("fueling ON → FUEL OFF in red (the press clears)", () => {
-        const on = withTelemetry({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
-
-        expect(resolveHoldPreview("toggle-fueling", on)).toEqual({ text: "FUEL OFF", color: RED });
-      });
-
-      it("fueling OFF with an add to arm → FUEL ON in green", () => {
-        expect(resolveHoldPreview("toggle-fueling", base)).toEqual({ text: "FUEL ON", color: GREEN });
-      });
-
-      it("fueling OFF with an add of 0 → nothing (the press clears instead of arming)", () => {
-        expect(resolveHoldPreview("toggle-fueling", { ...base, dialValueLtr: 0 })).toBeNull();
-      });
-
-      it("fueling OFF in fill-to with the target at/below current → nothing (add resolves to 0)", () => {
-        expect(resolveHoldPreview("toggle-fueling", { ...base, dialMode: "fill-to", dialValueLtr: 45 })).toBeNull();
-      });
-
-      it("fueling OFF in fill-to with the target above current → FUEL ON", () => {
-        expect(resolveHoldPreview("toggle-fueling", { ...base, dialMode: "fill-to", dialValueLtr: 60 })).toEqual({
-          text: "FUEL ON",
-          color: GREEN,
-        });
-      });
-
-      it("no telemetry → nothing (the state is not readable)", () => {
-        expect(resolveHoldPreview("toggle-fueling", { ...base, telemetry: null })).toBeNull();
-      });
-
-      it("autofuel engaged but unavailable (N/A band) → nothing", () => {
-        const na = withTelemetry({
-          DisplayUnits: 1,
-          PitSvFuel: 0,
-          FuelLevel: 45,
-          PitSvFlags: 0,
-          dpFuelAutoFillActive: 1,
-          dpFuelAutoFillEnabled: 0,
-        });
-
-        expect(resolveHoldPreview("toggle-fueling", na)).toBeNull();
-      });
-    });
-
-    describe("fill-to-max", () => {
-      it("unknown tank capacity → nothing (the press warns and skips)", () => {
-        expect(resolveHoldPreview("fill-to-max", { ...base, maxLtr: undefined })).toBeNull();
-      });
-
-      it("dialed below capacity → FULL in green", () => {
-        expect(resolveHoldPreview("fill-to-max", base)).toEqual({ text: "FULL", color: GREEN });
-      });
-
-      it("dialed at capacity → NO FUEL in red (the same at-max predicate the press uses)", () => {
-        expect(resolveHoldPreview("fill-to-max", { ...base, dialValueLtr: 90 })).toEqual({
-          text: "NO FUEL",
-          color: RED,
-        });
-        expect(resolveHoldPreview("fill-to-max", { ...base, dialValueLtr: 89.6 })).toEqual({
-          text: "NO FUEL",
-          color: RED,
-        });
-      });
-
-      it("FULL side that would arm 0 (fill-to with a full tank) → nothing", () => {
-        const full = withTelemetry({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 90, PitSvFlags: 0 });
-
-        expect(resolveHoldPreview("fill-to-max", { ...full, dialMode: "fill-to", dialValueLtr: 60 })).toBeNull();
-      });
-
-      it("no telemetry → nothing", () => {
-        expect(resolveHoldPreview("fill-to-max", { ...base, telemetry: null })).toBeNull();
-      });
-    });
-
-    describe("toggle-autofuel-mode", () => {
-      it("autofuel off → AUTO ON in green", () => {
-        expect(resolveHoldPreview("toggle-autofuel-mode", base)).toEqual({ text: "AUTO ON", color: GREEN });
-      });
-
-      it("autofuel on → AUTO OFF in red", () => {
-        const on = withTelemetry({
-          DisplayUnits: 1,
-          PitSvFuel: 20,
-          FuelLevel: 45,
-          PitSvFlags: 0,
-          dpFuelAutoFillActive: 1,
-        });
-
-        expect(resolveHoldPreview("toggle-autofuel-mode", on)).toEqual({ text: "AUTO OFF", color: RED });
-      });
-
-      it("autofuel unavailable for this car → nothing (the sim ignores the key)", () => {
-        const disabled = withTelemetry({
-          DisplayUnits: 1,
-          PitSvFuel: 0,
-          FuelLevel: 45,
-          PitSvFlags: 0,
-          dpFuelAutoFillEnabled: 0,
-        });
-
-        expect(resolveHoldPreview("toggle-autofuel-mode", disabled)).toBeNull();
-      });
-
-      it("autofuel key binding unset → nothing (the tap goes nowhere)", () => {
-        expect(resolveHoldPreview("toggle-autofuel-mode", { ...base, autofuelBindingMissing: true })).toBeNull();
-      });
-
-      it("no telemetry → nothing", () => {
-        expect(resolveHoldPreview("toggle-autofuel-mode", { ...base, telemetry: null })).toBeNull();
-      });
-    });
-
-    describe("switch-mode", () => {
-      it("add-amount → TARGET, fill-to → ADD AMOUNT, in the readout's white", () => {
-        expect(resolveHoldPreview("switch-mode", base)).toEqual({ text: "TARGET", color: "#ffffff" });
-        expect(resolveHoldPreview("switch-mode", { ...base, dialMode: "fill-to" })).toEqual({
-          text: "ADD AMOUNT",
-          color: "#ffffff",
-        });
-      });
-
-      it("is plugin-owned, so it previews even without telemetry", () => {
-        expect(resolveHoldPreview("switch-mode", { ...base, telemetry: null })).toEqual({
-          text: "TARGET",
-          color: "#ffffff",
-        });
-      });
-    });
-
-    it("every preview text fits the 24px value slot (≤ 10 characters)", () => {
-      const on = withTelemetry({
-        DisplayUnits: 1,
-        PitSvFuel: 20,
-        FuelLevel: 45,
-        PitSvFlags: FUEL_FILL,
-        dpFuelAutoFillActive: 1,
-      });
-      const previews = [
-        resolveHoldPreview("toggle-fueling", base),
-        resolveHoldPreview("toggle-fueling", on),
-        resolveHoldPreview("fill-to-max", base),
-        resolveHoldPreview("fill-to-max", { ...base, dialValueLtr: 90 }),
-        resolveHoldPreview("toggle-autofuel-mode", base),
-        resolveHoldPreview("toggle-autofuel-mode", on),
-        resolveHoldPreview("switch-mode", base),
-        resolveHoldPreview("switch-mode", { ...base, dialMode: "fill-to" }),
-      ];
-
-      expect(previews.every((p) => p !== null)).toBe(true);
-
-      for (const p of previews) {
-        expect(p!.text.length).toBeLessThanOrEqual(10);
-      }
-    });
-  });
-
-  it("exposes the action UUID", () => {
-    expect(FUEL_SERVICE_UUID).toBe("com.iracedeck.sd.core.fuel-service");
-  });
-});
 
 describe("FuelService dial surface", () => {
   let action: FuelService;
 
-  beforeEach(() => {
-    vi.clearAllMocks();
+  let logger: typeof silentLogger & { info: Mock; warn: Mock };
+
+  beforeEach(async () => {
     vi.useFakeTimers();
-    // A car that banks nothing: PitSvFuel stays as the test set it (a test that
-    // needs a request to land installs bankWholeLiters, #1314).
-    mockPitFuel.mockImplementation(() => true);
-    mockDualPressThreshold.value = 500;
-    mockGetSessionInfo.mockReturnValue(SESSION_110L);
-    // Default telemetry: metric, no current fuel, no pending request, fuel off.
-    mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
-    action = new FuelService();
+    sim = new FuelSim();
+    // Stamped already, so that no first appearance writes settings of its own.
+    deck = await NeutralDeck.start({ commander: sim.commander });
+    sim.connect(deck);
+    sim.drive({ capacity: 110 });
+    // No fuel in the tank, none asked for, fueling off, and a car that banks nothing.
+    sim.set({ units: "metric", bank: 0, level: 0, refuel: false, autofuelOn: false });
+    logger = { ...silentLogger, info: vi.fn(), warn: vi.fn() };
+    action = new FuelService(logger);
   });
 
   afterEach(() => {
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    deck.stop();
   });
+
+  /** The dialed litres of a dial. */
+  function dialValue(id: string): number {
+    return action["dialSurface"]["contextsState"].get(id)?.request.valueLtr ?? Number.NaN;
+  }
+
+  /** The action's fuel step check, for reading what it learned. */
+  function stepperOf(act: FuelService): FuelStepper {
+    return act["stepper"];
+  }
 
   async function appear(ctx: ReturnType<typeof dialContext>, settings: Record<string, unknown> = {}) {
     await action.onWillAppear(basicEvent(ctx, settings) as never);
@@ -845,7 +157,7 @@ describe("FuelService dial surface", () => {
     ...actionPressShapes(() => action, toMergedSettings),
     gesture: "toggle-fueling",
     setThresholdMs: (ms) => {
-      mockDualPressThreshold.value = ms;
+      deck.set({ dualPressThresholdMs: ms });
     },
     readsStoredSettings: true,
   });
@@ -864,7 +176,7 @@ describe("FuelService dial surface", () => {
       const ctx = dialContext("img1");
       await appear(ctx);
 
-      const img = decodeURIComponent(ctx.setImage.mock.calls.at(-1)?.[0] as string);
+      const img = stripCanvas(ctx.setImage.mock.calls.at(-1)?.[0] as string);
 
       expect(img).toContain(">FUEL<");
       expect(img).toContain(">SERVICE<");
@@ -877,7 +189,7 @@ describe("FuelService dial surface", () => {
       await appear(ctx, {});
 
       expect(ctx.setImage).not.toHaveBeenCalled();
-      const decoded = decodeURIComponent(ctx.setDialCanvas.mock.calls[0][0] as string);
+      const decoded = stripCanvas(ctx.setDialCanvas.mock.calls[0][0] as string);
 
       expect(decoded).toContain('viewBox="0 0 176 112"');
       expect(decoded).toContain("REFUEL");
@@ -887,8 +199,8 @@ describe("FuelService dial surface", () => {
       const ctx = dialContext("k2", STRIP);
       await appear(ctx, {});
 
-      expect(decodeURIComponent(ctx.setDialCanvas.mock.calls[0][0] as string)).toContain('viewBox="0 0 200 100"');
-      expect(decodeURIComponent(ctx.setImage.mock.calls[0][0] as string)).toContain(">SERVICE<");
+      expect(stripCanvas(ctx.setDialCanvas.mock.calls[0][0] as string)).toContain('viewBox="0 0 200 100"');
+      expect(stripCanvas(ctx.setImage.mock.calls[0][0] as string)).toContain(">SERVICE<");
     });
 
     it("pushes nothing without a dial canvas", async () => {
@@ -914,27 +226,29 @@ describe("FuelService dial surface", () => {
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
       // The PRESS slot fired (toggle-fueling clears the request), not the hold slot.
-      expect(mockPitClearFuel).toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalledWith(110);
+      expect(sim.cancel).toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalledWith(110);
+      sim.change({ level: 40 });
+      vi.advanceTimersByTime(100);
       expect(ctx.setDialCanvas).toHaveBeenCalled();
     });
 
     it("with the extended gestures off, a pressed rotation dispatches no push+turn pair", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", false);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: false });
       const ctx = dialContext("k6", KNOB);
       const settings = { pushTurnAction: "full-empty", dialMode: "add-amount" };
       await appear(ctx, settings);
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
 
       await action.onDialDown(basicEvent(ctx, settings) as never);
       await action.onDialRotate(rotateEvent(ctx, settings, 1, true) as never);
       await action.onDialRotate(rotateEvent(ctx, settings, -1, true) as never);
       vi.advanceTimersByTime(100);
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
     });
 
     it("with the extended gestures off, a rotation while pressed makes the release fire nothing", async () => {
@@ -942,15 +256,15 @@ describe("FuelService dial surface", () => {
       const ctx = dialContext("k7", KNOB);
       const settings = { pressAction: "toggle-fueling", longPressAction: "fill-to-max" };
       await appear(ctx, settings);
-      mockPitClearFuel.mockClear();
-      mockPitFuel.mockClear();
+      sim.cancel.mockClear();
+      sim.setAmount.mockClear();
 
       await action.onDialDown(basicEvent(ctx, settings) as never);
       await action.onDialRotate(rotateEvent(ctx, settings, 1, true) as never);
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("a switch-mode press persists over the raw settings, keeping a stored tapAction the knob PI hides", async () => {
@@ -974,7 +288,7 @@ describe("FuelService dial surface", () => {
       await action.onDialRotate(rotateEvent(ctx, { stepSize: 5, unitMode: "liters" }, 1) as never);
 
       // leading-edge send fires immediately
-      expect(mockPitFuel).toHaveBeenCalledWith(5);
+      expect(sim.setAmount).toHaveBeenCalledWith(5);
     });
 
     it("treats ticks as a signed delta (|ticks| > 1)", async () => {
@@ -982,30 +296,30 @@ describe("FuelService dial surface", () => {
       await appear(ctx, { stepSize: 2, unitMode: "liters" });
       await action.onDialRotate(rotateEvent(ctx, { stepSize: 2, unitMode: "liters" }, 3) as never);
 
-      expect(mockPitFuel).toHaveBeenCalledWith(6);
+      expect(sim.setAmount).toHaveBeenCalledWith(6);
     });
 
     it("clamps the upper bound to the FULL tank capacity in add mode (not remaining space)", async () => {
       const ctx = dialContext("d3");
       // 110L tank, 30L current; 50 * 3 = 150 clamped to capacity 110 (NOT headroom 80)
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 30, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 0, level: 30, refuel: false });
       await appear(ctx, { stepSize: 50, unitMode: "liters", dialMode: "add-amount" });
       await action.onDialRotate(
         rotateEvent(ctx, { stepSize: 50, unitMode: "liters", dialMode: "add-amount" }, 3) as never,
       );
 
-      expect(mockPitFuel).toHaveBeenCalledWith(110);
+      expect(sim.setAmount).toHaveBeenCalledWith(110);
     });
 
-    it("clamps the lower bound to 0 and CLEARS instead of sending pit.fuel(0) (issue #681)", async () => {
+    it("clamps the lower bound to 0 and takes fueling off instead of asking for 0 L (#681)", async () => {
       const ctx = dialContext("d4");
       await appear(ctx, { stepSize: 5, unitMode: "liters" });
       await action.onDialRotate(rotateEvent(ctx, { stepSize: 5, unitMode: "liters" }, -3) as never);
 
       // The dialed add clamps to 0; a resolved add of 0 clears fueling rather than
-      // sending pit.fuel(0) (which the SDK reads as "keep existing", not "zero").
-      expect(mockPitClearFuel).toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalledWith(0);
+      // asking for no litres.
+      expect(sim.cancel).toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalledWith(0);
     });
 
     it("converts gallons step to liters internally", async () => {
@@ -1014,7 +328,7 @@ describe("FuelService dial surface", () => {
       await action.onDialRotate(rotateEvent(ctx, { stepSize: 1, unitMode: "gallons" }, 1) as never);
 
       // 1 gal -> 3.78541 L, sent as whole liters (#1314): round(3.785) = 4
-      expect(mockPitFuel).toHaveBeenCalledWith(4);
+      expect(sim.setAmount).toHaveBeenCalledWith(4);
     });
   });
 
@@ -1022,64 +336,47 @@ describe("FuelService dial surface", () => {
     it("fill-to sends target minus current (no buffer)", async () => {
       const ctx = dialContext("dm1");
       // current 45 -> seed target = 45; rotate +20 -> target 65 -> need 20 -> 20
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 45, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 0, level: 45, refuel: false });
       const settings = { stepSize: 20, unitMode: "liters", dialMode: "fill-to" };
       await appear(ctx, settings);
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
 
-      expect(mockPitFuel).toHaveBeenCalledWith(20);
+      expect(sim.setAmount).toHaveBeenCalledWith(20);
     });
 
     it("fill-to snaps the target to a whole integer and rounds the add UP on rotate (no buffer)", async () => {
       const ctx = dialContext("dm2");
       // current 44.3 -> seed target snaps to 44; rotate +20.7 -> 64.7 -> snaps to 65.
       // rawAdd = 65 - 44.3 = 20.7 -> rounds UP to a whole liter = 21.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 44.3, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 0, level: 44.3, refuel: false });
       const settings = { stepSize: 20.7, unitMode: "liters", dialMode: "fill-to" };
       await appear(ctx, settings);
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
 
       // The add is rounded up so current + add (44.3 + 21 = 65.3) lands at/above the target.
-      expect(mockPitFuel).toHaveBeenCalledWith(21);
+      expect(sim.setAmount).toHaveBeenCalledWith(21);
     });
 
     it("fill-to keeps the displayed target an integer as the dial steps (no buffer)", async () => {
       const ctx = dialContext("dm3");
       // current 40 -> seed target snaps to 40; rotate +25.4 -> 65.4 -> snaps to 65 -> need 25 -> 25
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 40, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 0, level: 40, refuel: false });
       const settings = { stepSize: 25.4, unitMode: "liters", dialMode: "fill-to" };
       await appear(ctx, settings);
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
 
       // target snaps 65.4 -> 65; need = 65 - 40 = 25 -> 25
-      expect(mockPitFuel).toHaveBeenCalledWith(25);
+      expect(sim.setAmount).toHaveBeenCalledWith(25);
     });
   });
 
-  describe("target-mode telemetry re-seed (issue #681)", () => {
-    /** Pulls the telemetry callback registered by onWillAppear via the mocked subscribe. */
-    function telemetryCallback(): (telemetry: unknown) => void {
-      const subscribe = (action as unknown as { sdkController: { subscribe: ReturnType<typeof vi.fn> } }).sdkController
-        .subscribe;
-      const call = subscribe.mock.calls.at(-1);
-
-      return call?.[1] as (telemetry: unknown) => void;
-    }
-
-    /** Reads the dialed target (liters) off the action's private context map. */
-    function dialValue(id: string): number {
-      const contexts = (action as unknown as { dialSurface: { contextsState: Map<string, { dialValueLtr: number }> } })
-        .dialSurface.contextsState;
-
-      return contexts.get(id)?.dialValueLtr ?? Number.NaN;
-    }
-
+  describe("starting again from the bank (#681)", () => {
     it("fill-to does NOT drift the target as fuel burns past the grace window", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("ts1");
-      // current 45, fuel ON, stale PitSvFuel 20 -> seed target = 65.
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      // current 45, fuel ON, a stale bank of 20 -> seed target = 65.
+      sim.drive({ capacity: 110 });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: true });
       const settings = { unitMode: "liters", stepSize: 1, dialMode: "fill-to" };
       await appear(ctx, settings);
 
@@ -1091,33 +388,29 @@ describe("FuelService dial surface", () => {
       // Move past the user-activity grace window so re-seeds are eligible.
       vi.advanceTimersByTime(4000);
 
-      const onTick = telemetryCallback();
-
-      // Fuel burns down with a STALE PitSvFuel (still 20). Old code would re-seed
+      // Fuel burns down with a STALE bank (still 20). Old code would re-seed
       // target = current + 20, lowering it every tick. The fix must keep it at 65.
       for (const fuel of [44, 42, 40, 38, 36]) {
-        onTick({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: fuel, PitSvFlags: FUEL_FILL });
+        sim.set({ units: "metric", bank: 20, level: fuel, refuel: true });
       }
 
       expect(dialValue("ts1")).toBe(65);
     });
 
-    it("add-amount STILL re-seeds the dialed add from telemetry past the grace window", async () => {
+    it("add-amount STILL re-seeds the dialed add from the bank past the grace window", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("ts2");
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: 0 });
+      sim.drive({ capacity: 110 });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: false });
       await appear(ctx, { unitMode: "liters", stepSize: 1, dialMode: "add-amount" });
 
-      // Seed on appear is PitSvFuel = 20.
+      // Seeded on appear from the bank: 20.
       expect(dialValue("ts2")).toBe(20);
 
       vi.advanceTimersByTime(4000);
 
-      const onTick = telemetryCallback();
-
-      // A new requested add arrives via telemetry -> add mode tracks it.
-      onTick({ DisplayUnits: 1, PitSvFuel: 35, FuelLevel: 45, PitSvFlags: 0 });
+      // Something else asks for more -> add mode follows it.
+      sim.set({ units: "metric", bank: 35, level: 45, refuel: false });
 
       expect(dialValue("ts2")).toBe(35);
     });
@@ -1128,16 +421,16 @@ describe("FuelService dial surface", () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("ru1");
       // capacity 110, current 45.3, target 65 -> rawAdd 19.7 -> rounds up to 20.
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 45.3, PitSvFlags: 0 });
+      sim.drive({ capacity: 110 });
+      sim.set({ units: "metric", bank: 0, level: 45.3, refuel: false });
       // Seed target = 45 (snap of 45.3), then rotate +20 -> target 65.
       const settings = { unitMode: "liters", stepSize: 20, dialMode: "fill-to" };
       await appear(ctx, settings);
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
 
       // rawAdd = 65 - 45.3 = 19.7 -> ceil(19.7) = 20 (45.3 + 20 = 65.3 ≥ 65).
-      expect(mockPitFuel).toHaveBeenLastCalledWith(20);
-      const sent = mockPitFuel.mock.calls.at(-1)?.[0] as number;
+      expect(sim.setAmount).toHaveBeenLastCalledWith(20);
+      const sent = sim.setAmount.mock.calls.at(-1)?.[0] as number;
 
       expect(45.3 + sent).toBeGreaterThanOrEqual(65);
     });
@@ -1147,7 +440,7 @@ describe("FuelService dial surface", () => {
     it("sends the leading change immediately and coalesces the tail into one flush", async () => {
       // A whole-liter car, so the leading send's fuel step check (#1314) lands
       // at once and the trailing flush is not held behind it.
-      bankWholeLiters({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
+      bankWholeLiters({ units: "metric", bank: 0, level: 0, refuel: false });
       const ctx = dialContext("t1");
       await appear(ctx, { stepSize: 1, unitMode: "liters" });
 
@@ -1155,14 +448,14 @@ describe("FuelService dial surface", () => {
       await action.onDialRotate(rotateEvent(ctx, { stepSize: 1, unitMode: "liters" }, 1) as never); // -> 2, coalesced
       await action.onDialRotate(rotateEvent(ctx, { stepSize: 1, unitMode: "liters" }, 1) as never); // -> 3, coalesced
 
-      expect(mockPitFuel).toHaveBeenCalledTimes(1);
-      expect(mockPitFuel).toHaveBeenLastCalledWith(1);
+      expect(sim.setAmount).toHaveBeenCalledTimes(1);
+      expect(sim.setAmount).toHaveBeenLastCalledWith(1);
 
       // Flush the trailing window — last value wins
       vi.advanceTimersByTime(100);
 
-      expect(mockPitFuel).toHaveBeenCalledTimes(2);
-      expect(mockPitFuel).toHaveBeenLastCalledWith(3);
+      expect(sim.setAmount).toHaveBeenCalledTimes(2);
+      expect(sim.setAmount).toHaveBeenLastCalledWith(3);
     });
 
     it("suppresses no-op repeats of the same liters", async () => {
@@ -1175,431 +468,449 @@ describe("FuelService dial surface", () => {
       vi.advanceTimersByTime(100);
 
       // Trailing flush target equals lastSent (1) — suppressed
-      expect(mockPitFuel).toHaveBeenCalledTimes(1);
+      expect(sim.setAmount).toHaveBeenCalledTimes(1);
     });
   });
 
-  describe("clearFuel dedup guard", () => {
-    it("never sends clearFuel twice in a row", async () => {
+  describe("a press or the sim between two turns", () => {
+    const settings = { stepSize: 1, unitMode: "liters", pressAction: "toggle-fueling" };
+
+    it("turns fueling on again when a turn ends on the amount asked for before it was turned off elsewhere", async () => {
+      sim.banks(Math.trunc);
+      sim.set({ bank: 109, level: 0, refuel: true });
+      const ctx = dialContext("ext-off");
+      await appear(ctx, settings);
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+      await vi.advanceTimersByTimeAsync(4_000);
+      sim.setAmount.mockClear();
+
+      sim.change({ refuel: false });
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+
+      expect(sim.setAmount).toHaveBeenCalledExactlyOnceWith(110);
+    });
+
+    it("leaves fueling off after a press that turned it off right after a turn", async () => {
+      sim.banks(Math.trunc);
+      sim.set({ bank: 10, level: 0, refuel: true });
+      const ctx = dialContext("off-in-window");
+      await appear(ctx, settings);
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+      sim.setAmount.mockClear();
+
+      await pressDial(ctx, settings);
+      await vi.advanceTimersByTimeAsync(4_000);
+
+      expect(sim.cancel).toHaveBeenCalledOnce();
+      expect(sim.setAmount).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("no two clears in a row", () => {
+    it("never takes fueling off twice in a row", async () => {
       const ctx = dialContext("dg1");
       // fuel-fill ON so a toggle-fueling press takes the clear path each time.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: FUEL_FILL });
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: true });
       const settings = { pressAction: "toggle-fueling" };
       await appear(ctx, settings);
-      mockPitClearFuel.mockClear();
+      sim.cancel.mockClear();
 
-      // Two clears with no pit.fuel between them -> only one broadcast goes out.
+      // Two clears with no amount asked for between them -> only one goes out.
       await pressDial(ctx, settings);
       await pressDial(ctx, settings);
 
-      expect(mockPitClearFuel).toHaveBeenCalledTimes(1);
+      expect(sim.cancel).toHaveBeenCalledTimes(1);
     });
 
-    it("a pit.fuel between two clears re-enables the next clear", async () => {
+    it("an amount asked for between two clears re-enables the next clear", async () => {
       const ctx = dialContext("dg2");
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
-      const settings = { pressAction: "fill-to-max", dialMode: "add-amount" };
+      // The sim goes on telling fueling as on, so that only the amount can release the guard.
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: true });
+      const settings = { pressAction: "toggle-fueling", dialMode: "add-amount" };
       await appear(ctx, settings);
-      mockPitClearFuel.mockClear();
 
-      // full -> No Fuel (clear #1) -> full (pit.fuel resets the guard) -> No Fuel
-      // (clear #2 is NOT suppressed, because a pit.fuel happened in between).
-      await pressDial(ctx, settings); // full
-      await pressDial(ctx, settings); // no fuel -> clear #1
-      await pressDial(ctx, settings); // full -> pit.fuel resets the guard
-      await pressDial(ctx, settings); // no fuel -> clear #2
+      await pressDial(ctx, settings);
+      await action.onDialRotate(rotateEvent(ctx, settings, 5) as never);
+      await pressDial(ctx, settings);
 
-      expect(mockPitClearFuel).toHaveBeenCalledTimes(2);
+      expect(sim.setAmount).toHaveBeenCalledOnce();
+      expect(sim.cancel).toHaveBeenCalledTimes(2);
     });
 
-    it("an external re-arm (fuel-fill OFF→ON via telemetry) re-enables the next dial clear", async () => {
+    it("an external re-arm (fueling OFF→ON in the sim) re-enables the next dial clear", async () => {
       const ctx = dialContext("dg3");
       const settings = { pressAction: "toggle-fueling" };
       // Start with fuel armed so a toggle-fueling press takes the clear path.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: FUEL_FILL });
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: true });
       await appear(ctx, settings);
-      const subscribe = (action as unknown as { sdkController: { subscribe: ReturnType<typeof vi.fn> } }).sdkController
-        .subscribe;
-      const onTick = subscribe.mock.calls.at(-1)?.[1] as (telemetry: unknown) => void;
-      onTick({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: FUEL_FILL }); // observe fuel ON
-      mockPitClearFuel.mockClear();
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: true }); // observe fuel ON
+      sim.cancel.mockClear();
 
       // Clear via the dial — sets the no-double-clear guard.
       await pressDial(ctx, settings);
-      expect(mockPitClearFuel).toHaveBeenCalledTimes(1);
+      expect(sim.cancel).toHaveBeenCalledTimes(1);
 
       // Our clear lands (fuel OFF), then something EXTERNAL arms it again (Fuel
       // Service / the in-sim checkbox): the OFF→ON edge must release the guard.
-      onTick({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 }); // OFF
-      onTick({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 0, PitSvFlags: FUEL_FILL }); // external arm (edge)
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: false }); // OFF
+      sim.set({ units: "metric", bank: 20, level: 0, refuel: true }); // external arm (edge)
 
       // Fuel is ON again, so a dial clear must go through — not be swallowed.
       await pressDial(ctx, settings);
-      expect(mockPitClearFuel).toHaveBeenCalledTimes(2);
+      expect(sim.cancel).toHaveBeenCalledTimes(2);
     });
   });
 
   describe("onDialRotate — autofuel-off", () => {
-    it("a bare turn broadcasts nothing while autofuel is unavailable (frozen display)", async () => {
+    it("a bare turn asks for nothing while autofuel is unavailable (frozen display)", async () => {
       const ctx = dialContext("ao1");
       const settings = { unitMode: "liters", stepSize: 5, dialMode: "add-amount" };
       // Autofuel engaged but unavailable for the car/series (AUTO OFF).
-      mockGetCurrentTelemetry.mockReturnValue({
-        DisplayUnits: 1,
-        PitSvFuel: 0,
-        FuelLevel: 45,
-        PitSvFlags: 0,
-        dpFuelAutoFillActive: 1,
-        dpFuelAutoFillEnabled: 0,
+      sim.set({
+        units: "metric",
+        bank: 0,
+        level: 45,
+        refuel: false,
+        autofuelOn: true,
+        autofuelAvailable: false,
       });
       await appear(ctx, settings);
-      mockPitFuel.mockClear();
-      mockTapBinding.mockClear();
+      sim.setAmount.mockClear();
+      sim.ask.mockClear();
 
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
 
-      // Neither a manual pit.fuel broadcast nor an autofuel lap-margin keytap.
-      expect(mockPitFuel).not.toHaveBeenCalled();
-      expect(mockTapBinding).not.toHaveBeenCalled();
+      // Neither an amount nor a lap margin.
+      expect(sim.setAmount).not.toHaveBeenCalled();
+      expect(sim.ask).not.toHaveBeenCalled();
     });
   });
 
-  describe("doPress dispatch — live fuel-fill state", () => {
+  describe("a press goes by whether fueling is on now", () => {
     it("toggle-fueling requests when fuel-fill is OFF then clears when ON", async () => {
       const ctx = dialContext("p1");
       const settings = { pressAction: "toggle-fueling", unitMode: "liters", stepSize: 1 };
 
       // fuel off -> dial a value first so the request is non-zero
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: false });
       await appear(ctx, settings);
       await action.onDialRotate(rotateEvent(ctx, settings, 10) as never); // dial 10L
-      mockPitFuel.mockClear();
+      sim.setAmount.mockClear();
 
       // fuel off -> toggle requests the dialed amount
       await pressDial(ctx, settings);
 
-      expect(mockPitFuel).toHaveBeenCalledWith(10);
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).toHaveBeenCalledWith(10);
+      expect(sim.cancel).not.toHaveBeenCalled();
 
-      // Now fuel is ON in telemetry -> toggle clears
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 10, FuelLevel: 0, PitSvFlags: FUEL_FILL });
-      mockPitFuel.mockClear();
+      // Now fueling is ON -> toggle clears
+      sim.set({ units: "metric", bank: 10, level: 0, refuel: true });
+      sim.setAmount.mockClear();
       await pressDial(ctx, settings);
 
-      expect(mockPitClearFuel).toHaveBeenCalledTimes(1);
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).toHaveBeenCalledTimes(1);
+      expect(sim.setAmount).not.toHaveBeenCalled();
 
       // Back OFF -> toggle requests again (alternates with the real state)
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
-      mockPitClearFuel.mockClear();
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: false });
+      sim.cancel.mockClear();
       await pressDial(ctx, settings);
 
-      expect(mockPitFuel).toHaveBeenCalledWith(10);
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).toHaveBeenCalledWith(10);
+      expect(sim.cancel).not.toHaveBeenCalled();
     });
 
     it("toggle-fueling clears when fuel-fill is already on", async () => {
       const ctx = dialContext("p2");
       // Fuel-fill ON -> toggle clears.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 10, FuelLevel: 0, PitSvFlags: FUEL_FILL });
+      sim.set({ units: "metric", bank: 10, level: 0, refuel: true });
       await appear(ctx, { pressAction: "toggle-fueling" });
       await pressDial(ctx, { pressAction: "toggle-fueling" });
 
-      expect(mockPitClearFuel).toHaveBeenCalledTimes(1);
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).toHaveBeenCalledTimes(1);
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("fill-to-max (add mode) requests the FULL tank capacity as the add (issue #681)", async () => {
       const ctx = dialContext("p3");
       // 110L tank, 40L current -> add the full tank's worth (capacity = 110), NOT headroom 70.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 40, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 0, level: 40, refuel: false });
       await appear(ctx, { pressAction: "fill-to-max", dialMode: "add-amount" });
       await pressDial(ctx, { pressAction: "fill-to-max", dialMode: "add-amount" });
 
-      expect(mockPitFuel).toHaveBeenCalledWith(110);
+      expect(sim.setAmount).toHaveBeenCalledWith(110);
     });
 
     it("fill-to-max (fill-to mode) targets capacity (add = enough to reach capacity)", async () => {
       const ctx = dialContext("p3b");
       // 110L tank, 40L current -> target 110 -> add 70
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 40, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 0, level: 40, refuel: false });
       await appear(ctx, { pressAction: "fill-to-max", dialMode: "fill-to" });
       await pressDial(ctx, { pressAction: "fill-to-max", dialMode: "fill-to" });
 
-      expect(mockPitFuel).toHaveBeenCalledWith(70);
+      expect(sim.setAmount).toHaveBeenCalledWith(70);
     });
 
-    it("Toggle Full / No Fuel toggles full ↔ no fuel; the No Fuel side sets 1 L then clears", async () => {
+    it("Toggle Full / No Fuel toggles full ↔ no fuel; the No Fuel side empties the request", async () => {
       const ctx = dialContext("p3c");
       // 110L tank, 0L current -> add-amount mode so the resulting add equals the dialed value.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
+      bankWholeLiters({ units: "metric", bank: 0, level: 0, refuel: false });
       const settings = { pressAction: "fill-to-max", dialMode: "add-amount" };
       await appear(ctx, settings);
 
       // First invocation -> full capacity.
       await pressDial(ctx, settings);
 
-      expect(mockPitFuel).toHaveBeenLastCalledWith(110);
+      expect(sim.setAmount).toHaveBeenLastCalledWith(110);
 
-      // Second invocation while at max -> No Fuel: set 1 L then clear (the fuel
+      // Second invocation while at max -> No Fuel: empty the request (the fuel
       // broadcast is an unsigned int, so a negative wraps; 1 L resets the amount).
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
       await pressDial(ctx, settings);
 
-      expect(mockPitFuel).toHaveBeenCalledWith(1);
-      expect(mockPitClearFuel).toHaveBeenCalled();
+      expect(sim.setAmount.mock.calls).toEqual([[0]]);
 
       // Third invocation -> back to full capacity (alternates).
-      mockPitFuel.mockClear();
+      sim.setAmount.mockClear();
       await pressDial(ctx, settings);
 
-      expect(mockPitFuel).toHaveBeenLastCalledWith(110);
+      expect(sim.setAmount).toHaveBeenLastCalledWith(110);
     });
 
     it("fill-to-max with unknown tank capacity does not send and warns", async () => {
       const ctx = dialContext("p4");
-      mockGetSessionInfo.mockReturnValue(null);
+      sim.drive(null);
       await appear(ctx, { pressAction: "fill-to-max" });
 
-      mockPitFuel.mockClear();
+      sim.setAmount.mockClear();
       await pressDial(ctx, { pressAction: "fill-to-max" });
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
-
-      const logger = (action as unknown as { logger: { warn: ReturnType<typeof vi.fn> } }).logger;
+      expect(sim.setAmount).not.toHaveBeenCalled();
 
       expect(logger.warn).toHaveBeenCalledWith("Toggle full/no fuel: tank capacity unknown, skipping");
     });
   });
 
-  describe("resolved-0 add clears instead of pit.fuel(0) (issue #681)", () => {
-    it("fill-to: the No Fuel side sets 1 L then clears and never sends pit.fuel(0)", async () => {
+  describe("an add of 0 takes fueling off (#681)", () => {
+    it("fill-to: the No Fuel side empties the request", async () => {
       const ctx = dialContext("z1");
       // 110L tank, current 45. fill-to mode so the dialed value is the TARGET.
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 45, PitSvFlags: 0 });
+      sim.drive({ capacity: 110 });
+      sim.set({ units: "metric", bank: 0, level: 45, refuel: false });
       const settings = { pressAction: "fill-to-max", dialMode: "fill-to" };
       await appear(ctx, settings);
 
       // First invocation -> target = capacity (110) -> add = 110 - 45 = 65.
       await pressDial(ctx, settings);
 
-      expect(mockPitFuel).toHaveBeenLastCalledWith(65);
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      expect(sim.setAmount).toHaveBeenLastCalledWith(65);
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
 
-      // Second invocation while at max -> No Fuel: set 1 L then clear, never pit.fuel(0).
+      // Second invocation while at max -> No Fuel: empty the request.
       await pressDial(ctx, settings);
 
-      expect(mockPitFuel).toHaveBeenCalledWith(1);
-      expect(mockPitClearFuel).toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalledWith(0);
+      expect(sim.setAmount.mock.calls).toEqual([[0]]);
     });
 
-    it("add-amount: dialing the add down to 0 clears and never sends pit.fuel(0)", async () => {
+    it("add-amount: dialing the add down to 0 takes fueling off and asks for no amount", async () => {
       const ctx = dialContext("z2");
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
+      sim.drive({ capacity: 110 });
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: false });
       const settings = { stepSize: 5, unitMode: "liters", dialMode: "add-amount" };
       await appear(ctx, settings);
 
       // Dial up to 5, then back down to 0.
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never); // -> 5, leading send
       vi.advanceTimersByTime(100); // flush trailing window
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
 
       await action.onDialRotate(rotateEvent(ctx, settings, -1) as never); // -> 0
       vi.advanceTimersByTime(100); // flush trailing window
 
-      // The resolved add is 0 -> clearFuel, never pit.fuel(0).
-      expect(mockPitClearFuel).toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalledWith(0);
+      // The add is 0 -> fueling is taken off.
+      expect(sim.cancel).toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalledWith(0);
     });
 
-    it("Toggle Full / No Fuel: the No Fuel side sets 1 L then clears in add-amount mode too (never pit.fuel(0))", async () => {
+    it("Toggle Full / No Fuel: the No Fuel side empties the request in add-amount mode too", async () => {
       const ctx = dialContext("z3");
       // 110L tank, 0 current, add-amount mode so the resolved add equals the dialed value.
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
+      sim.drive({ capacity: 110 });
+      bankWholeLiters({ units: "metric", bank: 0, level: 0, refuel: false });
       const settings = { pressAction: "fill-to-max", dialMode: "add-amount" };
       await appear(ctx, settings);
 
       // First invocation -> full capacity (non-zero add).
       await pressDial(ctx, settings);
 
-      expect(mockPitFuel).toHaveBeenLastCalledWith(110);
+      expect(sim.setAmount).toHaveBeenLastCalledWith(110);
 
-      // Second invocation -> No Fuel: set 1 L then clear, never pit.fuel(0).
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      // Second invocation -> No Fuel: empty the request.
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
       await pressDial(ctx, settings);
 
-      expect(mockPitFuel).toHaveBeenCalledWith(1);
-      expect(mockPitClearFuel).toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalledWith(0);
+      expect(sim.setAmount.mock.calls).toEqual([[0]]);
     });
   });
 
   describe("continuous fill-to monitoring (issue #681)", () => {
-    /** Pulls the telemetry callback registered by onWillAppear via the mocked subscribe. */
-    function telemetryCallback(): (telemetry: unknown) => void {
-      const subscribe = (action as unknown as { sdkController: { subscribe: ReturnType<typeof vi.fn> } }).sdkController
-        .subscribe;
-      const call = subscribe.mock.calls.at(-1);
-
-      return call?.[1] as (telemetry: unknown) => void;
-    }
-
     it("re-sends only when the whole-unit add changes as fuel burns (fuel-fill ON)", async () => {
       const ctx = dialContext("cm1");
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const settings = { stepSize: 1, unitMode: "liters", dialMode: "fill-to", pressAction: "toggle-fueling" };
       // Fuel ON, current 44.0, requested add 46 -> seed target = current + add = 90.
-      mockGetCurrentTelemetry.mockReturnValue({
-        DisplayUnits: 1,
-        PitSvFuel: 46,
-        FuelLevel: 44.0,
-        PitSvFlags: FUEL_FILL,
+      sim.set({
+        units: "metric",
+        bank: 46,
+        level: 44.0,
+        refuel: true,
       });
       await appear(ctx, settings);
 
-      const onTick = telemetryCallback();
-
       // Prime the re-send baseline: the first tick computes add = 90 - 44.0 = 46,
       // which the bank (46) already covers, so it records the key without a send
-      // (#1483; lastSentWholeAdd was null after appear).
-      onTick({ DisplayUnits: 1, PitSvFuel: 46, FuelLevel: 44.0, PitSvFlags: FUEL_FILL });
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      // (#1483; nothing was weighed before the appear).
+      sim.set({ units: "metric", bank: 46, level: 44.0, refuel: true });
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
 
       // Tick at 44.0 again: add = 90 - 44.0 = 46 (unchanged) -> NO re-send.
-      mockGetCurrentTelemetry.mockReturnValue({
-        DisplayUnits: 1,
-        PitSvFuel: 46,
-        FuelLevel: 44.0,
-        PitSvFlags: FUEL_FILL,
+      sim.set({
+        units: "metric",
+        bank: 46,
+        level: 44.0,
+        refuel: true,
       });
-      onTick({ DisplayUnits: 1, PitSvFuel: 46, FuelLevel: 44.0, PitSvFlags: FUEL_FILL });
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
 
       // Fuel burns to 43.9: need 46.1 -> ceil 47 (whole-unit add changed 46 -> 47) -> re-send.
-      mockGetCurrentTelemetry.mockReturnValue({
-        DisplayUnits: 1,
-        PitSvFuel: 46,
-        FuelLevel: 43.9,
-        PitSvFlags: FUEL_FILL,
+      sim.set({
+        units: "metric",
+        bank: 46,
+        level: 43.9,
+        refuel: true,
       });
-      onTick({ DisplayUnits: 1, PitSvFuel: 46, FuelLevel: 43.9, PitSvFlags: FUEL_FILL });
 
-      expect(mockPitFuel).toHaveBeenCalledTimes(1);
-      expect(mockPitFuel).toHaveBeenLastCalledWith(47);
+      expect(sim.setAmount).toHaveBeenCalledTimes(1);
+      expect(sim.setAmount).toHaveBeenLastCalledWith(47);
     });
 
-    it("broadcasts the unclamped rounded-up add (49, not the 48 fractional headroom) at fuel 41.9 target 90 (#681)", async () => {
+    it("asks for the unclamped rounded-up add (49, not the 48 fractional headroom) at fuel 41.9 target 90 (#681)", async () => {
       // The bug: at/near a full tank the rounded-up add (49) was clamped down to the
       // fractional remaining space (48.1, shown as 48), under-requesting. The fix
       // sends the unclamped ceil (49). Continuous monitor at fuel 41.9, target 90,
-      // fuel-fill ON must broadcast 49.
+      // fuel-fill ON must ask for 49.
       const ctx = dialContext("cm-unclamped");
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       // 90L tank, target == capacity (90). Fuel ON, current 41.9.
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
-      mockGetCurrentTelemetry.mockReturnValue({
-        DisplayUnits: 1,
-        PitSvFuel: 48,
-        FuelLevel: 41.9,
-        PitSvFlags: FUEL_FILL,
+      sim.drive({ capacity: 90 });
+      sim.set({
+        units: "metric",
+        bank: 48,
+        level: 41.9,
+        refuel: true,
       });
       const settings = { stepSize: 1, unitMode: "liters", dialMode: "fill-to", pressAction: "toggle-fueling" };
       await appear(ctx, settings);
 
-      const onTick = telemetryCallback();
-
       // First tick at 41.9: need = 90 − 41.9 = 48.1 → ceil 49 (NOT clamped to 48.1/48).
-      onTick({ DisplayUnits: 1, PitSvFuel: 48, FuelLevel: 41.9, PitSvFlags: FUEL_FILL });
+      sim.set({ units: "metric", bank: 48, level: 41.9, refuel: true });
 
-      expect(mockPitFuel).toHaveBeenLastCalledWith(49);
+      expect(sim.setAmount).toHaveBeenLastCalledWith(49);
     });
 
-    it("does NOT re-send on the first tick after a fill-to ROTATE (flushSend keeps lastSentWholeAdd in sync)", async () => {
-      // Regression (issue #681): flushSend must mirror doPress and update
-      // ctx.lastSentWholeAdd, else the first telemetry tick after a rotate sees a
-      // stale gate value and emits ONE redundant pit.fuel for the same whole-unit add.
+    it("does NOT re-send on the first tick after a fill-to ROTATE (a turn remembers what it asked for)", async () => {
+      // Regression (#681): a turn must remember its request as a press does, or the
+      // first change after it asks once more for the same whole-unit add.
       const ctx = dialContext("cm-rotate");
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       // Fuel ON, current 44.0, target above current. seed target = 44.0 + 0 = 44.
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      mockGetCurrentTelemetry.mockReturnValue({
-        DisplayUnits: 1,
-        PitSvFuel: 0,
-        FuelLevel: 44.0,
-        PitSvFlags: FUEL_FILL,
+      sim.drive({ capacity: 110 });
+      sim.set({
+        units: "metric",
+        bank: 0,
+        level: 44.0,
+        refuel: true,
       });
       const settings = { stepSize: 20, unitMode: "liters", dialMode: "fill-to", pressAction: "toggle-fueling" };
       await appear(ctx, settings);
 
-      // Rotate +20 -> target 64; broadcasts add = 64 - 44.0 = 20 (leading edge),
-      // then flush the trailing throttle window so flushSend runs.
+      // Rotate +20 -> target 64; asks for 64 - 44.0 = 20 (leading edge),
+      // then flush the trailing window.
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
       vi.advanceTimersByTime(100);
 
-      const callCountBefore = mockPitFuel.mock.calls.length;
+      const callCountBefore = sim.setAmount.mock.calls.length;
 
-      const onTick = telemetryCallback();
+      // ONE update with the SAME level: the whole-unit add is unchanged
+      // (still 20), so the continuous monitor must NOT ask again.
+      sim.set({ units: "metric", bank: 20, level: 44.0, refuel: true });
 
-      // ONE telemetry tick with the SAME FuelLevel: the whole-unit add is unchanged
-      // (still 20), so the continuous monitor must NOT re-broadcast.
-      onTick({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 44.0, PitSvFlags: FUEL_FILL });
-
-      expect(mockPitFuel.mock.calls.length).toBe(callCountBefore);
+      expect(sim.setAmount.mock.calls.length).toBe(callCountBefore);
     });
 
-    it("does NOT spam pit.fuel per tick when filling to (near) full, then re-sends once across a whole-unit boundary", async () => {
+    it("does NOT ask on every tick when filling to (near) full, then re-sends once across a whole-unit boundary", async () => {
       // With the target AT capacity the add (target − current, rounded UP) is a
       // clean whole display value and is NOT clamped to the fractional headroom
       // (issue #681). As fuel burns within the same whole litre the rounded-up add
-      // stays constant, so the whole-unit gate broadcasts at most once per litre —
+      // stays constant, so the whole-unit gate asks at most once per litre —
       // no ~60×/sec spam.
       const ctx = dialContext("cm-full");
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       // 90L tank, target == capacity (90). Fuel ON, current 43.92. A car that
       // banks what it is sent, so each Target Amount send's floor check (#1483)
       // lands at once and the ticks below see the request it banked.
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
-      const telemetry = bankWholeLiters({ DisplayUnits: 1, PitSvFuel: 46, FuelLevel: 43.92, PitSvFlags: FUEL_FILL });
+      sim.drive({ capacity: 90 });
+      bankWholeLiters({ units: "metric", bank: 46, level: 43.92, refuel: true });
       const settings = { stepSize: 1, unitMode: "liters", dialMode: "fill-to", pressAction: "toggle-fueling" };
       await appear(ctx, settings);
 
-      const onTick = telemetryCallback();
-
       // Prime the re-send baseline: first tick at 43.92 computes the add
       // (need = 90 − 43.92 = 46.08 → ceil 47, unclamped); the bank (46) is short
-      // of it, so it is sent (lastSentWholeAdd was null after appear).
-      onTick(telemetry);
-      expect(mockPitFuel).toHaveBeenLastCalledWith(47);
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      // of it, so it is sent (nothing was weighed before the appear).
+      expect(sim.setAmount).toHaveBeenLastCalledWith(47);
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
 
       // Several ticks burning WITHIN the same whole litre (43.92 → 43.81). The
       // rounded-up need stays 47 (need 46.x → ceil 47), so NOT a single re-send.
       for (const fuel of [43.9, 43.88, 43.85, 43.81]) {
-        telemetry.FuelLevel = fuel;
-        onTick(telemetry);
+        sim.change({ level: fuel });
       }
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
 
       // Drop across the whole-litre boundary (43.81 → 42.95): the need crosses 47
       // (90 − 42.95 = 47.05 → ceil 48), so the whole-unit add moves 47 → 48 →
       // exactly ONE re-send.
-      telemetry.FuelLevel = 42.95;
-      onTick(telemetry);
+      sim.change({ level: 42.95 });
 
-      expect(mockPitFuel).toHaveBeenCalledTimes(1);
-      expect(mockPitFuel).toHaveBeenLastCalledWith(48);
+      expect(sim.setAmount).toHaveBeenCalledTimes(1);
+      expect(sim.setAmount).toHaveBeenLastCalledWith(48);
+    });
+
+    it("asks for nothing, once, when the target of a bigger tank meets a full smaller one", async () => {
+      vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
+      const ctx = dialContext("cm-smaller-tank");
+      const settings = { stepSize: 1, unitMode: "liters", dialMode: "fill-to", pressAction: "toggle-fueling" };
+      sim.drive({ id: "big", capacity: 100 });
+      sim.banks((litres) => litres);
+      sim.set({ bank: 80, level: 20, refuel: true });
+      await appear(ctx, settings);
+      sim.setAmount.mockClear();
+
+      // No space is left for any of the 40 L the target is above the tank.
+      sim.drive({ id: "small", capacity: 60 });
+      sim.set({ bank: 60, level: 60, refuel: true });
+      sim.set({ bank: 59, level: 60, refuel: true });
+
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("does NOT re-send on ticks where the whole-unit add is unchanged", async () => {
@@ -1607,55 +918,49 @@ describe("FuelService dial surface", () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const settings = { stepSize: 1, unitMode: "liters", dialMode: "fill-to", pressAction: "toggle-fueling" };
       // Fuel ON, current 44.0, target 90 (seed = 44.0 + 46).
-      mockGetCurrentTelemetry.mockReturnValue({
-        DisplayUnits: 1,
-        PitSvFuel: 46,
-        FuelLevel: 44.0,
-        PitSvFlags: FUEL_FILL,
+      sim.set({
+        units: "metric",
+        bank: 46,
+        level: 44.0,
+        refuel: true,
       });
       await appear(ctx, settings);
 
-      const onTick = telemetryCallback();
-
       // Prime the re-send baseline (add 46) so subsequent same-add ticks are no-ops.
-      onTick({ DisplayUnits: 1, PitSvFuel: 46, FuelLevel: 44.0, PitSvFlags: FUEL_FILL });
-      mockPitFuel.mockClear();
+      sim.set({ units: "metric", bank: 46, level: 44.0, refuel: true });
+      sim.setAmount.mockClear();
 
       // Several ticks within the same whole-unit add window (44.0 .. 44.05): add stays 46.
       for (const fuel of [44.0, 44.02, 44.05, 44.0]) {
-        mockGetCurrentTelemetry.mockReturnValue({
-          DisplayUnits: 1,
-          PitSvFuel: 46,
-          FuelLevel: fuel,
-          PitSvFlags: FUEL_FILL,
+        sim.set({
+          units: "metric",
+          bank: 46,
+          level: fuel,
+          refuel: true,
         });
-        onTick({ DisplayUnits: 1, PitSvFuel: 46, FuelLevel: fuel, PitSvFlags: FUEL_FILL });
       }
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
-    it("clears (not pit.fuel(0)) when the add hits 0 as fuel reaches the target", async () => {
+    it("takes fueling off when the add hits 0 as fuel reaches the target", async () => {
       const ctx = dialContext("cm3");
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const settings = { stepSize: 1, unitMode: "liters", dialMode: "fill-to", pressAction: "toggle-fueling" };
       // Fuel ON, current 64, target 65 (seed = 64 + 1).
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 1, FuelLevel: 64, PitSvFlags: FUEL_FILL });
+      sim.set({ units: "metric", bank: 1, level: 64, refuel: true });
       await appear(ctx, settings);
 
-      const onTick = telemetryCallback();
-
       // Prime the re-send baseline with the non-zero add (1) at current 64.
-      onTick({ DisplayUnits: 1, PitSvFuel: 1, FuelLevel: 64, PitSvFlags: FUEL_FILL });
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      sim.set({ units: "metric", bank: 1, level: 64, refuel: true });
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
 
-      // Current rises to the target (65): add = 0 -> clears, never pit.fuel(0).
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 1, FuelLevel: 65, PitSvFlags: FUEL_FILL });
-      onTick({ DisplayUnits: 1, PitSvFuel: 1, FuelLevel: 65, PitSvFlags: FUEL_FILL });
+      // Current rises to the target (65): add = 0 -> fueling is taken off.
+      sim.set({ units: "metric", bank: 1, level: 65, refuel: true });
 
-      expect(mockPitClearFuel).toHaveBeenCalledTimes(1);
-      expect(mockPitFuel).not.toHaveBeenCalledWith(0);
+      expect(sim.cancel).toHaveBeenCalledTimes(1);
+      expect(sim.setAmount).not.toHaveBeenCalledWith(0);
     });
 
     it("does NOT re-send when fuel-fill is OFF (respects toggle-off)", async () => {
@@ -1664,21 +969,18 @@ describe("FuelService dial surface", () => {
       // stepSize is schema-capped at 50 (the old mock let 65 through unvalidated).
       const settings = { stepSize: 50, unitMode: "liters", dialMode: "fill-to" };
       // Fuel OFF.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 45, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 0, level: 45, refuel: false });
       await appear(ctx, settings);
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never); // target 95
       vi.advanceTimersByTime(100);
-      mockPitFuel.mockClear();
-
-      const onTick = telemetryCallback();
+      sim.setAmount.mockClear();
 
       // Fuel burns with fuel-fill OFF — no re-send regardless of how the add moves.
       for (const fuel of [44, 43.9, 42, 41.5]) {
-        mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: fuel, PitSvFlags: 0 });
-        onTick({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: fuel, PitSvFlags: 0 });
+        sim.set({ units: "metric", bank: 0, level: fuel, refuel: false });
       }
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("add-amount: the add stays fixed as fuel burns (no continuous re-send)", async () => {
@@ -1686,66 +988,60 @@ describe("FuelService dial surface", () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const settings = { stepSize: 20, unitMode: "liters", dialMode: "add-amount" };
       // Fuel ON, current 45, add 20.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: true });
       await appear(ctx, settings);
       await action.onDialRotate(rotateEvent(ctx, settings, 0) as never);
       vi.advanceTimersByTime(100);
-      mockPitFuel.mockClear();
+      sim.setAmount.mockClear();
 
-      const onTick = telemetryCallback();
-
-      // Fuel burns; PitSvFuel stays 20 — add-amount must not re-send as fuel drops.
+      // Fuel burns; the bank stays 20 — add-amount must not re-send as fuel drops.
       for (const fuel of [44, 43.9, 42, 40]) {
-        mockGetCurrentTelemetry.mockReturnValue({
-          DisplayUnits: 1,
-          PitSvFuel: 20,
-          FuelLevel: fuel,
-          PitSvFlags: FUEL_FILL,
+        sim.set({
+          units: "metric",
+          bank: 20,
+          level: fuel,
+          refuel: true,
         });
-        onTick({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: fuel, PitSvFlags: FUEL_FILL });
       }
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
   });
 
-  describe("toggle-off is not re-armed by the continuous fill-to monitor (telemetry lag)", () => {
+  describe("toggle-off is not re-armed by the continuous fill-to monitor (the sim lags)", () => {
     it("a toggle-off press in fill-to mode is NOT undone by a lagging fuel-fill-on tick", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("toff1");
       // Fill-to, fuel ON, current 45, requested add 20 -> seed target = 65.
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.drive({ capacity: 110 });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: true });
       const settings = { unitMode: "liters", stepSize: 1, dialMode: "fill-to", pressAction: "toggle-fueling" };
       await appear(ctx, settings);
 
-      const onTick = getTelemetryCallback(action);
-
       // Prime the continuous-monitor baseline (first tick records add 20, which the bank covers).
-      onTick({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: true });
 
       // The user presses to turn fueling OFF — this clears the request.
       await pressDial(ctx, settings);
 
-      expect(mockPitClearFuel).toHaveBeenCalled();
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      expect(sim.cancel).toHaveBeenCalled();
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
 
-      // iRacing has not processed the clear yet: PitSvFlags still reports fuel-fill
-      // ON for a few ticks. The continuous monitor must NOT re-broadcast pit.fuel
+      // The sim has not processed the clear yet and still tells fueling as ON
+      // for a few ticks. The continuous monitor must NOT ask for the amount
       // during this lag window — doing so silently RE-ARMS the fueling the user just
       // turned off.
       for (const fuel of [45, 44.9, 44.8]) {
-        mockGetCurrentTelemetry.mockReturnValue({
-          DisplayUnits: 1,
-          PitSvFuel: 20,
-          FuelLevel: fuel,
-          PitSvFlags: FUEL_FILL,
+        sim.set({
+          units: "metric",
+          bank: 20,
+          level: fuel,
+          refuel: true,
         });
-        onTick({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: fuel, PitSvFlags: FUEL_FILL });
       }
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("resumes continuous re-sends once fueling is genuinely re-armed", async () => {
@@ -1754,115 +1050,99 @@ describe("FuelService dial surface", () => {
       // Fill-to, fuel ON, current 45, requested add 20 -> seed target = 65. A car
       // that banks what it is sent, so the re-arm's floor check (#1483) lands at
       // once and the monitor is not held behind it.
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      const telemetry = bankWholeLiters({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.drive({ capacity: 110 });
+      bankWholeLiters({ units: "metric", bank: 20, level: 45, refuel: true });
       const settings = { unitMode: "liters", stepSize: 1, dialMode: "fill-to", pressAction: "toggle-fueling" };
       await appear(ctx, settings);
 
-      const onTick = getTelemetryCallback(action);
-      onTick(telemetry); // prime
-
-      // Turn fueling OFF, then let the clear land in telemetry (fuel-fill OFF).
+      // Turn fueling OFF, then let the clear land (fueling OFF).
       await pressDial(ctx, settings);
-      telemetry.PitSvFuel = 0;
-      telemetry.PitSvFlags = 0;
-      onTick(telemetry); // clear observed (fuel OFF)
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      sim.change({ bank: 0, refuel: false }); // clear observed (fuel OFF)
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
 
       // The user presses again to re-arm (fuel-fill OFF -> request the add).
       await pressDial(ctx, settings);
 
-      expect(mockPitFuel).toHaveBeenCalledWith(20);
+      expect(sim.setAmount).toHaveBeenCalledWith(20);
 
       // Now the continuous monitor must work again: fuel burns past a whole-unit
       // boundary and the request is re-sent.
-      mockPitFuel.mockClear();
-      telemetry.PitSvFlags = FUEL_FILL;
-      telemetry.FuelLevel = 44;
-      onTick(telemetry); // need 65-44=21, bank 20 -> re-send
+      sim.setAmount.mockClear();
+      sim.change({ refuel: true, level: 44 }); // need 65-44=21, bank 20 -> re-send
 
-      expect(mockPitFuel).toHaveBeenCalledWith(21);
+      expect(sim.setAmount).toHaveBeenCalledWith(21);
     });
   });
 
   describe("continuous fill-to monitor pauses during an active pit stop (issue #831)", () => {
     /** Fill-to, fuel ON, current 44, requested add 46 → seed target = 90. */
-    const PRE_STOP = { DisplayUnits: 1, PitSvFuel: 46, FuelLevel: 44, PitSvFlags: FUEL_FILL };
+    const PRE_STOP: FuelValues = { units: "metric", bank: 46, level: 44, refuel: true };
     const SETTINGS = { unitMode: "liters", stepSize: 1, dialMode: "fill-to", pressAction: "toggle-fueling" };
 
     async function appearAndPrime(id: string) {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext(id);
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      mockGetCurrentTelemetry.mockReturnValue(PRE_STOP);
+      sim.drive({ capacity: 110 });
+      sim.set(PRE_STOP);
       await appear(ctx, SETTINGS);
 
-      const onTick = getTelemetryCallback(action);
       // Prime the re-send baseline before the stop (first tick records add 46, which the bank covers).
-      onTick(PRE_STOP);
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
-
-      return onTick;
+      sim.set(PRE_STOP);
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
     }
 
-    it("does NOT re-broadcast pit.fuel while the car is receiving pit service", async () => {
-      const onTick = await appearAndPrime("ps1");
+    it("does NOT ask again while the car is receiving pit service", async () => {
+      await appearAndPrime("ps1");
 
-      // The stop begins: fuel is PUMPED IN and FuelLevel RISES litres per second,
-      // so every recomputed add is smaller. Re-broadcasting would change the
+      // The stop begins: fuel is PUMPED IN and the level RISES litres per second,
+      // so every recomputed add is smaller. Asking again would change the
       // requested amount mid-fueling and interrupt the fueling (issue #831).
       for (const fuel of [50, 60, 70, 80]) {
-        const telemetry = { ...PRE_STOP, FuelLevel: fuel, PitstopActive: true };
-        mockGetCurrentTelemetry.mockReturnValue(telemetry);
-        onTick(telemetry);
+        sim.set({ ...PRE_STOP, level: fuel, isServicing: true });
       }
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
     });
 
     it("does NOT clear fueling when the fuel level reaches the target mid-stop", async () => {
-      const onTick = await appearAndPrime("ps2");
+      await appearAndPrime("ps2");
 
       // The pumped fuel reaches the target (90) while the stop is still active:
-      // the recomputed add hits 0, which outside a stop maps to clearFuel. During
+      // the recomputed add hits 0, which outside a stop takes fueling off. During
       // the stop that would uncheck the fuel box while the crew is fueling.
       for (const fuel of [89.5, 90]) {
-        const telemetry = { ...PRE_STOP, FuelLevel: fuel, PitstopActive: true };
-        mockGetCurrentTelemetry.mockReturnValue(telemetry);
-        onTick(telemetry);
+        sim.set({ ...PRE_STOP, level: fuel, isServicing: true });
       }
 
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("re-sends the corrected remaining add exactly once after the stop ends", async () => {
-      const onTick = await appearAndPrime("ps3");
+      await appearAndPrime("ps3");
 
       // Mid-stop: fuel rises to 60, monitor holds fire.
-      const midStop = { ...PRE_STOP, FuelLevel: 60, PitstopActive: true };
-      mockGetCurrentTelemetry.mockReturnValue(midStop);
-      onTick(midStop);
+      const midStop = { ...PRE_STOP, level: 60, isServicing: true };
+      sim.set(midStop);
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
 
       // The driver leaves early (fueling incomplete, fuel-fill still ON): the
       // monitor resumes and re-sends the remaining need (90 − 60 = 30) ONCE —
       // the bank (46) is now a whole step or more above it (#1483).
-      const postStop = { ...PRE_STOP, FuelLevel: 60, PitstopActive: false };
-      mockGetCurrentTelemetry.mockReturnValue(postStop);
-      onTick(postStop);
+      const postStop = { ...PRE_STOP, level: 60, isServicing: false };
+      sim.set(postStop);
 
-      expect(mockPitFuel).toHaveBeenCalledTimes(1);
-      expect(mockPitFuel).toHaveBeenLastCalledWith(30);
+      expect(sim.setAmount).toHaveBeenCalledTimes(1);
+      expect(sim.setAmount).toHaveBeenLastCalledWith(30);
 
       // Same level again: the whole-unit gate suppresses a repeat.
-      onTick(postStop);
+      sim.set(postStop);
 
-      expect(mockPitFuel).toHaveBeenCalledTimes(1);
+      expect(sim.setAmount).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1870,12 +1150,12 @@ describe("FuelService dial surface", () => {
     it("onDialDown fires nothing (no press, no dispatch timer — the #1120 preview timer only draws)", async () => {
       const ctx = dialContext("g0");
       await appear(ctx, { pressAction: "toggle-fueling" });
-      mockPitClearFuel.mockClear();
+      sim.cancel.mockClear();
 
       await action.onDialDown(basicEvent(ctx, { pressAction: "toggle-fueling" }) as never);
 
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("a short press (down then immediate up) fires pressAction", async () => {
@@ -1886,8 +1166,8 @@ describe("FuelService dial surface", () => {
       await action.onDialDown(basicEvent(ctx, settings) as never);
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockPitClearFuel).toHaveBeenCalledTimes(1);
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).toHaveBeenCalledTimes(1);
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("a long press (held past the 500ms threshold) fires longPressAction at release", async () => {
@@ -1900,12 +1180,12 @@ describe("FuelService dial surface", () => {
       vi.advanceTimersByTime(500);
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockPitFuel).toHaveBeenCalledWith(110);
+      expect(sim.setAmount).toHaveBeenCalledWith(110);
     });
 
     it("honors the global Long-press threshold setting (not a hardcoded 500ms)", async () => {
       const ctx = dialContext("g2b");
-      mockDualPressThreshold.value = 800;
+      deck.set({ dualPressThresholdMs: 800 });
       const settings = { pressAction: "toggle-fueling", longPressAction: "fill-to-max" };
       await appear(ctx, settings);
 
@@ -1914,17 +1194,17 @@ describe("FuelService dial surface", () => {
       vi.advanceTimersByTime(600);
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockPitClearFuel).toHaveBeenCalledTimes(1); // toggle-fueling with 0 dialed -> clears
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).toHaveBeenCalledTimes(1); // toggle-fueling with 0 dialed -> clears
+      expect(sim.setAmount).not.toHaveBeenCalled();
 
-      mockPitClearFuel.mockClear();
+      sim.cancel.mockClear();
 
       // A 900ms hold is AT/ABOVE the 800ms threshold -> long press fires.
       await action.onDialDown(basicEvent(ctx, settings) as never);
       vi.advanceTimersByTime(900);
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockPitFuel).toHaveBeenCalledWith(110); // longPressAction = fill-to-max
+      expect(sim.setAmount).toHaveBeenCalledWith(110); // longPressAction = fill-to-max
     });
 
     it("a long hold fires nothing when longPressAction is none (no fallback to pressAction)", async () => {
@@ -1936,7 +1216,7 @@ describe("FuelService dial surface", () => {
       vi.advanceTimersByTime(600);
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
     });
 
     it("a quick press fires nothing when pressAction is none", async () => {
@@ -1947,7 +1227,7 @@ describe("FuelService dial surface", () => {
       await action.onDialDown(basicEvent(ctx, settings) as never);
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("a pressed rotation (push+turn) fires nothing and pre-empts the release classifier", async () => {
@@ -1956,65 +1236,64 @@ describe("FuelService dial surface", () => {
       // but it sets the guard so dialUp fires neither press nor long-press.
       const settings = { pressAction: "toggle-fueling", longPressAction: "fill-to-max" };
       await appear(ctx, settings);
-      mockPitClearFuel.mockClear();
-      mockPitFuel.mockClear();
+      sim.cancel.mockClear();
+      sim.setAmount.mockClear();
 
       await action.onDialDown(basicEvent(ctx, settings) as never);
       await action.onDialRotate(rotateEvent(ctx, settings, 1, true) as never); // pressed rotation
       vi.advanceTimersByTime(600);
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("a pressed rotation does NOT adjust the manual fuel value", async () => {
       const ctx = dialContext("g5");
       const settings = { stepSize: 5, unitMode: "liters", dialMode: "add-amount" };
       await appear(ctx, settings);
-      mockPitFuel.mockClear();
+      sim.setAmount.mockClear();
 
       await action.onDialRotate(rotateEvent(ctx, settings, 1, true) as never); // pressed → push+turn (none)
       vi.advanceTimersByTime(100);
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("Push + Turn full-empty: a clockwise pressed rotation fills the tank", async () => {
       const ctx = dialContext("pt1");
       // 110 L tank, 0 current, add-amount -> fill-full requests the full capacity.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: false });
       const settings = { pushTurnAction: "full-empty", dialMode: "add-amount" };
       await appear(ctx, settings);
-      mockPitFuel.mockClear();
+      sim.setAmount.mockClear();
 
       await action.onDialDown(basicEvent(ctx, settings) as never);
       await action.onDialRotate(rotateEvent(ctx, settings, 1, true) as never); // pressed CW
 
-      expect(mockPitFuel).toHaveBeenCalledWith(110);
+      expect(sim.setAmount).toHaveBeenCalledWith(110);
     });
 
-    it("Push + Turn full-empty: a counter-clockwise pressed rotation empties (1 L then clear)", async () => {
+    it("Push + Turn full-empty: a counter-clockwise pressed rotation empties the request", async () => {
       const ctx = dialContext("pt2");
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: false });
       const settings = { pushTurnAction: "full-empty", dialMode: "add-amount" };
       await appear(ctx, settings);
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
 
       await action.onDialDown(basicEvent(ctx, settings) as never);
       await action.onDialRotate(rotateEvent(ctx, settings, -1, true) as never); // pressed CCW
 
-      expect(mockPitFuel).toHaveBeenCalledWith(1);
-      expect(mockPitClearFuel).toHaveBeenCalled();
+      expect(sim.setAmount.mock.calls).toEqual([[0]]);
     });
 
     it("Push + Turn full-empty still pre-empts the release classifier (no press on dialUp)", async () => {
       const ctx = dialContext("pt3");
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: false });
       const settings = { pushTurnAction: "full-empty", pressAction: "toggle-autofuel-mode", longPressAction: "none" };
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      sim.ask.mockClear();
 
       await action.onDialDown(basicEvent(ctx, settings) as never);
       await action.onDialRotate(rotateEvent(ctx, settings, 1, true) as never); // pressed rotation (push+turn)
@@ -2022,31 +1301,31 @@ describe("FuelService dial surface", () => {
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
       // The release fired nothing — only the push+turn dispatched (fill-full); pressAction did not.
-      expect(mockTapBinding).not.toHaveBeenCalled();
+      expect(sim.ask).not.toHaveBeenCalled();
     });
 
     it("the configured press action toggle-autofuel-mode taps the autofuel key binding", async () => {
       const ctx = dialContext("g6");
       const settings = { pressAction: "toggle-autofuel-mode" };
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      sim.ask.mockClear();
 
       await pressDial(ctx, settings);
 
-      expect(mockTapBinding).toHaveBeenCalledWith("fuelServiceToggleAutofuel");
+      expect(sim.ask).toHaveBeenCalledWith("pit.toggleAutofuel");
     });
 
     it("the default long press toggles autofuel (blind-safe VR default)", async () => {
       const ctx = dialContext("g7");
       // Defaults: pressAction toggle-fueling, longPressAction toggle-autofuel-mode.
       await appear(ctx, {});
-      mockTapBinding.mockClear();
+      sim.ask.mockClear();
 
       await action.onDialDown(basicEvent(ctx, {}) as never);
       vi.advanceTimersByTime(500);
       await action.onDialUp(basicEvent(ctx, {}) as never);
 
-      expect(mockTapBinding).toHaveBeenCalledWith("fuelServiceToggleAutofuel");
+      expect(sim.ask).toHaveBeenCalledWith("pit.toggleAutofuel");
     });
 
     // A long press with a previewable outcome (fill-to-max), so "no preview
@@ -2057,8 +1336,8 @@ describe("FuelService dial surface", () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", false);
       const ctx = dialContext("ld1", KNOB);
       await appear(ctx, loneDownSettings);
-      mockPitClearFuel.mockClear();
-      mockPitFuel.mockClear();
+      sim.cancel.mockClear();
+      sim.setAmount.mockClear();
       const framesBefore = ctx.setDialCanvas.mock.calls.length;
       const timersBefore = vi.getTimerCount();
 
@@ -2069,9 +1348,9 @@ describe("FuelService dial surface", () => {
       expect(vi.getTimerCount()).toBe(timersBefore); // no preview timer armed
       vi.advanceTimersByTime(5000);
 
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalled();
-      // The 5 s heartbeat still redraws the knob; none of its frames is a preview.
+      expect(sim.cancel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
+      // No frame of the wait is a preview.
       const holdFrames = ctx.setDialCanvas.mock.calls.slice(framesBefore);
 
       expect(holdFrames.some((call) => stripCanvas(call[0] as string).includes("data-pending-bar"))).toBe(false);
@@ -2081,16 +1360,16 @@ describe("FuelService dial surface", () => {
       vi.advanceTimersByTime(50);
       await action.onDialUp(basicEvent(ctx, loneDownSettings) as never);
 
-      expect(mockPitClearFuel).toHaveBeenCalledTimes(1);
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).toHaveBeenCalledTimes(1);
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("the same sequence on the Stream Deck+ (extended gestures on) still classifies the click as short", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("ld2", STRIP);
       await appear(ctx, loneDownSettings);
-      mockPitClearFuel.mockClear();
-      mockPitFuel.mockClear();
+      sim.cancel.mockClear();
+      sim.setAmount.mockClear();
 
       await action.onDialDown(basicEvent(ctx, loneDownSettings) as never);
       vi.advanceTimersByTime(5000);
@@ -2098,8 +1377,8 @@ describe("FuelService dial surface", () => {
       vi.advanceTimersByTime(50);
       await action.onDialUp(basicEvent(ctx, loneDownSettings) as never);
 
-      expect(mockPitClearFuel).toHaveBeenCalledTimes(1);
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).toHaveBeenCalledTimes(1);
+      expect(sim.setAmount).not.toHaveBeenCalled();
       const contexts = (
         action as unknown as { dialSurface: { contextsState: Map<string, { holdPreview: { showing: boolean } }> } }
       ).dialSurface.contextsState;
@@ -2146,11 +1425,11 @@ describe("FuelService dial surface", () => {
       expect(canvas).toMatch(/fill="#2ecc71"[^>]*font-size="24"/);
       expect(canvas).toContain("REFUEL: OFF");
       // Drawn, not dispatched.
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("reads the Long-press threshold at press time — the same instant the release counts as long", async () => {
-      mockDualPressThreshold.value = 800;
+      deck.set({ dualPressThresholdMs: 800 });
       const ctx = await appearHeld("hp1b");
 
       vi.advanceTimersByTime(500);
@@ -2166,14 +1445,14 @@ describe("FuelService dial surface", () => {
 
       describePressThreshold({
         setThresholdMs: (ms) => {
-          mockDualPressThreshold.value = ms;
+          deck.set({ dualPressThresholdMs: ms });
         },
         press: async () => {
           ctx = await appearHeld("hp-mid-hold");
         },
         release: () => action.onDialUp(basicEvent(ctx, settings) as never),
         lastFrame: () => stripCanvas((ctx.setDialCanvas.mock.calls.at(-1)?.[0] as string) ?? ""),
-        longFired: () => mockPitFuel.mock.calls.length > 0,
+        longFired: () => sim.setAmount.mock.calls.length > 0,
       });
     });
 
@@ -2183,21 +1462,23 @@ describe("FuelService dial surface", () => {
       expect(isPending(ctx.setDialCanvas.mock.calls[0])).toBe(true);
 
       await action.onDialUp(basicEvent(ctx, settings) as never);
+      vi.advanceTimersByTime(100);
 
       // Frame 2 is the revert (normal readout, no mark); the gesture's own
       // render follows it and carries no mark either.
       expect(ctx.setDialCanvas.mock.calls.length).toBeGreaterThanOrEqual(2);
       expect(isPending(ctx.setDialCanvas.mock.calls[1])).toBe(false);
       expect(isPending(ctx.setDialCanvas.mock.calls.at(-1))).toBe(false);
-      expect(mockPitFuel).toHaveBeenCalledWith(110);
+      expect(sim.setAmount).toHaveBeenCalledWith(110);
     });
 
-    it("a push+turn mid-hold reverts at once, and the release then fires nothing", async () => {
+    it("a push+turn mid-hold reverts, and the release then fires nothing", async () => {
       const ctx = await appearHeld("hp3");
       vi.advanceTimersByTime(500);
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
 
       await action.onDialRotate(rotateEvent(ctx, settings, 1, true) as never); // pressed rotation
+      vi.advanceTimersByTime(100);
 
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
       expect(isPending(ctx.setDialCanvas.mock.calls[1])).toBe(false);
@@ -2207,8 +1488,8 @@ describe("FuelService dial surface", () => {
 
       // No second revert, no gesture.
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
-      expect(mockPitFuel).not.toHaveBeenCalled();
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
     });
 
     it("a zero-tick pressed rotate takes the preview down, as it already makes the release a no-op", async () => {
@@ -2216,13 +1497,14 @@ describe("FuelService dial surface", () => {
       vi.advanceTimersByTime(500);
 
       await action.onDialRotate(rotateEvent(ctx, settings, 0, true) as never);
+      vi.advanceTimersByTime(100);
 
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
       expect(isPending(ctx.setDialCanvas.mock.calls[1])).toBe(false);
 
       await action.onDialUp(basicEvent(ctx, settings) as never);
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("a release before the threshold pushes no preview and no revert", async () => {
@@ -2233,22 +1515,10 @@ describe("FuelService dial surface", () => {
       vi.advanceTimersByTime(1000);
 
       expect(ctx.setDialCanvas).not.toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
-    it("the 5 s heartbeat mid-hold still shows the preview (a preview-aware render, not a one-off frame)", async () => {
-      const ctx = await appearHeld("hp5");
-      vi.advanceTimersByTime(500);
-      ctx.setDialCanvas.mockClear();
-
-      vi.advanceTimersByTime(5000);
-
-      expect(ctx.setDialCanvas).toHaveBeenCalled();
-      expect(ctx.setDialCanvas.mock.calls.every((call) => isPending(call))).toBe(true);
-      expect(stripCanvas(ctx.setDialCanvas.mock.calls.at(-1)?.[0])).toContain(">FULL<");
-    });
-
-    it("a change-driven telemetry tick mid-hold keeps the preview too", async () => {
+    it("a change of the sim mid-hold keeps the preview", async () => {
       const ctx = await appearHeld("hp5t");
       vi.advanceTimersByTime(500);
       ctx.setDialCanvas.mockClear();
@@ -2256,12 +1526,11 @@ describe("FuelService dial surface", () => {
       // Fuel burns (well, appears): the displayed current value moves, so the
       // render-on-change path pushes — with the preview still on it.
       vi.advanceTimersByTime(200);
-      const tick = { DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 10, PitSvFlags: 0 };
-      mockGetCurrentTelemetry.mockReturnValue(tick);
-      getTelemetryCallback(action)(tick);
+      sim.change({ level: 10 });
 
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
       expect(isPending(ctx.setDialCanvas.mock.calls[0])).toBe(true);
+      expect(stripCanvas(ctx.setDialCanvas.mock.calls[0]?.[0])).toContain(">FULL<");
     });
 
     it("previews the default long press (toggle autofuel) as AUTO ON in green", async () => {
@@ -2272,7 +1541,7 @@ describe("FuelService dial surface", () => {
 
       expect(canvas).toContain(">AUTO ON<");
       expect(canvas).toMatch(/fill="#2ecc71"[^>]*font-size="24"/);
-      expect(mockTapBinding).not.toHaveBeenCalled();
+      expect(sim.ask).not.toHaveBeenCalled();
     });
 
     it("previews switch-mode as the mode the release will select", async () => {
@@ -2292,7 +1561,7 @@ describe("FuelService dial surface", () => {
     });
 
     it("shows nothing when the outcome is not knowable: unknown tank capacity", async () => {
-      mockGetSessionInfo.mockReturnValue(null);
+      sim.drive(null);
       const ctx = await appearHeld("hp9");
 
       vi.advanceTimersByTime(600);
@@ -2313,20 +1582,20 @@ describe("FuelService dial surface", () => {
     });
 
     it("shows nothing when the outcome is not knowable: autofuel unavailable, or its binding unset", async () => {
-      mockGetCurrentTelemetry.mockReturnValue({
-        DisplayUnits: 1,
-        PitSvFuel: 0,
-        FuelLevel: 0,
-        PitSvFlags: 0,
-        dpFuelAutoFillEnabled: 0,
+      sim.set({
+        units: "metric",
+        bank: 0,
+        level: 0,
+        refuel: false,
+        autofuelAvailable: false,
       });
       const unavailable = await appearHeld("hp11", {});
       vi.advanceTimersByTime(600);
       expect(unavailable.setDialCanvas).not.toHaveBeenCalled();
       await action.onDialUp(basicEvent(unavailable, {}) as never);
 
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
-      vi.mocked((action as unknown as { isBindingMissing: () => boolean }).isBindingMissing).mockReturnValue(true);
+      sim.set({ units: "metric", bank: 0, level: 0, refuel: false });
+      deck.set({ fuelServiceToggleAutofuel: "" });
       const unbound = await appearHeld("hp12", {});
       vi.advanceTimersByTime(600);
       expect(unbound.setDialCanvas).not.toHaveBeenCalled();
@@ -2373,7 +1642,7 @@ describe("FuelService dial surface", () => {
       expect(ctx.setDialCanvas).not.toHaveBeenCalled();
       // A knob has no long press: the release is the (disabled) press, so the
       // long-press slot's fill-to-max never fires.
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
   });
 
@@ -2399,11 +1668,11 @@ describe("FuelService dial surface", () => {
       expect(ctx.setFeedback).not.toHaveBeenCalled();
       expect(ctx.setTriggerDescription).not.toHaveBeenCalled();
       expect(ctx.setSettings).not.toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalled();
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
     }
 
-    it("drops a rotate: no entry, no throttle timer, no pit.fuel, no frame", async () => {
+    it("drops a rotate: no entry, no throttle timer, no request, no frame", async () => {
       const ctx = await appearThenDisappear("late-rotate");
       const timersBefore = vi.getTimerCount();
 
@@ -2445,7 +1714,7 @@ describe("FuelService dial surface", () => {
       await action.onTouchTap(touchTapEvent(ctx, settings, false) as never);
 
       expect(contexts().has("live")).toBe(true);
-      expect(mockPitFuel).toHaveBeenCalled();
+      expect(sim.setAmount).toHaveBeenCalled();
     });
   });
 
@@ -2470,9 +1739,9 @@ describe("FuelService dial surface", () => {
     touchTap: (ctx, hold) => action.onTouchTap(touchTapEvent(ctx, lateInputSettings, hold) as never),
     contexts: () => action["dialSurface"]["contextsState"],
     sent: (ctx) => ({
-      pitFuel: mockPitFuel,
-      pitClearFuel: mockPitClearFuel,
-      tapBinding: mockTapBinding,
+      pitFuel: sim.setAmount,
+      pitClearFuel: sim.cancel,
+      tapBinding: sim.ask,
       setDialCanvas: ctx.setDialCanvas,
       setFeedback: ctx.setFeedback,
       setImage: ctx.setImage,
@@ -2486,8 +1755,8 @@ describe("FuelService dial surface", () => {
       const ctx = dialContext("sm1");
       const settings = { dialMode: "add-amount", pressAction: "switch-mode" };
       await appear(ctx, settings);
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
 
       await pressDial(ctx, settings);
 
@@ -2496,8 +1765,8 @@ describe("FuelService dial surface", () => {
         expect.objectContaining({ dial: expect.objectContaining({ mode: "fill-to" }) }),
       );
       // Switch Mode talks to nothing — no pit command.
-      expect(mockPitFuel).not.toHaveBeenCalled();
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
     });
 
     it("flips back fill-to → add-amount", async () => {
@@ -2514,27 +1783,117 @@ describe("FuelService dial surface", () => {
 
     it("a Mode change from the Property Inspector re-seeds the target from the tank, as the gesture does (#1483)", async () => {
       // 30 L in the tank and 4 L requested: the Add Amount dial holds 4 L.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 4, FuelLevel: 30, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 4, level: 30, refuel: false });
       const ctx = dialContext("sm-pi");
       await appear(ctx, { dialMode: "add-amount", stepSize: 1, unitMode: "liters" });
 
       // The PI switches the Mode to Target Amount.
       const targetSettings = { dialMode: "fill-to", stepSize: 1, unitMode: "liters" };
       await action.onDidReceiveSettings(basicEvent(ctx, targetSettings) as never);
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
 
       // One detent up: the target is 30 + 4 + 1 = 35 L, so the stop must add 5 L.
       // Without the re-seed the target would be 4 + 1 = 5 L, under the 30 L in
       // the tank, and the request would clear instead.
       await action.onDialRotate(rotateEvent(ctx, targetSettings, 1) as never);
 
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
-      expect(mockPitFuel.mock.calls[0]?.[0]).toBe(5);
+      expect(sim.cancel).not.toHaveBeenCalled();
+      expect(sim.setAmount.mock.calls[0]?.[0]).toBe(5);
+    });
+
+    it("without a sim, a Mode change keeps no value of the other mode, and starts from the tank once a sim tells it", async () => {
+      sim.set({ units: "metric", bank: 8, level: 30, refuel: false });
+      const ctx = dialContext("sm-no-sim");
+      const settings = { dialMode: "add-amount", stepSize: 1, unitMode: "liters" };
+      await appear(ctx, settings);
+
+      sim.set(null);
+      await action.onDidReceiveSettings(basicEvent(ctx, { ...settings, dialMode: "fill-to" }) as never);
+      expect(dialValue("sm-no-sim")).toBe(0);
+
+      sim.set({ units: "metric", bank: 4, level: 30, refuel: false });
+      expect(dialValue("sm-no-sim")).toBe(34);
+    });
+
+    it("an emptied request stays at nothing once the sim tells what it has asked for", async () => {
+      sim.set({ units: "metric", level: 30 });
+      const ctx = dialContext("sm-emptied");
+      const settings = { dialMode: "fill-to", stepSize: 1, unitMode: "liters", pushTurnAction: "full-empty" };
+      await appear(ctx, settings);
+      await action.onDialRotate(rotateEvent(ctx, settings, -1, true) as never);
+
+      sim.change({ bank: 0, refuel: false });
+
+      expect(dialValue("sm-emptied")).toBe(0);
+    });
+
+    it("asks for the target anew when its unit changes and the request no longer covers it", async () => {
+      sim.banks(Math.trunc);
+      sim.set({ units: "metric", bank: 0, level: 49.2, refuel: true });
+      const ctx = dialContext("sm-units");
+      const settings = { dialMode: "fill-to", stepSize: 1, unitMode: "liters" };
+      await appear(ctx, settings);
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+      await vi.advanceTimersByTimeAsync(4_000);
+      sim.setAmount.mockClear();
+
+      await action.onDidReceiveSettings(basicEvent(ctx, { ...settings, unitMode: "gallons" }) as never);
+      sim.change({ level: 49.1 });
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(sim.setAmount).toHaveBeenCalledWith(4);
+    });
+
+    it("sends no gathered turn once autofuel is on", async () => {
+      const ctx = dialContext("sm-auto-mid-turn");
+      const settings = { dialMode: "add-amount", stepSize: 1, unitMode: "liters" };
+      sim.banks(Math.trunc);
+      sim.set({ units: "metric", bank: 5, level: 30, refuel: true });
+      await appear(ctx, settings);
+      sim.setAmount.mockClear();
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+
+      sim.change({ autofuelOn: true, autofuelAvailable: true });
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(sim.setAmount).toHaveBeenCalledExactlyOnceWith(6);
+    });
+
+    it("leaves fueling off after a key's quick second press, though the first one's shows as on in between", async () => {
+      const key = { ...dialContext("sm-key"), isKey: () => true, isDial: () => false };
+      const press = { mode: "set-fuel-amount", amount: 20, unit: "l" };
+      deck.set({ enableFuelingOnChange: false });
+      sim.set({ units: "metric", bank: 5, level: 30, refuel: false });
+      // The dial is what follows the sim for the action.
+      await appear(dialContext("sm-watching"), {});
+      await action.onKeyDown({ action: key, payload: { settings: press } } as never);
+      sim.change({ bank: 20, refuel: true });
+      sim.cancel.mockClear();
+
+      await action.onKeyDown({ action: key, payload: { settings: press } } as never);
+
+      expect(sim.cancel).toHaveBeenCalledOnce();
+    });
+
+    it("asks for no target while autofuel is on in a car that can't use it", async () => {
+      sim.banks(Math.trunc);
+      sim.set({ units: "metric", bank: 5, level: 30, refuel: true });
+      const ctx = dialContext("sm-auto-off");
+      await appear(ctx, { dialMode: "fill-to", stepSize: 1, unitMode: "liters" });
+      await vi.advanceTimersByTimeAsync(1_000);
+      sim.setAmount.mockClear();
+
+      sim.change({ autofuelOn: true, autofuelAvailable: false });
+      sim.change({ level: 20 });
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("a settings change that keeps the Mode leaves the dialed target alone", async () => {
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 4, FuelLevel: 30, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 4, level: 30, refuel: false });
       const ctx = dialContext("sm-pi2");
       const settings = { dialMode: "fill-to", stepSize: 1, unitMode: "liters" };
       await appear(ctx, settings);
@@ -2544,15 +1903,15 @@ describe("FuelService dial surface", () => {
       await vi.advanceTimersByTimeAsync(4_000);
 
       // Another field changes in the PI; the bank meanwhile reads 2 L.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 2, FuelLevel: 30, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 2, level: 30, refuel: false });
       const changed = { ...settings, pressAction: "toggle-fueling" };
       await action.onDidReceiveSettings(basicEvent(ctx, changed) as never);
-      mockPitFuel.mockClear();
+      sim.setAmount.mockClear();
 
       // One more detent: 41 L, so 11 L — not a target re-seeded from 30 + 2.
       await action.onDialRotate(rotateEvent(ctx, changed, 1) as never);
 
-      expect(mockPitFuel.mock.calls[0]?.[0]).toBe(11);
+      expect(sim.setAmount.mock.calls[0]?.[0]).toBe(11);
     });
 
     it("persists by merging over the raw record, writing no parsed defaults (#957, #1929)", async () => {
@@ -2618,7 +1977,7 @@ describe("FuelService dial surface", () => {
       expect(ctx.setSettings.mock.calls).toEqual([
         [{ unit: "l", mode: "add-fuel", dial: { mode: "fill-to", pressAction: "switch-mode" } }],
       ]);
-      expect(vi.mocked(action["logger"].warn)).not.toHaveBeenCalled();
+      expect(logger.warn).not.toHaveBeenCalled();
       // The flip took: the trigger description now names the target mode.
       expect(ctx.setTriggerDescription).toHaveBeenLastCalledWith(
         expect.objectContaining({ rotate: "Adjust target / autofuel margin" }),
@@ -2630,15 +1989,15 @@ describe("FuelService dial surface", () => {
       const ctx = dialContext("sm6");
       await appear(ctx, { tapAction: "switch-mode", dialMode: "add-amount" });
       ctx.setSettings.mockClear();
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
 
-      // Fuel fill is off (the suite's default telemetry), so a stale
-      // toggle-fueling would ARM fuel — pit.fuel is the call that proves it.
+      // Fuel fill is off (the suite's default), so a stale
+      // toggle-fueling would ARM fueling, which an amount asked for would prove.
       await action.onTouchTap(touchTapEvent(ctx, { tapAction: "toggle-fueling" }, false) as never);
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
       expect(ctx.setSettings).toHaveBeenCalledTimes(1);
     });
 
@@ -2686,7 +2045,7 @@ describe("FuelService dial surface", () => {
 
       await action.onTouchTap(touchTapEvent(ctx, { tapAction: "toggle-fueling" }, false) as never);
 
-      expect(mockPitClearFuel).toHaveBeenCalledTimes(1);
+      expect(sim.cancel).toHaveBeenCalledTimes(1);
     });
 
     it("routes a long touch (hold === true) to longTouchAction", async () => {
@@ -2697,7 +2056,7 @@ describe("FuelService dial surface", () => {
 
       await action.onTouchTap(touchTapEvent(ctx, settings, true) as never);
 
-      expect(mockPitClearFuel).toHaveBeenCalledTimes(1);
+      expect(sim.cancel).toHaveBeenCalledTimes(1);
     });
 
     it("a tap does nothing when tapAction is none (VR-safe default)", async () => {
@@ -2707,8 +2066,8 @@ describe("FuelService dial surface", () => {
 
       await action.onTouchTap(touchTapEvent(ctx, { tapAction: "none" }, false) as never);
 
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("a long touch does nothing when longTouchAction is none", async () => {
@@ -2718,7 +2077,7 @@ describe("FuelService dial surface", () => {
 
       await action.onTouchTap(touchTapEvent(ctx, { longTouchAction: "none" }, true) as never);
 
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
     });
 
     it("is ignored when the feedback feature flag is off", async () => {
@@ -2728,7 +2087,7 @@ describe("FuelService dial surface", () => {
 
       await action.onTouchTap(touchTapEvent(ctx, { tapAction: "toggle-fueling" }, false) as never);
 
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
+      expect(sim.cancel).not.toHaveBeenCalled();
     });
 
     it("routes a tap to fill-to-max", async () => {
@@ -2738,7 +2097,7 @@ describe("FuelService dial surface", () => {
 
       await action.onTouchTap(touchTapEvent(ctx, { tapAction: "fill-to-max" }, false) as never);
 
-      expect(mockPitFuel).toHaveBeenCalledWith(110);
+      expect(sim.setAmount).toHaveBeenCalledWith(110);
     });
   });
 
@@ -2746,24 +2105,22 @@ describe("FuelService dial surface", () => {
     it("pushes a pixmap bar and the +add = total readout (add mode) for a dial", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("f1");
-      // current 45, max 90; dial +20 -> broadcasts pit.fuel(20).
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      // current 45, max 90; dial +20 -> asks for 20.
+      sim.drive({ capacity: 90 });
+      sim.set({ units: "metric", bank: 0, level: 45, refuel: true });
       const settings = { unitMode: "liters", stepSize: 20, dialMode: "add-amount" };
       await appear(ctx, settings);
 
       ctx.setDialCanvas.mockClear();
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never); // dial +20
 
-      // iRacing confirms the 20 L request a tick later; the readout follows
-      // telemetry (#726), so drive the displayed value from the confirmed PitSvFuel.
+      // The sim confirms the 20 L request a tick later; the readout follows
+      // the bank (#726), so confirm it.
       // Settle the leading+trailing throttle flush deterministically (timers AND
       // microtasks) so the confirming tick's change-render is not gated by an
       // ordering race on the throttle window.
       await vi.advanceTimersByTimeAsync(300);
-      const onTick = getTelemetryCallback(action);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
-      onTick({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: true });
 
       expect(ctx.setDialCanvas).toHaveBeenCalled();
       const dataUri = ctx.setDialCanvas.mock.calls.at(-1)?.[0];
@@ -2782,9 +2139,9 @@ describe("FuelService dial surface", () => {
     it("mirrors the OFF state on the touch strip: red REFUEL: OFF band + gray add segment (#728)", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("f1off");
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
+      sim.drive({ capacity: 90 });
       // Fuel-fill OFF with a pending 20 L request.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: false });
       await appear(ctx, { unitMode: "liters", dialMode: "add-amount" });
 
       const canvas = stripCanvas(ctx.setDialCanvas.mock.calls.at(-1)?.[0]);
@@ -2801,10 +2158,11 @@ describe("FuelService dial surface", () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("f1t");
       // current 45, max 90; seed target = 45, rotate +20 -> target 65 -> add 20
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.drive({ capacity: 90 });
+      sim.set({ units: "metric", bank: 0, level: 45, refuel: true });
       const settings = { unitMode: "liters", stepSize: 20, dialMode: "fill-to" };
       await appear(ctx, settings);
+      vi.advanceTimersByTime(100);
 
       ctx.setDialCanvas.mockClear();
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
@@ -2819,176 +2177,124 @@ describe("FuelService dial surface", () => {
     it("renders the readout when capacity unknown (add mode, no cap)", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("f1b");
-      mockGetSessionInfo.mockReturnValue(null);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.drive(null);
+      sim.set({ units: "metric", bank: 0, level: 45, refuel: true });
       const settings = { unitMode: "liters", stepSize: 20, dialMode: "add-amount" };
       await appear(ctx, settings);
 
       ctx.setDialCanvas.mockClear();
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never); // dial +20
 
-      // The readout follows the confirmed PitSvFuel (#726); total = 45 + 20 (no cap).
+      // The readout follows the bank (#726); total = 45 + 20 (no cap).
       // Settle the throttle flush deterministically before the confirming tick.
       await vi.advanceTimersByTimeAsync(300);
-      const onTick = getTelemetryCallback(action);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
-      onTick({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: true });
 
       expect(stripCanvas(ctx.setDialCanvas.mock.calls.at(-1)?.[0])).toContain(">+20 = 65 L<");
     });
 
-    it("coalesces dial-canvas pushes across rapid rotations within one throttle window", async () => {
+    it("draws a fast spin once at its start and once at the end of its window", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("f3");
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
-      const settings = { unitMode: "liters", stepSize: 1, dialMode: "add-amount" };
+      const settings = { unitMode: "liters", stepSize: 1, dialMode: "fill-to" };
       await appear(ctx, settings);
-
+      vi.advanceTimersByTime(100);
       ctx.setDialCanvas.mockClear();
 
-      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never); // leading -> 1 feedback
-      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never); // coalesced
-      await action.onDialRotate(rotateEvent(ctx, settings, 1) as never); // coalesced
+      for (let detent = 0; detent < 3; detent++) {
+        await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
+      }
 
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
 
       vi.advanceTimersByTime(100);
 
-      // The trailing flush is the second (and only other) push — coalescing
-      // dial-canvas pushes into one-per-window is the subject here.
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
-
-      // The coalesced readout follows TELEMETRY (PitSvFuel 0 -> "+0 = 0 L"), NOT the
-      // dialed +3 — proving the displayed value stays telemetry-driven through a
-      // coalesced spin (#726). The "last value wins" SEND semantics are covered by
-      // the throttle-coalescing send tests.
-      expect(stripCanvas(ctx.setDialCanvas.mock.calls.at(-1)?.[0])).toContain(">+0 = 0 L<");
+      expect(stripCanvas(ctx.setDialCanvas.mock.calls.at(-1)?.[0])).toContain(">→ 3 L<");
     });
   });
 
-  describe("display follows telemetry, not the dialed guess (issue #726)", () => {
-    it("add-amount: the readout follows the live PitSvFuel, not the optimistic dialed amount", async () => {
+  describe("the readout follows the bank, not the dialed guess (#726)", () => {
+    it("add-amount: the readout follows the bank, not the optimistic dialed amount", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("disp726");
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
+      sim.drive({ capacity: 110 });
       // Fuel ON, current 45, nothing requested yet.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.set({ units: "metric", bank: 0, level: 45, refuel: true });
       const settings = { unitMode: "liters", stepSize: 20, dialMode: "add-amount" };
       await appear(ctx, settings);
 
-      // The user dials +20 (this broadcasts pit.fuel(20)); telemetry has not confirmed it yet.
+      // The user dials +20 (this asks for 20); the sim has not confirmed it yet.
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
 
-      // A tick later iRacing reports the ACTUAL requested add as 18 (e.g. the
+      // A tick later the sim tells the ACTUAL requested add as 18 (e.g. the
       // integer-liter clamp/round the SDK applies). Settle the throttle flush
       // deterministically, then deliver the confirming tick: the DISPLAY must follow
-      // telemetry (18), never the optimistically-dialed 20.
+      // the bank (18), never the optimistically-dialed 20.
       await vi.advanceTimersByTimeAsync(300);
-      const onTick = getTelemetryCallback(action);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 18, FuelLevel: 45, PitSvFlags: FUEL_FILL });
-      onTick({ DisplayUnits: 1, PitSvFuel: 18, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.set({ units: "metric", bank: 18, level: 45, refuel: true });
 
       expect(stripCanvas(ctx.setDialCanvas.mock.calls.at(-1)?.[0])).toContain(">+18 = 63 L<");
     });
 
-    it("add-amount: a PitSvFuel above tank capacity is clamped in the readout (never +95 = 90)", async () => {
+    it("add-amount: a bank above tank capacity is clamped in the readout (never +95 = 90)", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("disp726-cap");
       // 90 L tank, current 45, but the live pit request is 95 (e.g. set externally or
       // by a #fuel macro above the dial's max). The displayed add must clamp to the
       // capacity (90), never render an add larger than the capacity-capped total.
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 95, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.drive({ capacity: 90 });
+      sim.set({ units: "metric", bank: 95, level: 45, refuel: true });
       await appear(ctx, { unitMode: "liters", stepSize: 1, dialMode: "add-amount" });
 
       expect(stripCanvas(ctx.setDialCanvas.mock.calls.at(-1)?.[0])).toContain(">+90 = 90 L<");
     });
 
-    it("add-amount: a null-telemetry frame shows +0 (display follows telemetry, no stale dialed value)", async () => {
+    it("add-amount: reads +0 with the sim gone, not the dialed value", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("disp726-null");
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.drive({ capacity: 110 });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: true });
       await appear(ctx, { unitMode: "liters", stepSize: 1, dialMode: "add-amount" });
 
-      // Telemetry drops to null; the heartbeat repaints. With no pit request to read,
-      // the add follows telemetry to +0 rather than holding a stale dialed value.
-      mockGetCurrentTelemetry.mockReturnValue(null);
-      ctx.setDialCanvas.mockClear();
-      vi.advanceTimersByTime(5000); // display heartbeat
+      sim.set(null);
+      vi.advanceTimersByTime(100);
 
       expect(stripCanvas(ctx.setDialCanvas.mock.calls.at(-1)?.[0])).toContain(">+0 = 0 L<");
     });
   });
 
   describe("display refresh cadence (issue #681)", () => {
-    /** Pulls the telemetry callback registered by onWillAppear via the mocked subscribe. */
-    function telemetryCallback(): (telemetry: unknown) => void {
-      const subscribe = (action as unknown as { sdkController: { subscribe: ReturnType<typeof vi.fn> } }).sdkController
-        .subscribe;
-      const call = subscribe.mock.calls.at(-1);
-
-      return call?.[1] as (telemetry: unknown) => void;
-    }
-
-    it("re-renders the bar + value on the 5s display timer to track live burn", async () => {
-      vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
-      const ctx = dialContext("dr1");
-      // current 45, max 90; fill-to seed 45, fuel off
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: 0 });
-      const settings = { unitMode: "liters", stepSize: 1, dialMode: "fill-to" };
-      await appear(ctx, settings);
-
-      ctx.setDialCanvas.mockClear();
-
-      // No event fires; only the 5s timer should push feedback.
-      vi.advanceTimersByTime(5000);
-
-      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
-
-      vi.advanceTimersByTime(5000);
-
-      expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
-    });
-
-    it("does NOT push the dial canvas on every telemetry tick", async () => {
-      vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
+    it("follows a burning level at most ten times a second", async () => {
       const ctx = dialContext("dr2");
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: false });
       await appear(ctx, { unitMode: "liters", dialMode: "add-amount" });
-
-      const onTick = telemetryCallback();
-
+      vi.advanceTimersByTime(200);
       ctx.setDialCanvas.mockClear();
 
-      // Simulate many telemetry ticks (no time advance — no timer should fire).
-      for (let i = 0; i < 60; i++) {
-        onTick({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45 - i * 0.1, PitSvFlags: 0 });
+      for (let tick = 1; tick <= 60; tick++) {
+        sim.change({ level: 45 - tick });
+        vi.advanceTimersByTime(1000 / 60);
       }
 
-      expect(ctx.setDialCanvas).not.toHaveBeenCalled();
+      expect(ctx.setDialCanvas.mock.calls.length).toBeGreaterThan(1);
+      expect(ctx.setDialCanvas.mock.calls.length).toBeLessThanOrEqual(11);
     });
 
     it("pushes feedback on CHANGE when the displayed signature moves (fuel-fill flip)", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("dr-change1");
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
+      sim.drive({ capacity: 90 });
       // Start fuel OFF.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: false });
       await appear(ctx, { unitMode: "liters", dialMode: "add-amount" });
-
-      const onTick = telemetryCallback();
 
       // Advance past the change-render throttle window so a change can push.
       vi.advanceTimersByTime(200);
       ctx.setDialCanvas.mockClear();
 
       // Fuel-fill flips ON — the displayed signature changes -> push immediately.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
-      onTick({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: true });
 
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
       // Band + bar reflect the new ON color (green).
@@ -2998,18 +2304,15 @@ describe("FuelService dial surface", () => {
     it("does NOT push feedback on a tick that leaves the displayed signature unchanged", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("dr-change2");
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: 0 });
+      sim.drive({ capacity: 90 });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: false });
       await appear(ctx, { unitMode: "liters", dialMode: "add-amount" });
-
-      const onTick = telemetryCallback();
 
       vi.advanceTimersByTime(200);
       ctx.setDialCanvas.mockClear();
 
-      // Identical telemetry -> same rounded signature -> no feedback push.
-      onTick({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: 0 });
-      onTick({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: 0 });
+      // The same values draw the same.
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: false });
 
       expect(ctx.setDialCanvas).not.toHaveBeenCalled();
     });
@@ -3017,79 +2320,38 @@ describe("FuelService dial surface", () => {
     it("throttles change-driven pushes to at most once per ~100ms", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("dr-change3");
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: 0 });
+      sim.drive({ capacity: 90 });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: false });
       await appear(ctx, { unitMode: "liters", dialMode: "add-amount" });
 
-      const onTick = telemetryCallback();
-
       // Advance past the change-render throttle so a changing tick can push. The
-      // displayed add follows the live PitSvFuel (#726), so each tick also updates
-      // the telemetry the action reads back via getCurrentTelemetry.
+      // displayed add follows the bank (#726).
       vi.advanceTimersByTime(3100);
       ctx.setDialCanvas.mockClear();
 
       // First changing tick pushes; an immediate second changing tick is throttled.
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 21, FuelLevel: 45, PitSvFlags: 0 });
-      onTick({ DisplayUnits: 1, PitSvFuel: 21, FuelLevel: 45, PitSvFlags: 0 });
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 22, FuelLevel: 45, PitSvFlags: 0 });
-      onTick({ DisplayUnits: 1, PitSvFuel: 22, FuelLevel: 45, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 21, level: 45, refuel: false });
+      sim.set({ units: "metric", bank: 22, level: 45, refuel: false });
 
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(1);
 
       // After the throttle window, another change pushes again.
       vi.advanceTimersByTime(100);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 23, FuelLevel: 45, PitSvFlags: 0 });
-      onTick({ DisplayUnits: 1, PitSvFuel: 23, FuelLevel: 45, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 23, level: 45, refuel: false });
 
       expect(ctx.setDialCanvas).toHaveBeenCalledTimes(2);
-    });
-
-    it("fill-to: a target change at/below current fuel (add stays 0) refreshes the signature", async () => {
-      // In fill-to mode the displayed target (dialValueLtr) can move while the
-      // resolved add stays 0 (target dialed at/below current fuel). The signature
-      // must include the target in fill-to mode so the readout refreshes promptly
-      // instead of waiting up to 5 s for the heartbeat (issue #681).
-      vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
-      const ctx = dialContext("dr-target-sig");
-      // 110L tank, current 50, fuel ON. Seed target = current + PitSvFuel = 50.
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 50, PitSvFlags: FUEL_FILL });
-      const settings = { unitMode: "liters", stepSize: 5, dialMode: "fill-to" };
-      await appear(ctx, settings);
-
-      const sig = (ctx2: { dialValueLtr: number }) =>
-        (
-          action as unknown as { dialSurface: { displayedSignature: (c: unknown) => string } }
-        ).dialSurface.displayedSignature(ctx2 as never);
-
-      const contexts = (action as unknown as { dialSurface: { contextsState: Map<string, { dialValueLtr: number }> } })
-        .dialSurface.contextsState;
-      const liveCtx = contexts.get("dr-target-sig")!;
-
-      // Dial the target DOWN below current fuel (50 -> 30). The add stays 0 (target
-      // <= current), but the displayed target changed.
-      const before = sig(liveCtx);
-
-      await action.onDialRotate(rotateEvent(ctx, settings, -4) as never); // -20 -> target 30
-
-      const after = sig(liveCtx);
-
-      // The resolved add is still 0 in both states, yet the signature differs
-      // because the fill-to target component moved.
-      expect(after).not.toBe(before);
     });
 
     it("fill-to: dialing the target below current fuel (add stays 0) pushes the new readout promptly", async () => {
       // Regression for the signature fix (issue #681): when the target is dialed
       // at/below current fuel the resolved add stays 0, but the readout/target line
       // must still refresh promptly rather than waiting up to 5 s. Assert the
-      // feedback is pushed with the new target without advancing the 5 s heartbeat.
+      // feedback is pushed with the new target promptly.
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("dr-target-push");
       // 110L tank, current 50, fuel ON. Seed target = 50; add resolves to 0.
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 50, PitSvFlags: FUEL_FILL });
+      sim.drive({ capacity: 110 });
+      sim.set({ units: "metric", bank: 0, level: 50, refuel: true });
       const settings = { unitMode: "liters", stepSize: 5, dialMode: "fill-to" };
       await appear(ctx, settings);
 
@@ -3099,7 +2361,7 @@ describe("FuelService dial surface", () => {
       await action.onDialRotate(rotateEvent(ctx, settings, -4) as never); // target -> 30
       vi.advanceTimersByTime(100); // flush the rotate's trailing send window
 
-      // Feedback was pushed without any 5 s heartbeat advance, and shows the new
+      // Feedback was pushed at once, and shows the new
       // target (proving the displayed target tracks the dial even at add 0).
       expect(ctx.setDialCanvas).toHaveBeenCalled();
       expect(stripCanvas(ctx.setDialCanvas.mock.calls.at(-1)?.[0])).toContain(">→ 30 L<");
@@ -3108,130 +2370,123 @@ describe("FuelService dial surface", () => {
     it("clears the display timer on disappear (no leaks, no re-render after)", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("dr3");
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
-      mockGetCurrentTelemetry.mockReturnValue({ DisplayUnits: 1, PitSvFuel: 20, FuelLevel: 45, PitSvFlags: FUEL_FILL });
+      sim.drive({ capacity: 90 });
+      sim.set({ units: "metric", bank: 20, level: 45, refuel: true });
       const settings = { unitMode: "liters", stepSize: 1, dialMode: "fill-to" };
       await appear(ctx, settings);
 
       await action.onWillDisappear(basicEvent(ctx, settings) as never);
 
       ctx.setDialCanvas.mockClear();
-      mockPitFuel.mockClear();
+      sim.setAmount.mockClear();
 
       // Past the 5s display refresh — the cleared timer must not re-render.
       vi.advanceTimersByTime(60000);
 
       expect(ctx.setDialCanvas).not.toHaveBeenCalled();
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
   });
 
   describe("autofuel mode behaviour", () => {
-    const AUTOFUEL_ON = {
-      DisplayUnits: 1,
-      PitSvFuel: 30,
-      FuelLevel: 40,
-      PitSvFlags: 0,
-      dpFuelAutoFillActive: 1,
-      dpFuelAutoFillEnabled: 1,
+    const AUTOFUEL_ON: FuelValues = {
+      units: "metric",
+      bank: 30,
+      level: 40,
+      refuel: false,
+      autofuelOn: true,
+      autofuelAvailable: true,
     };
 
     it("a bare turn clockwise taps the lap-margin increase keybind (coalesced leading edge)", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("af1");
-      mockGetCurrentTelemetry.mockReturnValue(AUTOFUEL_ON);
+      sim.set(AUTOFUEL_ON);
       const settings = { unitMode: "liters", stepSize: 1, dialMode: "add-amount" };
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
-      mockPitFuel.mockClear();
+      sim.ask.mockClear();
+      sim.setAmount.mockClear();
 
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never); // bare turn CW
 
-      expect(mockTapBinding).toHaveBeenCalledWith("fuelServiceLapMarginIncrease");
-      // No pit.fuel in autofuel mode — iRacing's autofuel owns the request.
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.ask).toHaveBeenCalledWith("pit.fuelMargin.increase");
+      // No amount in autofuel mode — the sim's autofuel owns the request.
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
     it("a bare turn counter-clockwise taps the lap-margin decrease keybind", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("af2");
-      mockGetCurrentTelemetry.mockReturnValue(AUTOFUEL_ON);
+      sim.set(AUTOFUEL_ON);
       const settings = { unitMode: "liters", stepSize: 1, dialMode: "add-amount" };
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      sim.ask.mockClear();
 
       await action.onDialRotate(rotateEvent(ctx, settings, -1) as never); // bare turn CCW
 
-      expect(mockTapBinding).toHaveBeenCalledWith("fuelServiceLapMarginDecrease");
+      expect(sim.ask).toHaveBeenCalledWith("pit.fuelMargin.decrease");
     });
 
     it("coalesces a fast spin into a leading + trailing margin tap (not one per detent)", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("af3");
-      mockGetCurrentTelemetry.mockReturnValue(AUTOFUEL_ON);
+      sim.set(AUTOFUEL_ON);
       const settings = { unitMode: "liters", stepSize: 1, dialMode: "add-amount" };
       await appear(ctx, settings);
-      mockTapBinding.mockClear();
+      sim.ask.mockClear();
 
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
 
-      expect(mockTapBinding).toHaveBeenCalledTimes(1); // leading edge only so far
+      expect(sim.ask).toHaveBeenCalledTimes(1); // leading edge only so far
 
       vi.advanceTimersByTime(100); // trailing flush
 
-      expect(mockTapBinding).toHaveBeenCalledTimes(2);
-      expect(mockTapBinding.mock.calls.every((c: unknown[]) => c[0] === "fuelServiceLapMarginIncrease")).toBe(true);
+      expect(sim.ask).toHaveBeenCalledTimes(2);
+      expect(sim.ask.mock.calls.every((c: unknown[]) => c[0] === "pit.fuelMargin.increase")).toBe(true);
     });
 
-    it("does NOT continuously re-send pit.fuel while in autofuel mode (fill-to + fuel-fill on)", async () => {
+    it("does NOT keep asking for an amount while in autofuel mode (fill-to + fuel-fill on)", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("af4");
-      const tel = {
-        DisplayUnits: 1,
-        PitSvFuel: 30,
-        FuelLevel: 40,
-        PitSvFlags: FUEL_FILL,
-        dpFuelAutoFillActive: 1,
-        dpFuelAutoFillEnabled: 1,
+      const tel: FuelValues = {
+        units: "metric",
+        bank: 30,
+        level: 40,
+        refuel: true,
+        autofuelOn: true,
+        autofuelAvailable: true,
       };
-      mockGetCurrentTelemetry.mockReturnValue(tel);
+      sim.set(tel);
       const settings = { unitMode: "liters", stepSize: 1, dialMode: "fill-to" };
       await appear(ctx, settings);
 
-      const subscribe = (action as unknown as { sdkController: { subscribe: ReturnType<typeof vi.fn> } }).sdkController
-        .subscribe;
-      const onTick = subscribe.mock.calls.at(-1)?.[1] as (t: unknown) => void;
-      mockPitFuel.mockClear();
-      mockPitClearFuel.mockClear();
+      sim.setAmount.mockClear();
+      sim.cancel.mockClear();
 
       for (const fuel of [39, 38, 37]) {
-        const t = { ...tel, FuelLevel: fuel };
-        mockGetCurrentTelemetry.mockReturnValue(t);
-        onTick(t);
+        const t = { ...tel, level: fuel };
+        sim.set(t);
       }
 
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(sim.setAmount).not.toHaveBeenCalled();
     });
 
-    it("the autofuel readout reads the add from PitSvFuel (AUTO → readout, AUTOFUEL band title)", async () => {
+    it("the autofuel readout reads the add from the bank (AUTO → readout, AUTOFUEL band title)", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("af5");
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
-      mockGetCurrentTelemetry.mockReturnValue({
-        DisplayUnits: 1,
-        PitSvFuel: 30,
-        FuelLevel: 40,
-        PitSvFlags: FUEL_FILL,
-        dpFuelAutoFillActive: 1,
-        dpFuelAutoFillEnabled: 1,
+      sim.drive({ capacity: 90 });
+      sim.set({
+        units: "metric",
+        bank: 30,
+        level: 40,
+        refuel: true,
+        autofuelOn: true,
+        autofuelAvailable: true,
       });
       const settings = { unitMode: "liters", stepSize: 1, dialMode: "add-amount" };
       await appear(ctx, settings);
-
-      ctx.setDialCanvas.mockClear();
-      vi.advanceTimersByTime(5000); // display heartbeat pushes feedback
 
       const canvas = stripCanvas(ctx.setDialCanvas.mock.calls.at(-1)?.[0]);
 
@@ -3242,20 +2497,17 @@ describe("FuelService dial surface", () => {
     it("with fueling unchecked under autofuel, keeps AUTOFUEL: ON but reads AUTO → 0 (#1226)", async () => {
       vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
       const ctx = dialContext("af6");
-      mockGetSessionInfo.mockReturnValue(SESSION_90L);
-      mockGetCurrentTelemetry.mockReturnValue({
-        DisplayUnits: 1,
-        PitSvFuel: 30,
-        FuelLevel: 40,
-        PitSvFlags: 0,
-        dpFuelAutoFillActive: 1,
-        dpFuelAutoFillEnabled: 1,
+      sim.drive({ capacity: 90 });
+      sim.set({
+        units: "metric",
+        bank: 30,
+        level: 40,
+        refuel: false,
+        autofuelOn: true,
+        autofuelAvailable: true,
       });
       const settings = { unitMode: "liters", stepSize: 1, dialMode: "add-amount" };
       await appear(ctx, settings);
-
-      ctx.setDialCanvas.mockClear();
-      vi.advanceTimersByTime(5000);
 
       const canvas = stripCanvas(ctx.setDialCanvas.mock.calls.at(-1)?.[0]);
 
@@ -3361,71 +2613,26 @@ describe("FuelService dial surface", () => {
   describe("Add Amount steps past the car's fuel step (#1314)", () => {
     /** One US gallon in liters — the MX-5's fuel step. */
     const GALLON = 3.78541;
-    /** The MX-5 in session info: a named car (the minimum moves are kept per car) with a 50 L tank. */
-    const SESSION_MX5 = {
-      DriverInfo: {
-        DriverCarFuelMaxLtr: 50,
-        DriverCarMaxFuelPct: 1,
-        DriverCarIdx: 4,
-        Drivers: [{ CarIdx: 4, CarPath: "mx5 mx52016" }],
-      },
-    };
+    /** The MX-5: the minimum moves are kept per car. */
+    const MX5 = { id: "mx5 mx52016", capacity: 50 };
     const SETTINGS = { stepSize: 1, unitMode: "liters", dialMode: "add-amount" };
-    const PORSCHE_PATH = "porsche992cup";
-    /** A whole-liter car in session info, 110 L tank. */
-    const SESSION_PORSCHE = {
-      DriverInfo: {
-        DriverCarFuelMaxLtr: 110,
-        DriverCarMaxFuelPct: 1,
-        DriverCarIdx: 1,
-        Drivers: [{ CarIdx: 1, CarPath: PORSCHE_PATH }],
-      },
-    };
+    /** A car that banks whole litres. */
+    const PORSCHE = { id: "porsche992cup", capacity: 110 };
 
-    /** The action's fuel step check, for reading what it learned. */
-    function stepperOf(act: FuelService): FuelStepper {
-      return (act as unknown as { stepper: FuelStepper }).stepper;
+    /** A car that banks whole US gallons, like the MX-5: of the whole litres asked for, the nearest gallon. */
+    function bankWholeGallons(startGallons: number): void {
+      sim.set({ units: "metric", bank: startGallons * GALLON, level: 0, refuel: false });
+      sim.banks((litres) => Math.round(Math.trunc(litres) / GALLON) * GALLON);
     }
 
-    /**
-     * A car that banks whole US gallons, like the MX-5: `pit.fuel(n)` truncates
-     * n to whole liters and banks the nearest gallon. Returns the live telemetry.
-     */
-    function bankWholeGallons(startGallons: number): Record<string, unknown> {
-      const telemetry: Record<string, unknown> = {
-        DisplayUnits: 1,
-        PitSvFuel: startGallons * GALLON,
-        FuelLevel: 0,
-        PitSvFlags: 0,
-      };
-      mockGetCurrentTelemetry.mockReturnValue(telemetry);
-      mockPitFuel.mockImplementation((liters: number) => {
-        const whole = Math.trunc(liters);
-
-        if (whole > 0) telemetry.PitSvFuel = Math.round(whole / GALLON) * GALLON;
-
-        return true;
-      });
-
-      return telemetry;
-    }
-
-    /** Reads the dialed value (liters) off the action's private context map. */
-    function dialValue(id: string): number {
-      const contexts = (action as unknown as { dialSurface: { contextsState: Map<string, { dialValueLtr: number }> } })
-        .dialSurface.contextsState;
-
-      return contexts.get(id)?.dialValueLtr ?? Number.NaN;
-    }
-
-    const sent = () => mockPitFuel.mock.calls.map(([liters]) => liters);
+    const sent = () => sim.setAmount.mock.calls.map(([liters]) => liters);
 
     beforeEach(() => {
-      mockGetSessionInfo.mockReturnValue(SESSION_MX5);
+      sim.drive(MX5);
     });
 
     it("one clockwise detent moves one gallon, stepping past the liters that round back", async () => {
-      const telemetry = bankWholeGallons(3);
+      bankWholeGallons(3);
       const ctx = dialContext("fs1");
       await appear(ctx, SETTINGS);
 
@@ -3434,19 +2641,19 @@ describe("FuelService dial surface", () => {
 
       // 12.36 goes out as 12, which banks 3 gal again, as does 13; 14 lands on 4 gal.
       expect(sent()).toEqual([12, 13, 14]);
-      expect(telemetry.PitSvFuel).toBeCloseTo(4 * GALLON, 5);
+      expect(sim.values?.bank).toBeCloseTo(4 * GALLON, 5);
       // The dialed value follows the bank, so the next detent starts above it.
       expect(dialValue("fs1")).toBeCloseTo(4 * GALLON, 5);
     });
 
     it("the next detent is bumped to the learned minimum move and lands on its first send", async () => {
-      const telemetry = bankWholeGallons(3);
+      bankWholeGallons(3);
       const ctx = dialContext("fs2");
       await appear(ctx, SETTINGS);
 
       await action.onDialRotate(rotateEvent(ctx, SETTINGS, 1) as never);
       await vi.advanceTimersByTimeAsync(1_000);
-      mockPitFuel.mockClear();
+      sim.setAmount.mockClear();
 
       await action.onDialRotate(rotateEvent(ctx, SETTINGS, 1) as never);
       await vi.advanceTimersByTimeAsync(1_000);
@@ -3454,11 +2661,11 @@ describe("FuelService dial surface", () => {
       // 15.14 + 1 detent → 16, bumped by 2 L to the learned 2.64 L move = 18 → 5 gal at
       // once, and the trailing flush has nothing new to send.
       expect(sent()).toEqual([18]);
-      expect(telemetry.PitSvFuel).toBeCloseTo(5 * GALLON, 5);
+      expect(sim.values?.bank).toBeCloseTo(5 * GALLON, 5);
     });
 
     it("one counter-clockwise detent moves one gallon down", async () => {
-      const telemetry = bankWholeGallons(3);
+      bankWholeGallons(3);
       const ctx = dialContext("fs3");
       await appear(ctx, SETTINGS);
 
@@ -3467,12 +2674,12 @@ describe("FuelService dial surface", () => {
 
       // 10.36 goes out as 10, which banks 3 gal again; 9 lands on 2 gal.
       expect(sent()).toEqual([10, 9]);
-      expect(telemetry.PitSvFuel).toBeCloseTo(2 * GALLON, 5);
+      expect(sim.values?.bank).toBeCloseTo(2 * GALLON, 5);
       expect(dialValue("fs3")).toBeCloseTo(2 * GALLON, 5);
     });
 
     it("a detent turned while the check runs is held, then runs on top of the new bank", async () => {
-      const telemetry = bankWholeGallons(3);
+      bankWholeGallons(3);
       const ctx = dialContext("fs4");
       await appear(ctx, SETTINGS);
 
@@ -3488,11 +2695,11 @@ describe("FuelService dial surface", () => {
       // The first detent lands on 4 gal (12, 13, 14); the second then runs from
       // 15.14 + 1 detent → 16, bumped by 2 L to the learned 2.64 L move = 18 → 5 gal.
       expect(sent()).toEqual([12, 13, 14, 18]);
-      expect(telemetry.PitSvFuel).toBeCloseTo(5 * GALLON, 5);
+      expect(sim.values?.bank).toBeCloseTo(5 * GALLON, 5);
       expect(dialValue("fs4")).toBeCloseTo(5 * GALLON, 5);
     });
 
-    it("leaves the dialed value matching the bank, so the telemetry re-seed after the grace window changes nothing", async () => {
+    it("leaves the dialed value matching the bank, so following it after the grace window changes nothing", async () => {
       bankWholeGallons(3);
       const ctx = dialContext("fs5");
       await appear(ctx, SETTINGS);
@@ -3501,14 +2708,14 @@ describe("FuelService dial surface", () => {
       await vi.advanceTimersByTimeAsync(4_000);
       const before = dialValue("fs5");
 
-      getTelemetryCallback(action)({ DisplayUnits: 1, PitSvFuel: 4 * GALLON, FuelLevel: 0, PitSvFlags: 0 });
+      sim.set({ units: "metric", bank: 4 * GALLON, level: 0, refuel: false });
 
       expect(before).toBeCloseTo(4 * GALLON, 5);
       expect(dialValue("fs5")).toBeCloseTo(before, 5);
     });
 
     it("a dial turned to 0 during a check clears at once, and the check sends nothing more", async () => {
-      const telemetry = bankWholeGallons(2);
+      bankWholeGallons(2);
       const ctx = dialContext("fs6");
       await appear(ctx, SETTINGS);
 
@@ -3520,15 +2727,15 @@ describe("FuelService dial surface", () => {
       await vi.advanceTimersByTimeAsync(3_000);
 
       expect(sent()).toEqual([7]);
-      expect(mockPitClearFuel).toHaveBeenCalledOnce();
-      expect(mockPitClearFuel.mock.invocationCallOrder[0]).toBeGreaterThan(mockPitFuel.mock.invocationCallOrder[0]!);
-      expect(telemetry.PitSvFuel).toBeCloseTo(2 * GALLON, 5);
+      expect(sim.cancel).toHaveBeenCalledOnce();
+      expect(sim.cancel.mock.invocationCallOrder[0]).toBeGreaterThan(sim.setAmount.mock.invocationCallOrder[0]!);
+      expect(sim.values?.bank).toBeCloseTo(2 * GALLON, 5);
       expect(dialValue("fs6")).toBe(0);
     });
 
     it("keeps the dialed fraction when each request lands on its own (a whole-liter car)", async () => {
-      mockGetSessionInfo.mockReturnValue(SESSION_110L);
-      bankWholeLiters({ DisplayUnits: 1, PitSvFuel: 0, FuelLevel: 0, PitSvFlags: 0 });
+      sim.drive({ capacity: 110 });
+      bankWholeLiters({ units: "metric", bank: 0, level: 0, refuel: false });
       const settings = { stepSize: 1, unitMode: "gallons", dialMode: "add-amount" };
       const ctx = dialContext("fs8");
       await appear(ctx, settings);
@@ -3545,8 +2752,8 @@ describe("FuelService dial surface", () => {
     });
 
     it("a 0.5 L step on a whole-liter car moves 1 L every second detent and learns nothing", async () => {
-      mockGetSessionInfo.mockReturnValue(SESSION_PORSCHE);
-      const telemetry = bankWholeLiters({ DisplayUnits: 1, PitSvFuel: 10, FuelLevel: 0, PitSvFlags: 0 });
+      sim.drive(PORSCHE);
+      bankWholeLiters({ units: "metric", bank: 10, level: 0, refuel: false });
       const settings = { stepSize: 0.5, unitMode: "liters", dialMode: "add-amount" };
       const ctx = dialContext("fs9");
       await appear(ctx, settings);
@@ -3560,14 +2767,14 @@ describe("FuelService dial surface", () => {
       // changes nothing; 11.5 → 12 (lands); 12.0 → unchecked again. Never a
       // fractional request the sim would truncate and the check misread.
       expect(sent()).toEqual([11, 11, 12, 12]);
-      expect(telemetry.PitSvFuel).toBe(12);
+      expect(sim.values?.bank).toBe(12);
       expect(dialValue("fs9")).toBe(12);
-      expect(stepperOf(action).minimumMoveFor(PORSCHE_PATH, "add")).toBe(0);
+      expect(stepperOf(action).minimumMoveFor(PORSCHE.id, "add")).toBe(0);
     });
 
     it("a fractional detent does not teach a minimum that inflates a later key press", async () => {
-      mockGetSessionInfo.mockReturnValue(SESSION_PORSCHE);
-      bankWholeLiters({ DisplayUnits: 1, PitSvFuel: 10, FuelLevel: 0, PitSvFlags: 0 });
+      sim.drive(PORSCHE);
+      bankWholeLiters({ units: "metric", bank: 10, level: 0, refuel: false });
       const settings = { stepSize: 0.5, unitMode: "liters", dialMode: "add-amount" };
       const ctx = dialContext("fs10");
       await appear(ctx, settings);
@@ -3576,7 +2783,7 @@ describe("FuelService dial surface", () => {
       // to 11.5 and learned a 1.5 L move, so the key below sent 13 from 11.
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
       await vi.advanceTimersByTimeAsync(500);
-      mockPitFuel.mockClear();
+      sim.setAmount.mockClear();
 
       const key = {
         id: "key-1",
@@ -3594,20 +2801,19 @@ describe("FuelService dial surface", () => {
       await vi.advanceTimersByTimeAsync(500);
 
       expect(sent()).toEqual([12]);
-      expect(stepperOf(action).minimumMoveFor(PORSCHE_PATH, "add")).toBe(0);
+      expect(stepperOf(action).minimumMoveFor(PORSCHE.id, "add")).toBe(0);
     });
 
     it("logs the info line once the step has sent, never for a detent superseded in the queue", async () => {
       bankWholeGallons(3);
       const ctx = dialContext("fs11");
       await appear(ctx, SETTINGS);
-      const info = (action as unknown as { logger: { info: ReturnType<typeof vi.fn> } }).logger.info;
-      info.mockClear();
+      logger.info.mockClear();
 
       // The first detent's check runs (12, 13, 14). Two more detents arrive while
       // it does: the second queues, the third replaces it in the queue.
       await action.onDialRotate(rotateEvent(ctx, SETTINGS, 1) as never);
-      expect(info).not.toHaveBeenCalledWith("Fuel request sent");
+      expect(logger.info).not.toHaveBeenCalledWith("Fuel request sent");
       await vi.advanceTimersByTimeAsync(150);
       await action.onDialRotate(rotateEvent(ctx, SETTINGS, 1) as never);
       await vi.advanceTimersByTimeAsync(150);
@@ -3615,13 +2821,13 @@ describe("FuelService dial surface", () => {
       await vi.advanceTimersByTimeAsync(3_000);
 
       // Two steps sent (the first and the newest), so two info lines, not three.
-      const sentLines = info.mock.calls.filter(([line]) => line === "Fuel request sent");
+      const sentLines = logger.info.mock.calls.filter(([line]) => line === "Fuel request sent");
 
       expect(sentLines).toHaveLength(2);
     });
 
     it("leaves the dial alone when it was switched to Fill To while the check ran", async () => {
-      const telemetry = bankWholeGallons(3);
+      bankWholeGallons(3);
       const settings = { ...SETTINGS, pressAction: "switch-mode" };
       const ctx = dialContext("fs12");
       await appear(ctx, settings);
@@ -3636,7 +2842,7 @@ describe("FuelService dial surface", () => {
 
       // The check still landed (12, 13, 14 → 4 gal), but did not re-base the total.
       expect(sent()).toEqual([12, 13, 14]);
-      expect(telemetry.PitSvFuel).toBeCloseTo(4 * GALLON, 5);
+      expect(sim.values?.bank).toBeCloseTo(4 * GALLON, 5);
       expect(dialValue("fs12")).toBe(11);
     });
   });
@@ -3644,96 +2850,62 @@ describe("FuelService dial surface", () => {
   describe("Target Amount banks at least the target, whatever the car's fuel step (#1483)", () => {
     /** One US gallon in liters — the MX-5's fuel step. */
     const GALLON = 3.78541;
-    /** iRacing's lag between a pit command and the telemetry reflecting it (one 60 Hz tick). */
+    /** The lag between a request and the bank showing it (one 60 Hz tick). */
     const TICK_MS = 16;
-    const MX5_PATH = "mx5 mx52016";
-    const PORSCHE_PATH = "porsche992cup";
-    /** The MX-5 in session info: a named car (the fuel step is learned per car) with a 50 L tank. */
-    const SESSION_MX5 = {
-      DriverInfo: {
-        DriverCarFuelMaxLtr: 50,
-        DriverCarMaxFuelPct: 1,
-        DriverCarIdx: 4,
-        Drivers: [{ CarIdx: 4, CarPath: MX5_PATH }],
-      },
-    };
-    /** A whole-liter car in session info, 110 L tank. */
-    const SESSION_PORSCHE = {
-      DriverInfo: {
-        DriverCarFuelMaxLtr: 110,
-        DriverCarMaxFuelPct: 1,
-        DriverCarIdx: 1,
-        Drivers: [{ CarIdx: 1, CarPath: PORSCHE_PATH }],
-      },
-    };
+    /** The MX-5: the fuel step is learned per car. */
+    const MX5 = { id: "mx5 mx52016", capacity: 50 };
+    /** A car that banks whole litres. */
+    const PORSCHE = { id: "porsche992cup", capacity: 110 };
     const gallonGrid = (wholeLiters: number) => Math.round(wholeLiters / GALLON) * GALLON;
     const literGrid = (wholeLiters: number) => wholeLiters;
 
     /**
-     * A car in the sim: `pit.fuel(n)` truncates n to whole liters, banks the
-     * nearest point on the car's grid, caps it at `capLtr` (a number, or a
-     * function of the live telemetry read when the command arrives) and shows it
-     * in `PitSvFuel` `car.lagMs` later (one tick by default). While
-     * `car.ignoring` is set, commands bank nothing. Returns the live telemetry
-     * the mocked controller serves; a test burns fuel by changing its
-     * `FuelLevel` and passes it to the telemetry callback.
+     * A car that banks, of the whole litres asked for, the nearest point on its
+     * grid, but no more than `capOf` the level, and shows it `car.lagMs` later
+     * (one tick by default). While `car.ignoring` is set it banks nothing.
      */
     function bankOnGrid(
       grid: (wholeLiters: number) => number,
-      base: Record<string, unknown>,
-      capLtr: number | ((telemetry: Record<string, unknown>) => number) = Number.POSITIVE_INFINITY,
+      values: FuelValues,
+      capOf: (level: number) => number = () => Number.POSITIVE_INFINITY,
       car: { lagMs?: number; ignoring?: boolean } = {},
-    ) {
-      const telemetry: Record<string, unknown> = { DisplayUnits: 1, PitSvFlags: 0, ...base };
-      mockGetCurrentTelemetry.mockReturnValue(telemetry);
-      mockPitFuel.mockImplementation((liters: number) => {
-        const whole = Math.trunc(liters);
+    ): void {
+      sim.set({ units: "metric", refuel: false, ...values });
+      sim.setAmount.mockImplementation((litres) => {
+        if (!(litres > 0) || car.ignoring) return;
 
-        if (whole > 0 && !car.ignoring) {
-          const cap = typeof capLtr === "function" ? capLtr(telemetry) : capLtr;
-          const banked = Math.min(grid(whole), cap);
-          setTimeout(() => {
-            telemetry.PitSvFuel = banked;
-          }, car.lagMs ?? TICK_MS);
-        }
+        const bank = Math.min(grid(Math.trunc(litres)), capOf(sim.values?.level ?? 0));
 
-        return true;
+        setTimeout(() => sim.change({ bank }), car.lagMs ?? TICK_MS);
       });
-
-      return telemetry;
     }
 
-    function stepperOf(act: FuelService): FuelStepper {
-      return (act as unknown as { stepper: FuelStepper }).stepper;
-    }
-
-    const sent = () => mockPitFuel.mock.calls.map(([liters]) => liters);
-    const bank = (telemetry: Record<string, unknown>) => telemetry.PitSvFuel as number;
+    const sent = () => sim.setAmount.mock.calls.map(([liters]) => liters);
+    const bank = () => sim.values?.bank ?? Number.NaN;
 
     it("a gallon car whose need is 5 L banks 2 gal and finishes at or above the target", async () => {
-      mockGetSessionInfo.mockReturnValue(SESSION_MX5);
-      const telemetry = bankOnGrid(gallonGrid, { PitSvFuel: 0, FuelLevel: 10 });
+      sim.drive(MX5);
+      bankOnGrid(gallonGrid, { bank: 0, level: 10 });
       const settings = { stepSize: 5, unitMode: "liters", dialMode: "fill-to" };
       const ctx = dialContext("ft1");
       await appear(ctx, settings);
-      const info = (action as unknown as { logger: { info: ReturnType<typeof vi.fn> } }).logger.info;
-      info.mockClear();
+      logger.info.mockClear();
 
-      // Target 10 → 15: the need is 5 L. pit.fuel(5) banks the nearest gallon,
+      // Target 10 → 15: the need is 5 L. 5 banks the nearest gallon,
       // 1 gal (3.79 L) — the stop would end at 13.79 L — so 6 goes out and banks 2 gal.
       await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
       await vi.advanceTimersByTimeAsync(1_000);
 
       expect(sent()).toEqual([5, 6]);
-      expect(bank(telemetry)).toBeCloseTo(2 * GALLON, 5);
-      expect((telemetry.FuelLevel as number) + bank(telemetry)).toBeGreaterThanOrEqual(15);
+      expect(bank()).toBeCloseTo(2 * GALLON, 5);
+      expect((sim.values?.level ?? 0) + bank()).toBeGreaterThanOrEqual(15);
       // One info line, once the step has sent.
-      expect(info.mock.calls.filter(([line]) => line === "Fuel request sent")).toHaveLength(1);
+      expect(logger.info.mock.calls.filter(([line]) => line === "Fuel request sent")).toHaveLength(1);
     });
 
     it("a whole-liter car sends the need rounded up once, with no stepping", async () => {
-      mockGetSessionInfo.mockReturnValue(SESSION_PORSCHE);
-      const telemetry = bankOnGrid(literGrid, { PitSvFuel: 0, FuelLevel: 44.3 });
+      sim.drive(PORSCHE);
+      bankOnGrid(literGrid, { bank: 0, level: 44.3 });
       const settings = { stepSize: 20.7, unitMode: "liters", dialMode: "fill-to" };
       const ctx = dialContext("ft2");
       await appear(ctx, settings);
@@ -3743,12 +2915,12 @@ describe("FuelService dial surface", () => {
       await vi.advanceTimersByTimeAsync(3_000);
 
       expect(sent()).toEqual([21]);
-      expect(bank(telemetry)).toBe(21);
+      expect(bank()).toBe(21);
     });
 
     it("an arming press on a gallon car banks at least the need too", async () => {
-      mockGetSessionInfo.mockReturnValue(SESSION_MX5);
-      const telemetry = bankOnGrid(gallonGrid, { PitSvFuel: 0, FuelLevel: 45 });
+      sim.drive(MX5);
+      bankOnGrid(gallonGrid, { bank: 0, level: 45 });
       const settings = { pressAction: "fill-to-max", dialMode: "fill-to" };
       const ctx = dialContext("ft3");
       await appear(ctx, settings);
@@ -3758,12 +2930,12 @@ describe("FuelService dial surface", () => {
       await vi.advanceTimersByTimeAsync(1_000);
 
       expect(sent()).toEqual([5, 6]);
-      expect(bank(telemetry)).toBeCloseTo(2 * GALLON, 5);
+      expect(bank()).toBeCloseTo(2 * GALLON, 5);
     });
 
     it("rotating one detent at a time on a gallon car moves the bank only when the target crosses a gallon", async () => {
-      mockGetSessionInfo.mockReturnValue(SESSION_MX5);
-      const telemetry = bankOnGrid(gallonGrid, { PitSvFuel: 0, FuelLevel: 0 });
+      sim.drive(MX5);
+      bankOnGrid(gallonGrid, { bank: 0, level: 0 });
       const settings = { stepSize: 1, unitMode: "liters", dialMode: "fill-to" };
       const ctx = dialContext("ft4");
       await appear(ctx, settings);
@@ -3772,15 +2944,15 @@ describe("FuelService dial surface", () => {
       for (let target = 1; target <= 9; target++) {
         await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
         await vi.advanceTimersByTimeAsync(1_000);
-        banks.push(Number(bank(telemetry).toFixed(2)));
+        banks.push(Number(bank().toFixed(2)));
         // Never a stop that finishes under the target.
-        expect(bank(telemetry)).toBeGreaterThanOrEqual(target);
+        expect(bank()).toBeGreaterThanOrEqual(target);
       }
 
       // The first detent teaches the gallon (1 banks 0 gal, 2 banks 1 gal); after
       // that the bank changes only at 4 L and 8 L, where the target passes a gallon.
       expect(banks).toEqual([3.79, 3.79, 3.79, 7.57, 7.57, 7.57, 7.57, 11.36, 11.36]);
-      expect(stepperOf(action).fuelStepFor(MX5_PATH)).toBeCloseTo(GALLON, 5);
+      expect(stepperOf(action).fuelStepFor(MX5.id)).toBeCloseTo(GALLON, 5);
     });
 
     describe("the continuous monitor on a gallon car", () => {
@@ -3789,68 +2961,65 @@ describe("FuelService dial surface", () => {
        * 2 gal through 5 and 6, which teaches the car's gallon step.
        */
       async function armFiveLiterNeed(id: string) {
-        mockGetSessionInfo.mockReturnValue(SESSION_MX5);
+        sim.drive(MX5);
         vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
-        const telemetry = bankOnGrid(gallonGrid, { PitSvFuel: 0, FuelLevel: 30, PitSvFlags: FUEL_FILL });
+        bankOnGrid(gallonGrid, { bank: 0, level: 30, refuel: true });
         const settings = { stepSize: 5, unitMode: "liters", dialMode: "fill-to" };
         const ctx = dialContext(id);
         await appear(ctx, settings);
         await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
         await vi.advanceTimersByTimeAsync(1_000);
         expect(sent()).toEqual([5, 6]);
-        expect(stepperOf(action).fuelStepFor(MX5_PATH)).toBeCloseTo(GALLON, 5);
-        mockPitFuel.mockClear();
+        expect(stepperOf(action).fuelStepFor(MX5.id)).toBeCloseTo(GALLON, 5);
+        sim.setAmount.mockClear();
 
-        const onTick = getTelemetryCallback(action);
-        const tick = async (changes: Record<string, unknown>) => {
-          Object.assign(telemetry, changes);
-          onTick(telemetry);
+        const tick = async (changes: FuelValues) => {
+          sim.change(changes);
           await vi.advanceTimersByTimeAsync(50);
         };
 
-        return { telemetry, tick };
+        return { tick };
       }
 
       it("re-sends only when the bank falls short of the need, not on every whole liter", async () => {
-        const { telemetry, tick } = await armFiveLiterNeed("ftm1");
-        const info = (action as unknown as { logger: { info: ReturnType<typeof vi.fn> } }).logger.info;
-        info.mockClear();
+        const { tick } = await armFiveLiterNeed("ftm1");
+        logger.info.mockClear();
 
         // Burn 30 → 26 L: the need grows 5 → 9 L, crossing four whole liters.
         for (let fuel = 30; fuel >= 26; fuel -= 0.25) {
-          await tick({ FuelLevel: fuel });
+          await tick({ level: fuel });
           // The stop always reaches the target.
-          expect(fuel + bank(telemetry)).toBeGreaterThanOrEqual(35 - 0.01);
+          expect(fuel + bank()).toBeGreaterThanOrEqual(35 - 0.01);
         }
 
         // 2 gal covers needs of 6 and 7 L; at 8 L it falls short and one request
         // banks 3 gal (round(11.36) = 11, at once — the step is known), which
         // covers 9 L. Before #1483 this burn sent 6, 7, 8 and 9.
         expect(sent()).toEqual([11]);
-        expect(bank(telemetry)).toBeCloseTo(3 * GALLON, 5);
+        expect(bank()).toBeCloseTo(3 * GALLON, 5);
         // The monitor's re-send logs at debug only, as it did before #1483.
-        expect(info).not.toHaveBeenCalledWith("Fuel request sent");
+        expect(logger.info).not.toHaveBeenCalledWith("Fuel request sent");
       });
 
       it("pauses during a pit stop, then lowers a bank a whole step above the need once", async () => {
-        const { telemetry, tick } = await armFiveLiterNeed("ftm2");
+        const { tick } = await armFiveLiterNeed("ftm2");
 
         // The stop pumps fuel in: the need falls with every tick, but the
         // monitor holds fire (#831).
         for (const fuel of [31, 32, 33]) {
-          await tick({ FuelLevel: fuel, PitstopActive: true });
+          await tick({ level: fuel, isServicing: true });
         }
 
         expect(sent()).toEqual([]);
-        expect(mockPitClearFuel).not.toHaveBeenCalled();
+        expect(sim.cancel).not.toHaveBeenCalled();
 
         // The driver leaves early at 33 L: the need is 2 L and 2 gal is a whole
         // gallon above it, so one request (4 → 1 gal) lowers the bank.
-        await tick({ PitstopActive: false });
+        await tick({ isServicing: false });
 
         expect(sent()).toEqual([4]);
-        expect(bank(telemetry)).toBeCloseTo(GALLON, 5);
-        expect(33 + bank(telemetry)).toBeGreaterThanOrEqual(35);
+        expect(bank()).toBeCloseTo(GALLON, 5);
+        expect(33 + bank()).toBeGreaterThanOrEqual(35);
 
         // The same need again sends nothing more.
         await tick({});
@@ -3859,32 +3028,25 @@ describe("FuelService dial surface", () => {
       });
 
       it("re-sends at once when a lowering request shows below the floor after its check ended", async () => {
-        mockGetSessionInfo.mockReturnValue(SESSION_MX5);
+        sim.drive(MX5);
         vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
         // 2 gal banked, target seeded at 30 + 7.57 → 38 L, step unknown, in the stall.
         const car: { lagMs?: number } = {};
-        const telemetry = bankOnGrid(
-          gallonGrid,
-          { PitSvFuel: 2 * GALLON, FuelLevel: 30, PitSvFlags: FUEL_FILL, PitstopActive: true },
-          Number.POSITIVE_INFINITY,
-          car,
-        );
+        bankOnGrid(gallonGrid, { bank: 2 * GALLON, level: 30, refuel: true, isServicing: true }, undefined, car);
         await appear(dialContext("ftm4"), { stepSize: 1, unitMode: "liters", dialMode: "fill-to" });
-        const onTick = getTelemetryCallback(action);
-        const tick = async (changes: Record<string, unknown>) => {
-          Object.assign(telemetry, changes);
-          onTick(telemetry);
+        const tick = async (changes: FuelValues) => {
+          sim.change(changes);
           await vi.advanceTimersByTimeAsync(50);
         };
 
-        await tick({ FuelLevel: 33 });
+        await tick({ level: 33 });
 
         // Leaving the stall at 33 L: the need is 5 L, 7.57 is a liter or more above
         // it, so 5 goes out — and banks 1 gal (3.79 L, below the need), but shows
         // only after the check's watch. The check sees 7.57 (the floor covered)
         // until then and ends.
         car.lagMs = FUEL_STEP_WATCH_MS + 50;
-        await tick({ PitstopActive: false });
+        await tick({ isServicing: false });
         car.lagMs = undefined;
 
         expect(sent()).toEqual([5]);
@@ -3895,8 +3057,8 @@ describe("FuelService dial surface", () => {
         for (let i = 0; i < 20; i++) await tick({});
 
         expect(sent()).toEqual([5, 5, 6]);
-        expect(bank(telemetry)).toBeGreaterThanOrEqual(5);
-        expect(33 + bank(telemetry)).toBeGreaterThanOrEqual(38);
+        expect(bank()).toBeGreaterThanOrEqual(5);
+        expect(33 + bank()).toBeGreaterThanOrEqual(38);
 
         // A covered bank sends nothing, tick after tick.
         for (let i = 0; i < 20; i++) await tick({});
@@ -3905,28 +3067,26 @@ describe("FuelService dial surface", () => {
       });
 
       it("before the step is known, probes a bank a liter above the need, then learns the gallon and stops", async () => {
-        mockGetSessionInfo.mockReturnValue(SESSION_MX5);
+        sim.drive(MX5);
         vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
         // 2 gal already banked in the sim, fueling on, the car in its stall: the
         // target seeds at 30 + 7.57 → 38 L, and nothing has taught the step.
-        const telemetry = bankOnGrid(gallonGrid, {
-          PitSvFuel: 2 * GALLON,
-          FuelLevel: 30,
-          PitSvFlags: FUEL_FILL,
-          PitstopActive: true,
+        bankOnGrid(gallonGrid, {
+          bank: 2 * GALLON,
+          level: 30,
+          refuel: true,
+          isServicing: true,
         });
         const settings = { stepSize: 1, unitMode: "liters", dialMode: "fill-to" };
         await appear(dialContext("ftm3"), settings);
-        const onTick = getTelemetryCallback(action);
-        const tick = async (changes: Record<string, unknown>) => {
-          Object.assign(telemetry, changes);
-          onTick(telemetry);
+        const tick = async (changes: FuelValues) => {
+          sim.change(changes);
           await vi.advanceTimersByTimeAsync(400);
         };
 
         // The stop pumps to 32.5 L; the monitor holds fire.
         for (const fuel of [31, 32, 32.5]) {
-          await tick({ FuelLevel: fuel });
+          await tick({ level: fuel });
         }
 
         expect(sent()).toEqual([]);
@@ -3934,28 +3094,28 @@ describe("FuelService dial surface", () => {
         // Leaving: the need is 5.5 → 6 L, and 7.57 is a liter or more above it.
         // With no step known a liter stands in, so 6 is re-sent — it banks the
         // same 2 gal, a probe that changes nothing.
-        await tick({ PitstopActive: false });
+        await tick({ isServicing: false });
         expect(sent()).toEqual([6]);
-        expect(stepperOf(action).fuelStepFor(MX5_PATH)).toBeUndefined();
+        expect(stepperOf(action).fuelStepFor(MX5.id)).toBeUndefined();
 
         // Burn 32.5 → 25 L: the need grows to 13 L. At 8 L the bank falls short:
         // 8 and 9 round back to 2 gal, 10 lands on 3 gal and teaches the gallon.
         // From then on the bank moves only when the need passes it (at 12 L,
         // round(15.14) = 15 → 4 gal), not on every whole liter.
         for (let fuel = 32.25; fuel >= 25; fuel -= 0.25) {
-          await tick({ FuelLevel: fuel });
+          await tick({ level: fuel });
         }
 
         expect(sent()).toEqual([6, 8, 9, 10, 15]);
-        expect(stepperOf(action).fuelStepFor(MX5_PATH)).toBeCloseTo(GALLON, 5);
-        expect(bank(telemetry)).toBeCloseTo(4 * GALLON, 5);
-        expect(25 + bank(telemetry)).toBeGreaterThanOrEqual(38);
+        expect(stepperOf(action).fuelStepFor(MX5.id)).toBeCloseTo(GALLON, 5);
+        expect(bank()).toBeCloseTo(4 * GALLON, 5);
+        expect(25 + bank()).toBeGreaterThanOrEqual(38);
       });
     });
 
     it("in gallon display units the floor is whole gallons and every stop reaches the target", async () => {
-      mockGetSessionInfo.mockReturnValue(SESSION_MX5);
-      const telemetry = bankOnGrid(gallonGrid, { PitSvFuel: 0, FuelLevel: 10 });
+      sim.drive(MX5);
+      bankOnGrid(gallonGrid, { bank: 0, level: 10 });
       const settings = { stepSize: 1, unitMode: "gallons", dialMode: "fill-to" };
       const ctx = dialContext("ft5");
       await appear(ctx, settings);
@@ -3966,8 +3126,8 @@ describe("FuelService dial surface", () => {
       for (let targetGal = 4; targetGal <= 6; targetGal++) {
         await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
         await vi.advanceTimersByTimeAsync(1_000);
-        banks.push(Number((bank(telemetry) / GALLON).toFixed(3)));
-        expect(10 + bank(telemetry)).toBeGreaterThanOrEqual(targetGal * GALLON);
+        banks.push(Number((bank() / GALLON).toFixed(3)));
+        expect(10 + bank()).toBeGreaterThanOrEqual(targetGal * GALLON);
       }
 
       expect(sent()).toEqual([8, 12, 16]);
@@ -3977,15 +3137,8 @@ describe("FuelService dial surface", () => {
     describe("a floor the car cannot reach", () => {
       it("is capped at the space left, so Fill to Max on a near-empty tank lands on one send", async () => {
         // A whole-liter car with a 40.1 L tank that banks no more than the tank.
-        mockGetSessionInfo.mockReturnValue({
-          DriverInfo: {
-            DriverCarFuelMaxLtr: 40.1,
-            DriverCarMaxFuelPct: 1,
-            DriverCarIdx: 1,
-            Drivers: [{ CarIdx: 1, CarPath: PORSCHE_PATH }],
-          },
-        });
-        const telemetry = bankOnGrid(literGrid, { PitSvFuel: 0, FuelLevel: 0.05 }, 40.1);
+        sim.drive({ ...PORSCHE, capacity: 40.1 });
+        bankOnGrid(literGrid, { bank: 0, level: 0.05 }, () => 40.1);
         const settings = { pressAction: "fill-to-max", dialMode: "fill-to" };
         const ctx = dialContext("fu1");
         await appear(ctx, settings);
@@ -3996,14 +3149,14 @@ describe("FuelService dial surface", () => {
         await vi.advanceTimersByTimeAsync(3_000);
 
         expect(sent()).toEqual([41]);
-        expect(bank(telemetry)).toBe(40.1);
+        expect(bank()).toBe(40.1);
       });
 
       it("retries a bank it cannot raise once per whole unit of need, never tick after tick", async () => {
-        mockGetSessionInfo.mockReturnValue(SESSION_PORSCHE);
+        sim.drive(PORSCHE);
         vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
         // A car whose bank the sim holds at 20 L, whatever is asked.
-        const telemetry = bankOnGrid(literGrid, { PitSvFuel: 20, FuelLevel: 50, PitSvFlags: FUEL_FILL }, 20);
+        bankOnGrid(literGrid, { bank: 20, level: 50, refuel: true }, () => 20);
         const settings = { stepSize: 10, unitMode: "liters", dialMode: "fill-to" };
         const ctx = dialContext("fu2");
         await appear(ctx, settings);
@@ -4013,11 +3166,9 @@ describe("FuelService dial surface", () => {
         await vi.advanceTimersByTimeAsync(4_000);
 
         expect(sent()).toEqual([30, 31, 32, 33, 34, 35, 36, 37, 38]);
-        mockPitFuel.mockClear();
-        const onTick = getTelemetryCallback(action);
+        sim.setAmount.mockClear();
         const tick = async (fuel: number) => {
-          telemetry.FuelLevel = fuel;
-          onTick(telemetry);
+          sim.change({ level: fuel });
           await vi.advanceTimersByTimeAsync(400);
         };
 
@@ -4032,7 +3183,7 @@ describe("FuelService dial surface", () => {
         await vi.advanceTimersByTimeAsync(4_000);
 
         expect(sent()).toEqual([31, 32, 33, 34, 35, 36, 37, 38, 39]);
-        mockPitFuel.mockClear();
+        sim.setAmount.mockClear();
 
         // Then nothing again within that liter.
         for (const fuel of [49.4, 49.2, 49]) await tick(fuel);
@@ -4047,16 +3198,11 @@ describe("FuelService dial surface", () => {
       });
 
       it("retries a bank stuck while commands were ignored at the next key change, and it lands", async () => {
-        mockGetSessionInfo.mockReturnValue(SESSION_PORSCHE);
+        sim.drive(PORSCHE);
         vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
         // Out of the car, say: every command is ignored for now.
         const car = { ignoring: true };
-        const telemetry = bankOnGrid(
-          literGrid,
-          { PitSvFuel: 0, FuelLevel: 50, PitSvFlags: FUEL_FILL },
-          Number.POSITIVE_INFINITY,
-          car,
-        );
+        bankOnGrid(literGrid, { bank: 0, level: 50, refuel: true }, undefined, car);
         const settings = { stepSize: 10, unitMode: "liters", dialMode: "fill-to" };
         const ctx = dialContext("fu4");
         await appear(ctx, settings);
@@ -4065,51 +3211,36 @@ describe("FuelService dial surface", () => {
         await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
         await vi.advanceTimersByTimeAsync(4_000);
         expect(sent()).toHaveLength(9);
-        expect(bank(telemetry)).toBe(0);
-        mockPitFuel.mockClear();
+        expect(bank()).toBe(0);
+        sim.setAmount.mockClear();
 
         // Commands work again. Within the same need the stuck bank is still left
         // alone (no burst per tick)…
         car.ignoring = false;
-        const onTick = getTelemetryCallback(action);
 
         for (let i = 0; i < 3; i++) {
-          onTick(telemetry);
           await vi.advanceTimersByTimeAsync(400);
         }
 
         expect(sent()).toEqual([]);
 
         // …and the next whole liter of need retries it: 11 lands.
-        telemetry.FuelLevel = 49.5;
-        onTick(telemetry);
+        sim.change({ level: 49.5 });
         await vi.advanceTimersByTimeAsync(400);
 
         expect(sent()).toEqual([11]);
-        expect(bank(telemetry)).toBe(11);
+        expect(bank()).toBe(11);
       });
 
       it("caps the floor at the space left when the sim caps the request there, so no step ends unmoved", async () => {
         // A whole-liter car with a 40 L tank, whose request the sim caps at the
         // space left in the tank when the command arrives.
-        mockGetSessionInfo.mockReturnValue({
-          DriverInfo: {
-            DriverCarFuelMaxLtr: 40,
-            DriverCarMaxFuelPct: 1,
-            DriverCarIdx: 1,
-            Drivers: [{ CarIdx: 1, CarPath: PORSCHE_PATH }],
-          },
-        });
+        sim.drive({ ...PORSCHE, capacity: 40 });
         vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
-        const telemetry = bankOnGrid(
-          literGrid,
-          { PitSvFuel: 0, FuelLevel: 30.4, PitSvFlags: FUEL_FILL },
-          (live) => 40 - (live.FuelLevel as number),
-        );
+        bankOnGrid(literGrid, { bank: 0, level: 30.4, refuel: true }, (level) => 40 - level);
         const settings = { pressAction: "fill-to-max", dialMode: "fill-to", unitMode: "liters", stepSize: 1 };
         const ctx = dialContext("fu5");
         await appear(ctx, settings);
-        const info = (action as unknown as { logger: { info: ReturnType<typeof vi.fn> } }).logger.info;
 
         // Fill to Max after a burn: the add is ceil(9.6) = 10 with 9.6 L of room.
         // The floor is the 9.6 L of room, which 10 banks (capped) on its first send.
@@ -4117,13 +3248,11 @@ describe("FuelService dial surface", () => {
         await vi.advanceTimersByTimeAsync(1_000);
 
         expect(sent()).toEqual([10]);
-        expect(bank(telemetry)).toBeCloseTo(9.6, 5);
-        expect(info).not.toHaveBeenCalledWith(expect.stringContaining("did not reach"));
+        expect(bank()).toBeCloseTo(9.6, 5);
+        expect(logger.info).not.toHaveBeenCalledWith(expect.stringContaining("did not reach"));
 
-        const onTick = getTelemetryCallback(action);
         const tick = async (fuel: number) => {
-          telemetry.FuelLevel = fuel;
-          onTick(telemetry);
+          sim.change({ level: fuel });
           await vi.advanceTimersByTimeAsync(400);
         };
 
@@ -4137,14 +3266,14 @@ describe("FuelService dial surface", () => {
         await tick(29.9);
 
         expect(sent()).toEqual([10, 11]);
-        expect(bank(telemetry)).toBeCloseTo(10.1, 5);
-        expect(info).not.toHaveBeenCalledWith(expect.stringContaining("did not reach"));
+        expect(bank()).toBeCloseTo(10.1, 5);
+        expect(logger.info).not.toHaveBeenCalledWith(expect.stringContaining("did not reach"));
       });
 
       it("still lowers the capped bank once the need falls a step below it", async () => {
-        mockGetSessionInfo.mockReturnValue(SESSION_PORSCHE);
+        sim.drive(PORSCHE);
         vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
-        const telemetry = bankOnGrid(literGrid, { PitSvFuel: 20, FuelLevel: 50, PitSvFlags: FUEL_FILL }, 20);
+        bankOnGrid(literGrid, { bank: 20, level: 50, refuel: true }, () => 20);
         const settings = { stepSize: 10, unitMode: "liters", dialMode: "fill-to" };
         const ctx = dialContext("fu3");
         await appear(ctx, settings);
@@ -4152,22 +3281,21 @@ describe("FuelService dial surface", () => {
         // Target 80: a 30 L floor the 20 L cap can never reach.
         await action.onDialRotate(rotateEvent(ctx, settings, 1) as never);
         await vi.advanceTimersByTimeAsync(4_000);
-        mockPitFuel.mockClear();
+        sim.setAmount.mockClear();
 
         // A stop cut short leaves 75 L in the tank: the need is 5 L, and the
         // capped 20 L bank is now far above it, so the monitor lowers it.
-        telemetry.FuelLevel = 75;
-        getTelemetryCallback(action)(telemetry);
+        sim.change({ level: 75 });
         await vi.advanceTimersByTimeAsync(400);
 
         expect(sent()).toEqual([5]);
-        expect(bank(telemetry)).toBe(5);
+        expect(bank()).toBe(5);
       });
     });
 
     it("a Mode switch from Add Amount re-checks a bank short of the new need, even on the same whole-unit key", async () => {
       // 30 L in the tank, fueling on, a gallon car with nothing requested yet.
-      const telemetry = bankOnGrid(gallonGrid, { PitSvFuel: 0, FuelLevel: 30, PitSvFlags: FUEL_FILL });
+      bankOnGrid(gallonGrid, { bank: 0, level: 30, refuel: true });
       const addSettings = { dialMode: "add-amount", stepSize: 8, unitMode: "liters" };
       const ctx = dialContext("ms1");
       await appear(ctx, addSettings);
@@ -4176,19 +3304,18 @@ describe("FuelService dial surface", () => {
       await action.onDialRotate(rotateEvent(ctx, addSettings, 1) as never);
       await vi.advanceTimersByTimeAsync(1_000);
 
-      expect(bank(telemetry)).toBeCloseTo(2 * GALLON, 2);
+      expect(bank()).toBeCloseTo(2 * GALLON, 2);
 
       // The PI switches to Target Amount: the target re-seeds to round(30 + 7.57)
       // = 38 L, so the need is 8 L — the same key 8 — and the 7.57 L bank is short.
       const targetSettings = { ...addSettings, dialMode: "fill-to" };
+      sim.setAmount.mockClear();
       await action.onDidReceiveSettings(basicEvent(ctx, targetSettings) as never);
-      mockPitFuel.mockClear();
 
-      getTelemetryCallback(action)(telemetry);
       await vi.advanceTimersByTimeAsync(2_000);
 
       expect(sent()[0]).toBe(8);
-      expect(bank(telemetry)).toBeGreaterThanOrEqual(8);
+      expect(bank()).toBeGreaterThanOrEqual(8);
     });
   });
 
@@ -4361,7 +3488,7 @@ describe("FuelService dial surface", () => {
 
         expect(ctx.setSettings.mock.calls).toEqual([[switched(stored)]]);
         expect(recordOf("w-empty")).toEqual(switched(stored));
-        expect(vi.mocked(action["logger"].warn)).not.toHaveBeenCalled();
+        expect(logger.warn).not.toHaveBeenCalled();
       });
 
       it("a second press while the first write is in flight flips back (#957)", async () => {
@@ -4410,74 +3537,72 @@ describe("FuelService dial surface", () => {
       // End to end, modeled on camera-controls' #1761 test: the events run
       // through the REAL ContextEventOrder, built as an adapter builds them, and
       // the host holds the appear's addedWithVersion stamp write in flight.
-      ContextSettingsActionBase.stampVersion = "3.12.0";
+      deck.stop();
+      deck = await NeutralDeck.start({ commander: sim.commander, version: "3.12.0" });
+      sim.connect(deck);
 
-      try {
-        const orderLogger = { ...silentLogger, debug: vi.fn(), warn: vi.fn() };
-        const order = new ContextEventOrder(orderLogger);
-        const ctx = dialContext("w-order");
-        let hostSettings: Record<string, unknown> | undefined;
-        let releaseStamp = (): void => {};
-        const stampHeld = new Promise<void>((resolve) => {
-          releaseStamp = resolve;
+      const orderLogger = { ...silentLogger, debug: vi.fn(), warn: vi.fn() };
+      const order = new ContextEventOrder(orderLogger);
+      const ctx = dialContext("w-order");
+      let hostSettings: Record<string, unknown> | undefined;
+      let releaseStamp = (): void => {};
+      const stampHeld = new Promise<void>((resolve) => {
+        releaseStamp = resolve;
+      });
+      ctx.setSettings.mockImplementation(async (next: Record<string, unknown>) => {
+        hostSettings = next;
+
+        if (ctx.setSettings.mock.calls.length === 1) await stampHeld;
+      });
+
+      const deliver = (
+        kind: "willAppear" | "didReceiveSettings" | "dialDown" | "dialUp",
+        settings: Record<string, unknown>,
+      ) =>
+        order.enqueue(ctx.id, kind, (arrival) => {
+          const ev = { action: ctx, payload: { settings }, ...arrivalEventFields(arrival) } as never;
+
+          switch (kind) {
+            case "willAppear":
+              return action.onWillAppear(ev);
+            case "didReceiveSettings":
+              return action.onDidReceiveSettings(ev);
+            case "dialDown":
+              return action.onDialDown(ev);
+            case "dialUp":
+              return action.onDialUp(ev);
+          }
         });
-        ctx.setSettings.mockImplementation(async (next: Record<string, unknown>) => {
-          hostSettings = next;
 
-          if (ctx.setSettings.mock.calls.length === 1) await stampHeld;
-        });
+      // The dial appears and is held at its stamp write.
+      const appeared = deliver("willAppear", stored);
 
-        const deliver = (
-          kind: "willAppear" | "didReceiveSettings" | "dialDown" | "dialUp",
-          settings: Record<string, unknown>,
-        ) =>
-          order.enqueue(ctx.id, kind, (arrival) => {
-            const ev = { action: ctx, payload: { settings }, ...arrivalEventFields(arrival) } as never;
+      expect(ctx.setSettings.mock.calls).toEqual([[{ ...stored, addedWithVersion: "3.12.0" }]]);
 
-            switch (kind) {
-              case "willAppear":
-                return action.onWillAppear(ev);
-              case "didReceiveSettings":
-                return action.onDidReceiveSettings(ev);
-              case "dialDown":
-                return action.onDialDown(ev);
-              case "dialUp":
-                return action.onDialUp(ev);
-            }
-          });
+      // The user presses Switch Mode, then changes the step size in the PI
+      // (its whole form, without the stamp); all three queue behind the appear.
+      const down = deliver("dialDown", stored);
+      const up = deliver("dialUp", stored);
+      const pi = { ...stored, dial: { ...stored.dial, stepSize: 5 } };
+      hostSettings = pi;
+      const received = deliver("didReceiveSettings", pi);
 
-        // The dial appears and is held at its stamp write.
-        const appeared = deliver("willAppear", stored);
+      releaseStamp();
+      await Promise.all([appeared, down, up, received]);
 
-        expect(ctx.setSettings.mock.calls).toEqual([[{ ...stored, addedWithVersion: "3.12.0" }]]);
+      expect(orderLogger.warn).not.toHaveBeenCalled();
 
-        // The user presses Switch Mode, then changes the step size in the PI
-        // (its whole form, without the stamp); all three queue behind the appear.
-        const down = deliver("dialDown", stored);
-        const up = deliver("dialUp", stored);
-        const pi = { ...stored, dial: { ...stored.dial, stepSize: 5 } };
-        hostSettings = pi;
-        const received = deliver("didReceiveSettings", pi);
+      // The release ran on older settings than the PI's: its patch parked and
+      // re-ran on the PI's object, and the held stamp was re-added.
+      const final = { ...switched(pi), addedWithVersion: "3.12.0" };
 
-        releaseStamp();
-        await Promise.all([appeared, down, up, received]);
-
-        expect(orderLogger.warn).not.toHaveBeenCalled();
-
-        // The release ran on older settings than the PI's: its patch parked and
-        // re-ran on the PI's object, and the held stamp was re-added.
-        const final = { ...switched(pi), addedWithVersion: "3.12.0" };
-
-        expect(hostSettings).toEqual(final);
-        expect(recordOf("w-order")).toEqual(final);
-        expect(
-          ctx.setSettings.mock.calls
-            .slice(1)
-            .filter(([written]) => (written.dial as { stepSize: number }).stepSize !== 5),
-        ).toEqual([]);
-      } finally {
-        ContextSettingsActionBase.stampVersion = undefined;
-      }
+      expect(hostSettings).toEqual(final);
+      expect(recordOf("w-order")).toEqual(final);
+      expect(
+        ctx.setSettings.mock.calls
+          .slice(1)
+          .filter(([written]) => (written.dial as { stepSize: number }).stepSize !== 5),
+      ).toEqual([]);
     });
   });
 });

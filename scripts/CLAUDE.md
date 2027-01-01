@@ -1,6 +1,6 @@
 # Scripts
 
-Repo-level Node `.mjs` utilities, mostly backed by root `package.json` scripts. Everything runs on plain `node` **except** `generate:action-comms` and `generate:template-variables`, which run via `tsx` because they import TypeScript sources (`comms-catalog.ts`, `sim-contract`) directly — moving one to plain node breaks it.
+Repo-level Node `.mjs` utilities, mostly backed by root `package.json` scripts. Everything runs on plain `node` **except** `generate:action-comms` and `generate:template-variables`, which run via `tsx` because they import TypeScript sources (`action-commands.ts`, `intent-routes.ts`, `sim-contract`) directly — moving one to plain node breaks it.
 
 ## Build & release
 
@@ -20,7 +20,7 @@ Repo-level Node `.mjs` utilities, mostly backed by root `package.json` scripts. 
 
 **The post-edit hook runs a generator whenever its source file is edited in a Claude Code session** — the source → generator map is `claude-hooks/rules-post.mjs`, the policy `.claude/rules/hooks.md`. That covers everything here except `generate-pack-reference.mjs`, which needs a built dist and gets only a reminder. Run any of them by hand outside a Claude session, or when the hook reports a failure; the freshness tests are the guard in every case.
 
-- `generate-action-comms.mjs` — `pnpm generate:action-comms` (tsx) → `action-comms.json` from `comms-catalog.ts`.
+- `generate-action-comms.mjs` — `pnpm generate:action-comms` (tsx) → `action-comms.json` from what each action declares (`action-commands.ts`) and iRacing's routes.
 - `generate-action-profiles.mjs` — `pnpm generate:action-profiles` → `profiles.json` from the Elgato manifest's `Profiles` array.
 - `generate-template-variables.mjs` — `pnpm generate:template-variables` (tsx) → the tables of `ird` names on the website's Template Variables page, between its two markers, from `sim-contract`'s field catalog (#2147). Its test also refuses an example anywhere in the docs or a `.ejs` hint that uses an `ird` name the catalog lacks. Table logic in `lib/template-variables-table.mjs`; needs the built `app-constants`.
 - `generate-icon-previews.mjs` — previews for the icon SVGs under `packages/icons/`; `generate-icon-defaults.mjs` — the PI colour/border defaults, from `packages/icons/` and `packages/iracing-actions/icons/`. Policy in `.claude/rules/icons.md`.

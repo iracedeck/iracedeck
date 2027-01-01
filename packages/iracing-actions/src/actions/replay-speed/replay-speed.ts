@@ -1,28 +1,18 @@
 import {
-  assembleIcon,
   CommonSettings,
   ConnectionStateAwareAction,
-  getGlobalBorderSettings,
-  getGlobalGraphicSettings,
-  getGlobalTitleSettings,
   type IDeckDialDownEvent,
   type IDeckDialRotateEvent,
-  type IDeckDidReceiveSettingsEvent,
   type IDeckKeyDownEvent,
-  type IDeckWillAppearEvent,
-  resolveBorderSettings,
-  resolveGraphicSettings,
-  resolveIconColors,
-  resolveTitleSettings,
 } from "@iracedeck/deck-core";
 import decreaseIconSvg from "@iracedeck/icons/replay-speed/decrease.svg";
 import increaseIconSvg from "@iracedeck/icons/replay-speed/increase.svg";
 import { type ReplayCommand } from "@iracedeck/iracing-sdk";
 import { pressReplayCommand, type ReplayGateCommand } from "@iracedeck/replay-engine";
-import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+import { type KeyFace, staticKeyView } from "../../shared/static-key.js";
 
 type SpeedDirection = "increase" | "decrease";
 
@@ -61,25 +51,9 @@ const SPEED_LOG_MESSAGES: Record<SpeedDirection | "reset", string> = {
   reset: "Speed reset to normal",
 };
 
-/**
- * @internal Exported for testing
- *
- * Generates an SVG data URI icon for the replay speed action.
- */
-export function generateReplaySpeedSvg(settings: ReplaySpeedSettings): string {
-  const { direction } = settings;
-
-  const iconSvg = DIRECTION_ICONS[direction] || DIRECTION_ICONS["increase"];
-  const defaultTitle = REPLAY_SPEED_TITLES[direction] || REPLAY_SPEED_TITLES["increase"];
-
-  const colors = resolveIconColors(iconSvg, getGlobalColors(), settings.colorOverrides);
-  const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, defaultTitle);
-
-  const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
-
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
-
-  return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic });
+/** @internal Exported for testing */
+export function replaySpeedFace({ direction }: Pick<ReplaySpeedSettings, "direction">): KeyFace {
+  return { iconSvg: DIRECTION_ICONS[direction], title: REPLAY_SPEED_TITLES[direction] };
 }
 
 /**
@@ -90,17 +64,11 @@ export function generateReplaySpeedSvg(settings: ReplaySpeedSettings): string {
 export const REPLAY_SPEED_UUID = "com.iracedeck.sd.core.replay-speed" as const;
 
 export class ReplaySpeed extends ConnectionStateAwareAction<ReplaySpeedSettings> {
-  override async onWillAppear(ev: IDeckWillAppearEvent<ReplaySpeedSettings>): Promise<void> {
-    await super.onWillAppear(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.updateDisplay(ev, settings);
-  }
-
-  override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<ReplaySpeedSettings>): Promise<void> {
-    await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.updateDisplay(ev, settings);
-  }
+  protected override readonly keyView = staticKeyView<ReplaySpeedSettings>({
+    readSettings: (stored) => this.parseSettings(stored),
+    needs: () => null,
+    face: replaySpeedFace,
+  });
 
   override async onKeyDown(ev: IDeckKeyDownEvent<ReplaySpeedSettings>): Promise<void> {
     this.logger.info("Key down received");
@@ -142,15 +110,5 @@ export class ReplaySpeed extends ConnectionStateAwareAction<ReplaySpeedSettings>
 
     this.logger.info(SPEED_LOG_MESSAGES[command]);
     this.logger.debug(`Result: ${success}`);
-  }
-
-  private async updateDisplay(
-    ev: IDeckWillAppearEvent<ReplaySpeedSettings> | IDeckDidReceiveSettingsEvent<ReplaySpeedSettings>,
-    settings: ReplaySpeedSettings,
-  ): Promise<void> {
-    const svgDataUri = generateReplaySpeedSvg(settings);
-    await ev.action.setTitle("");
-    await this.setKeyImage(ev, svgDataUri);
-    this.setRegenerateCallback(ev.action.id, () => generateReplaySpeedSvg(settings));
   }
 }

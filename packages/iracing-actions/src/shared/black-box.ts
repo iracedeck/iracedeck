@@ -54,7 +54,7 @@ export type BlackBoxId =
  * Mapping from black-box id to its global-settings key.
  *
  * Single source of truth: consumed by the Black Box Selector action (which
- * re-exports it for its tests) and by the #612 comms catalog. `key-bindings.json`
+ * re-exports it for its tests) and by the actions' command lists. `key-bindings.json`
  * remains the data source for labels and default keys, and a cross-check test
  * guards that every key here exists there.
  *
@@ -80,7 +80,7 @@ export const BLACK_BOX_GLOBAL_KEYS: Record<BlackBoxId, string> = {
  * box is shown, and the five controls that operate the selected control of the
  * open box (#1585) — select the next / previous control, increment / decrement
  * it, and toggle it. Single source for the Black Box Selector's keypad modes,
- * its dial surface and the #612 comms catalog. None of them is ever a prime
+ * its dial surface and the actions' command lists. None of them is ever a prime
  * candidate — cycling could land on the target itself, and resizing or
  * operating a control opens nothing — which is why {@link resolvePrimeKey}
  * scans {@link BLACK_BOX_GLOBAL_KEYS} only. Together with that map these are
@@ -109,7 +109,7 @@ export type BlackBoxSelectedControl = (typeof BLACK_BOX_SELECTED_CONTROLS)[numbe
 
 /**
  * The binding each Selected Control press taps (#1585). Shared by the keypad
- * mode and the #612 comms catalog, which resolves the mode's binding by the
+ * mode and the actions' command lists, which resolve the mode's binding by the
  * `control` setting through this map.
  */
 export const BLACK_BOX_SELECTED_CONTROL_KEYS: Record<BlackBoxSelectedControl, string> = {

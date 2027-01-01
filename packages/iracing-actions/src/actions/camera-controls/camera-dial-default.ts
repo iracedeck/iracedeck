@@ -48,7 +48,7 @@
 import type { ContextSettingsUpdater } from "@iracedeck/deck-core";
 import { lt, valid } from "semver";
 
-import { DIAL_MODES, type DialMode, DialSettings } from "./camera-dial-surface.js";
+import { DIAL_MODES, type DialMode, DialSettings } from "./camera-dial-settings.js";
 
 /** The first release whose new Camera Controls dials start on Cycle Camera. */
 export const CAMERA_DIAL_DEFAULT_SINCE = "3.10.0";

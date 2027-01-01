@@ -1,18 +1,9 @@
+/** Camera Editor Controls: the switches of iRacing's camera tool, and what it does with its cameras. */
 import {
-  assembleIcon,
   CommonSettings,
   ConnectionStateAwareAction,
-  getGlobalBorderSettings,
-  getGlobalGraphicSettings,
-  getGlobalTitleSettings,
   type IDeckDialDownEvent,
-  type IDeckDidReceiveSettingsEvent,
   type IDeckKeyDownEvent,
-  type IDeckWillAppearEvent,
-  resolveBorderSettings,
-  resolveGraphicSettings,
-  resolveIconColors,
-  resolveTitleSettings,
 } from "@iracedeck/deck-core";
 import acquireEndIconSvg from "@iracedeck/icons/camera-editor-controls/acquire-end.svg";
 import acquireStartIconSvg from "@iracedeck/icons/camera-editor-controls/acquire-start.svg";
@@ -44,248 +35,83 @@ import shotSelectionToggleIconSvg from "@iracedeck/icons/camera-editor-controls/
 import showCameraToggleIconSvg from "@iracedeck/icons/camera-editor-controls/show-camera-toggle.svg";
 import temporaryEditsToggleIconSvg from "@iracedeck/icons/camera-editor-controls/temporary-edits-toggle.svg";
 import zoomToggleIconSvg from "@iracedeck/icons/camera-editor-controls/zoom-toggle.svg";
-import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+import { pressOf } from "../../shared/press.js";
+import { type KeyFace, staticKeyView } from "../../shared/static-key.js";
+import {
+  CAMERA_EDITOR_CONTROL_COMMANDS,
+  CAMERA_EDITOR_CONTROLS,
+  type CameraEditorControl,
+} from "./camera-editor-controls-commands.js";
 
-const CONTROL_VALUES = [
-  "open-camera-tool",
-  "key-acceleration-toggle",
-  "key-10x-toggle",
-  "parabolic-mic-toggle",
-  "cycle-position-type",
-  "cycle-aim-type",
-  "acquire-start",
-  "acquire-end",
-  "temporary-edits-toggle",
-  "dampening-toggle",
-  "zoom-toggle",
-  "beyond-fence-toggle",
-  "in-cockpit-toggle",
-  "mouse-navigation-toggle",
-  "pitch-gyro-toggle",
-  "roll-gyro-toggle",
-  "limit-shot-range-toggle",
-  "show-camera-toggle",
-  "shot-selection-toggle",
-  "manual-focus-toggle",
-  "insert-camera",
-  "remove-camera",
-  "copy-camera",
-  "paste-camera",
-  "copy-group",
-  "paste-group",
-  "save-track-camera",
-  "load-track-camera",
-  "save-car-camera",
-  "load-car-camera",
-] as const;
-
-type ControlType = (typeof CONTROL_VALUES)[number];
-
-const CONTROL_ICONS: Record<ControlType, string> = {
-  "open-camera-tool": openCameraToolIconSvg,
-  "key-acceleration-toggle": keyAccelerationToggleIconSvg,
-  "key-10x-toggle": key10xToggleIconSvg,
-  "parabolic-mic-toggle": parabolicMicToggleIconSvg,
-  "cycle-position-type": cyclePositionTypeIconSvg,
-  "cycle-aim-type": cycleAimTypeIconSvg,
-  "acquire-start": acquireStartIconSvg,
-  "acquire-end": acquireEndIconSvg,
-  "temporary-edits-toggle": temporaryEditsToggleIconSvg,
-  "dampening-toggle": dampeningToggleIconSvg,
-  "zoom-toggle": zoomToggleIconSvg,
-  "beyond-fence-toggle": beyondFenceToggleIconSvg,
-  "in-cockpit-toggle": inCockpitToggleIconSvg,
-  "mouse-navigation-toggle": mouseNavigationToggleIconSvg,
-  "pitch-gyro-toggle": pitchGyroToggleIconSvg,
-  "roll-gyro-toggle": rollGyroToggleIconSvg,
-  "limit-shot-range-toggle": limitShotRangeToggleIconSvg,
-  "show-camera-toggle": showCameraToggleIconSvg,
-  "shot-selection-toggle": shotSelectionToggleIconSvg,
-  "manual-focus-toggle": manualFocusToggleIconSvg,
-  "insert-camera": insertCameraIconSvg,
-  "remove-camera": removeCameraIconSvg,
-  "copy-camera": copyCameraIconSvg,
-  "paste-camera": pasteCameraIconSvg,
-  "copy-group": copyGroupIconSvg,
-  "paste-group": pasteGroupIconSvg,
-  "save-track-camera": saveTrackCameraIconSvg,
-  "load-track-camera": loadTrackCameraIconSvg,
-  "save-car-camera": saveCarCameraIconSvg,
-  "load-car-camera": loadCarCameraIconSvg,
+const FACES: Readonly<Record<CameraEditorControl, KeyFace>> = {
+  "open-camera-tool": { iconSvg: openCameraToolIconSvg, title: "CAM TOOL\nOPEN" },
+  "key-acceleration-toggle": { iconSvg: keyAccelerationToggleIconSvg, title: "TOGGLE\nKEY ACCEL" },
+  "key-10x-toggle": { iconSvg: key10xToggleIconSvg, title: "TOGGLE\nKEY 10X" },
+  "parabolic-mic-toggle": { iconSvg: parabolicMicToggleIconSvg, title: "TOGGLE\nPARA MIC" },
+  "cycle-position-type": { iconSvg: cyclePositionTypeIconSvg, title: "CYCLE\nPOS TYPE" },
+  "cycle-aim-type": { iconSvg: cycleAimTypeIconSvg, title: "CYCLE\nAIM TYPE" },
+  "acquire-start": { iconSvg: acquireStartIconSvg, title: "ACQUIRE\nACQ START" },
+  "acquire-end": { iconSvg: acquireEndIconSvg, title: "ACQUIRE\nACQ END" },
+  "temporary-edits-toggle": { iconSvg: temporaryEditsToggleIconSvg, title: "TOGGLE\nTEMP EDIT" },
+  "dampening-toggle": { iconSvg: dampeningToggleIconSvg, title: "TOGGLE\nDAMPEN" },
+  "zoom-toggle": { iconSvg: zoomToggleIconSvg, title: "TOGGLE\nZOOM" },
+  "beyond-fence-toggle": { iconSvg: beyondFenceToggleIconSvg, title: "TOGGLE\nBND FENCE" },
+  "in-cockpit-toggle": { iconSvg: inCockpitToggleIconSvg, title: "TOGGLE\nIN COCKPIT" },
+  "mouse-navigation-toggle": { iconSvg: mouseNavigationToggleIconSvg, title: "TOGGLE\nMOUSE NAV" },
+  "pitch-gyro-toggle": { iconSvg: pitchGyroToggleIconSvg, title: "TOGGLE\nPITCH GYRO" },
+  "roll-gyro-toggle": { iconSvg: rollGyroToggleIconSvg, title: "TOGGLE\nROLL GYRO" },
+  "limit-shot-range-toggle": { iconSvg: limitShotRangeToggleIconSvg, title: "TOGGLE\nSHOT RNG" },
+  "show-camera-toggle": { iconSvg: showCameraToggleIconSvg, title: "TOGGLE\nSHOW CAM" },
+  "shot-selection-toggle": { iconSvg: shotSelectionToggleIconSvg, title: "TOGGLE\nSHOT SEL" },
+  "manual-focus-toggle": { iconSvg: manualFocusToggleIconSvg, title: "TOGGLE\nMAN FOCUS" },
+  "insert-camera": { iconSvg: insertCameraIconSvg, title: "CAMERA\nINSERT" },
+  "remove-camera": { iconSvg: removeCameraIconSvg, title: "CAMERA\nREMOVE" },
+  "copy-camera": { iconSvg: copyCameraIconSvg, title: "CAMERA\nCOPY" },
+  "paste-camera": { iconSvg: pasteCameraIconSvg, title: "CAMERA\nPASTE" },
+  "copy-group": { iconSvg: copyGroupIconSvg, title: "GROUP\nCOPY" },
+  "paste-group": { iconSvg: pasteGroupIconSvg, title: "GROUP\nPASTE" },
+  "save-track-camera": { iconSvg: saveTrackCameraIconSvg, title: "TRACK CAM\nSAVE" },
+  "load-track-camera": { iconSvg: loadTrackCameraIconSvg, title: "TRACK CAM\nLOAD" },
+  "save-car-camera": { iconSvg: saveCarCameraIconSvg, title: "CAR CAM\nSAVE" },
+  "load-car-camera": { iconSvg: loadCarCameraIconSvg, title: "CAR CAM\nLOAD" },
 };
 
-/**
- * Title text for each control (format: "subLabel\nmainLabel")
- */
-const CAMERA_EDITOR_CONTROLS_TITLES: Record<ControlType, string> = {
-  "open-camera-tool": "CAM TOOL\nOPEN",
-  "key-acceleration-toggle": "TOGGLE\nKEY ACCEL",
-  "key-10x-toggle": "TOGGLE\nKEY 10X",
-  "parabolic-mic-toggle": "TOGGLE\nPARA MIC",
-  "cycle-position-type": "CYCLE\nPOS TYPE",
-  "cycle-aim-type": "CYCLE\nAIM TYPE",
-  "acquire-start": "ACQUIRE\nACQ START",
-  "acquire-end": "ACQUIRE\nACQ END",
-  "temporary-edits-toggle": "TOGGLE\nTEMP EDIT",
-  "dampening-toggle": "TOGGLE\nDAMPEN",
-  "zoom-toggle": "TOGGLE\nZOOM",
-  "beyond-fence-toggle": "TOGGLE\nBND FENCE",
-  "in-cockpit-toggle": "TOGGLE\nIN COCKPIT",
-  "mouse-navigation-toggle": "TOGGLE\nMOUSE NAV",
-  "pitch-gyro-toggle": "TOGGLE\nPITCH GYRO",
-  "roll-gyro-toggle": "TOGGLE\nROLL GYRO",
-  "limit-shot-range-toggle": "TOGGLE\nSHOT RNG",
-  "show-camera-toggle": "TOGGLE\nSHOW CAM",
-  "shot-selection-toggle": "TOGGLE\nSHOT SEL",
-  "manual-focus-toggle": "TOGGLE\nMAN FOCUS",
-  "insert-camera": "CAMERA\nINSERT",
-  "remove-camera": "CAMERA\nREMOVE",
-  "copy-camera": "CAMERA\nCOPY",
-  "paste-camera": "CAMERA\nPASTE",
-  "copy-group": "GROUP\nCOPY",
-  "paste-group": "GROUP\nPASTE",
-  "save-track-camera": "TRACK CAM\nSAVE",
-  "load-track-camera": "TRACK CAM\nLOAD",
-  "save-car-camera": "CAR CAM\nSAVE",
-  "load-car-camera": "CAR CAM\nLOAD",
-};
-
-/**
- * @internal Exported for testing
- *
- * Mapping from control setting values (kebab-case) to global settings keys.
- */
-export const CAMERA_EDITOR_CONTROLS_GLOBAL_KEYS: Record<ControlType, string> = {
-  "open-camera-tool": "camCtrlOpenCameraTool",
-  "key-acceleration-toggle": "camCtrlKeyAccelerationToggle",
-  "key-10x-toggle": "camCtrlKey10xToggle",
-  "parabolic-mic-toggle": "camCtrlParabolicMicToggle",
-  "cycle-position-type": "camCtrlCyclePositionType",
-  "cycle-aim-type": "camCtrlCycleAimType",
-  "acquire-start": "camCtrlAcquireStart",
-  "acquire-end": "camCtrlAcquireEnd",
-  "temporary-edits-toggle": "camCtrlTemporaryEditsToggle",
-  "dampening-toggle": "camCtrlDampeningToggle",
-  "zoom-toggle": "camCtrlZoomToggle",
-  "beyond-fence-toggle": "camCtrlBeyondFenceToggle",
-  "in-cockpit-toggle": "camCtrlInCockpitToggle",
-  "mouse-navigation-toggle": "camCtrlMouseNavigationToggle",
-  "pitch-gyro-toggle": "camCtrlPitchGyroToggle",
-  "roll-gyro-toggle": "camCtrlRollGyroToggle",
-  "limit-shot-range-toggle": "camCtrlLimitShotRangeToggle",
-  "show-camera-toggle": "camCtrlShowCameraToggle",
-  "shot-selection-toggle": "camCtrlShotSelectionToggle",
-  "manual-focus-toggle": "camCtrlManualFocusToggle",
-  "insert-camera": "camCtrlInsertCamera",
-  "remove-camera": "camCtrlRemoveCamera",
-  "copy-camera": "camCtrlCopyCamera",
-  "paste-camera": "camCtrlPasteCamera",
-  "copy-group": "camCtrlCopyGroup",
-  "paste-group": "camCtrlPasteGroup",
-  "save-track-camera": "camCtrlSaveTrackCamera",
-  "load-track-camera": "camCtrlLoadTrackCamera",
-  "save-car-camera": "camCtrlSaveCarCamera",
-  "load-car-camera": "camCtrlLoadCarCamera",
-};
-
-/**
- * @internal Exported for testing
- */
 export const CameraEditorControlsSettings = CommonSettings.extend({
-  control: z.enum(CONTROL_VALUES).default("open-camera-tool"),
+  control: z.enum(CAMERA_EDITOR_CONTROLS).default("open-camera-tool"),
 });
 
 export type CameraEditorControlsSettings = z.infer<typeof CameraEditorControlsSettings>;
 
-/**
- * @internal Exported for testing
- *
- * Generates an SVG data URI icon for the camera editor controls action.
- */
-export function generateCameraEditorControlsSvg(
-  settings: CameraEditorControlsSettings,
-  bindingMissing = false,
-): string {
-  const { control } = settings;
-
-  const iconSvg = CONTROL_ICONS[control] || CONTROL_ICONS["open-camera-tool"];
-  const defaultTitle = CAMERA_EDITOR_CONTROLS_TITLES[control] || CAMERA_EDITOR_CONTROLS_TITLES["open-camera-tool"];
-
-  const colors = resolveIconColors(iconSvg, getGlobalColors(), settings.colorOverrides);
-  const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, defaultTitle);
-
-  const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
-
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
-
-  return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic, bindingMissing });
-}
-
-/**
- * Camera Editor Controls Action
- * Camera editor toggles and management controls for broadcasters and content creators.
- */
 export const CAMERA_EDITOR_CONTROLS_UUID = "com.iracedeck.sd.core.camera-editor-controls" as const;
 
 export class CameraEditorControls extends ConnectionStateAwareAction<CameraEditorControlsSettings> {
-  override async onWillAppear(ev: IDeckWillAppearEvent<CameraEditorControlsSettings>): Promise<void> {
-    await super.onWillAppear(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.updateDisplay(ev, settings);
-  }
-
-  override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<CameraEditorControlsSettings>): Promise<void> {
-    await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.updateDisplay(ev, settings);
-  }
+  protected override readonly keyView = staticKeyView<CameraEditorControlsSettings>({
+    readSettings: (stored) => this.parseSettings(stored),
+    needs: ({ control }) => CAMERA_EDITOR_CONTROL_COMMANDS[control],
+    face: ({ control }) => FACES[control],
+  });
 
   override async onKeyDown(ev: IDeckKeyDownEvent<CameraEditorControlsSettings>): Promise<void> {
     this.logger.info("Key down received");
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.executeControl(settings.control);
+    await this.runControl(ev.payload.settings);
   }
 
   override async onDialDown(ev: IDeckDialDownEvent<CameraEditorControlsSettings>): Promise<void> {
     this.logger.info("Dial down received");
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.executeControl(settings.control);
+    await this.runControl(ev.payload.settings);
   }
 
   private parseSettings(settings: unknown): CameraEditorControlsSettings {
     return parseKeepingValidFields(CameraEditorControlsSettings, settings, debugDroppedFields(this.logger));
   }
 
-  private async executeControl(control: ControlType): Promise<void> {
-    const settingKey = CAMERA_EDITOR_CONTROLS_GLOBAL_KEYS[control];
+  private async runControl(stored: unknown): Promise<void> {
+    const settings = this.parseSettings(stored);
+    const press = pressOf(CAMERA_EDITOR_CONTROL_COMMANDS[settings.control], settings);
 
-    if (!settingKey) {
-      this.logger.warn(`No global key mapping for ${control}`);
-
-      return;
-    }
-
-    await this.tapBinding(settingKey);
-  }
-
-  private async updateDisplay(
-    ev: IDeckWillAppearEvent<CameraEditorControlsSettings> | IDeckDidReceiveSettingsEvent<CameraEditorControlsSettings>,
-    settings: CameraEditorControlsSettings,
-  ): Promise<void> {
-    const svgDataUri = generateCameraEditorControlsSvg(
-      settings,
-      this.isBindingMissing(CAMERA_EDITOR_CONTROLS_GLOBAL_KEYS[settings.control]),
-    );
-    await ev.action.setTitle("");
-    await this.setKeyImage(ev, svgDataUri);
-    this.setRegenerateCallback(ev.action.id, () =>
-      generateCameraEditorControlsSvg(
-        settings,
-        this.isBindingMissing(CAMERA_EDITOR_CONTROLS_GLOBAL_KEYS[settings.control]),
-      ),
-    );
+    if (press && "binding" in press) await this.tapBinding(press.binding);
   }
 }

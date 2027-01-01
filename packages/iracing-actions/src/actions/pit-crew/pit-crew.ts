@@ -3,6 +3,7 @@ import {
   applyGraphicTransform,
   CommonSettings,
   computeGraphicArea,
+  ConnectionStateAwareAction,
   DualPressTracker,
   generateBorderParts,
   generateTitleText,
@@ -10,20 +11,20 @@ import {
   getGlobalBorderSettings,
   getGlobalGraphicSettings,
   getGlobalTitleSettings,
-  type IDeckDidReceiveSettingsEvent,
   type IDeckKeyDownEvent,
   type IDeckKeyUpEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
+  type KeyLook,
   type PressShape,
   renderIconTemplate,
   resolveBorderSettings,
   resolveGraphicSettings,
   resolveIconColors,
   resolveTitleSettings,
+  type SimKeyView,
   svgToDataUri,
 } from "@iracedeck/deck-core";
-import { SimIRacingAction } from "@iracedeck/deck-iracing";
 import {
   getGlobalColors,
   isCalloutEnabled,
@@ -154,15 +155,9 @@ function isRadioCheckEnabled(): boolean {
 }
 
 /**
- * Last observed SDK connection state across every visible Pit Crew
- * instance — module-scope so the telemetry-connect radio check fires at
- * most once per real false→true transition no matter how many Pit Crew
- * buttons happen to be subscribed. Each instance still observes the
- * same SDK tick, but only the first one to see the rising edge wins;
- * everyone else short-circuits via this comparison. `null` is the cold
- * start (no observation yet) so the very first tick decides the
- * baseline without firing a spurious ack against an undefined prior
- * state.
+ * Whether the sim was there when a Pit Crew key last looked. Module-scope, so
+ * that the radio check plays once per connection however many keys are on
+ * screen: the first to see the sim appear plays it. `null` until one looks.
  */
 let lastTelemetryConnected: boolean | null = null;
 
@@ -170,9 +165,6 @@ let lastTelemetryConnected: boolean | null = null;
 export function _setLastTelemetryConnectedForTests(value: boolean | null): void {
   lastTelemetryConnected = value;
 }
-
-/** SDK subscription id prefix for the per-instance radio-check listener. */
-const RADIO_CHECK_SUB_PREFIX = "pitCrewRadioCheck:";
 
 /**
  * @internal Exported for testing.
@@ -191,6 +183,13 @@ export const RADIO_CHECK_CLIPS_ID = "pit-crew.radio-check";
  */
 export function applyRadarEnabled(): void {
   setRadarEnabled(isRadarEnabled());
+}
+
+/** Makes the audio follow the plugin-wide settings. Doing it again changes nothing. */
+function applyAudioSettings(): void {
+  applyRadarVolume();
+  applyRadarEnabled();
+  applyRaceEngineerAudio();
 }
 
 // ─── Icon generation ──────────────────────────────────────────────────────────
@@ -406,6 +405,9 @@ export function templateFor(mode: Mode): string {
   return mode === "radar-volume" ? pitCrewRadarVolumeTemplate : pitCrewTemplate;
 }
 
+/** The overrides a key is drawn with: its view's look, its own title resolved. */
+type KeyOverrides = Pick<KeyLook, "colorOverrides" | "graphicOverrides" | "titleOverrides" | "borderOverrides">;
+
 /**
  * @internal Exported for testing.
  *
@@ -413,14 +415,14 @@ export function templateFor(mode: Mode): string {
  * status bar vary per mode; feature on/off state is read from global
  * settings so every instance of a given mode shows the same state.
  */
-export function generatePitCrewSvg(settings: PitCrewSettings): string {
+export function generatePitCrewSvg(settings: PitCrewSettings, overrides: KeyOverrides = settings): string {
   const template = templateFor(settings.mode);
-  const colors = resolveIconColors(template, getGlobalColors(), settings.colorOverrides) as Record<string, string>;
+  const colors = resolveIconColors(template, getGlobalColors(), overrides.colorOverrides) as Record<string, string>;
 
   const graphicColor = colors.graphic1Color ?? WHITE;
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
+  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), overrides.graphicOverrides);
   const { defaultTitle, stateIndicator } = modePresentation(settings, readRadarVolume());
-  const title = resolveTitleSettings(template, getGlobalTitleSettings(), settings.titleOverrides, defaultTitle);
+  const title = resolveTitleSettings(template, getGlobalTitleSettings(), overrides.titleOverrides, defaultTitle);
 
   // Status bar, when present, occupies y=100..144. Shrink the graphic area
   // so the artwork sits above it. Volume modes have no status bar, so the
@@ -458,7 +460,7 @@ export function generatePitCrewSvg(settings: PitCrewSettings): string {
   const border = resolveBorderSettings(
     template,
     getGlobalBorderSettings(),
-    settings.borderOverrides,
+    overrides.borderOverrides,
     stateIndicator !== null ? borderColorForState(borderStateFor(stateIndicator)) : undefined,
   );
   const borderSvg = generateBorderParts(border);
@@ -489,23 +491,32 @@ function pickArtwork(settings: PitCrewSettings, color: string): string {
 
 // ─── Action ────────────────────────────────────────────────────────────────────
 
-export class PitCrew extends SimIRacingAction<PitCrewSettings> {
-  /** Per-context settings cache for visible instances. */
-  private readonly settingsCache = new Map<string, PitCrewSettings>();
+export class PitCrew extends ConnectionStateAwareAction<PitCrewSettings> {
+  /** The keys on screen. */
+  private readonly onScreen = new Set<string>();
 
-  /** Set of currently visible context IDs. */
-  private readonly visibleContexts = new Set<string>();
-
-  /** Per-context unsubscribe callback for the global-settings listener. */
-  private readonly listenerUnsubs = new Map<string, () => void>();
+  /** Ends the listening to the plugin-wide settings, which lasts while a key is on screen. */
+  private endSettingsListener: (() => void) | undefined;
 
   /** Classifies a Corner Names press as a tap or a long press, on release (#1699). */
   private readonly dualPress = new DualPressTracker();
 
   /**
+   * A key shows the plugin's own settings, and a change of those draws every
+   * key again by itself. Of the sim it only hears whether it is there, for the
+   * radio check.
+   */
+  protected override readonly keyView: SimKeyView = {
+    readSettings: (stored: unknown) => this.parseSettings(stored),
+    view: () => null,
+    draw: (_shown: null, settings: PitCrewSettings, look: KeyLook) => generatePitCrewSvg(settings, look),
+    onState: (ird) => this.noticeConnection(ird !== null),
+  } satisfies SimKeyView<PitCrewSettings, null>;
+
+  /**
    * No Pit Crew key needs the sim (#1599): every mode — Race Engineer, Radar,
    * Radar Volume, Corner Names — changes one of the plugin's own settings, so
-   * none shows the disconnected look while iRacing is closed.
+   * none shows the disconnected look while the sim is closed.
    *
    * @param settings - The context's raw settings; every mode gives the same answer
    */
@@ -519,81 +530,29 @@ export class PitCrew extends SimIRacingAction<PitCrewSettings> {
   }
 
   override async onWillAppear(ev: IDeckWillAppearEvent<PitCrewSettings>): Promise<void> {
+    this.onScreen.add(ev.action.id);
+    // The settings page's Radar Volume slider and another key's press reach the
+    // audio through the plugin-wide settings: they are heard at once, not when
+    // a key next appears.
+    this.endSettingsListener ??= onGlobalSettingsChange(applyAudioSettings);
+    // Before the view opens: that may play the radio check.
+    applyAudioSettings();
+
     await super.onWillAppear(ev);
-
-    const settings = this.parseSettings(ev.payload.settings);
-    const contextId = ev.action.id;
-
-    this.settingsCache.set(contextId, settings);
-    this.visibleContexts.add(contextId);
-
-    // Re-render on any global-settings change — every mode depends on at
-    // least one global, so every change can affect the rendered state bar
-    // or volume read-out. Also push the updated values into the live audio
-    // layer: the PI's global Radar Volume slider and any other Pit Crew
-    // instance's key press go through global settings, so this action has
-    // to mirror them onto `AudioBus.Alerts` and the radar engine's gate
-    // right when the global flips — not on next mount.
-    this.listenerUnsubs.set(
-      contextId,
-      onGlobalSettingsChange(() => {
-        applyRadarVolume();
-        applyRadarEnabled();
-        applyRaceEngineerAudio();
-        void this.rerender(contextId);
-      }),
-    );
-
-    // Mirror current global state into the live audio layer. Idempotent —
-    // the first mount sets the initial values; later mounts re-assert them.
-    applyRadarVolume();
-    applyRadarEnabled();
-    applyRaceEngineerAudio();
-
-    // Telemetry-connect radio check (issue #554): an SDK subscription of its
-    // own, dedicated to detecting false→true connection transitions. The base
-    // class's sim-presence signal (#1599) cannot stand in for it: that signal
-    // is debounced for the disconnected look and turns present again only
-    // after an absence longer than its delay, while the radio check acks every
-    // reconnect. Module-level `lastTelemetryConnected` dedups across every
-    // visible instance so the ack fires at most once per real transition.
-    this.sdkController.subscribe(RADIO_CHECK_SUB_PREFIX + contextId, () => {
-      this.handleConnectionTickForRadioCheck();
-    });
-
-    await this.setKeyImage(ev, generatePitCrewSvg(settings));
-
-    this.setRegenerateCallback(contextId, () => {
-      const s = this.settingsCache.get(contextId);
-
-      if (!s) return "";
-
-      return generatePitCrewSvg(s);
-    });
   }
 
   override async onWillDisappear(ev: IDeckWillDisappearEvent<PitCrewSettings>): Promise<void> {
     const contextId = ev.action.id;
 
-    this.listenerUnsubs.get(contextId)?.();
-    this.listenerUnsubs.delete(contextId);
     this.dualPress.clear(contextId);
-    this.settingsCache.delete(contextId);
-    this.visibleContexts.delete(contextId);
-    this.sdkController.unsubscribe(RADIO_CHECK_SUB_PREFIX + contextId);
+    this.onScreen.delete(contextId);
+
+    if (this.onScreen.size === 0) {
+      this.endSettingsListener?.();
+      this.endSettingsListener = undefined;
+    }
 
     await super.onWillDisappear(ev);
-  }
-
-  override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<PitCrewSettings>): Promise<void> {
-    await super.onDidReceiveSettings(ev);
-
-    const settings = this.parseSettings(ev.payload.settings);
-    const contextId = ev.action.id;
-
-    this.settingsCache.set(contextId, settings);
-
-    await this.setKeyImage(ev, generatePitCrewSvg(settings));
   }
 
   /**
@@ -619,10 +578,10 @@ export class PitCrew extends SimIRacingAction<PitCrewSettings> {
 
     switch (settings.mode) {
       case "race-engineer":
-        this.toggleRaceEngineer();
+        toggleRaceEngineerFeature(this.logger);
         break;
       case "radar":
-        this.toggleRadar();
+        toggleRadarFeature(this.logger);
         break;
       case "radar-volume": {
         const next = stepRadarVolume(settings.direction);
@@ -644,8 +603,6 @@ export class PitCrew extends SimIRacingAction<PitCrewSettings> {
         break;
       }
     }
-
-    await this.rerenderAll();
   }
 
   /**
@@ -673,30 +630,16 @@ export class PitCrew extends SimIRacingAction<PitCrewSettings> {
 
     this.logger.debug(`Corner Names: ${press} press toggles ${target}`);
     toggleTrackCallouts(target, this.logger);
-    await this.rerenderAll();
-  }
-
-  private toggleRaceEngineer(): void {
-    toggleRaceEngineerFeature(this.logger);
   }
 
   /**
-   * Telemetry-connect tick handler. Reads the current SDK connection
-   * status and, when it transitions false→true, fires the radio check
-   * if Race Engineer is enabled and the radio-check opt-in is on. The
-   * `lastTelemetryConnected` check is module-scope so concurrent Pit
-   * Crew instances dedup the ack — only the first instance to observe
-   * the rising edge fires the clip; everyone else short-circuits.
-   *
-   * Disconnect is tracked too: true→false flips `lastTelemetryConnected`
-   * back to `false` so the next reconnect plays the radio check again.
-   * Without this, an iRacing close + relaunch (or even a transient SDK
-   * disconnect) would carry the "already connected" baseline and
-   * suppress the next radio check.
+   * Plays the radio check (#554) when the sim has appeared, if the Race
+   * Engineer and the check are on. Its going is noticed too, or the next
+   * connection would stay silent. This is the sim itself and not the debounced
+   * presence the disconnected look follows (#1599), so that every reconnect is
+   * answered.
    */
-  private handleConnectionTickForRadioCheck(): void {
-    const connected = this.sdkController.getConnectionStatus();
-
+  private noticeConnection(connected: boolean): void {
     if (connected && lastTelemetryConnected !== true) {
       lastTelemetryConnected = true;
 
@@ -766,23 +709,5 @@ export class PitCrew extends SimIRacingAction<PitCrewSettings> {
     }
 
     this.logger.info("Telemetry connected — playing radio check");
-  }
-
-  private toggleRadar(): void {
-    toggleRadarFeature(this.logger);
-  }
-
-  private async rerenderAll(): Promise<void> {
-    for (const contextId of this.visibleContexts) {
-      await this.rerender(contextId);
-    }
-  }
-
-  private async rerender(contextId: string): Promise<void> {
-    const settings = this.settingsCache.get(contextId);
-
-    if (!settings) return;
-
-    await this.updateKeyImage(contextId, generatePitCrewSvg(settings));
   }
 }

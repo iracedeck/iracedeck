@@ -77,13 +77,13 @@ Two consumers sit in the middle. The actions draw keys and take presses. The Rac
 
 ## Today and the goal
 
-The goal is that no action knows which sim it runs on. The `sim-contract` seam is new, and the actions move onto it one group at a time. Until an action has moved, it works through iRacing's own packages directly.
+The goal is that no action knows which sim it runs on. The actions have moved onto the `sim-contract` seam. What only iRacing has, such as its chat, still goes through iRacing's own packages directly, and so do the three old replay actions that Replay Control replaced.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 280}}}%%
 flowchart TB
-  moved["an action that has moved"]:::core
-  notyet["an action that has not"]:::core
+  moved["an action"]:::core
+  notyet["what only iRacing has"]:::core
   contract(["sim-contract"]):::seam
   dkir["deck-iracing<br/>telemetry, SDK commands"]:::sim
   irside["iRacing's side of the contract"]:::sim
@@ -101,9 +101,9 @@ flowchart TB
   classDef core fill:#2468ad,color:#fff,stroke:#194a7c;
 ```
 
-The dashed road is the one that goes away.
+The dashed road is the exception, and every file on it says why it is there.
 
-| | An action that has not moved | The goal |
+| | Directly on iRacing | On the contract |
 | --- | --- | --- |
 | Reads | iRacing's telemetry and session info, through `SimIRacingAction` | The neutral state, handed to it as `ird` |
 | Sends | An iRacing SDK command, a key bound to an iRacing function, or a chat text, and picks which | An intent: what the driver wants, not how it is done |
@@ -116,7 +116,7 @@ This table is the one place that says how far the move has come. The design and 
 
 | Reader | Moved |
 | --- | --- |
-| Actions | The seven setup actions, key and dial. Replay Control, key and dial. Session Info. Telemetry Display, whose text can also use iRacing's own names. What Chat's keys show; its commands have not moved |
+| Actions | All of them, key and dial, but for what only iRacing has: the messages Chat and Race Admin type, the pit macros of Tire Service, Camera Controls' Auto Group and Set Camera State, and the telemetry a snapshot saves. Telemetry Display's text can also use iRacing's own names. Of Replay Navigation, Replay Speed and Replay Transport, which Replay Control replaced, only the drawing has moved |
 | Race Engineer callouts | The driver's own live place, the same value the Position key shows while racing. They get events from the bus and read the rest from the translator |
 
 ## The neutral contract
@@ -127,7 +127,7 @@ This table is the one place that says how far the move has come. The design and 
 
 `SimState` is split into groups, such as `car` and `replay`. The sim interprets each value once, where the field is filled: the unit is fixed, and `null` means "not available". A button and a callout that read the same field can therefore never disagree.
 
-An action that has moved does not decide when to draw. It declares a view (`SimKeyView` for a key, `SimDialView` for a dial) with two functions. `view(ird, settings)` returns the few plain values the image depends on, and `draw` makes the image from them. One check in `deck-core`, `SimViews`, runs for every key and dial that has a view:
+An action does not decide when to draw. It declares a view (`SimKeyView` for a key, `SimDialView` for a dial) with two functions. `view(ird, settings)` returns the few plain values the image depends on, and `draw` makes the image from them. One check in `deck-core`, `SimViews`, runs for every key and dial that has a view:
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 280}}}%%
@@ -211,7 +211,7 @@ The two halves are installed once, at startup, by `plugin-runtime`'s `initSim`. 
 
 ## Adding a sim or a device
 
-A **second sim** brings its own packages and leaves the sim-neutral ones as they are. `plugin-runtime`, which picks the sim, has to change, and so does every action that has not moved ([What has moved](#what-has-moved)). It brings:
+A **second sim** brings its own packages and leaves the sim-neutral ones as they are. `plugin-runtime`, which picks the sim, has to change, and so does the part of an action that works directly on iRacing ([What has moved](#what-has-moved)). It brings:
 
 | Piece | Implements | iRacing's own |
 | --- | --- | --- |
@@ -343,7 +343,7 @@ flowchart TB
   wrap --> action
   action -->|"an intent"| contract
   contract --> out
-  action -.->|"directly, if it<br/>has not moved"| out
+  action -.->|"what only<br/>iRacing has"| out
   action -.-> kb
   out --> kb
   out --> ir
@@ -461,7 +461,7 @@ flowchart TB
 
 - **Recording.** The replay recorder in `sim-events-iracing` runs beside the translator with a state of its own. It publishes `replay.*` events, and `plugin-runtime` hands each to `replay-store`. A subscriber in `deck-iracing` opens and closes the file as the session changes.
 - **Storing.** `replay-store` knows nothing about iRacing. The folder is per deck host, because each plugin process writes the whole file back.
-- **Driving the replay.** iRacing has one replay, and a command sent during a jump ends that jump in the wrong place. So every replay command goes through one gate in `replay-engine`, which also holds the replay's speed and the jumps under way. An action that has moved reaches it through the neutral contract, the others directly. It imports no deck package and no settings; `plugin-runtime` hands it what it needs.
+- **Driving the replay.** iRacing has one replay, and a command sent during a jump ends that jump in the wrong place. So every replay command goes through one gate in `replay-engine`, which also holds the replay's speed and the jumps under way. An action reaches it through the neutral contract; the three old replay actions still do directly. It imports no deck package and no settings; `plugin-runtime` hands it what it needs.
 
 ## The track data
 
@@ -653,7 +653,7 @@ What the shape tells you:
 | `deck-adapter-mirabox` | `app-constants`, `deck-core` |
 | `deck-adapter-ulanzi` | `app-constants`, `deck-core` |
 | **Actions and the deck layer** | |
-| `iracing-actions` | `app-constants`, `audio-scenarios`, `audio-service`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `icon-composer`, `icons`, `iracing-sdk`, `race-model`, `replay-engine`, `replay-store`, `settings`, `sim-contract`, `sim-events-iracing`, `template-engine`, `track-data`, `usage-data` |
+| `iracing-actions` | `app-constants`, `audio-scenarios`, `audio-service`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `icon-composer`, `icons`, `iracing-sdk`, `replay-engine`, `settings`, `sim-contract`, `sim-events-iracing`, `template-engine`, `track-data`, `usage-data` |
 | `deck-core` | `app-constants`, `icon-composer`, `settings`, `sim-contract`, `template-engine` |
 | **iRacing** | |
 | `deck-iracing` | `app-constants`, `deck-core`, `iracing-sdk`, `race-model`, `replay-engine`, `replay-store`, `settings`, `sim-contract`, `template-engine` |
@@ -720,7 +720,7 @@ These are the places where the picture on this page doesn't hold yet.
 
 ### Actions read iRacing directly
 
-Counted on 2026-12-31: 18 action files read iRacing's SDK controller. Of these, 16 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 10 files call `getCommands()`.
+Counted on 2026-12-31: 6 action files read iRacing's SDK controller. Of these, three are classes built on `SimIRacingAction` (Chat, Race Admin and Replay Navigation), and three are helpers: Race Admin's commands, Camera Controls' Auto Group and Telemetry Control's snapshot. 5 files call `getCommands()`.
 
 ### The Race Engineer reads iRacing's shapes
 
@@ -731,7 +731,7 @@ The catalog no longer calls the translator: it reads the sim only through what i
 - 15 files read the raw tick through `getLatestTelemetry`;
 - 14 places cast an event's telemetry to iRacing's type, unchecked.
 
-`scripts/sim-use-list.test.mjs` keeps this from growing. It lists by name every file of `iracing-actions` and `audio-scenarios` that imports an iRacing package, and a new one needs a written reason. It sees imports only, so a file that gets raw telemetry from a neighbour is not on it. New code is sim-neutral by default, as [`sim-agnostic.md`](https://github.com/iracedeck/iracedeck/blob/master/.claude/rules/sim-agnostic.md) says.
+`scripts/sim-use-list.test.mjs` keeps this from growing. It lists by name every file of `iracing-actions` and `audio-scenarios` that imports an iRacing package, each with the reason why. It sees imports only, so a file that gets raw telemetry from a neighbour is not on it. New code is sim-neutral by default, as [`sim-agnostic.md`](https://github.com/iracedeck/iracedeck/blob/master/.claude/rules/sim-agnostic.md) says.
 
 ### Device differences around the adapter
 

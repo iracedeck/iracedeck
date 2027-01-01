@@ -1,5 +1,5 @@
 import { matchDeprecations } from "@iracedeck/app-constants";
-import { dataUriToSvg, isSimHubReachable } from "@iracedeck/deck-core";
+import { dataUriToSvg } from "@iracedeck/deck-core";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,11 +17,6 @@ import { SETUP_CHASSIS_UUID, SetupChassis } from "./setup-chassis.js";
  * does is in `../../shared/setup-dial-surface.test.ts`, and what turning it
  * presses in `../setup-actions.test.ts`.
  */
-
-vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/deck-core")>()),
-  isSimHubReachable: vi.fn(() => true),
-}));
 
 function dialContext(id: string) {
   return {
@@ -64,7 +59,6 @@ const warn = vi.fn();
 
 beforeEach(async () => {
   vi.useFakeTimers();
-  vi.mocked(isSimHubReachable).mockReturnValue(true);
   resetBlackBoxDispatchQueue();
   warn.mockReset();
   deck = await NeutralDeck.start();

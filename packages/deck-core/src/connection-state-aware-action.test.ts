@@ -245,6 +245,20 @@ describe("ConnectionStateAwareAction", () => {
       expect(presenceListeners.size).toBe(1);
     });
 
+    it("tells the action once the sim is gone, whatever the setting, and not when it is back", async () => {
+      const onSimGone = vi.spyOn(action as unknown as { onSimGone: () => void }, "onSimGone");
+
+      await action.onWillAppear(contextEvent("ctx-1"));
+
+      for (const listener of presenceListeners) listener(false);
+
+      expect(onSimGone).not.toHaveBeenCalled();
+
+      for (const listener of presenceListeners) listener(true);
+
+      expect(onSimGone).toHaveBeenCalledOnce();
+    });
+
     it("pushes again only the live keys whose mode needs the sim on a presence change", async () => {
       await action.onWillAppear(contextEvent("ctx-sim"));
       await action.onWillAppear(contextEvent("ctx-local"));

@@ -75,23 +75,9 @@ const hoisted = vi.hoisted(() => {
     };
   });
 
-  // Shared SDK controller mock — every PitCrew instance built by the
-  // MockConnectionStateAwareAction class field points at these functions
-  // (one shared subscriber map, one shared connection state). That lets
-  // a test instantiate two actions, observe both subscriptions in the
-  // same map, then fire a "tick" via `fireAllSdkTicks()` to drive the
-  // radio-check dedup logic across instances. Default state is
-  // `connected=true` so every existing pre-#554 test that doesn't care
-  // about the SDK behaves the same as before.
-  const sdkSubscribers = new Map<string, () => void>();
+  // What tells a key on screen whether the sim is there, by its context.
+  const viewers = new Map<string, (connected: boolean) => void>();
   let sdkConnected = true;
-  const sdkSubscribe = vi.fn((id: string, cb: () => void) => {
-    sdkSubscribers.set(id, cb);
-  });
-  const sdkUnsubscribe = vi.fn((id: string) => {
-    sdkSubscribers.delete(id);
-  });
-  const sdkGetConnectionStatus = vi.fn(() => sdkConnected);
 
   return {
     setBusVolume,
@@ -115,20 +101,17 @@ const hoisted = vi.hoisted(() => {
     setGlobalSettings: (next: Record<string, unknown>) => {
       globalSettings = next;
     },
-    sdkSubscribers,
-    sdkSubscribe,
-    sdkUnsubscribe,
-    sdkGetConnectionStatus,
+    viewers,
     setSdkConnected: (val: boolean) => {
       sdkConnected = val;
     },
     fireAllSdkTicks: (): void => {
-      for (const cb of sdkSubscribers.values()) {
-        cb();
+      for (const look of viewers.values()) {
+        look(sdkConnected);
       }
     },
     resetSdk: (): void => {
-      sdkSubscribers.clear();
+      viewers.clear();
       sdkConnected = true;
     },
   };
@@ -228,16 +211,15 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => {
       warn: vi.fn(),
       error: vi.fn(),
     };
-    sdkController = {
-      subscribe: hoisted.sdkSubscribe,
-      unsubscribe: hoisted.sdkUnsubscribe,
-      getConnectionStatus: hoisted.sdkGetConnectionStatus,
-    };
-    setKeyImage = vi.fn().mockResolvedValue(undefined);
-    updateKeyImage = vi.fn().mockResolvedValue(true);
-    setRegenerateCallback = vi.fn();
-    async onWillAppear(): Promise<void> {}
-    async onWillDisappear(): Promise<void> {}
+    declare keyView: { onState(ird: object | null, previous: object | null, settings: object, key: object): void };
+    async onWillAppear(ev: { action: { id: string } }): Promise<void> {
+      hoisted.viewers.set(ev.action.id, (connected) => {
+        this.keyView.onState(connected ? {} : null, null, {}, {});
+      });
+    }
+    async onWillDisappear(ev: { action: { id: string } }): Promise<void> {
+      hoisted.viewers.delete(ev.action.id);
+    }
     async onDidReceiveSettings(): Promise<void> {}
   }
 
@@ -653,9 +635,10 @@ describe("playVoiceLineDirect", () => {
 
 describe("PitCrew action", () => {
   describe("onWillAppear", () => {
-    it("subscribes to global-settings changes so icons re-render on any feature flip", async () => {
+    it("listens to the plugin-wide settings once, however many keys are on screen", async () => {
       const action = new PitCrew();
-      await action.onWillAppear(buildAppearEvent() as never);
+      await action.onWillAppear(buildAppearEvent({}, "ctx-1") as never);
+      await action.onWillAppear(buildAppearEvent({}, "ctx-2") as never);
 
       expect(hoisted.onGlobalSettingsChange).toHaveBeenCalledTimes(1);
     });
@@ -671,16 +654,6 @@ describe("PitCrew action", () => {
   });
 
   describe("onDidReceiveSettings", () => {
-    it("re-renders the key for the delivered settings", async () => {
-      const action = new PitCrew();
-      await action.onWillAppear(buildAppearEvent({ mode: "radar" }) as never);
-      vi.clearAllMocks();
-
-      await action.onDidReceiveSettings(buildAppearEvent({ mode: "radar" }) as never);
-
-      expect((action as unknown as { setKeyImage: ReturnType<typeof vi.fn> }).setKeyImage).toHaveBeenCalledTimes(1);
-    });
-
     it("no longer plays audio previews from settings — they moved to the settings window (#1003)", async () => {
       // The Race Engineer voice/volume controls used to live in this action's PI,
       // which triggered previews by bumping hidden `_test*` timestamp settings.
@@ -1092,12 +1065,12 @@ describe("PitCrew action", () => {
       await b.onWillAppear(buildAppearEvent({}, "ctx-B") as never);
       vi.clearAllMocks();
 
-      // One tick — both subscribers receive the callback in turn. The
+      // One tick — both keys see the sim in turn. The
       // module-level `lastTelemetryConnected` flag flips on the first
       // observation, so the second observer's branch is a no-op.
       hoisted.fireAllSdkTicks();
 
-      expect(hoisted.sdkSubscribers.size).toBe(2);
+      expect(hoisted.viewers.size).toBe(2);
       expect(scenarios.playClips).toHaveBeenCalledTimes(1);
     });
 
@@ -1200,17 +1173,6 @@ describe("PitCrew action", () => {
 
         expect(hoisted.playOnChannel).toHaveBeenLastCalledWith(2, RADIO_CHECK_CLIP);
       });
-    });
-
-    it("unsubscribes the radio-check listener on onWillDisappear", async () => {
-      const action = new PitCrew();
-      await action.onWillAppear(buildAppearEvent({}, "ctx-disappear") as never);
-      const sizeBeforeDisappear = hoisted.sdkSubscribers.size;
-
-      await action.onWillDisappear(buildAppearEvent({}, "ctx-disappear") as never);
-
-      expect(hoisted.sdkSubscribers.size).toBe(sizeBeforeDisappear - 1);
-      expect(hoisted.sdkUnsubscribe).toHaveBeenCalledWith("pitCrewRadioCheck:ctx-disappear");
     });
   });
 
@@ -1422,24 +1384,6 @@ describe("PitCrew action", () => {
       expect(writes()).toEqual([]);
     });
 
-    it("re-renders the key after the release toggles, and not at a key-down that toggles nothing", async () => {
-      const updateKeyImage = (action as unknown as { updateKeyImage: ReturnType<typeof vi.fn> }).updateKeyImage;
-
-      await action.onKeyDown(cornerNames());
-      expect(updateKeyImage).not.toHaveBeenCalled();
-
-      await action.onKeyUp(cornerNames());
-      expect(updateKeyImage).toHaveBeenCalledWith("ctx-1", expect.any(String));
-    });
-
-    it("re-renders the key after a key-down toggle", async () => {
-      const updateKeyImage = (action as unknown as { updateKeyImage: ReturnType<typeof vi.fn> }).updateKeyImage;
-
-      await action.onKeyDown(cornerNames({ cornerNamesLongPress: "none" }));
-
-      expect(updateKeyImage).toHaveBeenCalledWith("ctx-1", expect.any(String));
-    });
-
     it("flips a switched-off opt-in back on", async () => {
       hoisted.setGlobalSettings({ [CORNERS]: false });
 
@@ -1612,15 +1556,16 @@ describe("PitCrew action", () => {
   });
 
   describe("onWillDisappear", () => {
-    it("unsubscribes the global-settings listener", async () => {
+    it("stops listening to the plugin-wide settings with the last key", async () => {
       const action = new PitCrew();
-      await action.onWillAppear(buildAppearEvent() as never);
-      const before = hoisted.globalSettingsListeners.size;
-      expect(before).toBeGreaterThan(0);
+      await action.onWillAppear(buildAppearEvent({}, "ctx-1") as never);
+      await action.onWillAppear(buildAppearEvent({}, "ctx-2") as never);
 
-      await action.onWillDisappear(buildAppearEvent() as never);
+      await action.onWillDisappear(buildAppearEvent({}, "ctx-1") as never);
+      expect(hoisted.globalSettingsListeners.size).toBe(1);
 
-      expect(hoisted.globalSettingsListeners.size).toBe(before - 1);
+      await action.onWillDisappear(buildAppearEvent({}, "ctx-2") as never);
+      expect(hoisted.globalSettingsListeners.size).toBe(0);
     });
   });
 
@@ -1860,23 +1805,6 @@ describe("generatePitCrewSvg", () => {
       render({});
 
       expect(borderColorForState).toHaveBeenLastCalledWith("off");
-    });
-
-    it("re-renders the key when the Settings window flips the sector calls", async () => {
-      const action = new PitCrew();
-      await action.onWillAppear(buildAppearEvent({ mode: "corner-names" }) as never);
-      const updateKeyImage = (action as unknown as { updateKeyImage: ReturnType<typeof vi.fn> }).updateKeyImage;
-      updateKeyImage.mockClear();
-
-      hoisted.setGlobalSettings({ ...hoisted.getGlobalSettings(), [SECTORS]: false });
-
-      for (const listener of hoisted.globalSettingsListeners) listener();
-
-      await vi.waitFor(() => expect(updateKeyImage).toHaveBeenCalled());
-
-      const [contextId, image] = updateKeyImage.mock.calls[0]!;
-      expect(contextId).toBe("ctx-1");
-      expect(decodeURIComponent(image as string)).toContain('data-left="on:CORNER" data-right="off:SECTOR"');
     });
   });
 

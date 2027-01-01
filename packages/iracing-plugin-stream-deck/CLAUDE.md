@@ -186,7 +186,7 @@ Match the include set of the reference `splits-delta-cycle/splits-delta-cycle.ej
 </html>
 ```
 
-- The `ird-binding-status` line under the Mode selector is **mandatory** for any action with a comms-catalog entry (#612, see step 10). Always `<%=` (HTML-escaped) for the `comms` attribute, never `<%-`.
+- The `ird-binding-status` line under the Mode selector is **mandatory** for any action listed in `action-commands.ts` (#612, see step 10). Always `<%=` (HTML-escaped) for the `comms` attribute, never `<%-`.
 - **Never add a plugin-global setting to an action PI** (#1003). `key-bindings-section` is the only global surface left, and only because an action's own bindings are contextual to it. Everything else belongs in the settings window — see `.claude/rules/settings-window.md`.
 - `require('./data/...')` resolves relative to `packages/iracing-actions/src/actions/data/` regardless of nesting depth.
 - Partial reference, shared CSS classes, and the conditional show/hide pattern for mode-dependent settings: `.claude/rules/pi-templates.md` and `.claude/rules/stream-deck-actions.md` (the reference `.ejs` has a working conditional-visibility script).
@@ -241,15 +241,15 @@ Add entry to the `Actions` array:
 
 Add a new category with binding entries — field reference in `.claude/rules/pi-templates.md` §"Key Bindings JSON Format". The `setting` value is the flat global setting key and **must match** what the action passes to `tapBinding` / `holdBinding` and `isBindingMissing`.
 
-#### 10. Add comms catalog entry — `packages/iracing-actions/src/actions/comms-catalog.ts` (#612)
+#### 10. List what each mode asks for — `packages/iracing-actions/src/actions/action-commands.ts` (#612)
 
-Add one `CommDescriptor` per mode (api / chat / keybind — use the `keybind` / `keybindBy` / `keybindKeys` / `keybindAnyKeys` / `keybindFixed` helpers). Editing the catalog in a Claude Code session regenerates the JSON the PI reads through the post-edit hook; outside one, run it yourself:
+Declare the modes' intents in the action's `<action>-commands.ts` and list it here with the setting that selects the mode. Editing either in a Claude Code session regenerates the JSON the PI reads through the post-edit hook; outside one, run it yourself:
 
 ```bash
 pnpm generate:action-comms
 ```
 
-A freshness test (`comms-catalog.test.ts`) fails if the committed `data/action-comms.json` drifts from the catalog, and a cross-check requires every keybind key to exist in `key-bindings.json`. Together with the `ird-binding-status` line (step 6) and the `bindingMissing` icon flag (step 1), this is the mandatory #612 wiring — details in `.claude/rules/stream-deck-actions.md` §"Per-Mode Communication Method & Binding Status". Display-only actions that issue no iRacing command get no entry and no status line.
+A freshness test (`action-commands.test.ts`) fails if the committed `data/action-comms.json` drifts from them, and a cross-check requires every keybind key to exist in `key-bindings.json`. Together with the `ird-binding-status` line (step 6) and the `bindingMissing` icon flag (step 1), this is the mandatory #612 wiring — details in `.claude/rules/stream-deck-actions.md` §"Per-Mode Communication Method & Binding Status". Display-only actions that issue no iRacing command get no entry and no status line.
 
 #### 11. Add documentation URL — `packages/iracing-actions/src/actions/data/docs-urls.json`
 
@@ -274,7 +274,7 @@ After implementation, verify all pass before committing:
 ```bash
 pnpm lint:fix    # Auto-fix lint issues
 pnpm format:fix  # Auto-fix formatting
-pnpm test        # All tests pass (includes the comms-catalog freshness test)
+pnpm test        # All tests pass (includes the action-comms freshness test)
 pnpm build       # Build succeeds (skip if watch mode is running)
 ```
 

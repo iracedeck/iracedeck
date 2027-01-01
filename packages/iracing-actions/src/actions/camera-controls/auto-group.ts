@@ -114,8 +114,8 @@ import {
 import type { ILogger } from "@iracedeck/logger";
 import { requestCameraSwitch } from "@iracedeck/replay-engine";
 
-import { autoGroupCandidates, type AutoGroupPick, pickAutoGroup } from "./auto-group-pick.js";
-import { normalizeSessionGroups } from "./camera-groups.js";
+import { type AutoGroupPick, pickAutoGroup } from "./auto-group-pick.js";
+import { normalizeSessionGroups, resolveSessionGroups } from "./camera-groups.js";
 
 /**
  * How often a switch held for an unsettled replay exit tries again. The
@@ -948,7 +948,7 @@ function requestSwitch(run: Run): void {
 function autoGroupTargets(run: Run, log: boolean): CameraGroup[] {
   const sessionInfo = getController().getSessionInfo();
   const sessionGroups = sessionInfo ? normalizeSessionGroups(getCameraGroupsFromSessionInfo(sessionInfo)) : [];
-  const { groups, missing, ambiguous } = autoGroupCandidates(run.names, sessionGroups);
+  const { groups, missing, ambiguous } = resolveSessionGroups(run.names, sessionGroups);
 
   if (!log) return groups;
 

@@ -4,54 +4,19 @@
  *
  * Runs over the REAL deck-core — `BaseAction`'s image funnel, the real
  * `ConnectionStateAwareAction` and the real sim-presence signal — with real
- * zod settings, so the per-key decision is the one a deck sees. The canonical
- * action-test mock of deck-core replaces `ConnectionStateAwareAction` with a
- * stub that has no funnel, no presence and no `showsDisconnected`, so this
- * cannot live in `audio-controls.test.ts`. Presence arrives the way it does in
+ * zod settings, so the per-key decision is the one a deck sees. Presence arrives the way it does in
  * the plugin: the keys appear, the sim's ticks go disconnected, and the look
  * turns on once the absent delay has passed.
  */
-import {
-  _resetBindingDispatcher,
-  _resetSimConnection,
-  initializeBindingDispatcher,
-  initializeSimConnection,
-  isSimAbsent,
-} from "@iracedeck/deck-core";
+import { _resetSimConnection, initializeSimConnection, isSimAbsent } from "@iracedeck/deck-core";
 import { createFakeSimConnection, type FakeSimConnection } from "@iracedeck/deck-core/testing";
 import { applyDisconnectedLook } from "@iracedeck/icon-composer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { AudioControls } from "./audio-controls.js";
 
 const ABSENT_DELAY_MS = 1000;
-
-const { mockGetGlobalSettings } = vi.hoisted(() => ({
-  mockGetGlobalSettings: vi.fn((): Record<string, unknown> => ({ showDisconnectedState: true })),
-}));
-
-vi.mock("@iracedeck/settings", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/settings")>()),
-  getGlobalSettings: mockGetGlobalSettings,
-  getGlobalColors: () => ({}),
-  onGlobalSettingsChange: vi.fn(() => () => {}),
-}));
-
-vi.mock("../../audio/audio-volume.js", () => ({
-  stepRaceEngineerVolumeBy: vi.fn(() => 50),
-  stepRadarVolumeBy: vi.fn(() => 50),
-  readRaceEngineerVolume: () => 50,
-  readRadarVolume: () => 50,
-  isRaceEngineerEnabled: () => true,
-  isRadarEnabled: () => true,
-}));
-
-vi.mock("../../audio/feature-gates.js", () => ({
-  toggleRaceEngineerFeature: vi.fn(),
-  toggleRadarFeature: vi.fn(),
-}));
-
-vi.mock("../../audio/volume-tick.js", () => ({ tickIRacingVolumeStep: vi.fn() }));
 
 function keyAction(id: string) {
   return {
@@ -82,22 +47,23 @@ function lastImage(action: KeyAction): string {
   return image;
 }
 
+let deck: NeutralDeck;
+
 describe("Audio Controls and the disconnected look (#1599)", () => {
   let sim: FakeSimConnection;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers();
-    mockGetGlobalSettings.mockReturnValue({ showDisconnectedState: true });
     _resetSimConnection();
-    _resetBindingDispatcher();
-    initializeBindingDispatcher();
+    deck = await NeutralDeck.start();
+    deck.set({ showDisconnectedState: true });
     sim = createFakeSimConnection({ connected: false });
     initializeSimConnection(sim.connection, { absentDelayMs: ABSENT_DELAY_MS });
   });
 
   afterEach(() => {
     _resetSimConnection();
-    _resetBindingDispatcher();
+    deck.stop();
     vi.useRealTimers();
   });
 
@@ -183,7 +149,7 @@ describe("Audio Controls and the disconnected look (#1599)", () => {
     });
 
     it("decorates neither key while the setting is off", async () => {
-      mockGetGlobalSettings.mockReturnValue({ showDisconnectedState: false });
+      deck.set({ showDisconnectedState: false });
       const action = new AudioControls();
       const radar = await shownKey(action, "ctx-radar", { category: "radar", action: "volume-up" });
       const master = await shownKey(action, "ctx-master", { category: "master", action: "volume-up" });
@@ -223,13 +189,13 @@ describe("Audio Controls and the disconnected look (#1599)", () => {
 async function undecorated(settings: Record<string, unknown>): Promise<string> {
   const key = keyAction(`ctx-plain-${String(settings.category)}`);
 
-  mockGetGlobalSettings.mockReturnValue({ showDisconnectedState: false });
+  deck.set({ showDisconnectedState: false });
 
   try {
     await new AudioControls().onWillAppear({ action: key, payload: { settings } } as never);
-  } finally {
-    mockGetGlobalSettings.mockReturnValue({ showDisconnectedState: true });
-  }
 
-  return lastImage(key);
+    return lastImage(key);
+  } finally {
+    deck.set({ showDisconnectedState: true });
+  }
 }

@@ -1,14 +1,13 @@
-import { isSimHubReachable, migrationUpdate } from "@iracedeck/deck-core";
+import { migrationUpdate } from "@iracedeck/deck-core";
 import { silentLogger } from "@iracedeck/logger";
 import { simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { freshKeyStyleSeed } from "../../shared/adjust-styles.js";
 import { resetBlackBoxDispatchQueue } from "../../shared/black-box.js";
-import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
+import { legacyDialSettingSeed, seedDialFromLegacySetting } from "../../shared/legacy-dial-seed.js";
 import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
-import { seedDialFromLegacySetting } from "../../shared/setup-dial-surface.js";
 import { setupKeyView } from "../../shared/setup-key-view.js";
 import { SETUP_CHASSIS_DIAL_MODES } from "./setup-chassis-modes.js";
 import {
@@ -25,18 +24,12 @@ import {
  * is in `setup-chassis-dial.test.ts`, the rest in `../setup-actions.test.ts`.
  */
 
-vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/deck-core")>()),
-  isSimHubReachable: vi.fn(() => true),
-}));
-
 const STAMP = "3.10.0";
 
 let deck: NeutralDeck;
 let action: SetupChassis;
 
 beforeEach(async () => {
-  vi.mocked(isSimHubReachable).mockReturnValue(true);
   resetBlackBoxDispatchQueue();
   deck = await NeutralDeck.start();
   action = new SetupChassis(silentLogger);
@@ -110,6 +103,7 @@ describe("showing the black box the value is in (#953)", () => {
   });
 
   it("presses the two boxes one after the other when one is a SimHub role (#962)", async () => {
+    deck.startSimHub();
     deck.bindToSimHub("blackBoxPitStop");
     await action.onKeyDown(keyEvent(spring));
 
@@ -117,7 +111,6 @@ describe("showing the black box the value is in (#953)", () => {
   });
 
   it("moves the spring without the box when SimHub can't be reached (#962)", async () => {
-    vi.mocked(isSimHubReachable).mockReturnValue(false);
     deck.bindToSimHub("blackBoxPitStop");
     await action.onKeyDown(keyEvent(spring));
 

@@ -66,6 +66,7 @@ export const UNKNOWN_REPLAY: ReplayState = {
   lapsTotal: null,
   canStep: { lap: { back: true, forward: true }, session: { back: true, forward: true } },
   search: null,
+  markers: null,
 };
 
 /** No car on camera that the sim says anything about. */
@@ -73,6 +74,10 @@ export const UNKNOWN_CAMERA: CameraState = {
   carNumber: null,
   position: null,
   canShowMyCar: false,
+  group: null,
+  groups: null,
+  subCamera: null,
+  subCamerasBeside: null,
   beside: { onTrack: null, byNumber: null, byPosition: null },
 };
 
