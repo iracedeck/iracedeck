@@ -100,6 +100,15 @@ export {
   type RoadGapCar,
 } from "./pair-gap.js";
 export {
+  createPitEntryAbandonedState,
+  PIT_ABANDON_ON_TRACK_S,
+  PIT_ABANDON_SPEED_GAIN_MPS,
+  type PitEntryAbandonedState,
+  type PitEntryPlace,
+  type PitEntryReading,
+  stepPitEntryAbandoned,
+} from "./pit-entry-abandoned.js";
+export {
   comparePitVisitPlaces,
   type PitVisitPlaces,
   type PitVisitPlacesInput,
