@@ -165,31 +165,19 @@ describe("withPressSounds — shapes (issue #269)", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("hold: clicks at down and bleeps once at the threshold, not before and not again", async () => {
-    const wrapped = withPressSounds(makeHandler({ kind: "hold", thresholdMs: THRESHOLD }));
+  it("release: bleeps once at the threshold with long set, not before and not again", async () => {
+    const wrapped = withPressSounds(makeHandler(release(true, true)));
 
     await wrapped.onKeyDown!(ev());
-    expect(played).toEqual(["tap"]);
-
     vi.advanceTimersByTime(THRESHOLD - 1);
-    expect(played).toEqual(["tap"]);
+    expect(played).toEqual([]);
 
     vi.advanceTimersByTime(1);
-    expect(played).toEqual(["tap", "long"]);
+    expect(played).toEqual(["long"]);
 
     vi.advanceTimersByTime(10_000);
     await wrapped.onKeyUp!(ev());
-    expect(played).toEqual(["tap", "long"]);
-  });
-
-  it("hold: a release before the threshold never bleeps", async () => {
-    const wrapped = withPressSounds(makeHandler({ kind: "hold", thresholdMs: THRESHOLD }));
-
-    await keyPress(wrapped, THRESHOLD - 1);
-    vi.advanceTimersByTime(10_000);
-
-    expect(played).toEqual(["tap"]);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(played).toEqual(["long"]);
   });
 
   it("release: clicks at a short release with short set, not at down", async () => {
@@ -356,8 +344,8 @@ describe("withPressSounds — defaults when a handler declares no shape", () => 
   });
 
   it("a path whose member is missing takes its own default, whatever the other surfaces declare", async () => {
-    // Only the key declares a shape: a hold that would bleep at the threshold.
-    const keyOnly = withPressSounds(makeHandler({ kind: "hold", thresholdMs: THRESHOLD }, ["keyPressShape"]));
+    // Only the key declares a shape: one that would bleep at the threshold.
+    const keyOnly = withPressSounds(makeHandler(release(true, true), ["keyPressShape"]));
 
     await dialPress(keyOnly, THRESHOLD + 100);
     expect(played).toEqual([]); // the dial default never bleeps, and a long release is silent
@@ -444,7 +432,7 @@ describe("withPressSounds — touch", () => {
   });
 
   it("touch arms no timer and records no press", async () => {
-    const wrapped = withPressSounds(makeHandler({ kind: "hold", thresholdMs: THRESHOLD }));
+    const wrapped = withPressSounds(makeHandler(release(true, true)));
 
     await wrapped.onTouchTap!(touchEv(false));
     expect(vi.getTimerCount()).toBe(0);
@@ -455,11 +443,11 @@ describe("withPressSounds — touch", () => {
 describe("withPressSounds — modes", () => {
   it("taps plays clicks only", async () => {
     setMode("taps");
-    const hold = withPressSounds(makeHandler({ kind: "hold", thresholdMs: THRESHOLD }));
+    const tap = withPressSounds(makeHandler({ kind: "tap" }));
     const rel = withPressSounds(makeHandler(release(true, true)));
     const long = withPressSounds(makeHandler({ kind: "long" }));
 
-    await keyPress(hold, THRESHOLD + 100);
+    await keyPress(tap, THRESHOLD + 100);
     await keyPress(rel, 100, "ctx-2");
     await keyPress(rel, THRESHOLD + 100, "ctx-2");
     await long.onKeyDown!(ev("ctx-3"));
@@ -469,7 +457,7 @@ describe("withPressSounds — modes", () => {
 
   it("taps arms no bleep timer", async () => {
     setMode("taps");
-    const wrapped = withPressSounds(makeHandler({ kind: "hold", thresholdMs: THRESHOLD }));
+    const wrapped = withPressSounds(makeHandler(release(true, true)));
 
     await wrapped.onKeyDown!(ev());
 
@@ -479,11 +467,11 @@ describe("withPressSounds — modes", () => {
   it("long-press plays bleeps only", async () => {
     setMode("long-press");
     const tap = withPressSounds(makeHandler({ kind: "tap" }));
-    const hold = withPressSounds(makeHandler({ kind: "hold", thresholdMs: THRESHOLD }));
+    const long = withPressSounds(makeHandler({ kind: "long" }));
     const rel = withPressSounds(makeHandler(release(true, true)));
 
     await keyPress(tap, 10);
-    await keyPress(hold, THRESHOLD + 100, "ctx-2");
+    await keyPress(long, 10, "ctx-2");
     await keyPress(rel, 100, "ctx-3");
     await keyPress(rel, THRESHOLD + 100, "ctx-3");
 
@@ -491,16 +479,17 @@ describe("withPressSounds — modes", () => {
   });
 
   it("both plays clicks and bleeps", async () => {
-    const hold = withPressSounds(makeHandler({ kind: "hold", thresholdMs: THRESHOLD }));
+    const rel = withPressSounds(makeHandler(release(true, true)));
 
-    await keyPress(hold, THRESHOLD + 100);
+    await keyPress(rel, 100);
+    await keyPress(rel, THRESHOLD + 100);
 
     expect(played).toEqual(["tap", "long"]);
   });
 
   it("none arms nothing and never asks a shape", async () => {
     setMode("none");
-    const handler = makeHandler({ kind: "hold", thresholdMs: THRESHOLD });
+    const handler = makeHandler(release(true, true));
     const wrapped = withPressSounds(handler);
 
     await keyPress(wrapped, 10);
@@ -532,13 +521,13 @@ describe("withPressSounds — modes", () => {
   });
 
   it("a mode change mid-press does not change that press", async () => {
-    const wrapped = withPressSounds(makeHandler({ kind: "hold", thresholdMs: THRESHOLD }));
+    const wrapped = withPressSounds(makeHandler(release(true, true)));
 
     await wrapped.onKeyDown!(ev());
     setMode("none");
     vi.advanceTimersByTime(THRESHOLD);
 
-    expect(played).toEqual(["tap", "long"]);
+    expect(played).toEqual(["long"]);
   });
 
   it("a mode switched on mid-press does not sound that press", async () => {
@@ -557,7 +546,7 @@ describe("withPressSounds — modes", () => {
 describe("withPressSounds — the sim connection", () => {
   it("disconnected at down plays nothing and never asks a shape", async () => {
     sim.state.connected = false;
-    const handler = makeHandler({ kind: "hold", thresholdMs: THRESHOLD });
+    const handler = makeHandler(release(true, true));
     const wrapped = withPressSounds(handler);
 
     await keyPress(wrapped, THRESHOLD + 100);
@@ -569,13 +558,13 @@ describe("withPressSounds — the sim connection", () => {
   });
 
   it("a disconnect mid-press does not change that press", async () => {
-    const wrapped = withPressSounds(makeHandler({ kind: "hold", thresholdMs: THRESHOLD }));
+    const wrapped = withPressSounds(makeHandler(release(true, true)));
 
     await wrapped.onKeyDown!(ev());
     sim.state.connected = false;
     vi.advanceTimersByTime(THRESHOLD);
 
-    expect(played).toEqual(["tap", "long"]);
+    expect(played).toEqual(["long"]);
   });
 
   it("a connect mid-press does not sound that press", async () => {
@@ -614,7 +603,7 @@ describe("withPressSounds — the sim connection", () => {
 
 describe("withPressSounds — lifecycle", () => {
   it("onWillDisappear mid-hold arms nothing further and forwards", async () => {
-    const handler = makeHandler({ kind: "hold", thresholdMs: THRESHOLD });
+    const handler = makeHandler(release(true, true));
     const wrapped = withPressSounds(handler);
 
     await wrapped.onKeyDown!(ev());
@@ -622,7 +611,7 @@ describe("withPressSounds — lifecycle", () => {
     expect(vi.getTimerCount()).toBe(0);
     vi.advanceTimersByTime(THRESHOLD * 2);
 
-    expect(played).toEqual(["tap"]);
+    expect(played).toEqual([]);
     expect(handler.onWillDisappear).toHaveBeenCalledTimes(1);
   });
 
@@ -657,14 +646,14 @@ describe("withPressSounds — lifecycle", () => {
   });
 
   it("a second down with the mode now none still drops the lost press", async () => {
-    const wrapped = withPressSounds(makeHandler({ kind: "hold", thresholdMs: THRESHOLD }));
+    const wrapped = withPressSounds(makeHandler(release(true, true)));
 
     await wrapped.onKeyDown!(ev());
     setMode("none");
     await wrapped.onKeyDown!(ev());
     vi.advanceTimersByTime(THRESHOLD * 2);
 
-    expect(played).toEqual(["tap"]);
+    expect(played).toEqual([]);
   });
 
   it("an up with no down plays nothing", async () => {
@@ -703,7 +692,7 @@ describe("withPressSounds — lifecycle", () => {
 
   it("before initPressSounds nothing plays and no shape is asked", async () => {
     _resetPressSounds();
-    const handler = makeHandler({ kind: "hold", thresholdMs: THRESHOLD });
+    const handler = makeHandler(release(true, true));
 
     await keyPress(withPressSounds(handler), THRESHOLD + 100);
 
@@ -770,7 +759,7 @@ describe("withPressSounds — failures never escape", () => {
     play.mockImplementation((sound) => {
       if (sound === "long") throw new Error("device gone");
     });
-    const wrapped = withPressSounds(makeHandler({ kind: "hold", thresholdMs: THRESHOLD }));
+    const wrapped = withPressSounds(makeHandler(release(true, true)));
 
     await wrapped.onKeyDown!(ev());
 
@@ -896,7 +885,7 @@ describe("withPressSounds — ordering against the handler", () => {
   });
 
   it("a synchronous throw from the handler reaches the caller, plays nothing and records nothing", async () => {
-    const handler = makeHandler({ kind: "hold", thresholdMs: THRESHOLD });
+    const handler = makeHandler(release(true, true));
     handler.onKeyDown.mockImplementation(() => {
       throw new Error("sync failure");
     });
@@ -1112,14 +1101,14 @@ describe("withPressSounds — a Property Inspector message (#1864)", () => {
   });
 
   it("does not end a press in flight: the long sound still plays at the threshold", async () => {
-    const handler = { ...makeHandler({ kind: "hold", thresholdMs: THRESHOLD }), onSendToPlugin: async () => {} };
+    const handler = { ...makeHandler(release(true, true)), onSendToPlugin: async () => {} };
     const wrapped = withPressSounds(handler);
 
     await wrapped.onKeyDown!(ev());
     await wrapped.onSendToPlugin!({ action: context("ctx-1"), message: {} });
     vi.advanceTimersByTime(THRESHOLD);
 
-    expect(played).toEqual(["tap", "long"]);
+    expect(played).toEqual(["long"]);
   });
 
   it("passes the handler's rejection through", async () => {
