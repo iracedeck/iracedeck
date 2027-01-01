@@ -363,6 +363,7 @@ export type TelemetrySequenceShortcut = ScenarioShortcutBase & {
  */
 export type QuietWindowShortcut = ScenarioShortcutBase & {
   quietWindow: true;
+  carAhead?: never;
   event?: never;
   data?: never;
   precedingEvents?: never;
