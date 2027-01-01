@@ -2,7 +2,8 @@
   Race Engineer / Pit Crew plugin-wide settings (issue #992 split): the live
   master toggles and their startup policies (issue #1007), voice, driver name,
   output device, volumes and their Test buttons, and the radio-frame opt-outs
-  (issue #1064: Radio beeps, Pit ambience).
+  (issue #1064: Radio beeps, Pit ambience), and the quiet during a Damage
+  Report (issue #1996).
   The per-callout opt-ins AND the tuning sliders (gap alert, spotter
   still-there, fuel margin, corner lead) live in race-engineer-callouts.ejs.
   Emits items only — the settings window wraps them in a card. Since #1003 it
@@ -79,6 +80,12 @@
   '</sdpi-item>' +
   '<div class="ird-supporting-text">' +
   	'Background Volume sets the level of both.' +
+  '</div>' +
+  '<sdpi-item label="Damage Report">' +
+  	'<sdpi-checkbox setting="raceEngineerQuietOnDamageReport" label="Quiet during Damage Report" global default="true"></sdpi-checkbox>' +
+  '</sdpi-item>' +
+  '<div class="ird-supporting-text">' +
+  	'After a Damage Report key press, the engineer waits 5 seconds so you can hear iRacing\'s spotter. Calls about cars beside you still play.' +
   '</div>' +
   '<sdpi-item label="Radar Volume">' +
   	'<div style="display:flex;align-items:center;gap:8px;">' +

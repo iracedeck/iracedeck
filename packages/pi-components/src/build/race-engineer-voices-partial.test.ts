@@ -63,3 +63,12 @@ describe("race-engineer-settings, how other drivers are called (#2248)", () => {
     expect(select?.[1]).toBe(raceEngineerCallDriversBy.parse(undefined));
   });
 });
+
+describe("race-engineer-settings, quiet during a Damage Report (#1996)", () => {
+  it("shows the switch checked until it is turned off, as the schema reads it", () => {
+    expect(render({ settingsWindow: true })).toContain(
+      '<sdpi-checkbox setting="raceEngineerQuietOnDamageReport" label="Quiet during Damage Report" global default="true">',
+    );
+    expect(GlobalSettingsSchema.parse({}).raceEngineerQuietOnDamageReport).toBe(true);
+  });
+});

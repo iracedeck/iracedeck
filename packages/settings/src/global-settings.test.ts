@@ -624,6 +624,16 @@ describe("briefing settings (issue #1117)", () => {
   });
 });
 
+describe("quiet during a Damage Report (issue #1996)", () => {
+  it("is on unless it was turned off, the stored string included", () => {
+    const readBy = (value: unknown): unknown =>
+      GlobalSettingsSchema.parse({ raceEngineerQuietOnDamageReport: value }).raceEngineerQuietOnDamageReport;
+
+    expect([undefined, true, "true", 42].map(readBy)).toEqual([true, true, true, true]);
+    expect([false, "false"].map(readBy)).toEqual([false, false]);
+  });
+});
+
 describe("faster class approaching settings (issue #1119)", () => {
   const read = (value: unknown): unknown =>
     GlobalSettingsSchema.parse({ fasterClassNoticeSeconds: value }).fasterClassNoticeSeconds;

@@ -424,6 +424,16 @@ export const GlobalSettingsSchema = z
       .default(true)
       .catch(true),
     /**
+     * Whether the Race Engineer keeps quiet while the sim's own spotter reads
+     * out a damage report asked for with a Damage Report key (issue #1996).
+     * The spotter's car calls still play. Read at the press. Default: on.
+     */
+    raceEngineerQuietOnDamageReport: z
+      .union([z.boolean(), z.string()])
+      .transform((val) => val === true || val === "true")
+      .default(true)
+      .catch(true),
+    /**
      * Driver name the Race Engineer addresses the user as — a spelling
      * from `_driverNames` (e.g., `"niklas"`, `"geoff"`), resolved to its
      * clip at speak time: per voice, the spelling's own clips when the
