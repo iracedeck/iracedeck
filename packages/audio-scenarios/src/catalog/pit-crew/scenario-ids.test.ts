@@ -178,6 +178,7 @@ describe("the sector-comparison scenario ids (issue #1572)", () => {
   it("SECTOR_COMPARISON_SCENARIO_IDS, which a build with no sim wired registers in that order", () => {
     const built = buildSectorComparison({
       getSectorComparison: () => null,
+      getRacingClassNeighbors: () => undefined,
       getSessionClass: () => null,
       getUnderFullCourseCaution: () => false,
       getRaceFinishedFired: () => false,
@@ -191,6 +192,8 @@ describe("the sector-comparison scenario ids (issue #1572)", () => {
       "pit-crew.sector-comparison-leader",
       "pit-crew.sector-comparison-ahead",
       "pit-crew.sector-comparison-behind",
+      "pit-crew.pace-comparison-ahead",
+      "pit-crew.pace-comparison-behind",
     ]);
     expect(built.contracts.map((c) => c.id)).toEqual([...SECTOR_COMPARISON_SCENARIO_IDS]);
   });
