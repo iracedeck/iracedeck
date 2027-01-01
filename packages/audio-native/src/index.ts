@@ -253,6 +253,30 @@ export class AudioNative {
   }
 
   /**
+   * How far into its file a channel's sound has got (#1998).
+   *
+   * @param channel - Channel index (an {@link AudioChannel} value)
+   * @returns milliseconds, or null when the channel has no sound, or when the
+   *          loaded native binary predates this method
+   */
+  getChannelPositionMs(channel: number): number | null {
+    return addon
+      ? callAddonNumberReader(addon, "getChannelPositionMs", channel)
+      : this.getMock().getChannelPositionMs(channel);
+  }
+
+  /**
+   * How long an audio file plays (#1998), read from the file itself.
+   *
+   * @param filePath - Path to a WAV, MP3 or FLAC file
+   * @returns milliseconds, or null when the file cannot be read, or when the
+   *          loaded native binary predates this method
+   */
+  getFileLengthMs(filePath: string): number | null {
+    return addon ? callAddonNumberReader(addon, "getFileLengthMs", filePath) : this.getMock().getFileLengthMs(filePath);
+  }
+
+  /**
    * Register a callback that fires when a channel's sound finishes playing.
    * The callback is marshaled from the audio thread to the JS main thread.
    *
@@ -385,6 +409,28 @@ export function callAddonSetSessionIdentity(
   }
 
   return nativeAddon.setSessionIdentity(displayName, iconPath) === true;
+}
+
+/**
+ * Call an addon method that answers a number or null, or answer null when the
+ * loaded binary predates it — the same tolerance as
+ * {@link callAddonSetSessionIdentity}: without the answer a line is cut as it
+ * was before #1998, which is no reason for a callout to throw.
+ *
+ * @internal Exported for testing
+ */
+export function callAddonNumberReader(
+  nativeAddon: Readonly<Record<string, unknown>>,
+  method: string,
+  argument: number | string,
+): number | null {
+  const read = nativeAddon[method];
+
+  if (typeof read !== "function") return null;
+
+  const value: unknown = read.call(nativeAddon, argument);
+
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 /**

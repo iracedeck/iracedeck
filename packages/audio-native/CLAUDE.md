@@ -67,6 +67,9 @@ Sets per-channel volume (0.0–1.0). Only works on an existing `ma_sound`.
 ### `setChannelEndCallback(channel: number, callback: () => void): void`
 Registers a JS callback via TSFN that fires when a sound finishes playing.
 
+### `getChannelPositionMs(channel: number): number | null` / `getFileLengthMs(filePath: string): number | null`
+How far a channel's sound has got, and how long a file plays (#1998); together they tell how much of a clip is left. Null for a channel with no sound, a file that can't be read, and a loaded binary that predates them. **The playing sound is never asked for its length**: an MP3 without a frame count in its header makes miniaudio seek through the decoder the audio thread is reading from. `getFileLengthMs` opens the file with a decoder of its own (about 0.15 ms for a voice clip) and needs no engine and no device.
+
 ### `seekChannelRandom(channel: number): void`
 Seeks to a random position in the current sound (used for ambient loop variation).
 

@@ -1302,6 +1302,76 @@ Napi::Value IsChannelPlaying(const Napi::CallbackInfo &info)
 }
 
 /**
+ * How far into its file a channel's sound has got (#1998).
+ *
+ * The sound's LENGTH is never asked here: for an MP3 with no frame count in
+ * its header miniaudio finds it by seeking through the very decoder the audio
+ * thread is reading from. GetFileLengthMs reads it from the file instead.
+ * @param channel - Channel index (0 to IRD_MAX_CHANNELS - 1)
+ * @returns milliseconds, or null when the channel has no sound
+ */
+Napi::Value GetChannelPositionMs(const Napi::CallbackInfo &info)
+{
+    Napi::Env env = info.Env();
+
+    if (info.Length() < 1 || !info[0].IsNumber())
+    {
+        Napi::TypeError::New(env, "Expected (channel: number)").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+
+    int channel = info[0].As<Napi::Number>().Int32Value();
+    if (channel < 0 || channel >= IRD_MAX_CHANNELS || !g_channels[channel])
+    {
+        return env.Null();
+    }
+
+    float seconds = 0.0f;
+    if (ma_sound_get_cursor_in_seconds(g_channels[channel], &seconds) != MA_SUCCESS)
+    {
+        return env.Null();
+    }
+
+    return Napi::Number::New(env, static_cast<double>(seconds) * 1000.0);
+}
+
+/**
+ * How long an audio file plays (#1998). Opens the file with a decoder of its
+ * own, so it needs no engine and no device, and touches no playing sound.
+ * @param filePath - Path to a WAV, MP3 or FLAC file
+ * @returns milliseconds, or null when the file cannot be read
+ */
+Napi::Value GetFileLengthMs(const Napi::CallbackInfo &info)
+{
+    Napi::Env env = info.Env();
+
+    if (info.Length() < 1 || !info[0].IsString())
+    {
+        Napi::TypeError::New(env, "Expected (filePath: string)").ThrowAsJavaScriptException();
+        return env.Null();
+    }
+
+    std::string path = info[0].As<Napi::String>().Utf8Value();
+    ma_decoder decoder;
+    if (ma_decoder_init_file(path.c_str(), NULL, &decoder) != MA_SUCCESS)
+    {
+        return env.Null();
+    }
+
+    ma_uint64 frames = 0;
+    ma_result result = ma_decoder_get_length_in_pcm_frames(&decoder, &frames);
+    ma_uint32 sampleRate = decoder.outputSampleRate;
+    ma_decoder_uninit(&decoder);
+
+    if (result != MA_SUCCESS || frames == 0 || sampleRate == 0)
+    {
+        return env.Null();
+    }
+
+    return Napi::Number::New(env, static_cast<double>(frames) * 1000.0 / static_cast<double>(sampleRate));
+}
+
+/**
  * Register a JS callback that fires when a channel's sound finishes playing.
  * Uses ThreadSafeFunction to marshal from the audio thread to the JS main thread.
  *
@@ -1717,6 +1787,8 @@ Napi::Object Init(Napi::Env env, Napi::Object exports)
     exports.Set("stopChannel", Napi::Function::New(env, StopChannel));
     exports.Set("setChannelVolume", Napi::Function::New(env, SetChannelVolume));
     exports.Set("isChannelPlaying", Napi::Function::New(env, IsChannelPlaying));
+    exports.Set("getChannelPositionMs", Napi::Function::New(env, GetChannelPositionMs));
+    exports.Set("getFileLengthMs", Napi::Function::New(env, GetFileLengthMs));
     exports.Set("setChannelEndCallback", Napi::Function::New(env, SetChannelEndCallback));
     exports.Set("stopAllChannels", Napi::Function::New(env, StopAllChannels));
     exports.Set("seekChannelRandom", Napi::Function::New(env, SeekChannelRandom));
