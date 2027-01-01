@@ -376,6 +376,18 @@ const LEGACY_CAMERA_GROUP_NAMES_FOLDED: ReadonlyMap<string, string> = new Map(
 );
 
 /**
+ * Whether `stored` is `name` with its accented letters lost: builds before #1916
+ * kept U+FFFD in place of each letter outside ASCII of a legacy-mode session.
+ */
+export function isNameWithLostLetters(stored: string, name: string): boolean {
+  return (
+    stored !== name &&
+    stored.length === name.length &&
+    stored.split("").every((letter, i) => letter === name[i] || (letter === "\ufffd" && name[i] > "\x7f"))
+  );
+}
+
+/**
  * A camera group name folded for a case-insensitive comparison: lower case,
  * with the legacy spellings of {@link normalizeCameraGroupName} mapped in any
  * case. Two names that fold alike name the same group unless a session holds
