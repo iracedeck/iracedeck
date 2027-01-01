@@ -86832,6 +86832,19 @@
           "playedBy": null
         },
         {
+          "base": "gain-most",
+          "texts": [
+            "We gain the most in"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.pace-comparison-ahead",
+            "pit-crew.pace-comparison-behind"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
           "base": "leader-gain",
           "texts": [
             "They're quicker in"
@@ -86903,6 +86916,67 @@
             "pit-crew.pace-comparison-ahead",
             "pit-crew.pace-comparison-behind",
             "pit-crew.sector-comparison-leader"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "pace-ahead-quicker",
+          "texts": [
+            "ahead is quicker than us over a lap by"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.pace-comparison-ahead"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "pace-ahead-slower",
+          "texts": [
+            "ahead is slower than us over a lap by"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.pace-comparison-ahead"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "pace-behind-quicker",
+          "texts": [
+            "behind is quicker than us over a lap by"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.pace-comparison-behind"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "pace-behind-slower",
+          "texts": [
+            "behind is slower than us over a lap by"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.pace-comparison-behind"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "sector-worth",
+          "texts": [
+            "That's worth"
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.sector-comparison-ahead",
+            "pit-crew.sector-comparison-behind"
           ],
           "viaVar": [],
           "playedBy": null
