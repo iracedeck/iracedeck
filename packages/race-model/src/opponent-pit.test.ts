@@ -276,6 +276,13 @@ describe("stepOpponentPit", () => {
         ]);
       });
 
+      it("leaves out a car whose call was switched off meanwhile", () => {
+        tick(100, [0, 2, 4]);
+        const calls = tick(102, [], { places: inLane, isCallEnabled: (relation) => relation !== "leader" });
+
+        expect(relations(calls)).toEqual(["ahead", "behind"]);
+      });
+
       it("leaves out a car that can't be judged, and keeps the others", () => {
         const standingOf = (idx: number) => {
           if (idx === 2) throw new Error("bad car");

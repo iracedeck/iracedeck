@@ -322,17 +322,18 @@ function isComplete(judge: Judge, { openedAt, lastEntryAt }: OpponentPitWave, ru
 
 /**
  * The wave when it closes, the most important car first. A car that is back on
- * the circuit never went in, and one the player has passed was seen going in.
+ * the circuit never went in, one the player has passed was seen going in, and
+ * one whose call was switched off meanwhile is not to be heard of.
  * What a car was as it went in stays: it loses places as it slows for the pits,
  * the leader too, and that is no reason to call it something else. Only its
  * place is read again.
  */
 function settleWave(judge: Judge, cars: readonly OpponentPitCarCall[], runCar: CarRunner): OpponentPitCarCall[] {
-  const { places, standingOf } = judge.input;
+  const { places, standingOf, isCallEnabled } = judge.input;
 
   return cars
     .flatMap((entered) => {
-      if (places?.current[entered.carIdx] === "circuit") return [];
+      if (places?.current[entered.carIdx] === "circuit" || !isCallEnabled(entered.relation)) return [];
 
       let call: OpponentPitCarCall | null = entered;
 
