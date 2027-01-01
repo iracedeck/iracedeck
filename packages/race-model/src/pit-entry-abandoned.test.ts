@@ -153,4 +153,25 @@ describe("a called pit entry and the clock", () => {
       expect(stepPitEntryAbandoned(state, { ...onTrack, sessionTimeS: at + 3.1 })).toBe(true);
     }
   });
+
+  it("changes nothing while the clock stands still", () => {
+    const state = createPitEntryAbandonedState();
+
+    stepPitEntryAbandoned(state, called);
+    stepPitEntryAbandoned(state, { ...onTrack, speedMps: 40, sessionTimeS: 501 });
+
+    expect(stepPitEntryAbandoned(state, { ...onTrack, speedMps: 60, sessionTimeS: 501 })).toBe(false);
+    expect(stepPitEntryAbandoned(state, { ...onTrack, speedMps: 60, sessionTimeS: 501.1 })).toBe(true);
+  });
+
+  it("counts no time up to the first reading that has one again", () => {
+    const state = createPitEntryAbandonedState();
+
+    stepPitEntryAbandoned(state, called);
+    stepPitEntryAbandoned(state, { ...onTrack, speedMps: 40, sessionTimeS: 501 });
+    stepPitEntryAbandoned(state, { ...onTrack, speedMps: 40, sessionTimeS: null });
+
+    expect(stepPitEntryAbandoned(state, { ...onTrack, speedMps: 40, sessionTimeS: 511 })).toBe(false);
+    expect(stepPitEntryAbandoned(state, { ...onTrack, speedMps: 40, sessionTimeS: 513.1 })).toBe(true);
+  });
 });

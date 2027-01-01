@@ -58,6 +58,11 @@ function notBackOnTrack(): Pick<PitEntryAbandonedState, "onTrackS" | "slowestMps
 /** Follow a called entry. `true` on the one reading on which it is off. */
 export function stepPitEntryAbandoned(state: PitEntryAbandonedState, reading: PitEntryReading): boolean {
   const { wasCalled, place, speedMps, sessionTimeS } = reading;
+  const isClockStill = sessionTimeS !== null && sessionTimeS === state.lastTimeS;
+
+  // A pause, or the same reading twice: nothing has happened since.
+  if (isClockStill && !wasCalled) return false;
+
   const elapsed = sessionTimeS === null || state.lastTimeS === null ? 0 : sessionTimeS - state.lastTimeS;
 
   if (sessionTimeS !== null) state.lastTimeS = sessionTimeS;
@@ -90,7 +95,8 @@ export function stepPitEntryAbandoned(state: PitEntryAbandonedState, reading: Pi
   const gained = speedMps === null || state.slowestMps === null ? 0 : speedMps - state.slowestMps;
   const isOff = gained >= PIT_ABANDON_SPEED_GAIN_MPS || state.onTrackS >= PIT_ABANDON_ON_TRACK_S;
 
-  state.wasOnTrack = true;
+  // Without a time, this reading cannot start a stretch to be counted.
+  state.wasOnTrack = sessionTimeS !== null;
 
   if (isOff) Object.assign(state, notBackOnTrack(), { isOpen: false });
 
