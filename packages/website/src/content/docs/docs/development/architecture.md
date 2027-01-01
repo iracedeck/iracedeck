@@ -116,7 +116,7 @@ This table is the one place that says how far the move has come. The design and 
 
 | Reader | Moved |
 | --- | --- |
-| Actions | Setup Traction, key and dial. Replay Control's keys; its dial has not moved. Session Info. Telemetry Display, whose text can also use iRacing's own names. What Chat's keys show; its commands have not moved |
+| Actions | The seven setup actions, key and dial. Replay Control's keys; its dial has not moved. Session Info. Telemetry Display, whose text can also use iRacing's own names. What Chat's keys show; its commands have not moved |
 | Race Engineer callouts | The driver's own live place, the same value the Position key shows while racing. They get events from the bus and read the rest from the translator |
 
 ## The neutral contract
@@ -356,12 +356,13 @@ flowchart TB
   classDef adp fill:#117a68,color:#fff,stroke:#0b5548;
 ```
 
-An adapter hands every event of a key or dial to `deck-core`'s `ContextEventOrder` first. It keeps a key's setup, settings changes and removal in the order they arrived, and drops events for a key that is no longer on the device. A press then passes through four wrappers before it reaches the action, from the outside in:
+An adapter hands every event of a key or dial to `deck-core`'s `ContextEventOrder` first. It keeps a key's setup, settings changes and removal in the order they arrived, and drops events for a key that is no longer on the device. A press then passes through five wrappers before it reaches the action, from the outside in:
 
 1. `withUsageCounting`, from `usage-data`, counts the press if the user has opted in.
 2. `withWindowFocus` brings the sim's window to the front if the key's settings ask for it.
 3. `withPressSounds` plays the press sound that fits the press the action declares: a tap, a hold, or one decided on release.
-4. `withSimState` puts the neutral state on the event as `ird`.
+4. `withHoldsEnded` ends what an action holds through an intent once the key or dial is let go or leaves the screen. It also ends when the sim goes away.
+5. `withSimState` puts the neutral state on the event as `ird`.
 
 An action on the contract then sends an intent. One that is not yet on it picks the mechanism itself: an SDK command through `getCommands()` where there is one, otherwise a bound key, or a chat macro.
 
@@ -667,7 +668,7 @@ What the shape tells you:
 | `race-model` | nothing |
 | `track-data` | nothing |
 | **Audio** | |
-| `audio-scenarios` | `audio-service`, `callout-script`, `callout-settings`, `event-bus`, `iracing-sdk`, `race-model`, `sim-events-iracing` |
+| `audio-scenarios` | `app-constants`, `audio-service`, `callout-script`, `callout-settings`, `event-bus`, `iracing-sdk`, `race-model`, `sim-events-iracing` |
 | `voice-packs` | `app-constants`, `callout-script`, `fetch-utils`, `persisted-file` |
 | `audio-assets` | `callout-script` |
 | `audio-service` | `audio-native` |
@@ -719,11 +720,11 @@ These are the places where the picture on this page doesn't hold yet.
 
 ### Actions read iRacing directly
 
-Counted on 2026-12-29: 25 action files read iRacing's SDK controller. Of these, 23 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 10 files call `getCommands()`.
+Counted on 2026-12-31: 19 action files read iRacing's SDK controller. Of these, 17 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 10 files call `getCommands()`.
 
 ### The Race Engineer reads iRacing's shapes
 
-The catalog no longer calls the translator: it reads the sim only through what it is handed. But the values it gets are still iRacing's. Counted on the same day in `audio-scenarios`:
+The catalog no longer calls the translator: it reads the sim only through what it is handed. But the values it gets are still iRacing's. Counted on 2026-12-29 in `audio-scenarios`:
 
 - 18 files import types from `sim-events-iracing`;
 - 13 files use helpers from `iracing-sdk` on telemetry;

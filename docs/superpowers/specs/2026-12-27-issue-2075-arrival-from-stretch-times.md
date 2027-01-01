@@ -4,6 +4,10 @@
 >
 > Point-in-time design record. The code and `.claude/rules/` are the truth; this is not documentation.
 
+## Amended 2026-12-31: the timer is #2260
+
+Decision 8 and step 2 of *Order of work* are now an issue of their own, #2260, which this one needs. The timer already runs in every session when this starts, so decision 9 asks nothing more of it. Decision 4's opening lap is left out here, from the lap number of each pass. What it takes and answers is in the [Personal bests spec](2026-12-31-issue-2257-personal-bests.md), under *Interfaces*. This issue gives it the 200 m stretches as marks and keeps the history and the estimate.
+
 ## Goal
 
 Estimate when a faster car will be right behind the player from how fast these two cars have been driving the track ahead of them, instead of from their classes' reference laps. The faster class call (#1119) uses it to decide when to speak. It says a number of seconds again only if a recorded race shows the number can be trusted.

@@ -2036,6 +2036,19 @@ export function getCarNumber(carIdx: number): string | null {
 }
 
 /**
+ * The first name of whoever drives a car now, for a callout that names the
+ * driver its event is about (issue #2230). `null` as for {@link getCarNumber},
+ * the pace car included.
+ */
+export function getDriverFirstName(carIdx: number): string | null {
+  if (!instance) return null;
+
+  const sessionInfo = instance.controller.getSessionInfo() as Record<string, unknown> | null;
+
+  return resolvePaceCars(sessionInfo).has(carIdx) ? null : getDriverFirstNameFromSessionInfo(sessionInfo, carIdx);
+}
+
+/**
  * One car's slot in the canonical `order`, the shared body of
  * {@link getLivePosition} and {@link getLiveCarPosition}: `null` when the car
  * has no rank, the class position derived from the order with no official

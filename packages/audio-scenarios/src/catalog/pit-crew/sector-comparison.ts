@@ -53,6 +53,7 @@ import { carNumberRef } from "./car-number-clip.js";
 import type { UnderCautionResolver } from "./caution.js";
 import { lapStillCurrent } from "./lap-announcement.js";
 import type { LapCompletedSnapshot, LapCompletedSnapshotResolver } from "./lap-time.js";
+import { defineDriverName, type OtherDriverDeps } from "./other-driver.js";
 import { isRaceSession } from "./race-start.js";
 
 // ---------------------------------------------------------------------------
@@ -516,7 +517,7 @@ function stashedPicture(ctx: ScenarioContext): SectorPicture | null {
 // ---------------------------------------------------------------------------
 
 /** What the family reads besides its event. */
-export type SectorComparisonDeps = {
+export type SectorComparisonDeps = OtherDriverDeps & {
   getSectorComparison: SectorComparisonResolver;
   getSessionClass: () => SessionClass | null;
   getUnderFullCourseCaution: UnderCautionResolver;
@@ -525,6 +526,9 @@ export type SectorComparisonDeps = {
   /** Built in `registerPitCrew` from the three opt-ins and the active voice's script. */
   isSelectable: SectorTargetSelectableResolver;
 };
+
+/** What the family needs of the engine to register its vocabulary. */
+type SectorVocabularyEngine = Pick<IScenarioEngine, "defineVar" | "defineCond" | "defineCase" | "recordedBases">;
 
 /** Each target's contract id. */
 export const SECTOR_COMPARISON_CONTRACT_IDS = {
@@ -611,7 +615,7 @@ function playerLapClean(input: SectorComparisonInput, lap: number): boolean {
  * scripts may name and its three contracts, sharing one selection per lap.
  */
 export function buildSectorComparison(deps: SectorComparisonDeps): {
-  registerVocabulary(engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "defineCase">): void;
+  registerVocabulary(engine: SectorVocabularyEngine): void;
   contracts: readonly ScenarioContract[];
 } {
   /**
@@ -639,7 +643,9 @@ export function buildSectorComparison(deps: SectorComparisonDeps): {
     return picture;
   };
 
-  const registerVocabulary = (engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "defineCase">): void => {
+  const registerVocabulary = (engine: SectorVocabularyEngine): void => {
+    defineDriverName(engine, "sectorComparison", (ctx) => stashedPicture(ctx)?.carIdx ?? null, deps);
+
     engine.defineVar(
       "sectorComparison.paceSeconds",
       (ctx) => {

@@ -38,6 +38,8 @@ const EXPECTED: Readonly<
   "Chance on the car ahead": { target: "ahead", gainSector: 1 },
   "Car behind quicker": { target: "behind", lossSector: 2 },
   "Same picture twice": { target: "ahead", gainSector: 3 },
+  "Chance on the car ahead, by name": { target: "ahead", gainSector: 2 },
+  "Car behind quicker, by name": { target: "behind", lossSector: 1 },
 };
 
 function snapshotOf(label: string): SectorComparisonInput {
@@ -68,7 +70,7 @@ function press(label: string, memory: { spoken: Map<SectorTarget, SpokenSectorPi
 }
 
 describe("the Sectors shortcuts", () => {
-  it("are the seven the voice scripts' test lines name", () => {
+  it("are the nine the voice scripts' test lines name", () => {
     expect(SECTORS.map((s) => s.label)).toEqual(Object.keys(EXPECTED));
   });
 

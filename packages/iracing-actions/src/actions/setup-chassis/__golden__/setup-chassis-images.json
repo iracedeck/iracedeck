@@ -1,0 +1,2287 @@
+{
+  "key {\"setting\":\"view-diff-preload\"}": [
+    "appeared 5202d07a7ac7",
+    "301 f7d5bfa1b2f9",
+    "303 31568f34e0b4",
+    "306 37a8944f1366",
+    "309 696f6d242419",
+    "312 3a4087122aa2",
+    "315 8bdf68687b1c",
+    "gone 99c4529d1a33",
+    "361 37a8944f1366"
+  ],
+  "key {\"setting\":\"view-diff-entry\"}": [
+    "appeared 814f80cba28e",
+    "301 1bf76844e6ce",
+    "304 c46d14583a24",
+    "308 84d7fb672950",
+    "312 cc41a646bd3e",
+    "gone 0b9a789c08c8",
+    "361 cc41a646bd3e"
+  ],
+  "key {\"setting\":\"view-diff-middle\"}": [
+    "appeared 51ff350c645e",
+    "gone 685285a5f258",
+    "361 51ff350c645e"
+  ],
+  "key {\"setting\":\"view-diff-exit\"}": [
+    "appeared 780dce63202f",
+    "301 9ba11cce344e",
+    "302 26e0dae6c35f",
+    "304 896c39a466f6",
+    "306 27e0e2dd0600",
+    "308 e7ed97d0409f",
+    "310 13ca595ea113",
+    "312 9ba11cce344e",
+    "314 26e0dae6c35f",
+    "gone 6edce5ab37a3",
+    "361 9ba11cce344e",
+    "362 26e0dae6c35f"
+  ],
+  "key {\"setting\":\"view-anti-roll-front\"}": [
+    "appeared d89003c7215a",
+    "301 17a0d2218673",
+    "303 4154f8033ee7",
+    "306 4fb1319d6f11",
+    "309 93830c196920",
+    "312 80866efe5144",
+    "315 f090bdeb8308",
+    "gone c56dcd6d1385",
+    "361 4fb1319d6f11"
+  ],
+  "key {\"setting\":\"view-anti-roll-rear\"}": [
+    "appeared a6a6933901e5",
+    "301 75f1e2dfbc2a",
+    "304 f681f882edaa",
+    "308 0085c5997a2d",
+    "312 bc7fca980eae",
+    "gone b7e17aeceed5",
+    "361 bc7fca980eae"
+  ],
+  "key {\"setting\":\"view-power-steering\"}": [
+    "appeared deb97e4bf317",
+    "301 cc9eded55340",
+    "305 60f7ba12db92",
+    "310 f13fcaa2c8c1",
+    "315 398bb362bc58",
+    "gone d6b59541689f",
+    "361 cc9eded55340"
+  ],
+  "key {\"setting\":\"view-weight-jacker-left\"}": [
+    "appeared 6813317d1f7f",
+    "301 e12c81b2c2e8",
+    "302 0783fc0e2215",
+    "304 a2d17911829c",
+    "306 c48e8fcdff49",
+    "308 8911b4bbe423",
+    "310 e12c81b2c2e8",
+    "312 0783fc0e2215",
+    "314 a2d17911829c",
+    "gone 7bd67eed93e0",
+    "361 e12c81b2c2e8",
+    "362 0783fc0e2215"
+  ],
+  "key {\"setting\":\"view-weight-jacker-right\"}": [
+    "appeared 1f71acb62058",
+    "301 92088ddc4323",
+    "303 165e62636741",
+    "306 dd491de350f5",
+    "309 10bc63c571de",
+    "312 6c1fc4eda7f0",
+    "315 92088ddc4323",
+    "gone 0294445464c8",
+    "361 92088ddc4323"
+  ],
+  "key {\"setting\":\"view-lr-spring-offset\"}": [
+    "appeared 513621280401",
+    "301 56cec41be8a4",
+    "304 189b745f99bb",
+    "308 e01b448e2f11",
+    "312 b284fdc85f71",
+    "gone 8590ce37d06b",
+    "361 71aaf907aab1"
+  ],
+  "key {\"setting\":\"view-rr-spring-offset\"}": [
+    "appeared 3f5c189d6a4a",
+    "301 ba1b72931de4",
+    "305 ee914b8d7105",
+    "308 f12745ae9b5b",
+    "310 68109a6f394a",
+    "315 5daa25ddafdd",
+    "gone 98812dad282c",
+    "361 68109a6f394a"
+  ],
+  "key {\"setting\":\"differential-preload\"}": [
+    "appeared 540c5c9e5086",
+    "gone 7d9668fb7457",
+    "361 540c5c9e5086"
+  ],
+  "key {\"setting\":\"differential-entry\"}": [
+    "appeared b6a386e9b129",
+    "gone 71920552a126",
+    "361 b6a386e9b129"
+  ],
+  "key {\"setting\":\"differential-middle\"}": [
+    "appeared 9339c341e85c",
+    "gone 96e029f8df78",
+    "361 9339c341e85c"
+  ],
+  "key {\"setting\":\"differential-exit\"}": [
+    "appeared fda1d892623e",
+    "gone f64c489f2314",
+    "361 fda1d892623e"
+  ],
+  "key {\"setting\":\"front-arb\"}": [
+    "appeared f4f9b191fee6",
+    "gone 8d55bca01331",
+    "361 f4f9b191fee6"
+  ],
+  "key {\"setting\":\"rear-arb\"}": [
+    "appeared 9cbfe0808de2",
+    "gone a40d85166451",
+    "361 9cbfe0808de2"
+  ],
+  "key {\"setting\":\"lr-spring\"}": [
+    "appeared c4f1e0c82610",
+    "gone ba8675b81eb6",
+    "361 c4f1e0c82610"
+  ],
+  "key {\"setting\":\"rr-spring\"}": [
+    "appeared 566f9bc01a6e",
+    "gone 9a3856497bc5",
+    "361 566f9bc01a6e"
+  ],
+  "key {\"setting\":\"lf-shock\"}": [
+    "appeared 6a57a96d62bf",
+    "gone 1a8718e8d47f",
+    "361 6a57a96d62bf"
+  ],
+  "key {\"setting\":\"rf-shock\"}": [
+    "appeared eeda75a5f009",
+    "gone 54fe549b37d5",
+    "361 eeda75a5f009"
+  ],
+  "key {\"setting\":\"lr-shock\"}": [
+    "appeared 6221395058bd",
+    "gone e665f9fadd9d",
+    "361 6221395058bd"
+  ],
+  "key {\"setting\":\"rr-shock\"}": [
+    "appeared 35d1a10f7bf5",
+    "gone fc7a729ea549",
+    "361 35d1a10f7bf5"
+  ],
+  "key {\"setting\":\"power-steering\"}": [
+    "appeared c9b37956ef2c",
+    "gone cb6b1379c9d6",
+    "361 c9b37956ef2c"
+  ],
+  "key {\"setting\":\"view-diff-preload\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 7518e448db23",
+    "301 83e4e72991a4",
+    "302 17ced558d058",
+    "303 5211f7eb12e9",
+    "304 f38f3a7e7862",
+    "305 2a05e560177f",
+    "306 b67c376d8dcf",
+    "307 b9c396210e37",
+    "308 1a387699433b",
+    "309 118e86148ed3",
+    "310 27b6e251b401",
+    "311 268e9b32aef5",
+    "312 2342e8222880",
+    "313 9c4769528421",
+    "314 e221bdd898c6",
+    "315 7f4dcf0e9e0e",
+    "gone 3c0254394b31",
+    "361 3f3ec4e4faeb",
+    "362 9e26537c87a6"
+  ],
+  "key {\"setting\":\"view-diff-entry\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 7518e448db23",
+    "301 83e4e72991a4",
+    "302 17ced558d058",
+    "303 db0c67e22501",
+    "304 f38f3a7e7862",
+    "305 2a05e560177f",
+    "306 4b0b5ca736b7",
+    "307 1d85b8f7383e",
+    "308 1a387699433b",
+    "309 92fe941dc26e",
+    "310 c4ec1f33dd28",
+    "311 546b0eaea514",
+    "312 31ffb3b86bd6",
+    "313 53f05e099ee5",
+    "314 78a3cceb8d43",
+    "315 549780cf2c02",
+    "gone 3c0254394b31",
+    "361 4b97310be389",
+    "362 ace9b854a1d1"
+  ],
+  "key {\"setting\":\"view-diff-middle\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 7518e448db23",
+    "301 14d931e79159",
+    "302 df1acfe0ff58",
+    "303 13aff6110599",
+    "304 e4ab1a4d2511",
+    "305 cfa0ac954861",
+    "306 e8d611a1d7de",
+    "307 32137405a2ef",
+    "308 da4e00fd4708",
+    "309 d5efcc8dcb82",
+    "310 0240528371d4",
+    "311 e447722742cb",
+    "312 fa115e1f095d",
+    "313 7094531fe65e",
+    "314 72b78ea96d08",
+    "315 7f163f011c5f",
+    "gone 3c0254394b31",
+    "361 23a6fef8ce63",
+    "362 059cdec71adf"
+  ],
+  "key {\"setting\":\"view-diff-exit\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 7518e448db23",
+    "301 c01edc653c35",
+    "302 17ced558d058",
+    "303 db0c67e22501",
+    "304 f38f3a7e7862",
+    "305 2a05e560177f",
+    "306 b67c376d8dcf",
+    "307 b9c396210e37",
+    "308 ea350e6d1288",
+    "309 118e86148ed3",
+    "310 45e819676ce6",
+    "311 156ab15b0da6",
+    "312 c2dbae419d96",
+    "313 a14fe85ccef5",
+    "314 4dc2336a2470",
+    "315 70faea41f966",
+    "gone 3c0254394b31",
+    "361 bc1465fa1c98",
+    "362 a3b91e088590"
+  ],
+  "key {\"setting\":\"view-anti-roll-front\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 7518e448db23",
+    "301 c60a698091cd",
+    "302 4b420d59a70d",
+    "303 f7879377fe4e",
+    "304 7f5dd84a11a0",
+    "305 10cfc3aabcfd",
+    "306 8cd1bc530634",
+    "307 416bdf57ad8f",
+    "308 b8f8e45eea69",
+    "309 a08d33883016",
+    "310 128b7f370e5d",
+    "311 28232feb1d00",
+    "312 7dcf28ac96ca",
+    "313 71b1d2a0ca0c",
+    "314 8188517e4e47",
+    "315 549780cf2c02",
+    "gone 3c0254394b31",
+    "361 0997767feb48",
+    "362 a3b91e088590"
+  ],
+  "key {\"setting\":\"view-anti-roll-rear\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 7518e448db23",
+    "301 c60a698091cd",
+    "302 4b420d59a70d",
+    "303 a9657e559f0b",
+    "304 7f5dd84a11a0",
+    "305 10cfc3aabcfd",
+    "306 e7f3ccfd4765",
+    "307 faee968dea35",
+    "308 b8f8e45eea69",
+    "309 7c4dba5d313d",
+    "310 1765612c0922",
+    "311 9a139cf30a21",
+    "312 b5beb29c4554",
+    "313 75f14c5e0766",
+    "314 9aa5c09c768d",
+    "315 0800eef292fd",
+    "gone 3c0254394b31",
+    "361 c2d38c5bd69e",
+    "362 2fd5c9648b5d"
+  ],
+  "key {\"setting\":\"view-power-steering\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 7518e448db23",
+    "301 a22aabc7cf96",
+    "302 bb61c5e19824",
+    "303 220cc1d1dba9",
+    "304 44914293dc35",
+    "305 74c19072f1e8",
+    "306 8639113c734c",
+    "307 12dcaf77dc70",
+    "308 ea350e6d1288",
+    "309 118e86148ed3",
+    "310 45e819676ce6",
+    "311 156ab15b0da6",
+    "312 2342e8222880",
+    "313 9c4769528421",
+    "314 e221bdd898c6",
+    "315 7f4dcf0e9e0e",
+    "gone 3c0254394b31",
+    "361 3f3ec4e4faeb",
+    "362 9e26537c87a6"
+  ],
+  "key {\"setting\":\"view-weight-jacker-left\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 4b12c7f0b36c",
+    "301 ccf2db1919f7",
+    "302 96aea752224f",
+    "303 cad57111bcb0",
+    "304 a6227e2252fd",
+    "305 b40c84bde7cb",
+    "306 01b0e2d20cb8",
+    "307 0b7233b62855",
+    "308 a08288f3ab05",
+    "309 1047a96c5acf",
+    "310 2ed93113fd75",
+    "311 d680c038c2c0",
+    "312 c9d341ec26ee",
+    "313 e3713597ac9c",
+    "314 9ee2ab702bbc",
+    "315 0d11d4028b0f",
+    "gone ef062e0bd435",
+    "361 de523403deb8",
+    "362 be591fb9deee"
+  ],
+  "key {\"setting\":\"view-weight-jacker-right\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 4b12c7f0b36c",
+    "301 ccf2db1919f7",
+    "302 c92edc8f94d5",
+    "303 cad57111bcb0",
+    "304 a64e6d9aa47a",
+    "305 bc7c927ea7c9",
+    "306 0909be430d25",
+    "307 1be024c52804",
+    "308 33f620ebe70d",
+    "309 2d5749c94b7a",
+    "310 5a29ab5356a5",
+    "311 dd23109b830d",
+    "312 37f53d39c3e7",
+    "313 511ec5dd6acb",
+    "314 860617fbed6f",
+    "315 278e5d39e597",
+    "gone ef062e0bd435",
+    "361 de523403deb8",
+    "362 01c0a0890882"
+  ],
+  "key {\"setting\":\"view-lr-spring-offset\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 1ca469b546f1",
+    "301 c20438468c3e",
+    "302 4f5128e3b29c",
+    "303 8a07bb718705",
+    "304 a7a60a20c138",
+    "305 4ba23cd10931",
+    "306 d8a7ccf04cda",
+    "307 ed13ebf49a77",
+    "308 84c887dedc6f",
+    "309 c3b4e9df05af",
+    "310 dbe576d3b186",
+    "311 f4aac747b85c",
+    "312 8992a7106de4",
+    "313 9a7e980bbcb1",
+    "314 853e5fa3fe70",
+    "315 053f473bb4fb",
+    "gone f1442191ac0c",
+    "361 981043d74a66",
+    "362 98f67b0362dd"
+  ],
+  "key {\"setting\":\"view-rr-spring-offset\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 1ca469b546f1",
+    "301 c20438468c3e",
+    "302 4f5128e3b29c",
+    "303 8a07bb718705",
+    "304 ad28f6723846",
+    "305 4ba23cd10931",
+    "306 d8a7ccf04cda",
+    "307 ed13ebf49a77",
+    "308 2fab545f6c82",
+    "309 ec8db5d61860",
+    "310 dbe576d3b186",
+    "311 f4aac747b85c",
+    "312 7b1cf5b5fe9f",
+    "313 4bda92100b51",
+    "314 b4e6617cff21",
+    "315 053f473bb4fb",
+    "gone f1442191ac0c",
+    "361 e452b157b0b7",
+    "362 f863781580d4"
+  ],
+  "key {\"setting\":\"differential-preload\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 7a2ddc465777",
+    "301 c4ace71bf616",
+    "302 b48da4abbd44",
+    "303 76052ac5adf5",
+    "304 f65d2f6349da",
+    "305 747bdf903d8d",
+    "306 ba4ba1b383c5",
+    "307 fe146c4465e1",
+    "308 5ee9418ae219",
+    "309 f89340be9433",
+    "310 42b907e7ab2b",
+    "311 da38fe0d86f1",
+    "312 02465b6af20d",
+    "313 5e86293d5c0c",
+    "314 5bf650aee214",
+    "315 7949537daee8",
+    "gone b569ca21f2e4",
+    "361 3c0aed921d2d",
+    "362 d2bcdebf1779"
+  ],
+  "key {\"setting\":\"differential-entry\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 093e8b83adc6",
+    "301 a26e08520473",
+    "302 9ccfc6b69dda",
+    "303 bb2f935e467d",
+    "304 fd1962d68a11",
+    "305 10858e98ca58",
+    "306 9e14b87947dc",
+    "307 d7cf2de6c093",
+    "308 12abb825f4a7",
+    "309 15cbc1776500",
+    "310 2058d1cafa5e",
+    "311 c5390e3c6e07",
+    "312 56d42c92636f",
+    "313 ff96fc4a38f2",
+    "314 fac9398cf0b9",
+    "315 ee2e43d6a252",
+    "gone 2d9fed2a33af",
+    "361 b0de5a8fb072",
+    "362 c54fa078d9c3"
+  ],
+  "key {\"setting\":\"differential-middle\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 25ef10e7504f",
+    "301 890e33c9d7ef",
+    "302 8d775c2b37e0",
+    "303 1941432605f4",
+    "304 c6d89777c25a",
+    "305 f861b38518aa",
+    "306 31c5ef4f1268",
+    "307 f1fdda669e49",
+    "308 8d107f3f8566",
+    "309 0c4329c3d413",
+    "310 b9db0c9fe505",
+    "311 fc3d27b41c56",
+    "312 7f099522448c",
+    "313 d565d2f7e4f9",
+    "314 4aa9913a0a5d",
+    "315 8be5fce78bca",
+    "gone 3938122c7ca5",
+    "361 96377afeb5f9",
+    "362 48d87c1328b3"
+  ],
+  "key {\"setting\":\"differential-exit\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 394af23826a9",
+    "301 ad88022a1bc6",
+    "302 8583fddd1d11",
+    "303 1834e9f17f6f",
+    "304 e3b750da67db",
+    "305 32c31e541cad",
+    "306 3fa585540423",
+    "307 32b56ff98d18",
+    "308 52f01492c994",
+    "309 e47551036686",
+    "310 c86664489f73",
+    "311 96ec5314c50a",
+    "312 e8e7cc2eeb09",
+    "313 b6e11b3ebc0b",
+    "314 2efe61efb1be",
+    "315 ace160734dd4",
+    "gone b77be691ed26",
+    "361 0ae23a0a6c32",
+    "362 b1d35ae4dae8"
+  ],
+  "key {\"setting\":\"front-arb\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared f709e111b460",
+    "301 be48c29f312a",
+    "302 8a6c76acd11a",
+    "303 dbe4347eff3a",
+    "304 635e726efecc",
+    "305 1ef357a36939",
+    "306 0e01a358a865",
+    "307 d54a7ed571b5",
+    "308 affcc89a67ac",
+    "309 456a84db7736",
+    "310 b9581e50c15f",
+    "311 199657f49f95",
+    "312 30edc2f65b66",
+    "313 3a7a8a7d0a3b",
+    "314 cf0299592e11",
+    "315 28a61839bc5e",
+    "gone ff9d823e14ee",
+    "361 e4304908a4d4",
+    "362 29d858a1b7f9"
+  ],
+  "key {\"setting\":\"rear-arb\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 4fe3a0dfa52e",
+    "301 d50566c06771",
+    "302 2f280b484359",
+    "303 5798bbcc6d98",
+    "304 2e36fd7cf7d7",
+    "305 65337a905c62",
+    "306 ebeb5b5323ff",
+    "307 ecd110ca4510",
+    "308 24dbdaf78488",
+    "309 82544410b8cd",
+    "310 dd4baa92473e",
+    "311 4d406aab2efc",
+    "312 429a724b8820",
+    "313 7a4df0db90e7",
+    "314 bd4d301c74ec",
+    "315 dbb0f2e329e1",
+    "gone 1bb7c1c3d420",
+    "361 f7a6bc98ab03",
+    "362 d8b4b76d4766"
+  ],
+  "key {\"setting\":\"lr-spring\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared d617dab5ca3a",
+    "301 e396121cd2bd",
+    "302 fa72027e424a",
+    "303 a420ff465b45",
+    "304 ad54de99616e",
+    "305 3ff1a24c8d5a",
+    "306 19f45f75a208",
+    "307 93873617970e",
+    "308 01406ac7980d",
+    "309 61e4800c1550",
+    "310 67008a566749",
+    "311 0b15ef6ed3e1",
+    "312 e475fd91ce70",
+    "313 4be65e0f47ca",
+    "314 a07fb168d0fe",
+    "315 b512b613e5fe",
+    "gone 45030494aa76",
+    "361 3a225e950650",
+    "362 b80473ff9980"
+  ],
+  "key {\"setting\":\"rr-spring\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared d4ebc960f44c",
+    "301 68c05b5038ca",
+    "302 20740fbbda03",
+    "303 0484ee7b658f",
+    "304 795b8f6992d3",
+    "305 29b024204430",
+    "306 729dd8dde3a4",
+    "307 2999433e2f9c",
+    "308 225b71be93d2",
+    "309 1d7a1d063866",
+    "310 af6c57b34590",
+    "311 2c350e2e7b7d",
+    "312 90083cfd9c93",
+    "313 112b5dcd38c1",
+    "314 9250d6836076",
+    "315 ac4b7b7aeba1",
+    "gone a0e56e217d6f",
+    "361 c0df13fab055",
+    "362 40d22b396ca1"
+  ],
+  "key {\"setting\":\"lf-shock\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared b54b2467d11c",
+    "301 3e9c1e731cbe",
+    "302 878e7a85b9d4",
+    "303 dfb13d6368d3",
+    "304 b0e08c1695b5",
+    "305 34443cace1b8",
+    "306 1f39d04cd0a9",
+    "307 9499c8947b2c",
+    "308 186c10958be7",
+    "309 d2d188676a11",
+    "310 21a4913b0f03",
+    "311 964398d28fdf",
+    "312 38d73188aa8e",
+    "313 f2058e1e4a28",
+    "314 6422daf0ef20",
+    "315 f52329603275",
+    "gone 54a271a3d9be",
+    "361 8e0c42107333",
+    "362 1539c17d2715"
+  ],
+  "key {\"setting\":\"rf-shock\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 9ce9a00f5630",
+    "301 6dc14abe50e3",
+    "302 ae00188e027d",
+    "303 781c861359a8",
+    "304 3336cf5d5d69",
+    "305 9c0ebd3ad2ea",
+    "306 561eb361dffe",
+    "307 a5e13567b081",
+    "308 5f9adc37c47f",
+    "309 3591a86439d8",
+    "310 05d9ccdeb4db",
+    "311 0f9dd8535b28",
+    "312 f70669c06a24",
+    "313 eb10fe619640",
+    "314 ee9cdc045354",
+    "315 d4509b9f4476",
+    "gone 88cbaf8581d6",
+    "361 0d652f3e67a8",
+    "362 ac91cd76e8e1"
+  ],
+  "key {\"setting\":\"lr-shock\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared b76cf79ef40a",
+    "301 1670c5821251",
+    "302 cdd45322f806",
+    "303 cb0b88433cd1",
+    "304 6644ff01f3a3",
+    "305 e1e077df9928",
+    "306 7fac7cdbe0e6",
+    "307 4fda1ce81b90",
+    "308 9ae8c6055cd4",
+    "309 987abdd0448f",
+    "310 bfdf72e3372c",
+    "311 b91533237e93",
+    "312 4b548c5893f0",
+    "313 3dcbdcb7842d",
+    "314 f1647012b2b8",
+    "315 eec30485d267",
+    "gone fcb62b93d8e4",
+    "361 ff5b0f7433f4",
+    "362 55dc54c85421"
+  ],
+  "key {\"setting\":\"rr-shock\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 2aff32e1fc22",
+    "301 51368f017583",
+    "302 91cea7978082",
+    "303 ef11607dbbf4",
+    "304 50287be1284a",
+    "305 9c895984279d",
+    "306 cfc3ad583d4c",
+    "307 1f1f671aa69a",
+    "308 26569fd019c3",
+    "309 bd9f61b49d52",
+    "310 4ba22108ab70",
+    "311 1c007701e725",
+    "312 403714e9f7fb",
+    "313 1698f30c14ee",
+    "314 d2f8d09a420a",
+    "315 558856bf58fb",
+    "gone acb8db1322cf",
+    "361 e3f8ac7aa3f3",
+    "362 a44ad23d3f67"
+  ],
+  "key {\"setting\":\"power-steering\",\"dualPressEnabled\":false,\"titleOverrides\":{\"titleText\":\"{{telemetry.Speed}} LAP {{telemetry.Lap}}\",\"showTitle\":true}}": [
+    "appeared 1b3f1a7983f8",
+    "301 ac3afdf98e2b",
+    "302 2af9fa82e9cc",
+    "303 d0e7b42cc166",
+    "304 27d379d36a8a",
+    "305 99c76806fa82",
+    "306 00ab89489b6c",
+    "307 384db476d505",
+    "308 dc768bcc38c7",
+    "309 489da40e2608",
+    "310 65f319f858e2",
+    "311 fe252e95ea8d",
+    "312 1b7e7698067c",
+    "313 7020c8543887",
+    "314 5345d3f608b0",
+    "315 b688bf43e015",
+    "gone 5db5e477cc69",
+    "361 282afcf71860",
+    "362 88772103a900"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"increase\",\"keyStyle\":\"legacy\"}": [
+    "appeared 540c5c9e5086",
+    "gone 7d9668fb7457",
+    "361 540c5c9e5086"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"decrease\",\"keyStyle\":\"legacy\"}": [
+    "appeared acca69c5c5aa",
+    "gone 5144c5f66531",
+    "361 acca69c5c5aa"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"increase\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 4889b075c24c",
+    "301 8023ea680941",
+    "303 34ab1798144c",
+    "306 fdb23ed42d82",
+    "309 2938f2dacb10",
+    "312 f7e12936e0be",
+    "315 985dcfc8bd81",
+    "gone f3d7daee65fe",
+    "361 fdb23ed42d82"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"decrease\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared f7ce4ada48a3",
+    "301 b52655394d83",
+    "303 7042922071c7",
+    "306 c633d336ae3c",
+    "309 5d0cc5dffb85",
+    "312 e613875b0838",
+    "315 7c5a87ed3b59",
+    "gone 0825ef9116b7",
+    "361 c633d336ae3c"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"increase\",\"keyStyle\":\"split\"}": [
+    "appeared b429d3166c7c",
+    "301 bca2ff33b44e",
+    "303 0cecfbabd891",
+    "306 cab607d7debf",
+    "309 b24c93b03b71",
+    "312 271e46ac6ad3",
+    "315 0834bba3a236",
+    "gone 966d683086ab",
+    "361 cab607d7debf"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"decrease\",\"keyStyle\":\"split\"}": [
+    "appeared 911bd655a0c6",
+    "301 f39cf030bb53",
+    "303 c659b7bfbea7",
+    "306 ba5d85161b6a",
+    "309 ee8424fe9f3e",
+    "312 2b9affbfd4c7",
+    "315 43c53c24a21e",
+    "gone a8616e6c4109",
+    "361 ba5d85161b6a"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"increase\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 75b0cf903bb1",
+    "301 64a101af305a",
+    "303 5eddf38b5e01",
+    "306 7dcbde2572d5",
+    "309 1533bbbaa68a",
+    "312 7ff711dfefcd",
+    "315 c751ea50f846",
+    "gone 8feb87c6a720",
+    "361 7dcbde2572d5"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"decrease\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 0400e1f24c27",
+    "301 831fc4c3741f",
+    "303 17e57524d3e6",
+    "306 9ad79fd6fbf2",
+    "309 53d1092906ee",
+    "312 c72c20068e2b",
+    "315 7bd70252d437",
+    "gone 94341172b56c",
+    "361 9ad79fd6fbf2"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"increase\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 5d30e06c01e1",
+    "gone c76cffe6359c",
+    "361 5d30e06c01e1"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"decrease\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared b6644b413ca9",
+    "gone 80234af2f590",
+    "361 b6644b413ca9"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"increase\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3bd05ab9d169",
+    "gone 4b41be34e629",
+    "361 3bd05ab9d169"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"decrease\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3548bee7045b",
+    "gone 8c33c0332cbb",
+    "361 3548bee7045b"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"increase\",\"keyStyle\":\"pill-end\"}": [
+    "appeared ebebf0a759b6",
+    "gone 4d2a931368ca",
+    "361 ebebf0a759b6"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"decrease\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 551c3a6c2fa9",
+    "gone 6424d7206eef",
+    "361 551c3a6c2fa9"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 540c5c9e5086",
+    "gone 7d9668fb7457",
+    "361 540c5c9e5086"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared acca69c5c5aa",
+    "gone 5144c5f66531",
+    "361 acca69c5c5aa"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 540c5c9e5086",
+    "gone 7d9668fb7457",
+    "361 540c5c9e5086"
+  ],
+  "key {\"setting\":\"differential-preload\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared acca69c5c5aa",
+    "gone 5144c5f66531",
+    "361 acca69c5c5aa"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"increase\",\"keyStyle\":\"legacy\"}": [
+    "appeared b6a386e9b129",
+    "gone 71920552a126",
+    "361 b6a386e9b129"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"decrease\",\"keyStyle\":\"legacy\"}": [
+    "appeared 5bc519bce7b0",
+    "gone 2badb928a572",
+    "361 5bc519bce7b0"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"increase\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared e8503499c170",
+    "301 bea2a226a106",
+    "304 48f0c1873a09",
+    "308 d3fa1d60aa97",
+    "312 610c1233365c",
+    "gone d8bc88c13033",
+    "361 610c1233365c"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"decrease\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared a09d533d4f34",
+    "301 265a9da0e950",
+    "304 5cf56b8793c0",
+    "308 b1b758a8fb4d",
+    "312 fa76263fd52d",
+    "gone 8ffd6b49dd7e",
+    "361 fa76263fd52d"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"increase\",\"keyStyle\":\"split\"}": [
+    "appeared cb56edeb1821",
+    "301 60b142ebeb47",
+    "304 77f6736601d5",
+    "308 f57e2229feea",
+    "312 ca7164c27e93",
+    "gone 063d14455021",
+    "361 ca7164c27e93"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"decrease\",\"keyStyle\":\"split\"}": [
+    "appeared ebbdca461a75",
+    "301 b5835ffc7919",
+    "304 74a0f15265e9",
+    "308 09a734786382",
+    "312 580040d5a7de",
+    "gone 747a358e9ec4",
+    "361 580040d5a7de"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"increase\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 332727f867db",
+    "301 afe847adb29b",
+    "304 98d9def8b286",
+    "308 6b980948d6aa",
+    "312 8ef1525ce317",
+    "gone 89f7e6195056",
+    "361 8ef1525ce317"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"decrease\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 4fe631b84501",
+    "301 95a2c0e4b73a",
+    "304 262eb3582fe5",
+    "308 468b5ff77529",
+    "312 a66c8bb0781b",
+    "gone 1dbb72a46ae5",
+    "361 a66c8bb0781b"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"increase\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 5d30e06c01e1",
+    "gone c76cffe6359c",
+    "361 5d30e06c01e1"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"decrease\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared b6644b413ca9",
+    "gone 80234af2f590",
+    "361 b6644b413ca9"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"increase\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3bd05ab9d169",
+    "gone 4b41be34e629",
+    "361 3bd05ab9d169"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"decrease\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3548bee7045b",
+    "gone 8c33c0332cbb",
+    "361 3548bee7045b"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"increase\",\"keyStyle\":\"pill-end\"}": [
+    "appeared ebebf0a759b6",
+    "gone 4d2a931368ca",
+    "361 ebebf0a759b6"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"decrease\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 551c3a6c2fa9",
+    "gone 6424d7206eef",
+    "361 551c3a6c2fa9"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared b6a386e9b129",
+    "gone 71920552a126",
+    "361 b6a386e9b129"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 5bc519bce7b0",
+    "gone 2badb928a572",
+    "361 5bc519bce7b0"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared b6a386e9b129",
+    "gone 71920552a126",
+    "361 b6a386e9b129"
+  ],
+  "key {\"setting\":\"differential-entry\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 5bc519bce7b0",
+    "gone 2badb928a572",
+    "361 5bc519bce7b0"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"increase\",\"keyStyle\":\"legacy\"}": [
+    "appeared 9339c341e85c",
+    "gone 96e029f8df78",
+    "361 9339c341e85c"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"decrease\",\"keyStyle\":\"legacy\"}": [
+    "appeared 791d832280bd",
+    "gone ed02b2f615cb",
+    "361 791d832280bd"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"increase\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 4f3d82cef5e5",
+    "gone e44e5fe26c0a",
+    "361 4f3d82cef5e5"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"decrease\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared b78475e95d35",
+    "gone ce6c42a739c1",
+    "361 b78475e95d35"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"increase\",\"keyStyle\":\"split\"}": [
+    "appeared 0ab450877afe",
+    "gone 4bdb4cc4c6e6",
+    "361 0ab450877afe"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"decrease\",\"keyStyle\":\"split\"}": [
+    "appeared 110d7aa940d7",
+    "gone c993d8f71388",
+    "361 110d7aa940d7"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"increase\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 2d145ac2168c",
+    "gone 8582ad965672",
+    "361 2d145ac2168c"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"decrease\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 332ffce42559",
+    "gone 4f63efc60209",
+    "361 332ffce42559"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"increase\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 398c384ebf87",
+    "gone 2180e8e4a22f",
+    "361 398c384ebf87"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"decrease\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared b6644b413ca9",
+    "gone 80234af2f590",
+    "361 b6644b413ca9"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"increase\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 1f2d727771fc",
+    "gone a5ef73f35059",
+    "361 1f2d727771fc"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"decrease\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3548bee7045b",
+    "gone 8c33c0332cbb",
+    "361 3548bee7045b"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"increase\",\"keyStyle\":\"pill-end\"}": [
+    "appeared ff13d2623b11",
+    "gone dcb9419377b1",
+    "361 ff13d2623b11"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"decrease\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 551c3a6c2fa9",
+    "gone 6424d7206eef",
+    "361 551c3a6c2fa9"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 9339c341e85c",
+    "gone 96e029f8df78",
+    "361 9339c341e85c"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 791d832280bd",
+    "gone ed02b2f615cb",
+    "361 791d832280bd"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 9339c341e85c",
+    "gone 96e029f8df78",
+    "361 9339c341e85c"
+  ],
+  "key {\"setting\":\"differential-middle\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 791d832280bd",
+    "gone ed02b2f615cb",
+    "361 791d832280bd"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"increase\",\"keyStyle\":\"legacy\"}": [
+    "appeared fda1d892623e",
+    "gone f64c489f2314",
+    "361 fda1d892623e"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"decrease\",\"keyStyle\":\"legacy\"}": [
+    "appeared eda5ad6d6320",
+    "gone d00b9a99c991",
+    "361 eda5ad6d6320"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"increase\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 69c24e081213",
+    "301 2ca7290723ec",
+    "302 e72d002db734",
+    "304 06f705ffb594",
+    "306 6ac0a27d7bf7",
+    "308 97ef69b03829",
+    "310 b05a85476e0c",
+    "312 2ca7290723ec",
+    "314 e72d002db734",
+    "gone e82e7dd09e2b",
+    "361 2ca7290723ec",
+    "362 e72d002db734"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"decrease\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 974f6da98cbe",
+    "301 9eb47622c9c3",
+    "302 34f26debd415",
+    "304 474cf4f84e16",
+    "306 856e3202fc8b",
+    "308 bfce50f83cd4",
+    "310 95725c42ea05",
+    "312 9eb47622c9c3",
+    "314 34f26debd415",
+    "gone 833af93b00c9",
+    "361 9eb47622c9c3",
+    "362 34f26debd415"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"increase\",\"keyStyle\":\"split\"}": [
+    "appeared 95d26d9d0df2",
+    "301 5f3a8600d8bd",
+    "302 6090f41d82ad",
+    "304 cec5b26b21ca",
+    "306 04fd38d6fc2b",
+    "308 ca455ecea455",
+    "310 e5195e1e5cc1",
+    "312 5f3a8600d8bd",
+    "314 6090f41d82ad",
+    "gone 21696b0836da",
+    "361 5f3a8600d8bd",
+    "362 6090f41d82ad"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"decrease\",\"keyStyle\":\"split\"}": [
+    "appeared c9379f264fcb",
+    "301 57fd7e7c7218",
+    "302 0c7217f9ca65",
+    "304 86eca5971005",
+    "306 027d4ac43ce0",
+    "308 adf3dac79549",
+    "310 01d5338cf83a",
+    "312 57fd7e7c7218",
+    "314 0c7217f9ca65",
+    "gone 5f53166a0c18",
+    "361 57fd7e7c7218",
+    "362 0c7217f9ca65"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"increase\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 2e6858af9018",
+    "301 48be7131104d",
+    "302 05208493ecd2",
+    "304 016ffa38f7f0",
+    "306 f7d86a5d75fa",
+    "308 dadae1f52a5c",
+    "310 fcab9140ae40",
+    "312 48be7131104d",
+    "314 05208493ecd2",
+    "gone 35f539c3709f",
+    "361 48be7131104d",
+    "362 05208493ecd2"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"decrease\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared fbeb03de6088",
+    "301 dfe78408191a",
+    "302 0f5e71a41c23",
+    "304 a47ccd43e941",
+    "306 3158529ecbf4",
+    "308 bac729d4c6ff",
+    "310 02addbc58668",
+    "312 dfe78408191a",
+    "314 0f5e71a41c23",
+    "gone 8a48fb25c797",
+    "361 dfe78408191a",
+    "362 0f5e71a41c23"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"increase\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 5d30e06c01e1",
+    "gone c76cffe6359c",
+    "361 5d30e06c01e1"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"decrease\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared b6644b413ca9",
+    "gone 80234af2f590",
+    "361 b6644b413ca9"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"increase\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3bd05ab9d169",
+    "gone 4b41be34e629",
+    "361 3bd05ab9d169"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"decrease\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3548bee7045b",
+    "gone 8c33c0332cbb",
+    "361 3548bee7045b"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"increase\",\"keyStyle\":\"pill-end\"}": [
+    "appeared ebebf0a759b6",
+    "gone 4d2a931368ca",
+    "361 ebebf0a759b6"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"decrease\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 551c3a6c2fa9",
+    "gone 6424d7206eef",
+    "361 551c3a6c2fa9"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared fda1d892623e",
+    "gone f64c489f2314",
+    "361 fda1d892623e"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared eda5ad6d6320",
+    "gone d00b9a99c991",
+    "361 eda5ad6d6320"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared fda1d892623e",
+    "gone f64c489f2314",
+    "361 fda1d892623e"
+  ],
+  "key {\"setting\":\"differential-exit\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared eda5ad6d6320",
+    "gone d00b9a99c991",
+    "361 eda5ad6d6320"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"increase\",\"keyStyle\":\"legacy\"}": [
+    "appeared f4f9b191fee6",
+    "gone 8d55bca01331",
+    "361 f4f9b191fee6"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"decrease\",\"keyStyle\":\"legacy\"}": [
+    "appeared 40d7eba6e89c",
+    "gone cd13f2264377",
+    "361 40d7eba6e89c"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"increase\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared d69d7b5b9855",
+    "301 9565e9519763",
+    "303 90ff23b19f3d",
+    "306 18dab7024fd9",
+    "309 3a210643335b",
+    "312 6d5937c13056",
+    "315 5b6fd06d1cf7",
+    "gone f7bc41e9c922",
+    "361 18dab7024fd9"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"decrease\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 9a536a47a685",
+    "301 2765dd825daf",
+    "303 72be9c1b07d3",
+    "306 393d244a9d28",
+    "309 4fa0e210cb36",
+    "312 56db7a5612b1",
+    "315 e786a64d86bb",
+    "gone 411e1ce0983c",
+    "361 393d244a9d28"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"increase\",\"keyStyle\":\"split\"}": [
+    "appeared 13d3518a59c4",
+    "301 2f375db47c03",
+    "303 a50cea8f6e46",
+    "306 fea3d3a1c2fb",
+    "309 a72bbfcfca3a",
+    "312 917320d960e6",
+    "315 771c2bdf3d3d",
+    "gone 9bc53afabdc7",
+    "361 fea3d3a1c2fb"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"decrease\",\"keyStyle\":\"split\"}": [
+    "appeared 6ba40483377e",
+    "301 f7a260819fa8",
+    "303 45036be42cb0",
+    "306 75466197e720",
+    "309 88fab9d27dc4",
+    "312 2e3c22b3778a",
+    "315 f79dd265370e",
+    "gone d22600c49ac1",
+    "361 75466197e720"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"increase\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared c43f7e05c7b8",
+    "301 3bbd45a75dd9",
+    "303 f3dfa6ae12af",
+    "306 3a67f9e9dc74",
+    "309 023adc13d158",
+    "312 471d19b583e0",
+    "315 834e1daec35f",
+    "gone 8f8fdec0d0b2",
+    "361 3a67f9e9dc74"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"decrease\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared befbd3bb2bb2",
+    "301 39d9416df289",
+    "303 bb10d9c9ad9e",
+    "306 0d05c2368811",
+    "309 1375916b8fe0",
+    "312 6ff0ba1891a5",
+    "315 f6650be06b49",
+    "gone 1289cb5f651b",
+    "361 0d05c2368811"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"increase\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 5d30e06c01e1",
+    "gone c76cffe6359c",
+    "361 5d30e06c01e1"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"decrease\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared b5f1c762d9d9",
+    "gone 5f206fc077f2",
+    "361 b5f1c762d9d9"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"increase\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3bd05ab9d169",
+    "gone 4b41be34e629",
+    "361 3bd05ab9d169"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"decrease\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 51d9f489b972",
+    "gone d0b1e181163b",
+    "361 51d9f489b972"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"increase\",\"keyStyle\":\"pill-end\"}": [
+    "appeared ebebf0a759b6",
+    "gone 4d2a931368ca",
+    "361 ebebf0a759b6"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"decrease\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 88bb4ab60262",
+    "gone 2e64aceb90a0",
+    "361 88bb4ab60262"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared f4f9b191fee6",
+    "gone 8d55bca01331",
+    "361 f4f9b191fee6"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 40d7eba6e89c",
+    "gone cd13f2264377",
+    "361 40d7eba6e89c"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared f4f9b191fee6",
+    "gone 8d55bca01331",
+    "361 f4f9b191fee6"
+  ],
+  "key {\"setting\":\"front-arb\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 40d7eba6e89c",
+    "gone cd13f2264377",
+    "361 40d7eba6e89c"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"increase\",\"keyStyle\":\"legacy\"}": [
+    "appeared 9cbfe0808de2",
+    "gone a40d85166451",
+    "361 9cbfe0808de2"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"decrease\",\"keyStyle\":\"legacy\"}": [
+    "appeared eb034a26aac4",
+    "gone d70dfb510f92",
+    "361 eb034a26aac4"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"increase\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 198e1456dcb3",
+    "301 65afb3adeef2",
+    "304 9a3c1b06e72c",
+    "308 b507acdc6f09",
+    "312 560216bf708f",
+    "gone 97efe0826682",
+    "361 560216bf708f"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"decrease\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared eb4bc4616956",
+    "301 0eaaecdca210",
+    "304 1166d8e0bce5",
+    "308 3d0fa4cf1f53",
+    "312 6388684bddb4",
+    "gone d25c82fdb5e0",
+    "361 6388684bddb4"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"increase\",\"keyStyle\":\"split\"}": [
+    "appeared 84293b4acfc9",
+    "301 ac6dba05a384",
+    "304 32f9e141db49",
+    "308 2030e1c6ecb5",
+    "312 8f1ed2f65501",
+    "gone 6da4c6bf04d4",
+    "361 8f1ed2f65501"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"decrease\",\"keyStyle\":\"split\"}": [
+    "appeared e9a3f6130a3f",
+    "301 2a272445649a",
+    "304 8d6c52a5cb17",
+    "308 09839e6930f9",
+    "312 8426501a735b",
+    "gone 2408116b2323",
+    "361 8426501a735b"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"increase\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 071b2fec356e",
+    "301 03cff6a2a9d0",
+    "304 8c94b2c0ed02",
+    "308 0d898c4cde75",
+    "312 8aa2c7e25730",
+    "gone 3ed51fcc336d",
+    "361 8aa2c7e25730"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"decrease\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 06acee258a87",
+    "301 3eb0c412d400",
+    "304 27e143e0aa00",
+    "308 9963f234badb",
+    "312 7068e40aeb98",
+    "gone fa382b866a52",
+    "361 7068e40aeb98"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"increase\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 5d30e06c01e1",
+    "gone c76cffe6359c",
+    "361 5d30e06c01e1"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"decrease\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared b6644b413ca9",
+    "gone 80234af2f590",
+    "361 b6644b413ca9"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"increase\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3bd05ab9d169",
+    "gone 4b41be34e629",
+    "361 3bd05ab9d169"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"decrease\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3548bee7045b",
+    "gone 8c33c0332cbb",
+    "361 3548bee7045b"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"increase\",\"keyStyle\":\"pill-end\"}": [
+    "appeared ebebf0a759b6",
+    "gone 4d2a931368ca",
+    "361 ebebf0a759b6"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"decrease\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 551c3a6c2fa9",
+    "gone 6424d7206eef",
+    "361 551c3a6c2fa9"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 9cbfe0808de2",
+    "gone a40d85166451",
+    "361 9cbfe0808de2"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared eb034a26aac4",
+    "gone d70dfb510f92",
+    "361 eb034a26aac4"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 9cbfe0808de2",
+    "gone a40d85166451",
+    "361 9cbfe0808de2"
+  ],
+  "key {\"setting\":\"rear-arb\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared eb034a26aac4",
+    "gone d70dfb510f92",
+    "361 eb034a26aac4"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"increase\",\"keyStyle\":\"legacy\"}": [
+    "appeared c4f1e0c82610",
+    "gone ba8675b81eb6",
+    "361 c4f1e0c82610"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"legacy\"}": [
+    "appeared 4fc2a2875092",
+    "gone 2831fa976e0d",
+    "361 4fc2a2875092"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"increase\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared f49cfbb90790",
+    "301 c43505b9f99a",
+    "304 4eef960f570d",
+    "308 c4476deea4a1",
+    "312 9d1e5ebf97a8",
+    "gone 9edd9683db3d",
+    "361 d4a6ced31c91"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 348dff30e4d0",
+    "301 e4732491db3d",
+    "304 ce8184dbe33e",
+    "308 faa2d5fd9a32",
+    "312 edd7f3c8e1ff",
+    "gone b708de76bd2c",
+    "361 d4c0877a676e"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"increase\",\"keyStyle\":\"split\"}": [
+    "appeared dd00ae52a39b",
+    "301 a2d92dbdacaf",
+    "304 7209459da499",
+    "308 ab07b9573726",
+    "312 a64a51f81236",
+    "gone 480a2e2c3b21",
+    "361 91e3b90fd5f7"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"split\"}": [
+    "appeared a55373f6977a",
+    "301 51210d4e2afd",
+    "304 dd90449a4e09",
+    "308 1a2ad2892e0b",
+    "312 5e06b32f9d4c",
+    "gone c853d5737d1a",
+    "361 cb38f9221794"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"increase\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared a1ba1a565dcc",
+    "301 795a19c9eb65",
+    "304 f577ca2b3650",
+    "308 b7452025014d",
+    "312 4f6afa94816b",
+    "gone 44adf558777e",
+    "361 8f077246cc59"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 77d70a1364a5",
+    "301 222c5dcac330",
+    "304 063abfb0a4c8",
+    "308 2b75ef2141d4",
+    "312 a0eb775e0bff",
+    "gone 9a71fb9477f8",
+    "361 3c0a2a8b587e"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"increase\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 5d30e06c01e1",
+    "gone c76cffe6359c",
+    "361 5d30e06c01e1"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared b5f1c762d9d9",
+    "gone 5f206fc077f2",
+    "361 b5f1c762d9d9"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"increase\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3bd05ab9d169",
+    "gone 4b41be34e629",
+    "361 3bd05ab9d169"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 51d9f489b972",
+    "gone d0b1e181163b",
+    "361 51d9f489b972"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"increase\",\"keyStyle\":\"pill-end\"}": [
+    "appeared ebebf0a759b6",
+    "gone 4d2a931368ca",
+    "361 ebebf0a759b6"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 88bb4ab60262",
+    "gone 2e64aceb90a0",
+    "361 88bb4ab60262"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared c4f1e0c82610",
+    "gone ba8675b81eb6",
+    "361 c4f1e0c82610"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 4fc2a2875092",
+    "gone 2831fa976e0d",
+    "361 4fc2a2875092"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared c4f1e0c82610",
+    "gone ba8675b81eb6",
+    "361 c4f1e0c82610"
+  ],
+  "key {\"setting\":\"lr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 4fc2a2875092",
+    "gone 2831fa976e0d",
+    "361 4fc2a2875092"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"increase\",\"keyStyle\":\"legacy\"}": [
+    "appeared 566f9bc01a6e",
+    "gone 9a3856497bc5",
+    "361 566f9bc01a6e"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"legacy\"}": [
+    "appeared 7c3208c861db",
+    "gone b3b02f5d143d",
+    "361 7c3208c861db"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"increase\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 9c2f53fd0395",
+    "301 5019ec302eb2",
+    "305 ae16ba6b8776",
+    "308 81a9c88d7b53",
+    "310 a47142fca49e",
+    "315 ecbedac21864",
+    "gone 7eccf1e5769a",
+    "361 a47142fca49e"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 0de8d7fbf643",
+    "301 f514bbc39a22",
+    "305 956b55ec98ed",
+    "308 d34ae55c3376",
+    "310 7e238aa0380c",
+    "315 effa90f5dd65",
+    "gone 06b68574de77",
+    "361 7e238aa0380c"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"increase\",\"keyStyle\":\"split\"}": [
+    "appeared 6b2ce2e20c1b",
+    "301 224e0a1f9283",
+    "305 717525ef93f5",
+    "308 2316b775f51e",
+    "310 07a482a86292",
+    "315 739aaae78cb8",
+    "gone 46651556930b",
+    "361 07a482a86292"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"split\"}": [
+    "appeared c800039b661c",
+    "301 6522218b3b1f",
+    "305 54d699b7d534",
+    "308 2924a22bcf1e",
+    "310 ddc5c492c6f5",
+    "315 bc5bdf449cbd",
+    "gone fcdfa80a7a27",
+    "361 ddc5c492c6f5"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"increase\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared d19d50171858",
+    "301 f72ad995a1f0",
+    "305 2731a08a63dc",
+    "308 d0d076406ea2",
+    "310 042bafcb2a6f",
+    "315 4aaf329ccbde",
+    "gone fd1da877d056",
+    "361 042bafcb2a6f"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 8a7c2b031120",
+    "301 474bc34f29a8",
+    "305 d6abdfe4771d",
+    "308 5ada13d21328",
+    "310 a3b45a2c280e",
+    "315 5f7432d0d467",
+    "gone 768a815bcf01",
+    "361 a3b45a2c280e"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"increase\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 5d30e06c01e1",
+    "gone c76cffe6359c",
+    "361 5d30e06c01e1"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared b6644b413ca9",
+    "gone 80234af2f590",
+    "361 b6644b413ca9"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"increase\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3bd05ab9d169",
+    "gone 4b41be34e629",
+    "361 3bd05ab9d169"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3548bee7045b",
+    "gone 8c33c0332cbb",
+    "361 3548bee7045b"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"increase\",\"keyStyle\":\"pill-end\"}": [
+    "appeared ebebf0a759b6",
+    "gone 4d2a931368ca",
+    "361 ebebf0a759b6"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 551c3a6c2fa9",
+    "gone 6424d7206eef",
+    "361 551c3a6c2fa9"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 566f9bc01a6e",
+    "gone 9a3856497bc5",
+    "361 566f9bc01a6e"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 7c3208c861db",
+    "gone b3b02f5d143d",
+    "361 7c3208c861db"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 566f9bc01a6e",
+    "gone 9a3856497bc5",
+    "361 566f9bc01a6e"
+  ],
+  "key {\"setting\":\"rr-spring\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 7c3208c861db",
+    "gone b3b02f5d143d",
+    "361 7c3208c861db"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"increase\",\"keyStyle\":\"legacy\"}": [
+    "appeared 6a57a96d62bf",
+    "gone 1a8718e8d47f",
+    "361 6a57a96d62bf"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"legacy\"}": [
+    "appeared 3e21b740f971",
+    "gone 5d5c6044c9bc",
+    "361 3e21b740f971"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"increase\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 6a57a96d62bf",
+    "gone 1a8718e8d47f",
+    "361 6a57a96d62bf"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 3e21b740f971",
+    "gone 5d5c6044c9bc",
+    "361 3e21b740f971"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"increase\",\"keyStyle\":\"split\"}": [
+    "appeared 6a57a96d62bf",
+    "gone 1a8718e8d47f",
+    "361 6a57a96d62bf"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"split\"}": [
+    "appeared 3e21b740f971",
+    "gone 5d5c6044c9bc",
+    "361 3e21b740f971"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"increase\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 6a57a96d62bf",
+    "gone 1a8718e8d47f",
+    "361 6a57a96d62bf"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 3e21b740f971",
+    "gone 5d5c6044c9bc",
+    "361 3e21b740f971"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"increase\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 6a57a96d62bf",
+    "gone 1a8718e8d47f",
+    "361 6a57a96d62bf"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 3e21b740f971",
+    "gone 5d5c6044c9bc",
+    "361 3e21b740f971"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"increase\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 6a57a96d62bf",
+    "gone 1a8718e8d47f",
+    "361 6a57a96d62bf"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3e21b740f971",
+    "gone 5d5c6044c9bc",
+    "361 3e21b740f971"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"increase\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 6a57a96d62bf",
+    "gone 1a8718e8d47f",
+    "361 6a57a96d62bf"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 3e21b740f971",
+    "gone 5d5c6044c9bc",
+    "361 3e21b740f971"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 6a57a96d62bf",
+    "gone 1a8718e8d47f",
+    "361 6a57a96d62bf"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 3e21b740f971",
+    "gone 5d5c6044c9bc",
+    "361 3e21b740f971"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 6a57a96d62bf",
+    "gone 1a8718e8d47f",
+    "361 6a57a96d62bf"
+  ],
+  "key {\"setting\":\"lf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 3e21b740f971",
+    "gone 5d5c6044c9bc",
+    "361 3e21b740f971"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"increase\",\"keyStyle\":\"legacy\"}": [
+    "appeared eeda75a5f009",
+    "gone 54fe549b37d5",
+    "361 eeda75a5f009"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"legacy\"}": [
+    "appeared aac3e4d837df",
+    "gone 253d42508df7",
+    "361 aac3e4d837df"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"increase\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared eeda75a5f009",
+    "gone 54fe549b37d5",
+    "361 eeda75a5f009"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared aac3e4d837df",
+    "gone 253d42508df7",
+    "361 aac3e4d837df"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"increase\",\"keyStyle\":\"split\"}": [
+    "appeared eeda75a5f009",
+    "gone 54fe549b37d5",
+    "361 eeda75a5f009"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"split\"}": [
+    "appeared aac3e4d837df",
+    "gone 253d42508df7",
+    "361 aac3e4d837df"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"increase\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared eeda75a5f009",
+    "gone 54fe549b37d5",
+    "361 eeda75a5f009"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared aac3e4d837df",
+    "gone 253d42508df7",
+    "361 aac3e4d837df"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"increase\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared eeda75a5f009",
+    "gone 54fe549b37d5",
+    "361 eeda75a5f009"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared aac3e4d837df",
+    "gone 253d42508df7",
+    "361 aac3e4d837df"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"increase\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared eeda75a5f009",
+    "gone 54fe549b37d5",
+    "361 eeda75a5f009"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared aac3e4d837df",
+    "gone 253d42508df7",
+    "361 aac3e4d837df"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"increase\",\"keyStyle\":\"pill-end\"}": [
+    "appeared eeda75a5f009",
+    "gone 54fe549b37d5",
+    "361 eeda75a5f009"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"pill-end\"}": [
+    "appeared aac3e4d837df",
+    "gone 253d42508df7",
+    "361 aac3e4d837df"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared eeda75a5f009",
+    "gone 54fe549b37d5",
+    "361 eeda75a5f009"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared aac3e4d837df",
+    "gone 253d42508df7",
+    "361 aac3e4d837df"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared eeda75a5f009",
+    "gone 54fe549b37d5",
+    "361 eeda75a5f009"
+  ],
+  "key {\"setting\":\"rf-shock\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared aac3e4d837df",
+    "gone 253d42508df7",
+    "361 aac3e4d837df"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"increase\",\"keyStyle\":\"legacy\"}": [
+    "appeared 6221395058bd",
+    "gone e665f9fadd9d",
+    "361 6221395058bd"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"legacy\"}": [
+    "appeared 36f898a04a75",
+    "gone 7a5960d96d06",
+    "361 36f898a04a75"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"increase\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 6221395058bd",
+    "gone e665f9fadd9d",
+    "361 6221395058bd"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 36f898a04a75",
+    "gone 7a5960d96d06",
+    "361 36f898a04a75"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"increase\",\"keyStyle\":\"split\"}": [
+    "appeared 6221395058bd",
+    "gone e665f9fadd9d",
+    "361 6221395058bd"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"split\"}": [
+    "appeared 36f898a04a75",
+    "gone 7a5960d96d06",
+    "361 36f898a04a75"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"increase\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 6221395058bd",
+    "gone e665f9fadd9d",
+    "361 6221395058bd"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 36f898a04a75",
+    "gone 7a5960d96d06",
+    "361 36f898a04a75"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"increase\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 6221395058bd",
+    "gone e665f9fadd9d",
+    "361 6221395058bd"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 36f898a04a75",
+    "gone 7a5960d96d06",
+    "361 36f898a04a75"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"increase\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 6221395058bd",
+    "gone e665f9fadd9d",
+    "361 6221395058bd"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 36f898a04a75",
+    "gone 7a5960d96d06",
+    "361 36f898a04a75"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"increase\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 6221395058bd",
+    "gone e665f9fadd9d",
+    "361 6221395058bd"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 36f898a04a75",
+    "gone 7a5960d96d06",
+    "361 36f898a04a75"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 6221395058bd",
+    "gone e665f9fadd9d",
+    "361 6221395058bd"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 36f898a04a75",
+    "gone 7a5960d96d06",
+    "361 36f898a04a75"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 6221395058bd",
+    "gone e665f9fadd9d",
+    "361 6221395058bd"
+  ],
+  "key {\"setting\":\"lr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 36f898a04a75",
+    "gone 7a5960d96d06",
+    "361 36f898a04a75"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"increase\",\"keyStyle\":\"legacy\"}": [
+    "appeared 35d1a10f7bf5",
+    "gone fc7a729ea549",
+    "361 35d1a10f7bf5"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"legacy\"}": [
+    "appeared d0b564af9fc4",
+    "gone 3c7f243a6994",
+    "361 d0b564af9fc4"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"increase\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 35d1a10f7bf5",
+    "gone fc7a729ea549",
+    "361 35d1a10f7bf5"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared d0b564af9fc4",
+    "gone 3c7f243a6994",
+    "361 d0b564af9fc4"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"increase\",\"keyStyle\":\"split\"}": [
+    "appeared 35d1a10f7bf5",
+    "gone fc7a729ea549",
+    "361 35d1a10f7bf5"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"split\"}": [
+    "appeared d0b564af9fc4",
+    "gone 3c7f243a6994",
+    "361 d0b564af9fc4"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"increase\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 35d1a10f7bf5",
+    "gone fc7a729ea549",
+    "361 35d1a10f7bf5"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared d0b564af9fc4",
+    "gone 3c7f243a6994",
+    "361 d0b564af9fc4"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"increase\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 35d1a10f7bf5",
+    "gone fc7a729ea549",
+    "361 35d1a10f7bf5"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared d0b564af9fc4",
+    "gone 3c7f243a6994",
+    "361 d0b564af9fc4"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"increase\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 35d1a10f7bf5",
+    "gone fc7a729ea549",
+    "361 35d1a10f7bf5"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared d0b564af9fc4",
+    "gone 3c7f243a6994",
+    "361 d0b564af9fc4"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"increase\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 35d1a10f7bf5",
+    "gone fc7a729ea549",
+    "361 35d1a10f7bf5"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"pill-end\"}": [
+    "appeared d0b564af9fc4",
+    "gone 3c7f243a6994",
+    "361 d0b564af9fc4"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared 35d1a10f7bf5",
+    "gone fc7a729ea549",
+    "361 35d1a10f7bf5"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared d0b564af9fc4",
+    "gone 3c7f243a6994",
+    "361 d0b564af9fc4"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared 35d1a10f7bf5",
+    "gone fc7a729ea549",
+    "361 35d1a10f7bf5"
+  ],
+  "key {\"setting\":\"rr-shock\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared d0b564af9fc4",
+    "gone 3c7f243a6994",
+    "361 d0b564af9fc4"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"increase\",\"keyStyle\":\"legacy\"}": [
+    "appeared c9b37956ef2c",
+    "gone cb6b1379c9d6",
+    "361 c9b37956ef2c"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"decrease\",\"keyStyle\":\"legacy\"}": [
+    "appeared faace269d68c",
+    "gone 498ddcf25f33",
+    "361 faace269d68c"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"increase\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared c4dd069edc5b",
+    "301 5efaac96210b",
+    "305 c982074bf818",
+    "310 06187eff1db5",
+    "315 e5e489b78d52",
+    "gone 6419b59424b7",
+    "361 5efaac96210b"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"decrease\",\"keyStyle\":\"edge-chevrons\"}": [
+    "appeared 5d2e8f41f1a6",
+    "301 98cbfc1ee428",
+    "305 36af53de1323",
+    "310 d91ae26c895c",
+    "315 a21997803acd",
+    "gone dbcd73694f15",
+    "361 98cbfc1ee428"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"increase\",\"keyStyle\":\"split\"}": [
+    "appeared 20267a3d1f43",
+    "301 be70f019a789",
+    "305 b9d1712c66b7",
+    "310 5a2c0ed8b64b",
+    "315 7a77a47ee938",
+    "gone ea850d3207b6",
+    "361 be70f019a789"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"decrease\",\"keyStyle\":\"split\"}": [
+    "appeared 3aac3017f4f8",
+    "301 cb129af6fe78",
+    "305 f1b9a2e86b84",
+    "310 82e8e68199e9",
+    "315 f1c3d4b7b95d",
+    "gone 8f3d4975e304",
+    "361 cb129af6fe78"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"increase\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared fd7d7c7fa3db",
+    "301 b88bf10f4d33",
+    "305 721fb6411569",
+    "310 f7e878fb8222",
+    "315 4e99d51cde56",
+    "gone 9a85768f5475",
+    "361 b88bf10f4d33"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"decrease\",\"keyStyle\":\"joined-pill\"}": [
+    "appeared 50a557433e38",
+    "301 29e1688f09b7",
+    "305 caec5c5a2d11",
+    "310 0774caa2495a",
+    "315 8ca3fb05305f",
+    "gone 311cc8f5b535",
+    "361 29e1688f09b7"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"increase\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared 5d30e06c01e1",
+    "gone c76cffe6359c",
+    "361 5d30e06c01e1"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"decrease\",\"keyStyle\":\"big-glyph\"}": [
+    "appeared b6644b413ca9",
+    "gone 80234af2f590",
+    "361 b6644b413ca9"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"increase\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3bd05ab9d169",
+    "gone 4b41be34e629",
+    "361 3bd05ab9d169"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"decrease\",\"keyStyle\":\"big-chevron\"}": [
+    "appeared 3548bee7045b",
+    "gone 8c33c0332cbb",
+    "361 3548bee7045b"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"increase\",\"keyStyle\":\"pill-end\"}": [
+    "appeared ebebf0a759b6",
+    "gone 4d2a931368ca",
+    "361 ebebf0a759b6"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"decrease\",\"keyStyle\":\"pill-end\"}": [
+    "appeared 551c3a6c2fa9",
+    "gone 6424d7206eef",
+    "361 551c3a6c2fa9"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared c9b37956ef2c",
+    "gone cb6b1379c9d6",
+    "361 c9b37956ef2c"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared faace269d68c",
+    "gone 498ddcf25f33",
+    "361 faace269d68c"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"increase\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared c9b37956ef2c",
+    "gone cb6b1379c9d6",
+    "361 c9b37956ef2c"
+  ],
+  "key {\"setting\":\"power-steering\",\"direction\":\"decrease\",\"keyStyle\":\"pill-middle-vertical\"}": [
+    "appeared faace269d68c",
+    "gone 498ddcf25f33",
+    "361 faace269d68c"
+  ],
+  "key {\"setting\":\"view-diff-preload\",\"keyStyle\":\"pill-middle-horizontal\"}": [
+    "appeared ad4054ab73a8",
+    "301 b14bcb22eaa9",
+    "303 f1dad0a27895",
+    "306 1aa9a4f7c853",
+    "309 ed5f484033cf",
+    "312 d78cbb5425fe",
+    "315 f088e25031bc",
+    "gone 39a7d433856c",
+    "361 1aa9a4f7c853"
+  ],
+  "key {\"setting\":\"view-diff-entry\",\"colorOverrides\":{\"backgroundColor\":\"#123456\"},\"borderOverrides\":{\"enabled\":true}}": [
+    "appeared 59e949020ffb",
+    "301 6cd8d1a28401",
+    "304 b269c2946a08",
+    "308 72ab3ae6e3b4",
+    "312 e5a892d5275d",
+    "gone b7d712badc89",
+    "361 e5a892d5275d"
+  ],
+  "key {\"setting\":\"view-lr-spring-offset\",\"units\":\"metric\"}": [
+    "appeared 513621280401",
+    "301 56cec41be8a4",
+    "304 189b745f99bb",
+    "308 fdffe6d743f0",
+    "312 179dc62c43e7",
+    "gone 8590ce37d06b",
+    "361 56cec41be8a4"
+  ],
+  "key {\"setting\":\"rr-spring\",\"keyStyle\":\"split\",\"units\":\"metric\"}": [
+    "appeared 6b2ce2e20c1b",
+    "301 224e0a1f9283",
+    "305 717525ef93f5",
+    "310 4499a3fbe65a",
+    "315 3f3066436971",
+    "gone 46651556930b",
+    "361 4499a3fbe65a"
+  ],
+  "key {\"setting\":\"view-lr-spring-offset\",\"units\":\"imperial\"}": [
+    "appeared 513621280401",
+    "301 71aaf907aab1",
+    "304 61ff011136fd",
+    "308 e01b448e2f11",
+    "312 b284fdc85f71",
+    "gone 8590ce37d06b",
+    "361 71aaf907aab1"
+  ],
+  "key {\"setting\":\"rr-spring\",\"keyStyle\":\"split\",\"units\":\"imperial\"}": [
+    "appeared 6b2ce2e20c1b",
+    "301 0037ae2f540a",
+    "305 2316b775f51e",
+    "310 07a482a86292",
+    "315 739aaae78cb8",
+    "gone 46651556930b",
+    "361 07a482a86292"
+  ],
+  "dial {\"dial\":{\"setting\":\"differential-preload\"}}": [
+    "appeared bde49ceb83e4",
+    "301 439040254350",
+    "303 616ac644be67",
+    "306 21fe76370d8b",
+    "309 6b8db788f7d0",
+    "312 063a03a7bd0e",
+    "315 58d1ccacc357",
+    "gone bde49ceb83e4",
+    "361 21fe76370d8b"
+  ],
+  "dial {\"dial\":{\"setting\":\"differential-entry\"}}": [
+    "appeared ec1922dc60ef",
+    "301 3484a589851d",
+    "304 52629ddcf0ad",
+    "308 06ff23339fac",
+    "312 f8c07eeea77d",
+    "gone ec1922dc60ef",
+    "361 f8c07eeea77d"
+  ],
+  "dial {\"dial\":{\"setting\":\"differential-middle\"}}": [
+    "appeared 7fee7f3f2858"
+  ],
+  "dial {\"dial\":{\"setting\":\"differential-exit\"}}": [
+    "appeared 657a1c7a9ddf",
+    "301 4f648218bb46",
+    "302 f5e52475629a",
+    "304 5319d60a5eb5",
+    "306 3c7578c6b3db",
+    "308 b81a71994f54",
+    "310 2eca41d80dff",
+    "312 4f648218bb46",
+    "314 f5e52475629a",
+    "gone 657a1c7a9ddf",
+    "361 4f648218bb46",
+    "362 f5e52475629a"
+  ],
+  "dial {\"dial\":{\"setting\":\"front-arb\"}}": [
+    "appeared 9d92643b0a8e",
+    "301 c44575cec874",
+    "303 ae061eff0f91",
+    "306 19a9c8abadb7",
+    "309 d79e8e84d630",
+    "312 a29b7872940b",
+    "315 cdfd7ed7d39f",
+    "gone 9d92643b0a8e",
+    "361 19a9c8abadb7"
+  ],
+  "dial {\"dial\":{\"setting\":\"rear-arb\"}}": [
+    "appeared 6effb32f62df",
+    "301 480933aff070",
+    "304 eb1b1c5d8ea1",
+    "308 f81eb2a34c97",
+    "312 c58a9d46fda9",
+    "gone 6effb32f62df",
+    "361 c58a9d46fda9"
+  ],
+  "dial {\"dial\":{\"setting\":\"lr-spring\"}}": [
+    "appeared 0ba0cf01b15a",
+    "301 9ea249fd18ae",
+    "304 9b70452f6c16",
+    "308 9e81efe5fe48",
+    "312 a3d4f389a844",
+    "gone 0ba0cf01b15a",
+    "361 8bfbd75e8ada"
+  ],
+  "dial {\"dial\":{\"setting\":\"rr-spring\"}}": [
+    "appeared 70ce7a2444b1",
+    "301 5336f2b3a45d",
+    "305 7f3f1ab0a291",
+    "308 b142487d99cb",
+    "310 0ac19693ba62",
+    "315 e28959314db5",
+    "gone 70ce7a2444b1",
+    "361 0ac19693ba62"
+  ],
+  "dial {\"dial\":{\"setting\":\"lf-shock\"}}": [
+    "appeared 090e8e0ee1e6"
+  ],
+  "dial {\"dial\":{\"setting\":\"rf-shock\"}}": [
+    "appeared ab79038dd525"
+  ],
+  "dial {\"dial\":{\"setting\":\"lr-shock\"}}": [
+    "appeared 343f5582a641"
+  ],
+  "dial {\"dial\":{\"setting\":\"rr-shock\"}}": [
+    "appeared 416a8bdcfd7e"
+  ],
+  "dial {\"dial\":{\"setting\":\"power-steering\"}}": [
+    "appeared 13dd6e98af62",
+    "301 b721144f6c59",
+    "305 436bc5953aa9",
+    "310 fa3e112033e6",
+    "315 6c891eab300d",
+    "gone 13dd6e98af62",
+    "361 b721144f6c59"
+  ],
+  "dial {\"dial\":{\"setting\":\"differential-preload\",\"colors\":{\"backgroundColor\":\"#123456\"}}}": [
+    "appeared 224aa98d57fd",
+    "301 af0fddcd3181",
+    "303 9eee43bdb03e",
+    "306 06e654640601",
+    "309 4942ec6e30f4",
+    "312 cb72c852bfb3",
+    "315 6bb0e6f40fb9",
+    "gone 224aa98d57fd",
+    "361 06e654640601"
+  ],
+  "dial {\"dial\":{\"setting\":\"rr-spring\",\"units\":\"metric\"}}": [
+    "appeared 70ce7a2444b1",
+    "301 5336f2b3a45d",
+    "305 7f3f1ab0a291",
+    "310 dc4b6755a5b3",
+    "315 766864730e52",
+    "gone 70ce7a2444b1",
+    "361 dc4b6755a5b3"
+  ],
+  "dial {\"dial\":{\"setting\":\"rr-spring\",\"units\":\"imperial\"}}": [
+    "appeared 70ce7a2444b1",
+    "301 199230a34609",
+    "305 b142487d99cb",
+    "310 0ac19693ba62",
+    "315 e28959314db5",
+    "gone 70ce7a2444b1",
+    "361 0ac19693ba62"
+  ]
+}
