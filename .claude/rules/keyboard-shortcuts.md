@@ -79,7 +79,7 @@ A SimHub tap is two HTTP requests (start, then stop), so the dispatcher runs eve
 
 ### When to use hold vs tap
 - **Tap** (`tapBinding`): one-shot actions (toggle, cycle, select)
-- **Hold** (`holdBinding` + `releaseBinding`): continuous actions (look direction, push-to-talk)
+- **Hold** (`holdBinding` + `releaseBinding`): continuous actions (look direction, push-to-talk). An intent sent with `press: "hold"` ends by itself
 
 ### No binding declaration
 

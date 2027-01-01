@@ -17,6 +17,9 @@ import { describe, expect, it } from "vitest";
  * but no host manifest declares Car Control as a dial), and an action that
  * handles a touch must declare `touchPressShape`, or every touch clicks, a
  * gesture set to None included, and a Long Touch clicks instead of bleeping.
+ *
+ * The setup actions have all of these from their base, `shared/setup-action.ts`
+ * (#714), which is scanned like an action's own source.
  */
 
 const ACTIONS_DIR = import.meta.dirname;
@@ -26,6 +29,12 @@ interface ActionSource {
   file: string;
   text: string;
 }
+
+/** The base of the setup actions: what it declares, each of them has. */
+const SETUP_BASE: ActionSource = {
+  file: "shared/setup-action.ts",
+  text: readFileSync(join(ACTIONS_DIR, "../shared/setup-action.ts"), "utf8"),
+};
 
 function actionSources(): ActionSource[] {
   const found: ActionSource[] = [];
@@ -40,7 +49,7 @@ function actionSources(): ActionSource[] {
     }
   }
 
-  return found;
+  return [...found, SETUP_BASE];
 }
 
 /** A `<name>(` member declared on a class: indented, optionally `override`, followed by its parameter list. */
@@ -63,6 +72,11 @@ function sourceDeclaringUuid(uuid: string): ActionSource | undefined {
   return sources.find((s) => new RegExp(`_UUID\\s*=\\s*"${uuid.replace(/\./g, "\\.")}"`).test(s.text));
 }
 
+/** Whether an action declares a member, itself or through the setup actions' base. */
+function hasMember({ text }: ActionSource, name: Parameters<typeof declaresMember>[1]): boolean {
+  return declaresMember(text, name) || (/\bextends SetupAction</.test(text) && declaresMember(SETUP_BASE.text, name));
+}
+
 const encoders = encoderUuids();
 const dualPressSources = sources.filter((s) => /\bnew DualPressTracker\s*\(/.test(s.text));
 const touchSources = sources.filter((s) =>
@@ -77,7 +91,9 @@ describe("press shape coverage (#269)", () => {
   });
 
   it("finds the actions that construct a DualPressTracker", () => {
-    expect(dualPressSources.map((s) => s.file)).toContain("setup-aero/setup-aero.ts");
+    expect(dualPressSources.map((s) => s.file)).toEqual(
+      expect.arrayContaining(["shared/setup-action.ts", "car-control/car-control.ts"]),
+    );
   });
 
   it.each(encoders)("finds the source of %s", (uuid) => {
@@ -102,10 +118,7 @@ describe("press shape coverage (#269)", () => {
     (uuid) => {
       const source = sourceDeclaringUuid(uuid);
 
-      expect(
-        source && declaresMember(source.text, "dialPressShape"),
-        `${source?.file ?? uuid} has no dialPressShape`,
-      ).toBe(true);
+      expect(source && hasMember(source, "dialPressShape"), `${source?.file ?? uuid} has no dialPressShape`).toBe(true);
     },
   );
 
@@ -117,7 +130,9 @@ describe("press shape coverage (#269)", () => {
   );
 
   it("finds the actions that handle a touch", () => {
-    expect(touchSources.map((s) => s.file)).toContain("setup-aero/setup-aero.ts");
+    expect(touchSources.map((s) => s.file)).toEqual(
+      expect.arrayContaining(["shared/setup-action.ts", "fuel-service/fuel-service.ts"]),
+    );
   });
 
   it.each(touchSources.map((s) => [s.file, s] as const))(
