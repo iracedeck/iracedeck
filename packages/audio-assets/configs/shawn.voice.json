@@ -8228,7 +8228,7 @@
       },
       {
         "name": "pace-ahead-slower-01",
-        "text": "ahead, slower over a lap by",
+        "text": "ahead, slower by",
         "previous_request_ids": [
           "car-number/12",
           "car-number/7",
@@ -8237,7 +8237,7 @@
       },
       {
         "name": "pace-ahead-quicker-01",
-        "text": "ahead, quicker over a lap by",
+        "text": "ahead, quicker by",
         "previous_request_ids": [
           "car-number/12",
           "car-number/7",
@@ -8246,7 +8246,7 @@
       },
       {
         "name": "pace-behind-quicker-01",
-        "text": "behind, quicker over a lap by",
+        "text": "behind, quicker by",
         "previous_request_ids": [
           "car-number/12",
           "car-number/7",
@@ -8255,7 +8255,7 @@
       },
       {
         "name": "pace-behind-slower-01",
-        "text": "behind, slower over a lap by",
+        "text": "behind, slower by",
         "previous_request_ids": [
           "car-number/12",
           "car-number/7",

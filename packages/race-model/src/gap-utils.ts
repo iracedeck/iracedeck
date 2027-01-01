@@ -93,13 +93,33 @@ export function appendProgressSample(trace: ProgressTrace, progress: number, tim
 
 /**
  * Session time (s) at which the traced car crossed `progress`, linearly
- * interpolated between the bracketing samples. `null` when the trace doesn't
- * cover the point — callers fall back (cold start) rather than extrapolate.
+ * interpolated between the bracketing samples. `null` when neither the trace
+ * nor `current` covers the point — callers fall back (cold start) rather than
+ * extrapolate.
+ *
+ * @param current - Where the car is now and when that was read. The trace takes
+ * a sample only every {@link GAP_TRACE_MIN_STEP}, so the car is usually a little
+ * past the last one; with this, the stretch in between can be read too (#2133)
  */
-export function crossingTimeAt(trace: ReadonlyProgressTrace, progress: number): number | null {
+export function crossingTimeAt(
+  trace: ReadonlyProgressTrace,
+  progress: number,
+  current?: Readonly<ProgressSample>,
+): number | null {
   if (trace.length === 0) return null;
 
-  if (progress < trace[0]!.progress || progress > trace[trace.length - 1]!.progress) return null;
+  const last = trace[trace.length - 1]!;
+
+  if (progress < trace[0]!.progress) return null;
+
+  if (progress > last.progress) {
+    // Further on than a car drives between two samples, it was away in between.
+    if (current === undefined || progress > current.progress) return null;
+
+    if (current.progress - last.progress > GAP_TRACE_MAX_STEP) return null;
+
+    return interpolateTime(last, current, progress);
+  }
 
   // Binary search for the last sample with sample.progress <= progress.
   let lo = 0;
@@ -116,12 +136,16 @@ export function crossingTimeAt(trace: ReadonlyProgressTrace, progress: number): 
 
   if (a.progress === progress || lo === trace.length - 1) return a.time;
 
-  const b = trace[lo + 1]!;
-  const span = b.progress - a.progress;
+  return interpolateTime(a, trace[lo + 1]!, progress);
+}
 
-  if (span <= 0) return a.time;
+/** The time at `progress` on a straight line from one sample to the next. */
+function interpolateTime(from: Readonly<ProgressSample>, to: Readonly<ProgressSample>, progress: number): number {
+  const span = to.progress - from.progress;
 
-  return a.time + ((progress - a.progress) / span) * (b.time - a.time);
+  if (span <= 0) return from.time;
+
+  return from.time + ((progress - from.progress) / span) * (to.time - from.time);
 }
 
 /** Class-standings neighbor car indices; `-1` = no such car. */

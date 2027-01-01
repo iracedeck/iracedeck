@@ -30,10 +30,12 @@
  * why it may be optional — and why all three vars resolve from ONE
  * speakable-gap check, so the clause plays whole or not at all.
  *
- * The car named is the EVENT'S car, never the live neighbour at speak time: a
- * queued fire can play after the two cars have swapped, and the line is about
- * the car the gap was measured against. Only its driver's name and its number
- * are read at speak time, from the session info.
+ * The car named is the EVENT'S car, never the live neighbour at speak time: the
+ * line is about the car the gap was measured against. Only its driver's name
+ * and its number are read at speak time, from the session info. A queued fire
+ * whose car has left that side meanwhile is not said at all (issue #2230): the
+ * lines say where the car is ("Chris is right in front of us."), and the
+ * `speakGate` refuses one that is no longer true.
  *
  * Every var reads the FIRE'S OWN event (`ctx.data`, the `gap.trendChanged`
  * or `gap.thresholdCrossed` payload), never a module-scope stash written by
@@ -459,6 +461,22 @@ function gapWhereGates(
 }
 
 /**
+ * Whether the car the call is about has left its side while the line waited
+ * (issue #2230): another car is there now, or it is on the other side. Gaps
+ * that can't be read say nothing about the order, so they refuse nothing.
+ */
+function hasLeftItsSide(ctx: ScenarioContext, getLiveGaps: LiveGapsResolver): boolean {
+  const fire = gapFireOf(ctx);
+  const live = getLiveGaps();
+
+  if (!fire || !live) return false;
+
+  const [here, there] = fire.side === "ahead" ? [live.ahead, live.behind] : [live.behind, live.ahead];
+
+  return here ? here.carIdx !== fire.carIdx : there?.carIdx === fire.carIdx;
+}
+
+/**
  * The shared gap cooldown as a speak-time gate (issue #1137), built per
  * contract because the cooldown resolver is a builder dep. One sentence, one
  * claim: whichever gap callout reaches the speaker first starts the window.
@@ -466,7 +484,10 @@ function gapWhereGates(
  * It asks the caution first (issue #1171), for the fire that was queued
  * under green and comes to speak behind the pace car. The order is the
  * point: the claim is the last thing that can refuse, so a fire the caution
- * turns away leaves the window free for the first call after the green.
+ * turns away leaves the window free for the first call after the green. A car
+ * that left its side while the line waited (issue #2230) is asked about before
+ * the claim for the same reason: "Chris is right in front of us." is false once
+ * Chris has been passed, and the next call needs the window.
  *
  * It also records what was said about the car, and takes that back from a line
  * the driver did not hear; the window stays claimed. A line said again after a
@@ -479,9 +500,11 @@ function gapSpeakGate(
 ): SpeakGate {
   return {
     description:
-      "No full-course caution is out and no other gap callout has spoken inside the gap cooldown when this one comes to speak; speaking it starts that window.",
+      "No full-course caution is out, the car is still on that side and no other gap callout has spoken inside the gap cooldown when this one comes to speak; speaking it starts that window.",
     admit: (ctx) => {
-      if (getUnderFullCourseCaution() || !tryClaimGapCallout(ctx.now, getGapCooldownMs())) return false;
+      if (getUnderFullCourseCaution() || hasLeftItsSide(ctx, getLiveGaps)) return false;
+
+      if (!tryClaimGapCallout(ctx.now, getGapCooldownMs())) return false;
 
       recordTold(ctx, getLiveGaps);
 
@@ -489,6 +512,8 @@ function gapSpeakGate(
     },
     readmit: (ctx, wasHeard) => {
       if (wasHeard) keepSaid(ctx.event);
+
+      if (hasLeftItsSide(ctx, getLiveGaps)) return false;
 
       recordTold(ctx, getLiveGaps);
 

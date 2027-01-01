@@ -1951,7 +1951,7 @@
       "weightBand": "NORMAL",
       "queueable": true,
       "interrupt": false,
-      "speakGate": "No full-course caution is out and no other gap callout has spoken inside the gap cooldown when this one comes to speak; speaking it starts that window.",
+      "speakGate": "No full-course caution is out, the car is still on that side and no other gap callout has spoken inside the gap cooldown when this one comes to speak; speaking it starts that window.",
       "endsOn": null,
       "base": "voice/{voice}",
       "comment": "The gap to a standings neighbor first dropped under the driver's alert threshold: we have caught the car ahead, or the car behind is right with us. By first name where the user chose names and the voice records it, \"Chris is right in front of us.\", else by number, as the trend line does, with the same numberless line to fall back on. It does not say the gap, which is always about the threshold. Shares the trend line's cooldown.",
@@ -1995,7 +1995,7 @@
       "weightBand": "CHATTER",
       "queueable": true,
       "interrupt": false,
-      "speakGate": "No full-course caution is out and no other gap callout has spoken inside the gap cooldown when this one comes to speak; speaking it starts that window.",
+      "speakGate": "No full-course caution is out, the car is still on that side and no other gap callout has spoken inside the gap cooldown when this one comes to speak; speaking it starts that window.",
       "endsOn": null,
       "base": "voice/{voice}",
       "comment": "The gap to a standings neighbor has turned: we are gaining on the car ahead, it is pulling away, the car behind is gaining, or we are dropping it. The driver is called by first name where the user chose names and the voice records it, \"Chris is ahead, and we're catching. Gap is two point four seconds.\", with words for each side and direction. Else the line names the car by number: a lead-in that stops before the number, then the number. A car whose number the session cannot spell gets the line that says the car ahead or the car behind instead. The live gap follows. Both gap lines share one cooldown (30 s by default), so a second one inside it stays silent.",
@@ -86923,7 +86923,7 @@
         {
           "base": "pace-ahead-quicker",
           "texts": [
-            "ahead is quicker than us over a lap by"
+            "ahead is quicker than us by"
           ],
           "takes": 1,
           "usedBy": [
@@ -86935,7 +86935,7 @@
         {
           "base": "pace-ahead-slower",
           "texts": [
-            "ahead is slower than us over a lap by"
+            "ahead is slower than us by"
           ],
           "takes": 1,
           "usedBy": [
@@ -86947,7 +86947,7 @@
         {
           "base": "pace-behind-quicker",
           "texts": [
-            "behind is quicker than us over a lap by"
+            "behind is quicker than us by"
           ],
           "takes": 1,
           "usedBy": [
@@ -86959,7 +86959,7 @@
         {
           "base": "pace-behind-slower",
           "texts": [
-            "behind is slower than us over a lap by"
+            "behind is slower than us by"
           ],
           "takes": 1,
           "usedBy": [
