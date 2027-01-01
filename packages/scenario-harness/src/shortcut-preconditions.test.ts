@@ -238,7 +238,7 @@ describe("checkShortcutPreconditions", () => {
     // telemetry, which a disconnected translator never receives: the line
     // would be refused by its own gate while the button looked as if it ran.
     // A session preset does not help, so this holds with one applied.
-    expect(GATED_SHORTCUT_IDS).toHaveLength(26);
+    expect(GATED_SHORTCUT_IDS).toHaveLength(30);
 
     for (const id of GATED_SHORTCUT_IDS) {
       const refusal = checkShortcutPreconditions(requiresOf(id), {
@@ -269,7 +269,7 @@ describe("checkShortcutPreconditions", () => {
   it("refuses a closing-car or briefing shortcut outside a race, where its line is silent (#2064, #1117)", () => {
     const raceOnly = GATED_SHORTCUT_IDS.filter(isRaceOnly);
 
-    expect(raceOnly).toHaveLength(12);
+    expect(raceOnly).toHaveLength(13);
 
     for (const id of raceOnly) {
       for (const preset of ["practice", "qualifying"]) {

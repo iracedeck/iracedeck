@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getReadNeighbors, setCarAheadReading } from "./car-ahead-reading.js";
 import type { MockPlatformAdapter } from "./mock-platform-adapter.js";
 import { MockSDKController } from "./mock-sdk-controller.js";
 import { failedRunTeardown, SCENARIO_SHORTCUTS } from "./scenario-shortcuts.js";
@@ -36,9 +37,30 @@ describe("POST /api/bus/publish", () => {
   });
 
   afterEach(async () => {
+    setCarAheadReading(null);
     vi.restoreAllMocks();
     await app.close();
     _resetEventBus();
+  });
+
+  it("clears the last button's car ahead for a raw event, but not for a button's own (issue #2239)", async () => {
+    const payload = { event: "flag.black.raised", data: {} };
+
+    setCarAheadReading({ carIdx: 1, gapSeconds: 1.6 });
+    await app.inject({ method: "POST", url: "/api/bus/publish", payload });
+    expect(getReadNeighbors()?.ahead?.carIdx).toBe(1);
+
+    await app.inject({ method: "POST", url: "/api/bus/publish", payload: { ...payload, clearCarAhead: true } });
+    expect(getReadNeighbors()).toBeUndefined();
+  });
+
+  it("clears the car ahead as a button without one starts (issue #2239)", async () => {
+    const start = (id: string) => app.inject({ method: "POST", url: "/api/shortcut/start", payload: { id } });
+    const plain = SCENARIO_SHORTCUTS.find((s) => s.requires === undefined && s.carAhead === undefined);
+
+    setCarAheadReading({ carIdx: 1, gapSeconds: 1.6 });
+    expect((await start(plain?.id ?? "")).statusCode).toBe(204);
+    expect(getReadNeighbors()).toBeUndefined();
   });
 
   it("stamps every entry of one batch with one timestamp, as the translator stamps one tick's emits (issue #1211)", async () => {

@@ -63,6 +63,7 @@ import {
   YELLOW_CLEARED_HOLD_MS,
 } from "@iracedeck/sim-events-iracing";
 
+import type { CarAheadReading } from "./car-ahead-reading.js";
 import { TIRE_WEAR_REPORT_EXAMPLE } from "./event-names.js";
 import type { BitsPatch, TelemetryPatch } from "./mock-sdk-controller.js";
 import {
@@ -234,6 +235,12 @@ export type BusEventShortcut = ScenarioShortcutBase & {
    */
   sectorComparisonSnapshot?: SectorComparisonInput;
   /**
+   * Optional car ahead and its gap (issue #2239), for a line that reads them as
+   * it is spoken. Unlike the snapshots above the server sets it at the
+   * shortcut's start, and clears it at the start of any without one.
+   */
+  carAhead?: CarAheadReading;
+  /**
    * Optional telemetry patch applied BEFORE publishing `event` (issue #1051),
    * same push-before-fire ordering as the two snapshots above: the UI POSTs
    * `/api/telemetry` with `{ patch }` and awaits it.
@@ -345,6 +352,7 @@ export type TelemetrySequenceShortcut = ScenarioShortcutBase & {
   qualifyingInvalidationSnapshot?: QualifyingInvalidationSnapshot;
   raceStartSnapshot?: never;
   sectorComparisonSnapshot?: never;
+  carAhead?: never;
 };
 
 export type ScenarioShortcut = BusEventShortcut | TelemetrySequenceShortcut;
@@ -515,6 +523,57 @@ function raceOnlyAtRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
     description: `${shortcut.description} Apply the "race", "race-oval" or "race-multi-class" session preset first, with the mock SDK CONNECTED.`,
     requires: ["race-session"],
   });
+}
+
+/** The eight penalty flag calls about a driver whose name the voices record (issue #2231): Chris, car 19. */
+function namedOpponentFlags(): BusEventShortcut[] {
+  const flags = [
+    ["black", OpponentPenaltyFlag.Black, "black flag"],
+    ["furled", OpponentPenaltyFlag.Furled, "slowdown"],
+    ["meatball", OpponentPenaltyFlag.Repair, "meatball"],
+    ["disqualify", OpponentPenaltyFlag.Disqualify, "DQ"],
+  ] as const;
+
+  return (["ahead", "behind"] as const).flatMap((relation) =>
+    flags.map(([id, flag, label]) => ({
+      id: `opponent-flag-${relation}-${id}-named`,
+      category: "Opponent Flags",
+      label: `Chris ${relation}: ${label}`,
+      description: `The same call as "Car 42 ${relation}: ${label}", about Chris in car 19. Apply the "race" session preset first, which names Chris; without it, and on Car number, it says "Car nineteen ${relation} …".`,
+      event: "opponentFlag.flagged" as const,
+      data: { relation, carIdx: 3, flag, trigger: "raised", position: 5, carNumber: "19", gapSeconds: 1.8 },
+    })),
+  );
+}
+
+/** A place gained with this car next ahead (issue #2239), on track at racing speed. */
+function gainedWithCarAhead(
+  carAhead: CarAheadReading,
+  shortcut: Pick<BusEventShortcut, "id" | "label" | "description">,
+): BusEventShortcut {
+  return atRacingSpeed({
+    ...shortcut,
+    description: `${shortcut.description} Apply the "race" session preset first, with the mock SDK CONNECTED.`,
+    category: "Overtakes",
+    carAhead,
+    event: "overtake.completed",
+    data: { carIdx: 0, sustained: 3000, position: 6, previousPosition: 7, gapBehindMeters: 15, isLeader: false },
+  });
+}
+
+/** A `classNeighbor.offered` for a car that has just become the one ahead. */
+function neighborAhead(carIdx: number, driverFirstName: string): Record<string, unknown> {
+  return {
+    side: "ahead",
+    carIdx,
+    reason: "new",
+    lapsCompleted: 5,
+    driver: { licenseClass: "b", safetyRatingHundredths: 320, irating: 1500 },
+    driverFirstName,
+    approachId: null,
+    gapSeconds: 1.8,
+    trend: null,
+  };
 }
 
 /**
@@ -998,6 +1057,9 @@ const SECTOR_PLAYER = { carIdx: 5, carNumber: "5" };
 /** A neighbour's live gap to the player, inside the family's 3 s battle range. */
 const NEIGHBOUR_GAP_S = 1.8;
 
+/** A neighbour's live gap well outside it, where only the pace over a lap is compared (issue #2251). */
+const FAR_NEIGHBOUR_GAP_S = 20;
+
 /** The player's lap time in a composed picture, by its sector count (the sector times' sum). */
 const PLAYER_LAP_TIME: Readonly<Record<number, number>> = { 3: 95, 4: 115 };
 
@@ -1013,12 +1075,17 @@ function sectorCall(
     behind?: readonly number[];
     /** The car compared with, when it must be one the race session preset names (issue #2230). */
     car?: { carIdx: number; carNumber: string };
+    /** The neighbour's gap in seconds, inside the battle range when left out. */
+    gapSeconds?: number;
+    /** The player's position in class; third when left out. */
+    classPosition?: number;
   },
 ): BusEventShortcut {
   const lap = SECTOR_CALL_FIRST_LAP + index * SECTOR_CALL_LAP_STEP;
   const car = targets.car ?? { carIdx: 20 + index, carNumber: String(20 + index) };
   const target = (deltas: readonly number[] | undefined, gapSeconds: number | null): ComposedTarget | undefined =>
     deltas === undefined ? undefined : { ...car, gapSeconds, deltas };
+  const gapSeconds = targets.gapSeconds ?? NEIGHBOUR_GAP_S;
   const sectorCount = targets.sectorCount ?? 3;
   const lapTime = PLAYER_LAP_TIME[sectorCount];
 
@@ -1042,9 +1109,10 @@ function sectorCall(
       lap,
       sectorCount,
       player: SECTOR_PLAYER,
+      classPosition: targets.classPosition,
       leader: target(targets.leader, null),
-      ahead: target(targets.ahead, -NEIGHBOUR_GAP_S),
-      behind: target(targets.behind, NEIGHBOUR_GAP_S),
+      ahead: target(targets.ahead, -gapSeconds),
+      behind: target(targets.behind, gapSeconds),
     }),
   };
 }
@@ -5113,6 +5181,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.2,
     },
   },
+  ...namedOpponentFlags(),
   {
     id: "opponent-flag-ahead-black-unsayable-number",
     category: "Opponent Flags",
@@ -7011,6 +7080,44 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       isLeader: false,
     },
   }),
+  // The next car ahead after a pass (issue #2239). Each button has a car of its
+  // own, which no other button names, so none of them silences another.
+  gainedWithCarAhead(
+    { carIdx: 1, gapSeconds: 1.6 },
+    {
+      id: "overtake-next-ahead-close",
+      label: "Gained, Adrian close ahead",
+      description:
+        '"Adrian ahead.", after "Nice pass." when that is said. On Car number: "Car ninety-nine ahead." Silent for two minutes after it.',
+    },
+  ),
+  gainedWithCarAhead(
+    { carIdx: 8, gapSeconds: 1.6 },
+    {
+      id: "overtake-next-ahead-numbered",
+      label: "Gained, Greta close ahead",
+      description:
+        '"Car twenty-three ahead.", since no voice records Greta. After "Nice pass." when that is said. Silent for two minutes after it.',
+    },
+  ),
+  gainedWithCarAhead(
+    { carIdx: 6, gapSeconds: 4.2 },
+    {
+      id: "overtake-next-ahead-distant",
+      label: "Gained, next car far ahead",
+      description: 'Felix is 4.2 seconds ahead, too far to be called. At most "Nice pass." is heard.',
+    },
+  ),
+  raceOnlyAtRacingSpeed({
+    id: "briefing-cars-ahead-swap",
+    category: "Overtakes",
+    label: "Two cars ahead swap places",
+    description:
+      'Jonas is one place ahead, then Felix passes Jonas. You passed nobody, so no call after a pass. The briefing speaks once, "Jonas is ahead of us. …", and not about Felix, who comes within its thirty seconds.',
+    precedingEvents: [{ event: "classNeighbor.offered", data: neighborAhead(11, "Jonas") }],
+    event: "classNeighbor.offered",
+    data: neighborAhead(6, "Felix"),
+  }),
   gainedOnRetirement({
     id: "overtake-gained-retirement",
     category: "Overtakes",
@@ -7475,7 +7582,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   },
   FUEL_COUNTDOWN_RUN,
 
-  // ── Sectors (issue #1572) ──
+  // ── Sectors (issues #1572, #2251) ──
   // Deltas are the player's sector time minus the target's: a positive delta
   // is a sector the target is quicker in.
   sectorCall(
@@ -7489,14 +7596,14 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     1,
     "leader-largest",
     "Leader pace, the most",
-    "A four-sector race where the leader is 1.0 s a lap quicker with the loss spread (sectors 1 to 3 slower for you by 0.4, 0.3 and 0.3 s, sector 4 level), no neighbours: the leader's pace gap, the largest loss in sector 1 but under half of the time lost. Four sectors because on three a spread loss is every sector.",
+    "A four-sector race where the leader is 1.0 s a lap quicker with the loss spread (sectors 1 to 3 slower for you by 0.4, 0.3 and 0.3 s, sector 4 level), no neighbours: the leader's pace gap, the largest loss in sector 1 but under half of the time lost. ",
     { sectorCount: 4, leader: [0.4, 0.3, 0.3, 0] },
   ),
   sectorCall(
     2,
     "leader-every",
     "Leader pace, every sector",
-    "A three-sector race where the leader is quicker in all three sectors (by 0.2, 0.3 and 0.25 s), no neighbours: the leader's pace gap, slower in every sector, no sector named.",
+    "A three-sector race where the leader is quicker in all three sectors (by 0.2, 0.3 and 0.25 s), no neighbours: the leader's pace gap, and the sector the most is lost in, sector 2.",
     { leader: [0.2, 0.3, 0.25] },
   ),
   sectorCall(
@@ -7510,22 +7617,22 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     4,
     "ahead-chance",
     "Chance on the car ahead",
-    "A three-sector race with a car 1.8 s ahead that is 0.4 s slower than you through sector 1 and level elsewhere, no leader: the attack call naming sector 1.",
+    "A three-sector race with a car 1.8 s ahead that is 0.4 s slower than you through sector 1 and level elsewhere, no leader: the attack call naming sector 1 and what it is worth.",
     { ahead: [-0.4, 0, 0] },
   ),
   sectorCall(
     5,
     "behind-quicker",
     "Car behind quicker",
-    "A three-sector race with a car 1.8 s behind that is 0.35 s quicker than you through sector 2 and level elsewhere, no leader: the defence call naming sector 2.",
+    "A three-sector race with a car 1.8 s behind that is 0.35 s quicker than you through sector 2 and level elsewhere, no leader: the defence call naming sector 2 and what it is worth.",
     { behind: [0, 0.35, 0] },
   ),
   sectorCall(
     6,
     "same-picture-twice",
     "Same picture twice",
-    "A three-sector race with a car 1.8 s ahead that is 0.5 s slower than you through sector 3, no leader: the attack call naming sector 3. Press it twice in a row: the second press is silent, its picture unchanged and its lap inside the two-lap spacing after the call. Any Race Start button clears that and lets it speak again.",
-    { ahead: [0, 0, -0.5] },
+    "A three-sector race with a car 1.8 s ahead that is 0.5 s slower than you through sector 3 and as quick over a lap, no leader: the attack call naming sector 3. Press it twice in a row: the second press is silent, its picture unchanged and its lap inside the two-lap spacing after the call. Any Race Start button clears that and lets it speak again.",
+    { ahead: [0.3, 0.15, -0.5] },
   ),
   sectorCall(
     7,
@@ -7540,6 +7647,47 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     "Car behind quicker, by name",
     "A three-sector race with Felix in car 11, 1.8 s behind and 0.35 s quicker than you through sector 1, no leader: the defence call with the driver's name.",
     { behind: [0.35, 0, 0], car: { carIdx: 6, carNumber: "11" } },
+  ),
+  sectorCall(
+    9,
+    "pace-ahead-slower",
+    "Pace, car ahead slower",
+    "Eighth in class with a car 20 s ahead that is 0.3 s a lap slower than you, all of it in sector 2: the pace line about the car ahead, most of it in sector 2. No sector call, since the car is far away.",
+    { ahead: [0, -0.3, 0], gapSeconds: FAR_NEIGHBOUR_GAP_S, classPosition: 8 },
+  ),
+  sectorCall(
+    10,
+    "pace-ahead-quicker",
+    "Pace, car ahead quicker",
+    "Second in class, four sectors, with the class leader 20 s ahead and 0.7 s a lap quicker (by 0.3, 0.2, 0.1 and 0.1 s): the pace line about the car ahead with the sector you lose the most in, sector 1, and no leader line, because the leader is the car ahead.",
+    {
+      sectorCount: 4,
+      leader: [0.3, 0.2, 0.1, 0.1],
+      ahead: [0.3, 0.2, 0.1, 0.1],
+      gapSeconds: FAR_NEIGHBOUR_GAP_S,
+      classPosition: 2,
+    },
+  ),
+  sectorCall(
+    11,
+    "pace-behind-quicker",
+    "Pace, car behind quicker",
+    "Third in class with a car 20 s behind that is 0.4 s a lap quicker than you, all of it in sector 3: the pace line about the car behind, most of it in sector 3.",
+    { behind: [0, 0, 0.4], gapSeconds: FAR_NEIGHBOUR_GAP_S },
+  ),
+  sectorCall(
+    12,
+    "pace-behind-slower",
+    "Pace, car behind slower",
+    "Eighth in class, four sectors, with a car 20 s behind that is 1.1 s a lap slower than you (by 0.2, 0.4, 0.3 and 0.2 s): the pace line about the car behind with the sector you gain the most in, sector 2.",
+    { sectorCount: 4, behind: [-0.2, -0.4, -0.3, -0.2], gapSeconds: FAR_NEIGHBOUR_GAP_S, classPosition: 8 },
+  ),
+  sectorCall(
+    13,
+    "leader-short",
+    "Leader pace, the short line",
+    "Eighth in class with the leader 0.8 s a lap quicker (by 0.5, 0.2 and 0.1 s), no neighbours: the leader's pace gap alone, no sector named. Silent within 15 minutes of any other leader line; any Race Start button clears that.",
+    { leader: [0.5, 0.2, 0.1], classPosition: 8 },
   ),
 
   // ── Replay (issue #1854) ──
