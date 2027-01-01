@@ -348,7 +348,7 @@ describe("the press sound's shape (#269)", () => {
   beforeEach(() => deck.set({ dualPressThresholdMs: 640 }));
 
   it("is a hold for the controls that last as long as the press", () => {
-    for (const control of ["starter", "headlight-flash", "handbrake", "second-clutch"]) {
+    for (const control of ["headlight-flash", "handbrake", "second-clutch"]) {
       expect(shapeOf({ control })).toEqual(HOLD);
     }
   });
@@ -359,7 +359,8 @@ describe("the press sound's shape (#269)", () => {
     }
   });
 
-  it("is a tap where the sim decides how long the hold takes, with and without auto-hold (#2267)", () => {
+  it("is a tap where the car or the sim says when to let go, with and without auto-hold (#2267)", () => {
+    expect(shapeOf({ control: "starter" })).toEqual(TAP);
     expect(shapeOf({ control: "escape" })).toEqual(TAP);
     expect(shapeOf({ control: "escape", autoHold: true })).toEqual(TAP);
 
