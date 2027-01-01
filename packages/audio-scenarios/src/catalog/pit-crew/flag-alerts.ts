@@ -260,14 +260,16 @@ const flagUp =
   (telemetry: TelemetryData | null): boolean =>
     hasFlag(telemetry?.SessionFlags ?? 0, flag);
 
+/** A full-course caution, standing or waving. A local yellow left behind by one that ended does not count. */
+const cautionUp = (telemetry: TelemetryData | null): boolean =>
+  flagUp(Flags.Caution)(telemetry) || flagUp(Flags.CautionWaving)(telemetry);
+
 /**
  * A local yellow with no full-course caution out: one a caution has overtaken
  * is no longer worth saying, and the caution's own call waits beside it.
  */
 const localYellowUp = (telemetry: TelemetryData | null): boolean =>
-  (flagUp(Flags.Yellow)(telemetry) || flagUp(Flags.YellowWaving)(telemetry)) &&
-  !flagUp(Flags.Caution)(telemetry) &&
-  !flagUp(Flags.CautionWaving)(telemetry);
+  (flagUp(Flags.Yellow)(telemetry) || flagUp(Flags.YellowWaving)(telemetry)) && !cautionUp(telemetry);
 
 /**
  * The speak-time gate of a flag that can come down while its call waits
@@ -336,7 +338,7 @@ const yellowFull = (shown: ShownGate): ScenarioContract => ({
     event: "flag.yellow.raised",
     where: (e) => (e as SimEventOf<"flag.yellow.raised">).data.scope === "full",
   },
-  speakGate: shown("A yellow or caution flag", isYellowFlagActive),
+  speakGate: shown("The full-course caution", cautionUp),
 });
 
 // `queueable: true` (issue #671) mirrors the FURLED precedent below: the
