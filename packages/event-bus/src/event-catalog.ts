@@ -1113,6 +1113,14 @@ export type SimEventMap = {
    * published before it on the same tick.
    */
   "pitLane.approaching": SimEvent<"pitLane.approaching", EmptySimEventPayload>;
+  /**
+   * A pit entry that `pitLane.approaching` announced will not happen (issue
+   * #2034): the car is back on the circuit without having reached pit road,
+   * and speeding up or there for a while. At most once per announced entry,
+   * and never for one that was not announced. Not published when the car
+   * reaches the pits, or is taken off the circuit (a tow, a reset).
+   */
+  "pitLane.entryAbandoned": SimEvent<"pitLane.entryAbandoned", EmptySimEventPayload>;
   "pitLane.entered": SimEvent<"pitLane.entered", EmptySimEventPayload>;
   "pitLane.exited": SimEvent<"pitLane.exited", EmptySimEventPayload>;
   /**

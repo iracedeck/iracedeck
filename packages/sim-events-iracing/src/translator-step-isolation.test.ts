@@ -118,6 +118,7 @@ vi.mock("./diff/pit-readback.js", async (io) => harness.spy(await io(), { diffPi
 vi.mock("./diff/stall-visit.js", async (io) => harness.spy(await io(), { updateStallVisit: null }));
 vi.mock("./diff/tire-wear.js", async (io) => harness.spy(await io(), { diffTireWear: 2 }));
 vi.mock("./diff/pit-stop-summary.js", async (io) => harness.spy(await io(), { diffPitStopSummary: 2 }));
+vi.mock("./diff/pit-entry-abandoned.js", async (io) => harness.spy(await io(), { diffPitEntryAbandoned: 2 }));
 vi.mock("./diff/tire-temps.js", async (io) =>
   harness.spy(await io(), { diffTireTemps: null, readTireTempsLeavingCar: null }),
 );

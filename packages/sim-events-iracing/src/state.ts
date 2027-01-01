@@ -26,11 +26,13 @@ import {
   createGapStabilityState,
   createLeaderCatchState,
   createOpponentPitState,
+  createPitEntryAbandonedState,
   createRoadCarsState,
   type GapStabilityState,
   type GapTrendDirection,
   type LeaderCatchState,
   type OpponentPitState,
+  type PitEntryAbandonedState,
   type ProgressTrace,
   type RoadCarsState,
   type TrendChain,
@@ -3329,6 +3331,8 @@ export type TranslatorState = {
   // ── Player's pit approach (issue #1728) ─────────────────────────────────
   /** See {@link PitApproachState}. Wiped with the rest of the state on a replay glance, so it re-seeds. */
   pitApproach: PitApproachState;
+  /** The announced pit entry `diff/pit-entry-abandoned.ts` follows, until the car is in the pits or has stayed out (issue #2034). */
+  pitEntryAbandoned: PitEntryAbandonedState;
 
   // ── Car pit places (issue #1926) ────────────────────────────────────────
   /** See {@link CarPitPlaceState}. Wiped with the rest of the state on a replay glance, so it re-seeds. */
@@ -4066,6 +4070,7 @@ export function createInitialState(): TranslatorState {
 
     startGrid: createStartGridState(),
     pitApproach: createPitApproachState(),
+    pitEntryAbandoned: createPitEntryAbandonedState(),
     carPitPlace: createCarPitPlaceState(),
 
     startSettled: createStartSettledState(),

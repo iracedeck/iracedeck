@@ -56,6 +56,7 @@ import { OVERTAKES_EVENTS } from "./diff/overtakes.js";
 import { PACE_LAPS_EVENTS } from "./diff/pace-laps.js";
 import { PIT_APPROACH_EVENTS } from "./diff/pit-approach.js";
 import { PIT_BOX_COUNTDOWN_EVENTS } from "./diff/pit-box-countdown.js";
+import { PIT_ENTRY_ABANDONED_EVENTS } from "./diff/pit-entry-abandoned.js";
 import { PIT_LANE_LANDMARKS_EVENTS } from "./diff/pit-lane-landmarks.js";
 import { PIT_LANE_EVENTS } from "./diff/pit-lane.js";
 import { PIT_READBACK_EVENTS } from "./diff/pit-readback.js";
@@ -187,6 +188,12 @@ export const TICK_ORDER: readonly TickStage[] = [
   { stage: "diffPitReadback", source: "diff/pit-readback.ts", via: "pending", events: PIT_READBACK_EVENTS },
   { stage: "diffTireWear", source: "diff/tire-wear.ts", via: "pending", events: TIRE_WEAR_EVENTS },
   { stage: "diffPitStopSummary", source: "diff/pit-stop-summary.ts", via: "pending", events: PIT_STOP_SUMMARY_EVENTS },
+  {
+    stage: "diffPitEntryAbandoned",
+    source: "diff/pit-entry-abandoned.ts",
+    via: "pending",
+    events: PIT_ENTRY_ABANDONED_EVENTS,
+  },
   { stage: "diffIncidents", source: "diff/incidents.ts", via: "pending", events: INCIDENTS_EVENTS },
   { stage: "diffDamage", source: "diff/damage.ts", via: "pending", events: DAMAGE_EVENTS },
   { stage: "diffCaution", source: "diff/caution.ts", via: "pending", events: CAUTION_EVENTS },
