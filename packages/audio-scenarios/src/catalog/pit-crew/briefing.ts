@@ -35,7 +35,6 @@
  * neighbor on that side and racing itself.
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
-import { resolveOtherDriverNameSlug } from "@iracedeck/callout-script";
 import { BRIEFING_CALLOUTS, type CalloutIdOf } from "@iracedeck/callout-settings";
 import type { ClassNeighborOffered, DriverRating, GapSide, SessionClass, SimEventOf } from "@iracedeck/event-bus";
 import type { RacingClassNeighbor, RacingClassNeighbors } from "@iracedeck/race-model";
@@ -44,7 +43,6 @@ import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
 import { poolRef, WEIGHT } from "../../dsl.js";
 import type { IScenarioEngine, VarDraw } from "../../interpreter.js";
 import { carNumberRef } from "./car-number-clip.js";
-import { driverNameRef } from "./driver-name-ref.js";
 import {
   drawsOf,
   IRATING_DRAWS,
@@ -55,6 +53,7 @@ import {
   safetyRatingRef,
 } from "./driver-rating-readout.js";
 import { type CarNumberResolver, type LiveGapsResolver, type SpeakableGap, speakableGap } from "./gaps.js";
+import { type CallDriversBy, otherDriverNameRef } from "./other-driver.js";
 import { cleanRacingAllows, type CleanRacingDeps } from "./overtake-gate.js";
 import { isRaceSession } from "./race-start.js";
 import { driverFactSaidAt, keepSaid, lastSaid, recordSaid, takeBackSaid } from "./said-about-car.js";
@@ -93,9 +92,6 @@ export function resolveBriefingLaps(raw: unknown): number {
  * where the event is taken at its word.
  */
 export type RacingClassNeighborsResolver = () => RacingClassNeighbors | null | undefined;
-
-/** How the engineer refers to another driver (issue #2248). */
-export type CallDriversBy = "name" | "number";
 
 /** The live reads of the family. */
 export type BriefingDeps = CleanRacingDeps & {
@@ -242,20 +238,6 @@ function hasNews(offer: ClassNeighborOffered, now: number, deps: BriefingDeps): 
   return isRatingToTell(offer, "license") || isRatingToTell(offer, "irating") || gapToTell(offer, now, deps) !== null;
 }
 
-/** Letters that are letters of their own rather than an accented one, so they have to be spelled out. */
-const LETTER_FOLDS: Readonly<Record<string, string>> = { ø: "o", ł: "l", đ: "d", ß: "ss", æ: "ae" };
-
-/** A first name as the name clips are filed: lower case, no accents. Null when it can't be one. */
-export function firstNameSlug(firstName: string | null): string | null {
-  const slug = (firstName ?? "")
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[øłđßæ]/g, (letter) => LETTER_FOLDS[letter]);
-
-  return /^[a-z]+$/.test(slug) ? slug : null;
-}
-
 const GAP_SECOND_VAR = "briefing.gapSecond";
 const LICENSE_VAR = "briefing.license";
 const SAFETY_RATING_VAR = "briefing.safetyRating";
@@ -278,13 +260,6 @@ export function registerBriefingVocabulary(
     return offer !== null && isRatingToTell(offer, fact) ? offer.driver : null;
   };
 
-  /** The clips of the driver's first name; null when the voice records none. */
-  const nameRef = (offer: ClassNeighborOffered): string | null => {
-    const slug = firstNameSlug(offer.driverFirstName);
-    const recorded = slug && resolveOtherDriverNameSlug(slug, engine.recordedBases("names"));
-
-    return recorded ? driverNameRef(engine, "names", recorded) : null;
-  };
   /** The clips of the car's number; null when it can't be read or the voice does not record it. */
   const numberRef = (offer: ClassNeighborOffered): string | null => {
     const carNumber = deps.getCarNumber(offer.carIdx);
@@ -297,7 +272,7 @@ export function registerBriefingVocabulary(
 
     if (offer === null) return null;
 
-    return deps.getCallDriversBy() === "number" ? numberRef(offer) : nameRef(offer);
+    return deps.getCallDriversBy() === "number" ? numberRef(offer) : otherDriverNameRef(engine, offer.driverFirstName);
   };
   /** Whether the line tells a gap that moves this way. */
   const isGapMoving = (ctx: ScenarioContext, trend: RacingClassNeighbor["trend"]): boolean => {
