@@ -146,7 +146,8 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1185-a-bounded-queue-replaces-the-one.md` — **Bounded queue** (#1185, #1288): replaces #652's pending slot — replacement by `supersedeGroup`, not weight, a max wait, a clear on session change; lists the groups in use; refined by #1681.
 - `1681-a-cut-line-keeps-its-due.md` — **A cut line keeps its due time** (#1681): refines #1185/#758 — one clock for expiry, order and cap; an expired newcomer refused; `dropWhenCut` for a summary that must not replay.
 - `1869-a-line-that-corrects-a-long.md` — **A correction waits out the line it corrects** (#1869): refines #474 — a heavier line takes the max wait of the lighter one it follows, and a `speakGate` keeps it from going stale; refined by #2157.
-- `1999-hold-routine-lines-before-a-coming-call.md` — **Lines held before a coming call** (#1999): extends #651/#1113 — a neutral "it is near" event, a kind of bus hold with a limit, exceptions through `passes`.
+- `1999-hold-routine-lines-before-a-coming-call.md` — **Lines held before a coming call** (#1999): extends #651/#1113 — a neutral "it is near" event, a kind of bus hold with a limit, exceptions through `passes`; extended by #1996.
+- `1996-quiet-while-another-voice-talks.md` — **Quiet while another voice talks** (#1996): extends #1999 — a timed hold no weight clears that also cuts the playing line, and keeps a flag that is not `queueable` (`waitsFrom`).
 
 ## Code-owned audio: SFX cues, key presses and acknowledgments
 
