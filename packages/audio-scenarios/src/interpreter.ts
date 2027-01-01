@@ -569,6 +569,8 @@ export interface IScenarioEngine {
   placeHold(bus: AudioBus, hold: BusHold): void;
   /** Lift a hold and play what waited for it. A no-op when it is not there. */
   liftHold(bus: AudioBus, hold: Pick<BusHold, "owner" | "kind">): void;
+  /** The id of the line playing on a bus, or `null`. A pure read. */
+  playingOn(bus: AudioBus): string | null;
   /**
    * What the engine is doing right now, for the Telemetry Snapshot (issue
    * #1387) — see `ScenarioEngineState`. A pure read: it logs nothing, compiles
@@ -876,6 +878,10 @@ class ScenarioEngine implements IScenarioEngine {
 
   contracts(): readonly ContractReport[] {
     return this.registry.contracts();
+  }
+
+  playingOn(bus: AudioBus): string | null {
+    return this.buses.peek(bus)?.transport.active?.id ?? null;
   }
 
   describeState(): ScenarioEngineState {

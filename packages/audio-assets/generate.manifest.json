@@ -113,14 +113,6 @@
       "generatedAt": "2026-11-15T16:33:23.563Z",
       "requestId": "bYZIt7PeEXa0j1cYlNtk"
     },
-    "voice/default/pit-limiter/missing-02.mp3": {
-      "hash": "dbf2904ba7234fdc",
-      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
-      "model": "eleven_v4",
-      "textPreview": "Before you go, turn on the pit limiter.",
-      "generatedAt": "2026-11-15T16:33:24.552Z",
-      "requestId": "fzemNP4CYsZGdmiZfoKo"
-    },
     "voice/default/pit-limiter/speeding-01.mp3": {
       "hash": "711800099bc49a8c",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
@@ -8273,7 +8265,7 @@
       "generatedAt": "2026-11-15T16:33:22.480Z",
       "requestId": "Qpxc8tNJvhggN6JvM0Pr"
     },
-    "voice/default/pit-limiter/missing-03.mp3": {
+    "voice/default/pit-limiter/missing-02.mp3": {
       "hash": "e1c5328f23569c62",
       "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
       "model": "eleven_v4",
