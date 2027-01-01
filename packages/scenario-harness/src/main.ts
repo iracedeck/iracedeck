@@ -20,6 +20,7 @@ import {
   frameOptionsFromSettings,
   getGlobalSettings,
   initGlobalSettings,
+  letLineFinishMsFromSettings,
   onGlobalSettingsChange,
   resolveActiveRaceEngineerVoice,
 } from "@iracedeck/settings";
@@ -133,6 +134,7 @@ async function main(): Promise<void> {
     // beside an installed `default::default` (#1144).
     () => resolveActiveRaceEngineerVoice(voices.raceEngineerVoices),
     getFrameOptions,
+    () => letLineFinishMsFromSettings(getGlobalSettings()),
   );
 
   // The Race Engineer, wired by the plugins' own `wireRaceEngineer` (#1349

@@ -2,8 +2,8 @@
   Race Engineer / Pit Crew plugin-wide settings (issue #992 split): the live
   master toggles and their startup policies (issue #1007), voice, driver name,
   output device, volumes and their Test buttons, and the radio-frame opt-outs
-  (issue #1064: Radio beeps, Pit ambience), and the quiet during a Damage
-  Report (issue #1996).
+  (issue #1064: Radio beeps, Pit ambience), when a call may cut a line that is
+  almost done (issue #1998), and the quiet during a Damage Report (issue #1996).
   The per-callout opt-ins AND the tuning sliders (gap alert, spotter
   still-there, fuel margin, corner lead) live in race-engineer-callouts.ejs.
   Emits items only — the settings window wraps them in a card. Since #1003 it
@@ -81,6 +81,19 @@
   '<div class="ird-supporting-text">' +
   	'Background Volume sets the level of both.' +
   '</div>' +
+  '<sdpi-item label="Let a Line Finish">' +
+  	'<sdpi-select setting="raceEngineerLetLineFinish" default="1" global>' +
+  		'<option value="off">Off</option>' +
+  		'<option value="1">Up to 1 second</option>' +
+  		'<option value="2">Up to 2 seconds</option>' +
+  	'</sdpi-select>' +
+  '</sdpi-item>' +
+  '<div class="ird-supporting-text">' +
+  	'A more important call waits for a line that is this close to its end. The start lights, the pit box count, the pit limiter calls and a car right there never wait.' +
+  '</div>' +
+  '<sdpi-item label="Spotter">' +
+  	'<sdpi-checkbox setting="raceEngineerSpotterAlwaysCutsIn" label="Spotter calls always cut in" global></sdpi-checkbox>' +
+  '</sdpi-item>' +
   '<sdpi-item label="Damage Report">' +
   	'<sdpi-checkbox setting="raceEngineerQuietOnDamageReport" label="Quiet during Damage Report" global default="true"></sdpi-checkbox>' +
   '</sdpi-item>' +

@@ -38,7 +38,9 @@ import { silentLogger } from "@iracedeck/logger";
 import {
   _resetGlobalSettings,
   createMemorySettingsStore,
+  getGlobalSettings,
   initGlobalSettings,
+  letLineFinishMsFromSettings,
   whenSettingsStoreSettled,
 } from "@iracedeck/settings";
 import { _resetSimEventsIracing, initializeSimEventsIracing } from "@iracedeck/sim-events-iracing";
@@ -82,6 +84,9 @@ const OTHER_CLIP_MS = 300;
 function createClockedAudio(clipMs: ClipDurations): FakeAudio {
   const audio = createFakeAudio();
   const tokens = new Map<AudioChannel, number>();
+  const endsAt = new Map<AudioChannel, number>();
+  const lengthOf = (path: string): number =>
+    clipMs.find(([pattern]) => pattern.test(path.replaceAll("\\", "/")))?.[1] ?? OTHER_CLIP_MS;
   const playing = new Set<AudioChannel>();
   const play = audio.playOnChannel.getMockImplementation();
   const stop = audio.stopChannel.getMockImplementation();
@@ -98,10 +103,13 @@ function createClockedAudio(clipMs: ClipDurations): FakeAudio {
     const started = play?.(channel, path, loop) ?? true;
 
     playing.add(channel);
+    endsAt.delete(channel);
 
     if (loop === true) return started;
 
-    const ms = clipMs.find(([pattern]) => pattern.test(path.replaceAll("\\", "/")))?.[1] ?? OTHER_CLIP_MS;
+    const ms = lengthOf(path);
+
+    endsAt.set(channel, Date.now() + ms);
 
     setTimeout(() => {
       if (tokens.get(channel) !== token) return;
@@ -116,6 +124,12 @@ function createClockedAudio(clipMs: ClipDurations): FakeAudio {
     nextToken(channel);
     playing.delete(channel);
     stop?.(channel);
+  });
+  audio.getClipLengthMs.mockImplementation(lengthOf);
+  audio.getChannelTimeLeftMs.mockImplementation((channel) => {
+    const end = endsAt.get(channel);
+
+    return end === undefined || !playing.has(channel) ? null : end - Date.now();
   });
   audio.isChannelPlaying.mockImplementation((channel) => playing.has(channel));
 
@@ -206,7 +220,16 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
 
     // `main.ts`'s order: the engine, the wiring (which registers the
     // contracts), then the scripts that compile against them, then settings.
-    initializeAudioScenarios(bus, audio, getAudioAssetsManifest(), silentLogger, () => VOICE);
+    initializeAudioScenarios(
+      bus,
+      audio,
+      getAudioAssetsManifest(),
+      silentLogger,
+      () => VOICE,
+      undefined,
+      // As `main.ts` reads it: a line about to end is left to finish (#1998).
+      () => letLineFinishMsFromSettings(getGlobalSettings()),
+    );
     wireHarnessRaceEngineer(bus, silentLogger, voices);
     getScenarioEngine().setScripts(loadBundledVoiceScripts());
     initGlobalSettings(adapter, silentLogger, createMemorySettingsStore());

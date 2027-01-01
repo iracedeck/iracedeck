@@ -46,6 +46,7 @@ export {
   hostMirrorPayload,
   DEFAULT_RACE_ENGINEER_VOICE,
   frameOptionsFromSettings,
+  letLineFinishMsFromSettings,
   type RadioFrameSwitches,
   resolveActiveDriverName,
   resolveActiveRaceEngineerVoice,

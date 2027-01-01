@@ -176,6 +176,7 @@ export function buildPitCrewDeps(
     getSpotterTrackDirection: () => SPOTTER_TRACK_DIRECTION[sim.getTrackDirection()],
     getSpotterStillThereIntervalMs: () =>
       resolveStillThereIntervalMs(getGlobalSettings()[SPOTTER_STILL_THERE_SECONDS_KEY]),
+    getSpotterAlwaysCutsIn: () => getGlobalSettings().raceEngineerSpotterAlwaysCutsIn === true,
     getSpotterNearestCarGapMeters: () => sim.getNearestCarGapMeters(),
     getCornerNameSnapshot: () => caches.cornerName(),
     getLiveCarPosition: resolveLiveCarPosition,

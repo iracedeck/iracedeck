@@ -72,3 +72,19 @@ describe("race-engineer-settings, quiet during a Damage Report (#1996)", () => {
     expect(GlobalSettingsSchema.parse({}).raceEngineerQuietOnDamageReport).toBe(true);
   });
 });
+
+describe("race-engineer-settings, letting a line finish (#1998)", () => {
+  it("shows the schema's defaults until they are changed", () => {
+    const html = render({ settingsWindow: true });
+    const settings = GlobalSettingsSchema.parse({});
+
+    expect(html).toContain(
+      `<sdpi-select setting="raceEngineerLetLineFinish" default="${settings.raceEngineerLetLineFinish}" global>`,
+    );
+    // No `default`: the checkbox reads any value of it as checked.
+    expect(html).toContain(
+      '<sdpi-checkbox setting="raceEngineerSpotterAlwaysCutsIn" label="Spotter calls always cut in" global></sdpi-checkbox>',
+    );
+    expect(settings.raceEngineerSpotterAlwaysCutsIn).toBe(false);
+  });
+});

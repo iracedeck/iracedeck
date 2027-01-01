@@ -51,10 +51,10 @@ describe("buildPitCrewDeps", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("builds all 47 dependencies, so none falls back to DEFAULT_DEPS", () => {
+  it("builds all 48 dependencies, so none falls back to DEFAULT_DEPS", () => {
     const built = buildPitCrewDeps(fakeDeps(), noCaches);
 
-    expect(Object.keys(built)).toHaveLength(47);
+    expect(Object.keys(built)).toHaveLength(48);
 
     for (const [key, value] of Object.entries(built)) expect(value, key).toBeDefined();
   });
