@@ -3225,20 +3225,27 @@ const PIT_CALL_CUT_AFTER_MS = 3000;
 /** How long the car that cut it stays alongside. */
 const PIT_CALL_CUT_BY_MS = 1000;
 
-const PIT_CALL_CUT_BY_CAR_LEFT_SHORTCUT = pitWaveShortcut(
-  "opponent-pit-cut-by-car-left",
-  'Pit call cut by "Car left"',
-  'the car two places behind you goes into the pits, and a car comes alongside about a second into its call. Expect "The car in…" cut by "Car left.", then "Clear.", two quiet seconds, and the call once more, whole.',
-  [APPROACH_TWO_BEHIND_CAR_IDX],
-  (fromS) => [
-    { patch: { Speed: 40, CarLeftRight: CarLeftRight.Clear }, tick: true },
-    ...listenOnSessionClock(fromS, PIT_CALL_CUT_AFTER_MS - WAVE_STEP_MS),
-    { patch: { CarLeftRight: CarLeftRight.CarLeft }, tick: true },
-    ...listenOnSessionClock(fromS + PIT_CALL_CUT_AFTER_MS / 1000, PIT_CALL_CUT_BY_MS),
-    { patch: { CarLeftRight: CarLeftRight.Clear }, tick: true },
-    ...listenOnSessionClock(fromS + (PIT_CALL_CUT_AFTER_MS + PIT_CALL_CUT_BY_MS) / 1000, APPROACH_LISTEN_MS),
+const PIT_CALL_CUT_BY_CAR_LEFT_SHORTCUT: TelemetrySequenceShortcut = {
+  ...pitWaveShortcut(
+    "opponent-pit-cut-by-car-left",
+    'Pit call cut by "Car left"',
+    'the car two places behind you goes into the pits, and a car comes alongside about a second into its call. Expect "The car in…" cut by "Car left.", then "Clear.", two quiet seconds, and the call once more, whole.',
+    [APPROACH_TWO_BEHIND_CAR_IDX],
+    (fromS) => [
+      { patch: { Speed: 40, CarLeftRight: CarLeftRight.Clear }, tick: true },
+      ...listenOnSessionClock(fromS, PIT_CALL_CUT_AFTER_MS - WAVE_STEP_MS),
+      { patch: { CarLeftRight: CarLeftRight.CarLeft }, tick: true },
+      ...listenOnSessionClock(fromS + PIT_CALL_CUT_AFTER_MS / 1000, PIT_CALL_CUT_BY_MS),
+      { patch: { CarLeftRight: CarLeftRight.Clear }, tick: true },
+      ...listenOnSessionClock(fromS + (PIT_CALL_CUT_AFTER_MS + PIT_CALL_CUT_BY_MS) / 1000, APPROACH_LISTEN_MS),
+    ],
+  ),
+  // A run that stopped halfway must not leave a car alongside.
+  teardownSequence: [
+    { patch: { IsReplayPlaying: true, Speed: null, CarLeftRight: CarLeftRight.Clear }, tick: true },
+    ...APPROACH_ORDER_TEARDOWN,
   ],
-);
+};
 
 /** How far into the other car's pit call the reminder comes: past the open click, inside a sentence of over a second. */
 const PIT_CALL_MID_LINE_MS = 1000;
