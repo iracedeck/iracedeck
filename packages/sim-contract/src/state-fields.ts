@@ -282,6 +282,6 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "replay.lap": { kind: "count", description: "The lap the car on camera is on in the replay" },
   "replay.lapsTotal": { kind: "count", description: "Laps in the session the replay is in" },
   "camera.carNumber": { kind: "text", description: "The number of the car on camera" },
-  "camera.position": { kind: "count", description: "The race position of the car on camera" },
+  "camera.position": { kind: "count", description: "Where the car on camera stands among all cars" },
   "camera.canShowMyCar": { kind: "flag", description: "Whether you have a car the camera can go to" },
 };

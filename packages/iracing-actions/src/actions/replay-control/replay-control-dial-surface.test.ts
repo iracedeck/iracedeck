@@ -172,9 +172,9 @@ describe("what each mode reads", () => {
     const beside = {
       onTrack: null,
       byNumber: { previous: "41", next: "77" },
-      byPosition: { previous: 3, next: 5 },
+      byPosition: { previous: 3, current: 4, next: 5 },
     };
-    const state = inReplay({}, { position: 4, beside });
+    const state = inReplay({}, { position: 9, beside });
 
     expect(read("car-number", state)).toMatchObject({ value: "#42", neighbours: { left: "#77", right: "#41" } });
     expect(read("race-position", state)).toMatchObject({

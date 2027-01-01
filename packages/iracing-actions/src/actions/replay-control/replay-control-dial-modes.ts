@@ -227,7 +227,8 @@ export const DIAL_MODES: Readonly<Record<ReplayControlDialMode, ReplayDialMode>>
     rotateDescription: "Cycle Cars by Position",
     turn: steps("race-position"),
     read: ({ camera: { carNumber, position, beside } }) => ({
-      value: `P${position ?? "--"}`,
+      // Of the order a turn steps through, as the neighbours are.
+      value: `P${beside.byPosition?.current ?? position ?? "--"}`,
       caption: numbered(carNumber),
       keepsCaptionLine: true,
       sides: { left: beside.byPosition !== null, right: beside.byPosition !== null },
