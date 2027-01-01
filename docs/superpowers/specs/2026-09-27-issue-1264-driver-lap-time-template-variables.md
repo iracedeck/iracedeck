@@ -8,6 +8,25 @@
 
 The driver-info prefixes carry position, lap count, iRating and licence, but no lap time, and there is no prefix for the leader. Foddy wants "fastest lap of the car ahead, or of the leader" in a chat message to himself. The per-car data is already in every tick (`CarIdxBestLapTime`, `CarIdxLastLapTime`, `CarIdxBestLapNum`, `CarIdxOnPitRoad`, `CarIdxFastRepairsUsed`) and in the roster (`CarScreenName`, `CarScreenNameShort`, `CarClassShortName`, `TeamName`); it just isn't mapped.
 
+## Amended 2027-01-01: under `ird`
+
+Niklas wants every placeholder under `ird.` (#2274). So this adds no name in the older style, and the names below are replaced. It comes after #2274, as more fields on its `DriverState` and three more groups of that shape. What each value means, and every decision below about where it comes from, stands.
+
+| Below | Ships as |
+| --- | --- |
+| `best_lap`, `last_lap`, `best_lap_num` | `bestLapTime`, `lastLapTime`, `bestLapNumber` |
+| `best_lap_delta`, `last_lap_delta` | `bestLapDelta`, `lastLapDelta` |
+| `on_pit_road`, `fast_repairs_used` | `isOnPitRoad`, `fastRepairsUsed` |
+| `car`, `car_short`, `car_class`, `team` | `carName`, `carShortName`, `carClass`, `team` |
+| `leader`, `class_leader`, `fastest` | `ird.leader`, `ird.classLeader`, `ird.fastest` |
+
+- A missing text is `null`, not an empty one, and a lap time follows the contract's `lap-time` kind. The deltas need a kind of their own, a signed time with three decimals.
+- In a replay a value shows only when it is known for the moment on screen (#2274, decision 3). Car, class and team always are. The rest, the three new groups included, is blank when scrubbed back in a session's own replay.
+- The order `leader` and `classLeader` read is the one #2274's decision 3 gives: the race order in a race, the official standings otherwise. Choosing the three drivers is a function in `race-model` over plain values.
+- The fields are in `sim-contract` and filled in `deck-iracing`; the older namespaces in `template-context.ts` don't change.
+
+**Sim boundary:** the fields, the groups and the delta are neutral. Reading the lap times, and knowing when they are the replay's, is iRacing's.
+
 ## What ships
 
 On every driver prefix (`self`, `track_ahead`, `track_behind`, `race_ahead`, `race_behind`, `focused`, and the three new ones):
