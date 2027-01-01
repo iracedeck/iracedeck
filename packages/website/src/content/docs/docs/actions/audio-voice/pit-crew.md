@@ -932,6 +932,16 @@ Besides the calls it makes on its own, the engineer reads out a figure when you 
 
 Some sessions throw the same flag over and over — debris that goes on/off every lap, rolling local yellows in a busy multi-class race. The **Race Engineer Callouts** section on the [Settings window](/docs/getting-started/settings/#race-engineer)'s **Race Engineer** tab lets you switch off any individual callout while keeping the rest. The choice is plugin-global (every Pit Crew button agrees) and takes effect **live**: unchecking a callout stops new ones of that subject on the next event, but does **not** cut a callout already playing.
 
+### Test mode
+
+**Race Engineer Callouts → Test mode → Play every call** in the Settings window turns every callout on at once, including the ones that are off by default. It is off by default, and made for testing calls or a voice pack.
+
+- Your own choices are never changed. The checkboxes and the *24 of 26 on* counts keep showing them, and a checkbox you change while test mode is on counts once it is off. The same goes for the [Corner Names](#corner-names) key: it keeps showing and switching your own choice, while the corner and sector calls play either way.
+- It stays on until you turn it off, also after a restart. An orange note above the sections says that it is on, and the plugin's log does too.
+- The Race Engineer still has to be on. The volumes, the voice, every slider and each call's own conditions apply as usual, so a race-only call still waits for a race.
+
+### Every callout
+
 Under **Flags**, all 19 flag callouts are toggleable, all enabled by default:
 
 - **Yellow (local)**, **Yellow (full course)**, **Yellow waving (local)**, **Caution waving**, **Yellow cleared**
