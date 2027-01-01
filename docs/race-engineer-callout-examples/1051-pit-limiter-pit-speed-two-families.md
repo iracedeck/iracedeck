@@ -16,4 +16,4 @@ Four traps worth the entry, each of which fails silently:
 
 Two smaller reusable calls: a spoken value that another callout already speaks belongs folded into an existing line rather than given its own scenario (the pit limit is already in the session-start brief, so a standalone one would duplicate it and collide on the same trigger), and a family needing a runtime value should reuse an existing snapshot resolver rather than add a positional parameter — `registerPitCrew` is past the arity where positional works, and every addition is another slot an insertion can silently misalign.
 
-*Later:* #1407 corrected this (`1407-limiter-dropped-ends-at-the-pit.md`); #1548 corrected this (`1548-a-gate-reads-the-signal-its.md`).
+*Later:* #1407 corrected this (`1407-limiter-dropped-ends-at-the-pit.md`); #1548 corrected this (`1548-a-gate-reads-the-signal-its.md`); #2157 refined this (`2157-an-urgent-line-out-of-a-recap.md`).
