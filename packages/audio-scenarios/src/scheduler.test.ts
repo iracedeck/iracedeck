@@ -81,6 +81,11 @@ type Harness = {
   opsFor: Map<string, ExecOp[]>;
   /** What `prepareFrame` returns, or `null` for a frame that aborted. */
   previewFrame: { open: ExecOp[]; close: ExecOp[] } | null;
+  /** How long the playing line still needs (issue #1998), and the user's limit; off by default. */
+  timeLeft: number | null;
+  letLineFinishMs: number;
+  /** The playing line says its last words: playback moves onto its close and reports it. */
+  lastWords(): void;
   voice: string | null;
   generation: number;
   /** The frames the active voice's compiled script defines, for the preview. */
@@ -116,6 +121,16 @@ function harness(holdRules?: HoldRules): Harness {
     silent: new Set(),
     opsFor: new Map(),
     previewFrame: { open: [sfx("tick-open.mp3", "open")], close: [sfx("tick-close.mp3", "close")] },
+    timeLeft: null,
+    letLineFinishMs: 0,
+    lastWords() {
+      const fire = h.active();
+
+      if (!fire) throw new Error("nothing playing");
+
+      fire.index = fire.ops.length;
+      h.scheduler.lineHeard(AudioBus.Voice);
+    },
     voice: "v1",
     generation: 0,
     frames: new Set(["radio"]),
@@ -217,6 +232,7 @@ function harness(holdRules?: HoldRules): Harness {
           index: 0,
           cancelled: false,
           pauseTimer: null,
+          pauseEndsAt: 0,
           usedChannels: new Set(),
         };
         calls.push(["takeBus", start.id]);
@@ -225,6 +241,7 @@ function harness(holdRules?: HoldRules): Harness {
       stepNext: (bus) => {
         calls.push(["stepNext", bus]);
       },
+      timeLeftMs: (_bus, limitMs) => (h.timeLeft !== null && h.timeLeft <= limitMs ? h.timeLeft : null),
       cancelActiveFire: (bus) => {
         const state = buses.peek(bus);
         const fire = state?.transport.active;
@@ -234,8 +251,10 @@ function harness(holdRules?: HoldRules): Harness {
         fire.cancelled = true;
         state.transport.active = null;
         calls.push(["cancel", fire.id]);
+        fire.onSettled?.();
       },
     },
+    letLineFinishMs: () => h.letLineFinishMs,
   };
   h.scheduler = new Scheduler(logger, () => h.voice, buses, deps, holdRules);
 
@@ -2796,5 +2815,281 @@ describe("playsWhilePaused (issue #1759)", () => {
 
     expect(h.active()).toBeNull();
     expect(h.waiting()).toEqual(["readout-2"]);
+  });
+});
+
+// ─── a call that waits for a line to end (issue #1998) ───────────────────────
+
+describe("letting a line finish (issue #1998)", () => {
+  /** "line" plays with `timeLeft` to go; "call" may cut it. */
+  function playing(timeLeft: number | null, limitMs = 1000, line: Partial<ScenarioContract> = {}): Harness {
+    const h = harness();
+    h.letLineFinishMs = limitMs;
+    h.define({ id: "line", weight: 10, queueable: true, ...line });
+    h.opsFor.set("line", [play("line.mp3"), sfx("close.mp3", "close")]);
+    h.define({ id: "call", weight: 50, interrupt: true });
+    h.fire("line");
+    const fire = h.active();
+
+    if (fire) fire.index = 1;
+
+    h.timeLeft = timeLeft;
+
+    return h;
+  }
+
+  const next = (h: Harness): string | null => h.scheduler.waitingForLineEnd(AudioBus.Voice);
+
+  it.each([
+    [1000, 900, true],
+    [1000, 1000, true],
+    [1000, 1100, false],
+    [2000, 1100, true],
+    [2000, 2100, false],
+    [0, 0, false],
+    [1000, null, false],
+  ])("limit %s ms, %s ms left: waits %s", (limitMs, timeLeft, waits) => {
+    const h = playing(timeLeft, limitMs);
+    h.fire("call");
+
+    expect(h.active()?.id).toBe(waits ? "line" : "call");
+    expect(next(h)).toBe(waits ? "call" : null);
+    // A line cut with more to say comes back; one that is let finish does not.
+    expect(h.waiting()).toEqual(waits ? [] : ["line"]);
+  });
+
+  it("starts on the last words, in place of the close, ahead of a heavier queue, and the line is not repeated", () => {
+    const h = playing(500, 1000, { pendingHoldMs: 800 });
+    h.define({ id: "heavy", weight: 90, queueable: true });
+    h.fire("call");
+    h.fire("heavy");
+    h.calls.length = 0;
+
+    h.lastWords();
+
+    expect(h.calls.map(([kind, id]) => [kind, id])).toEqual([
+      ["prepare", "call"],
+      ["commit", "call"],
+      ["cancel", "line"],
+      ["takeBus", "call"],
+      ["stepNext", AudioBus.Voice],
+    ]);
+    expect(h.waiting()).toEqual(["heavy"]);
+  });
+
+  it("starts with no hold in between when the line has no close", () => {
+    const h = playing(500, 1000, { pendingHoldMs: 800 });
+    h.fire("call");
+    h.finish();
+
+    expect(h.active()?.id).toBe("call");
+  });
+
+  it("a call with nothing to say by then leaves the close to play", () => {
+    const h = playing(500);
+    h.fire("call");
+    h.silent.add("call");
+    h.lastWords();
+
+    expect(h.active()?.id).toBe("line");
+    expect(next(h)).toBeNull();
+  });
+
+  it("is asked about holds again before it starts", () => {
+    const h = playing(500);
+    h.fire("call");
+    h.scheduler.placeHold(AudioBus.Voice, { owner: "x", kind: "focus", floor: 90 });
+    h.lastWords();
+
+    expect(h.active()?.id).toBe("line");
+    h.finish();
+    expect(h.active()).toBeNull();
+  });
+
+  it("cuts a line that does not end in time, which then comes back", () => {
+    const h = playing(600);
+    h.fire("call");
+    vi.advanceTimersByTime(1099);
+    expect(h.active()?.id).toBe("line");
+
+    vi.advanceTimersByTime(1);
+    expect(h.active()?.id).toBe("call");
+    expect(h.waiting()).toEqual(["line"]);
+  });
+
+  it.each([true, () => true])("a `cutsAtOnce` line never waits (%s)", (cutsAtOnce) => {
+    const h = playing(500);
+    h.define({ id: "go", weight: 50, interrupt: true, cutsAtOnce });
+    h.fire("go");
+
+    expect(h.active()?.id).toBe("go");
+  });
+
+  it("a newer call of the same family takes the place, lighter or not, and its wait is not extended", () => {
+    const h = playing(600);
+    h.define({ id: "first", weight: 50, interrupt: true, family: "f" });
+    h.define({ id: "second", weight: 20, family: "f" });
+    h.fire("first");
+    vi.advanceTimersByTime(600);
+    h.fire("second");
+
+    expect(next(h)).toBe("second");
+    expect(h.waiting()).toEqual([]);
+    vi.advanceTimersByTime(500);
+    expect(h.active()?.id).toBe("second");
+  });
+
+  it.each([true, false])(
+    "a heavier call takes the place, and the lighter goes by its own rules (queueable %s)",
+    (queueable) => {
+      const h = playing(600);
+      h.define({ id: "light", weight: 20, interrupt: true, queueable });
+      h.fire("light");
+      h.fire("call");
+
+      expect(next(h)).toBe("call");
+      expect(h.waiting()).toEqual(queueable ? ["light"] : []);
+    },
+  );
+
+  it("a lighter call does not take the place", () => {
+    const h = playing(600);
+    h.define({ id: "light", weight: 20, interrupt: true });
+    h.fire("call");
+    h.fire("light");
+
+    expect(next(h)).toBe("call");
+    expect(h.waiting()).toEqual([]);
+  });
+
+  it("a line that is only heavier, with no `interrupt`, still waits in the queue", () => {
+    const h = playing(600);
+    h.define({ id: "flag", weight: 20 });
+    h.fire("call");
+    h.fire("flag");
+
+    expect(next(h)).toBe("call");
+    expect(h.waiting()).toEqual(["flag"]);
+  });
+
+  it("a call that cuts at once takes the place of the waiting one too", () => {
+    const h = playing(600);
+    h.define({ id: "go", weight: 60, interrupt: true, cutsAtOnce: true });
+    h.fire("call");
+    h.fire("go");
+
+    expect(h.active()?.id).toBe("go");
+    expect(next(h)).toBeNull();
+    vi.advanceTimersByTime(5000);
+    expect(h.active()?.id).toBe("go");
+  });
+
+  it("a newer line of the playing one's family stops it at once, and the waiting call goes first", () => {
+    const h = playing(600, 1000, { family: "f" });
+    h.define({ id: "newer", weight: 10, queueable: true, family: "f" });
+    h.fire("call");
+    h.fire("newer");
+
+    expect(h.active()?.id).toBe("call");
+    expect(h.waiting()).toEqual(["newer"]);
+  });
+
+  it.each<[string, (h: Harness) => void, string | null]>([
+    ["a pause", (h) => h.scheduler.cutForPause(), null],
+    ["the engineer switched off", (h) => h.scheduler.stopAll(), null],
+    ["a session change", (h) => h.scheduler.clearForContextChange("session changed"), "line"],
+    ["leaving the live view", (h) => h.scheduler.clearForContextChange("live view left"), "line"],
+    ["the call switched off", (h) => h.scheduler.cancelDisabled("call"), "line"],
+    ["the call withdrawn", (h) => h.scheduler.withdraw(AudioBus.Voice, "call"), "line"],
+    ["the call ended", (h) => h.scheduler.dropWaiting(AudioBus.Voice, "call", { kind: "ended" }), "line"],
+  ])("%s drops the waiting call, and its timer", (_name, edge, playingAfter) => {
+    const h = playing(600);
+    h.fire("call");
+    edge(h);
+
+    expect(next(h)).toBeNull();
+    vi.advanceTimersByTime(5000);
+    expect(h.active()?.id ?? null).toBe(playingAfter);
+  });
+
+  it("the line switched off brings the call at once", () => {
+    const h = playing(600);
+    h.fire("call");
+    h.scheduler.cancelDisabled("line");
+
+    expect(h.active()?.id).toBe("call");
+  });
+
+  it("a quiet window stops the line at once, and holds the call too", () => {
+    const h = playing(600);
+    h.fire("call");
+    h.scheduler.openQuietWindow(AudioBus.Voice, 5000);
+
+    expect(h.active()).toBeNull();
+    expect(next(h)).toBeNull();
+  });
+
+  describe("key-press clips", () => {
+    const clips = (h: Harness, id: string, weight = 50, onComplete?: () => void): string =>
+      h.scheduler.playClips(id, [`${id}.mp3`], { weight, whenBusy: "interrupt", onComplete });
+
+    it("wait for a callout's last words, then play", () => {
+      const h = playing(600);
+      const done = vi.fn();
+      expect(clips(h, "ack", 50, done)).toBe("playing");
+      expect(h.active()?.id).toBe("line");
+
+      h.lastWords();
+      expect(h.active()?.id).toBe("ack");
+      expect(h.waiting()).toEqual([]);
+      expect(done).not.toHaveBeenCalled();
+    });
+
+    it("cut another press's clips at once", () => {
+      const h = harness();
+      h.letLineFinishMs = 1000;
+      h.timeLeft = 500;
+      clips(h, "one");
+      clips(h, "two");
+
+      expect(h.active()?.id).toBe("two");
+    });
+
+    it("give the place to a newer press, and are told so once", () => {
+      const h = playing(600);
+      const done = vi.fn();
+      clips(h, "one", 50, done);
+      clips(h, "two");
+
+      expect(next(h)).toBe("two");
+      expect(done).toHaveBeenCalledTimes(1);
+    });
+
+    it("give way to a heavier waiting call", () => {
+      const h = playing(600);
+      h.fire("call");
+
+      expect(clips(h, "ack", 40)).toBe("bus-busy");
+      expect(next(h)).toBe("call");
+    });
+
+    it("are told when something holds the bus by the time the line ends", () => {
+      const h = playing(600);
+      const done = vi.fn();
+      clips(h, "ack", 50, done);
+      h.scheduler.placeHold(AudioBus.Voice, { owner: "x", kind: "focus", floor: 90 });
+      h.lastWords();
+
+      expect(h.active()?.id).toBe("line");
+      expect(done).toHaveBeenCalledTimes(1);
+    });
+
+    it("outlive leaving the live view, as the driver asked for them", () => {
+      const h = playing(600);
+      clips(h, "ack");
+      h.scheduler.clearForContextChange("live view left");
+
+      expect(next(h)).toBe("ack");
+    });
   });
 });

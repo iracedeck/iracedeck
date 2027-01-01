@@ -35,7 +35,15 @@
  *     above the kind's `waitsFrom` is kept for afterwards even when it is not
  *     `queueable`, for as long as its contract lets it wait.
  *   - `mayCut` is the one place a cut by weight is decided, for contracts and
- *     clip lists alike.
+ *     clip lists alike. Its answer may be "when the line ends" (issue #1998):
+ *     a line with little left to say (the user's limit) is left to say it, and
+ *     the call waits in `schedule.next`, one per bus, ahead of the whole queue.
+ *     It starts in the step in which the last words end, in place of the
+ *     frame's close and of any `pendingHoldMs`, asked again for holds, gate and
+ *     words then. A timer cuts a line that did not end in time. A newer call
+ *     about the same subject takes the waiting one's place whatever the
+ *     weights, and a heavier one pushes it to its own rules. A `cutsAtOnce`
+ *     contract never waits, and nothing but a cut by weight does.
  *   - A `resumable` queueable fire cut by an `interrupt` stashes its expanded
  *     ops + position; the idle-replay re-expands and, when the expansion is
  *     unchanged, continues from the interrupted clip (re-keying the radio
@@ -135,6 +143,7 @@ import {
   type CompiledScenario,
   type ExecOp,
   FRAME_PREVIEW_ID,
+  type NextCall,
   type PreparedFire,
   type ResumeState,
   type WaitingFire,
@@ -159,8 +168,13 @@ export type SchedulerDeps = {
   /** A fire's and the preview's expansion, each handed back uncommitted. */
   expansion: Pick<Expansion, "prepare" | "prepareFrame">;
   /** The only way a fire starts or is cut. */
-  playback: Pick<Playback, "takeBus" | "stepNext" | "cancelActiveFire">;
+  playback: Pick<Playback, "takeBus" | "stepNext" | "cancelActiveFire" | "timeLeftMs">;
+  /** How much a line may have left to say and still finish before a heavier one cuts in, in ms; 0 for never (issue #1998). */
+  letLineFinishMs: () => number;
 };
+
+/** How much longer than the time it was promised a line gets before the waiting call cuts it. */
+const LINE_END_GRACE_MS = 500;
 
 /** The group a contract's waiting fires replace each other in: its id by default, `null` when they stack (#1979). */
 const groupOf = (raw: ScenarioContract): string | null =>
@@ -180,20 +194,51 @@ const SPEECH_BUSES: ReadonlySet<AudioBus> = new Set([AudioBus.Voice]);
 type StartAnswer = { kind: "free" } | { kind: "held"; hold: BusHold } | { kind: "refused" };
 
 /** A line that asks to cut a running one: a contract's fire, or a clip list (`playClips`, `whenBusy: "interrupt"`). */
-type CuttingLine = { source: "contract"; weight: number; interrupt: boolean } | { source: "clips"; weight: number };
+type CuttingLine =
+  { source: "contract"; weight: number; interrupt: boolean; cutsAtOnce: boolean } | { source: "clips"; weight: number };
+
+/** Whether a line may cut a running one: no, now, or when that line has said its last words (issue #1998). */
+type CutAnswer = { kind: "no" } | { kind: "now" } | { kind: "at line end"; leftMs: number };
 
 /**
- * Whether `incoming` may cut a running line of `running.weight` (issue
- * #2109). The two differ on a tie: a contract needs `interrupt` and more
- * weight, so an equal line waits its turn, while a clip list answers a key
- * press, so it is the newer line and cuts an equal one (issue #1698). A
- * fire replacing an older one of its `family` is not decided here: that is
- * no contest of weight.
+ * Whether `incoming` has the weight to cut a line of `weight` (issue #2109).
+ * The two differ on a tie: a contract needs `interrupt` and more weight, so
+ * an equal line waits its turn, while a clip list answers a key press, so it
+ * is the newer line and cuts an equal one (issue #1698).
  */
-function mayCut(running: Pick<ActiveFireView, "weight">, incoming: CuttingLine): boolean {
-  return incoming.source === "clips"
-    ? incoming.weight >= running.weight
-    : incoming.interrupt && incoming.weight > running.weight;
+function outweighs(incoming: CuttingLine, weight: number): boolean {
+  return incoming.source === "clips" ? incoming.weight >= weight : incoming.interrupt && incoming.weight > weight;
+}
+
+/** A contract as it asks to cut. */
+const asCutting = (raw: ScenarioContract, weight: number): CuttingLine => ({
+  source: "contract",
+  weight,
+  interrupt: raw.interrupt === true,
+  cutsAtOnce: typeof raw.cutsAtOnce === "function" ? raw.cutsAtOnce() : raw.cutsAtOnce === true,
+});
+
+/** A waiting call's id, for a log line. */
+export const nextId = (next: NextCall): string => (next.source === "contract" ? next.fire.id : next.id);
+
+/** A waiting call's weight. */
+export const nextWeight = (next: NextCall): number =>
+  next.source === "contract" ? next.fire.weight : next.options.weight;
+
+/** Why a waiting fire was dropped, as its log line says it. */
+function dropWords(reason: QueueDropReason): string {
+  switch (reason.kind) {
+    case "superseded":
+      return `superseded by "${reason.by}"`;
+    case "queue-full":
+      return "queue full (lightest)";
+    case "expired":
+      return `waited ${reason.waitedMs} ms (max ${reason.maxWaitMs} ms)`;
+    case "ended":
+      return "ended";
+    default:
+      return reason.reason;
+  }
 }
 
 /** How a reason names a hold in the way. */
@@ -243,6 +288,12 @@ export class Scheduler implements PlaybackListener {
    * passes every hold while it is set (`heldBy`).
    */
   private paused = false;
+  /**
+   * The line the waiting call is being started over (issue #1998), set only
+   * while it is offered its bus: `mayCut` lets it cut that line now. `heard`
+   * when the line has said its last words, and so has nothing to come back for.
+   */
+  private givingWay: { fire: ActiveFireView; heard: boolean } | null = null;
   /** The `onCalloutStarted` listeners (#1814), told of each contract fire that starts on a speech bus. */
   private readonly calloutStartedListeners = new Set<(contractId: string) => void>();
 
@@ -280,6 +331,9 @@ export class Scheduler implements PlaybackListener {
 
     if (fire.bodyRefused === true && fire.heardBefore !== true) this.releaseClaim(fire);
 
+    // The call that waited for this line (issue #1998) goes first, with no hold in between.
+    if (this.startNext(state)) return;
+
     // A finishing fire in a train of related fires (count-in marks) holds the
     // drain of the whole queue for its declared window, so the displaced line
     // doesn't stutter back into the gaps between the train's members (issue
@@ -298,6 +352,162 @@ export class Scheduler implements PlaybackListener {
     }
 
     this.drainPending(state);
+  }
+
+  /**
+   * Playback's `lineHeard`: the line has said its last words, so the call
+   * that waited for it starts now, over the line's close (issue #1998). One
+   * that turns out to have nothing to say leaves the close to play.
+   */
+  lineHeard(bus: AudioBus): void {
+    const state = this.buses.get(bus);
+
+    if (state.schedule.next !== null) this.startNext(state, true);
+  }
+
+  // ── The call waiting for a line to end (issue #1998) ──
+
+  /**
+   * Whether `incoming` may cut the running line (issue #2109), and if so
+   * whether it waits for that line's last words first (issue #1998): when
+   * they end within the user's limit, unless the incoming line `cutsAtOnce`.
+   * A clip list that cuts another answers a newer key press, so it never
+   * waits. The one place the time left is asked. A fire replacing an older one
+   * of its `family` is not decided here: that is no contest of weight.
+   */
+  private mayCut(running: ActiveFireView, incoming: CuttingLine): CutAnswer {
+    if (running === this.givingWay?.fire) return { kind: "now" };
+
+    if (!outweighs(incoming, running.weight)) return { kind: "no" };
+
+    const waits =
+      incoming.source === "contract" ? !incoming.cutsAtOnce : this.deps.contracts.get(running.id) !== undefined;
+    const limitMs = waits && !lineFinished(running) ? this.deps.letLineFinishMs() : 0;
+    const leftMs = limitMs > 0 ? this.deps.playback.timeLeftMs(running.bus, limitMs) : null;
+
+    return leftMs === null ? { kind: "now" } : { kind: "at line end", leftMs };
+  }
+
+  /**
+   * Give a call the waiting place on its bus. Whatever held it is replaced
+   * (`retireNext`). The timer bounds the wait: a line that is not over by
+   * then is cut like any other.
+   */
+  private waitForLineEnd(
+    bus: AudioBus,
+    state: BusView,
+    call: { source: "contract"; fire: WaitingFire } | Omit<Extract<NextCall, { source: "clips" }>, "timer">,
+    leftMs: number,
+  ): void {
+    const replaced = this.takeNext(state);
+    const timer = setTimeout(() => {
+      this.logger.debug(`"${state.transport.active?.id ?? ""}" did not end in time`);
+      this.startNext(state, false);
+    }, leftMs + LINE_END_GRACE_MS);
+    const next: NextCall = { ...call, timer };
+    state.schedule.next = next;
+    this.logger.debug(
+      `"${nextId(next)}" waits for "${state.transport.active?.id ?? ""}" to end on bus ${bus} (${Math.round(leftMs)} ms left)`,
+    );
+
+    if (replaced !== null) this.retireNext(state, replaced, next);
+  }
+
+  /** Take the waiting call out of its place, its timer stopped. */
+  private takeNext(state: BusView): NextCall | null {
+    const { next } = state.schedule;
+
+    if (next === null) return null;
+
+    clearTimeout(next.timer);
+    state.schedule.next = null;
+
+    return next;
+  }
+
+  /**
+   * Offer the waiting call its bus. `heard` is given when the line it waited
+   * for still holds the bus: `true` when that line has said its last words,
+   * `false` when its time is up. Returns whether a line now plays that did
+   * not before, so the caller has nothing left to start.
+   */
+  private startNext(state: BusView, heard?: boolean): boolean {
+    const next = this.takeNext(state);
+
+    if (next === null) return false;
+
+    const before = state.transport.active;
+    this.givingWay = before !== null && heard !== undefined ? { fire: before, heard } : null;
+
+    try {
+      if (next.source === "contract") this.replayWaiting(next.fire);
+      else if (this.playClips(next.id, next.paths, next.options) === "bus-busy") next.options.onComplete?.();
+    } finally {
+      this.givingWay = null;
+    }
+
+    return state.transport.active !== null && state.transport.active !== before;
+  }
+
+  /**
+   * A waiting call lost its place to `by`. One about the same subject is
+   * over; any other goes by its own rules, into the queue or not at all.
+   */
+  private retireNext(state: BusView, next: NextCall, by: { id: string; raw?: ScenarioContract } | NextCall): void {
+    const id = "source" in by ? nextId(by) : by.id;
+    const raw = "source" in by ? this.deps.contracts.get(id)?.raw : by.raw;
+
+    if (next.source === "contract" && raw !== undefined && !this.sameSubject(raw, next)) {
+      const entry = this.deps.contracts.get(next.fire.id);
+
+      if (entry !== undefined) {
+        const { event, weight, resume, admitted, dueAt } = next.fire;
+        this.queueOrDrop(entry, event, weight, state, `"${id}" goes first`, resume, admitted, dueAt);
+
+        return;
+      }
+    }
+
+    this.dropNext(next, `superseded by "${id}"`);
+  }
+
+  /** The end of a waiting call that will not play. Its caller has taken it out of its place. */
+  private dropNext(next: NextCall, why: string): void {
+    this.logger.debug(`"${nextId(next)}" dropped while waiting for a line to end — ${why}`);
+
+    if (next.source === "contract") this.releaseWaiting(next.fire);
+    else next.options.onComplete?.();
+  }
+
+  /** Whether a contract's fire is newer news about what the waiting call says: its family, or its `supersedeGroup`. */
+  private sameSubject(raw: ScenarioContract, next: NextCall): boolean {
+    const other = next.source === "contract" ? this.deps.contracts.get(next.fire.id)?.raw : undefined;
+
+    if (other === undefined) return false;
+
+    const group = groupOf(raw);
+
+    return (raw.family !== undefined && raw.family === other.family) || (group !== null && group === groupOf(other));
+  }
+
+  /** The id of the call waiting for a bus's line to end, or `null`. A pure read. */
+  waitingForLineEnd(bus: AudioBus): string | null {
+    const next = this.buses.peek(bus)?.schedule.next ?? null;
+
+    return next === null ? null : nextId(next);
+  }
+
+  /** See `IScenarioEngine.withdraw` (issue #1998). */
+  withdraw(bus: AudioBus, id: string): boolean {
+    const state = this.buses.peek(bus);
+
+    if (state === undefined || state.schedule.next === null || nextId(state.schedule.next) !== id) return false;
+
+    const next = this.takeNext(state);
+
+    if (next !== null) this.dropNext(next, "withdrawn");
+
+    return true;
   }
 
   // ── Runtime API ──
@@ -329,7 +539,12 @@ export class Scheduler implements PlaybackListener {
         this.deps.playback.cancelActiveFire(bus);
       }
 
-      const { queue } = state.schedule;
+      const { queue, next } = state.schedule;
+
+      if (next !== null && nextId(next) === scenarioId) {
+        this.takeNext(state);
+        this.dropNext(next, "disabled");
+      }
 
       // More than one only for a contract whose fires stack (`supersedeGroup: null`).
       for (let waiting = queue.remove(scenarioId); waiting !== null; waiting = queue.remove(scenarioId)) {
@@ -461,6 +676,22 @@ export class Scheduler implements PlaybackListener {
             return "bus-busy";
           }
 
+          const running = state.transport.active;
+          const cut: CutAnswer =
+            running === null || running.id === FRAME_PREVIEW_ID
+              ? { kind: "now" }
+              : this.mayCut(running, { source: "clips", weight: options.weight });
+
+          if (cut.kind === "at line end") {
+            this.waitForLineEnd(AudioBus.Voice, state, { source: "clips", id, paths, options }, cut.leftMs);
+
+            return "playing";
+          }
+
+          const replaced = this.takeNext(state);
+
+          if (replaced !== null) this.retireNext(state, replaced, { id });
+
           this.cutForClips(id, state);
 
           // The cut fire's `onSettled` ran inside the cut, and a caller's
@@ -534,8 +765,15 @@ export class Scheduler implements PlaybackListener {
   private whyClipsMayNotCut(state: BusView, { weight, passes }: PlayClipsOptions): string | null {
     const active = state.transport.active;
 
-    if (active !== null && active.id !== FRAME_PREVIEW_ID && !mayCut(active, { source: "clips", weight }))
+    const clips: CuttingLine = { source: "clips", weight };
+
+    if (active !== null && active.id !== FRAME_PREVIEW_ID && this.mayCut(active, clips).kind === "no")
       return `"${active.id}" is playing at weight ${active.weight}, above ${weight}`;
+
+    const { next } = state.schedule;
+
+    if (next !== null && !outweighs(clips, nextWeight(next)))
+      return `"${nextId(next)}" is waiting to play at weight ${nextWeight(next)}, above ${weight}`;
 
     const hold = this.heldBy(state, { passes }, weight);
 
@@ -612,6 +850,10 @@ export class Scheduler implements PlaybackListener {
    */
   stopAll(): void {
     for (const [bus, state] of this.buses.entries()) {
+      const next = this.takeNext(state);
+
+      if (next !== null) this.dropNext(next, "stopped");
+
       this.releaseUnheard(state);
       this.deps.playback.cancelActiveFire(bus);
 
@@ -625,11 +867,12 @@ export class Scheduler implements PlaybackListener {
     }
   }
 
-  /** Cancel every bus's drain timer (`pendingHoldMs`) and quiet timer, for `dispose`: no timer outlives the engine. */
+  /** Cancel every bus's drain timer (`pendingHoldMs`), quiet timer and waiting call, for `dispose`: no timer outlives the engine. */
   clearHolds(): void {
     for (const state of this.buses.values()) {
       this.clearPendingHold(state);
       this.clearQuietTimer(state);
+      this.takeNext(state);
     }
   }
 
@@ -713,13 +956,21 @@ export class Scheduler implements PlaybackListener {
   // ── The line ends' two calls ──
 
   /**
-   * Remove a contract's waiting fires from a bus's queue and log each drop
+   * Remove a contract's waiting fires from a bus's queue, and from the place
+   * of the call that waits for a line to end (issue #1998), and log each drop
    * with `reason` (an end, issue #1407). Returns whether one was waiting.
    * The queue is this module's; the line ends see no bus's schedule.
    */
   dropWaiting(bus: AudioBus, id: string, reason: QueueDropReason): boolean {
-    const { queue } = this.buses.get(bus).schedule;
+    const state = this.buses.get(bus);
+    const { queue, next } = state.schedule;
     let dropped = false;
+
+    if (next !== null && nextId(next) === id) {
+      this.takeNext(state);
+      this.dropNext(next, dropWords(reason));
+      dropped = true;
+    }
 
     // More than one only for a contract whose fires stack (`supersedeGroup: null`).
     for (let waiting = queue.remove(id); waiting !== null; waiting = queue.remove(id)) {
@@ -827,13 +1078,49 @@ export class Scheduler implements PlaybackListener {
       const sameFamily =
         entry.raw.family !== undefined && running !== undefined && entry.raw.family === running.raw.family;
 
-      const interruptCut = mayCut(
-        { weight: runningWeight },
-        { source: "contract", weight, interrupt: entry.raw.interrupt === true },
-      );
+      // A call already waiting for this line to end (issue #1998) is next on
+      // the bus: only newer news about its subject, or a line that would cut
+      // it, takes its place.
+      const cutting = asCutting(entry.raw, weight);
+      const { next } = state.schedule;
+      const replacesNext = next !== null && this.sameSubject(entry.raw, next);
+      const goesFirst = next === null || replacesNext || outweighs(cutting, nextWeight(next));
 
-      if (sameFamily || interruptCut) {
-        // This fire would silence the in-flight one — expand FIRST (issue
+      if (sameFamily && !goesFirst) {
+        // The line is out of date, so it stops now and the waiting call
+        // starts; this fire then meets that one.
+        this.releaseUnheard(state);
+        this.deps.playback.cancelActiveFire(bus);
+        this.drainPending(state);
+        this.attemptFire(entry, event, resume, admitted, dueAt);
+
+        return;
+      }
+
+      const playing = state.transport.active;
+      const cut: CutAnswer = sameFamily
+        ? { kind: "now" }
+        : goesFirst && playing !== null
+          ? this.mayCut(playing, cutting)
+          : { kind: "no" };
+      const fire: WaitingFire = { id: entry.raw.id, event, weight, resume, admitted, dueAt };
+
+      if (cut.kind === "at line end") {
+        this.waitForLineEnd(bus, state, { source: "contract", fire }, cut.leftMs);
+
+        return;
+      }
+
+      if (cut.kind === "no" && replacesNext && next.source === "contract") {
+        // Newer news in the same place: the wait it takes over is unchanged.
+        state.schedule.next = { ...next, fire };
+        this.dropNext(next, `superseded by "${entry.raw.id}"`);
+
+        return;
+      }
+
+      if (cut.kind === "now") {
+        // This fire silences the in-flight one — expand FIRST (issue
         // #835), so a fire that aborts (or expands empty) never cancels
         // what's playing.
         const expanded = this.prepareOps(entry, event, admitted);
@@ -847,6 +1134,10 @@ export class Scheduler implements PlaybackListener {
         if (sameFamily) this.releaseUnheard(state);
         else this.stashOrRelease(state, running);
 
+        const replaced = this.takeNext(state);
+
+        if (replaced !== null) this.retireNext(state, replaced, { id: entry.raw.id, raw: entry.raw });
+
         this.deps.playback.cancelActiveFire(bus);
 
         if (!resume) entry.lastFireAt = now;
@@ -858,7 +1149,7 @@ export class Scheduler implements PlaybackListener {
         return;
       }
 
-      if (weight > runningWeight) {
+      if (weight > runningWeight && (goesFirst || entry.raw.interrupt !== true)) {
         // Higher weight, no interrupt: win the bus but let the current line
         // finish — wait in the queue, queueable or not.
         const reason = "waiting for bus (higher weight, no interrupt)";
@@ -1017,17 +1308,7 @@ export class Scheduler implements PlaybackListener {
    */
   private logQueueDrops(drops: readonly QueueDrop<WaitingFire>[]): void {
     for (const { entry, reason } of drops) {
-      const why =
-        reason.kind === "superseded"
-          ? `superseded by "${reason.by}"`
-          : reason.kind === "queue-full"
-            ? "queue full (lightest)"
-            : reason.kind === "expired"
-              ? `waited ${reason.waitedMs} ms (max ${reason.maxWaitMs} ms)`
-              : reason.kind === "ended"
-                ? "ended"
-                : reason.reason;
-      this.logger.debug(`Scenario "${entry.id}" dropped — ${why}`);
+      this.logger.debug(`Scenario "${entry.id}" dropped — ${dropWords(reason)}`);
 
       this.releaseWaiting(entry.fire);
     }
@@ -1053,7 +1334,10 @@ export class Scheduler implements PlaybackListener {
 
   /** The playing fire is about to be cut: keep it for later, or else give its claim up. */
   private stashOrRelease(state: BusView, running: CompiledScenario | undefined, waits = false): void {
-    if (!this.stashRunningIfQueueable(state, running, waits)) this.releaseUnheard(state);
+    // A line that gave way after its last words has nothing to come back for (issue #1998).
+    const over = this.givingWay?.heard === true && this.givingWay.fire === state.transport.active;
+
+    if (over || !this.stashRunningIfQueueable(state, running, waits)) this.releaseUnheard(state);
   }
 
   /** Tells the fire's gate its line will not be heard whole. A release that throws is logged and costs only itself. */
@@ -1093,10 +1377,19 @@ export class Scheduler implements PlaybackListener {
         ? (e: QueuedFire<WaitingFire>) => this.deps.contracts.get(e.id)?.raw.keepOnLiveViewExit === true
         : undefined;
 
+    const ended: NextCall[] = [];
+
     for (const [bus, state] of this.buses.entries()) {
       // First, so that a kept fire drained below meets the holds as they now are.
       this.endHolds(bus, state, reason);
       this.logQueueDrops(state.schedule.queue.clear(reason, keep));
+
+      const { next } = state.schedule;
+
+      if (next !== null && !(reason === "live view left" && this.survivesLiveViewExit(next))) {
+        this.takeNext(state);
+        ended.push(next);
+      }
 
       if (state.schedule.queue.size === 0) {
         this.clearPendingHold(state);
@@ -1104,6 +1397,14 @@ export class Scheduler implements PlaybackListener {
         this.drainPending(state);
       }
     }
+
+    // Last: a clip list's completion may offer a line, and every queue must be clear by then.
+    for (const next of ended) this.dropNext(next, reason);
+  }
+
+  /** A waiting call the driver asked for, or one its contract keeps, outlives the live view (issue #1998). */
+  private survivesLiveViewExit(next: NextCall): boolean {
+    return next.source === "clips" || this.deps.contracts.get(next.fire.id)?.raw.keepOnLiveViewExit === true;
   }
 
   /**
@@ -1521,6 +1822,9 @@ export class Scheduler implements PlaybackListener {
    */
   private drainPending(state: BusView): void {
     this.clearPendingHold(state);
+
+    // The line a call waited for was stopped: the call goes first (issue #1998).
+    if (state.transport.active === null) this.startNext(state);
 
     while (state.transport.active === null) {
       const { entry, drops } = state.schedule.queue.next(Date.now(), (e) => this.playableAtIdle(state, e));

@@ -9,8 +9,8 @@
  * It decides nothing about WHETHER a fire plays — no gate, no weight, no
  * queue — and sees no bus's schedule (`TransportTable`). What arbitration
  * needs to hear reaches it through the `PlaybackListener` it is constructed
- * with: `busTaken` when a fire takes a bus, `fireFinished` when one runs off
- * the end of its ops. Both are called synchronously, inside playback's own
+ * with: `busTaken` when a fire takes a bus, `lineHeard` when its last words
+ * have been said, `fireFinished` when one runs off the end of its ops. All are called synchronously, inside playback's own
  * call stack — the scheduler is re-entered from a failed `playOnChannel`, a
  * channel-complete callback, or a `stopChannel` that completes at once — so
  * a fire being cut is marked `cancelled` BEFORE any of its channels stops. A
@@ -21,6 +21,7 @@ import { AudioChannel } from "@iracedeck/audio-service";
 import type { ILogger } from "@iracedeck/logger";
 
 import type { ActiveFire, ActiveFireView, ExecOp, TransportTable } from "./engine-types.js";
+import { lineFinished } from "./line-ends.js";
 import type { PoolStore } from "./pool-store.js";
 
 /**
@@ -35,6 +36,13 @@ export type PlaybackListener = {
    * fire's finish is obsolete; it re-arms when this fire finishes.
    */
   busTaken(bus: AudioBus): void;
+  /**
+   * The line playing on `bus` has said its last words, and what is left is its
+   * frame's close or a trailing pause (issue #1998). The scheduler may put the
+   * call that waited for it on the bus, which cuts the rest; otherwise the
+   * fire goes on. Asked before each op left, so it must be cheap.
+   */
+  lineHeard(bus: AudioBus): void;
   /**
    * `fire` ran off the end of its ops and left `bus`: it is no longer
    * the active fire and its `onSettled` has run. The scheduler holds the
@@ -107,6 +115,7 @@ export class Playback {
       prerollCount: start.prerollCount,
       cancelled: false,
       pauseTimer: null,
+      pauseEndsAt: 0,
       usedChannels: collectUsedChannels(start.ops),
       event: start.event,
       contextGeneration: start.contextGeneration,
@@ -137,6 +146,12 @@ export class Playback {
 
     const op = fire.ops[fire.index];
     fire.index++;
+
+    if (lineFinished(fire)) {
+      this.listener.lineHeard(bus);
+
+      if (state.transport.active !== fire || fire.cancelled) return;
+    }
 
     try {
       if (op.kind === "play") {
@@ -172,6 +187,7 @@ export class Playback {
           return;
         }
 
+        fire.pauseEndsAt = Date.now() + op.ms;
         fire.pauseTimer = setTimeout(() => {
           fire.pauseTimer = null;
 
@@ -185,6 +201,48 @@ export class Playback {
       noteRefused(fire, op);
       this.stepNext(bus);
     }
+  }
+
+  /**
+   * How long the bus's line still needs to say its last words, in ms (issue
+   * #1998): the rest of the clip or pause in flight and everything up to the
+   * last body clip. What follows that, the frame's close, does not count.
+   * Null when it is more than `limitMs` (it stops adding there), when a
+   * length cannot be read, and on a bus with no line.
+   */
+  timeLeftMs(bus: AudioBus, limitMs: number): number | null {
+    const fire = this.buses.peek(bus)?.transport.active;
+
+    if (!fire) return null;
+
+    const inFlight = fire.ops[fire.index - 1];
+    const last = fire.ops.findLastIndex((op) => op.kind === "play" && op.frame === undefined);
+    let total = 0;
+
+    if (inFlight?.kind === "pause") {
+      total = Math.max(0, fire.pauseEndsAt - Date.now());
+    } else if (inFlight?.kind === "play") {
+      const left = this.audio.getChannelTimeLeftMs(inFlight.channel);
+
+      if (left === null) return null;
+
+      total = left;
+    }
+
+    for (let i = fire.index; i <= last && total <= limitMs; i++) {
+      const op = fire.ops[i];
+
+      if (op.kind === "pause") total += op.ms;
+      else if (op.kind === "play") {
+        const length = this.audio.getClipLengthMs(op.path);
+
+        if (length === null) return null;
+
+        total += length;
+      }
+    }
+
+    return total <= limitMs ? total : null;
   }
 
   /**

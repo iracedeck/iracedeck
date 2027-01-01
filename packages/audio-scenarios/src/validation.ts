@@ -46,6 +46,12 @@ export function validateScenario(
     errors.push(`weight must be a finite number (got ${String(s.weight)})`);
   }
 
+  // Cutting in at once (issue #1998) is how an `interrupt` cuts, so without
+  // `interrupt` it would be a silent no-op.
+  if (s.cutsAtOnce !== undefined && s.cutsAtOnce !== false && s.interrupt !== true) {
+    errors.push("cutsAtOnce requires interrupt: true (only an interrupt ever cuts a playing line)");
+  }
+
   // Resume semantics (issue #758): only an interrupt-cut QUEUEABLE fire is
   // ever stashed for idle-replay, so `resumable` without `queueable` would be
   // a silent no-op — surface the mismatch at load time.

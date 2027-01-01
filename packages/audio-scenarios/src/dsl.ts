@@ -320,6 +320,14 @@ export type ScenarioContract = {
    */
   interrupt?: boolean;
   /**
+   * With `interrupt`: cut in at once even when the running line has only a
+   * moment left. Without it the call waits for a line that ends within the
+   * user's "Let a line finish" limit (issue #1998). For a line whose moment is
+   * exact: the start lights, a count, a car right there. A function is asked
+   * at each cut, for a choice the user makes.
+   */
+  cutsAtOnce?: boolean | (() => boolean);
+  /**
    * When this fire cannot take the bus right now (a higher- or equal-weight
    * fire is playing, or it is below an exclusive-focus floor), defer it and
    * replay when the bus next idles (`true`) instead of dropping it outright

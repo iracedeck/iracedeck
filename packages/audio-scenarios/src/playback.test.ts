@@ -72,6 +72,11 @@ type Harness = {
   /** Throw from `playOnChannel` for these paths. */
   throwing: Set<string>;
   manifest: AudioAssetsManifest;
+  /** What the scheduler does when a line has said its last words; nothing by default. */
+  onLineHeard: (bus: AudioBus) => void;
+  /** How long each clip is, and how much of the one on a channel is left (issue #1998); unknown by default. */
+  lengths: Map<string, number>;
+  left: Map<AudioChannel, number>;
 };
 
 function harness(): Harness {
@@ -92,6 +97,9 @@ function harness(): Harness {
     },
     failing: new Set(),
     stopCompletesSynchronously: false,
+    onLineHeard: () => {},
+    lengths: new Map(),
+    left: new Map(),
     throwing: new Set(),
     manifest: { clips: [], ambientLoop: LOOP_A, ticks: { open: TICK_OPEN, close: TICK_CLOSE } },
   };
@@ -116,10 +124,13 @@ function harness(): Harness {
     events.push(["onChannelComplete", channel]);
     callbacks.set(channel, cb);
   });
+  audio.getClipLengthMs.mockImplementation((path) => h.lengths.get(path) ?? null);
+  audio.getChannelTimeLeftMs.mockImplementation((channel) => h.left.get(channel) ?? null);
   audio.seekChannelRandom.mockImplementation((channel) => {
     events.push(["seek", channel]);
   });
   const listener: PlaybackListener = {
+    lineHeard: (bus) => h.onLineHeard(bus),
     busTaken: (bus) => events.push(["busTaken", bus, { activeId: activeId(bus) }]),
     fireFinished: (bus, fire) => {
       h.finished = fire;
@@ -190,6 +201,7 @@ describe("takeBus", () => {
       prerollCount: 0,
       cancelled: false,
       pauseTimer: null,
+      pauseEndsAt: 0,
       usedChannels: new Set([AudioChannel.SFX, AudioChannel.Voice, AudioChannel.Ambient]),
       event: null,
       contextGeneration: 3,
@@ -674,5 +686,83 @@ describe("opLabel", () => {
     ["an untagged pause", pause(1000), "pause:1000"],
   ])("%s", (_name, op, label) => {
     expect(opLabel(op)).toBe(label);
+  });
+});
+
+// ─── the line's end (issue #1998) ────────────────────────────────────────────
+
+describe("the line's end (issue #1998)", () => {
+  const framed = (): ExecOp[] => [
+    sfx("open.mp3", "open"),
+    play("a.mp3"),
+    pause(300),
+    play("b.mp3"),
+    sfx("close.mp3", "close"),
+  ];
+
+  function playing(ops = framed()): Harness {
+    const h = harness();
+    h.lengths = new Map([
+      ["open.mp3", 100],
+      ["a.mp3", 1000],
+      ["b.mp3", 500],
+      ["close.mp3", 9000],
+    ]);
+    run(h, start(ops));
+
+    return h;
+  }
+
+  it("the time left is the rest of the clip and what comes up to the last words, not the close", () => {
+    const h = playing();
+    h.left.set(AudioChannel.SFX, 40);
+    expect(h.playback.timeLeftMs(AudioBus.Voice, 5000)).toBe(40 + 1000 + 300 + 500);
+
+    h.complete(AudioChannel.SFX);
+    h.left.set(AudioChannel.Voice, 700);
+    expect(h.playback.timeLeftMs(AudioBus.Voice, 5000)).toBe(700 + 300 + 500);
+
+    h.complete(AudioChannel.Voice);
+    vi.advanceTimersByTime(200);
+    expect(h.playback.timeLeftMs(AudioBus.Voice, 5000)).toBe(100 + 500);
+
+    vi.advanceTimersByTime(100);
+    h.left.set(AudioChannel.Voice, 450);
+    expect(h.playback.timeLeftMs(AudioBus.Voice, 450)).toBe(450);
+    expect(h.playback.timeLeftMs(AudioBus.Voice, 449)).toBeNull();
+  });
+
+  it("is unknown when a length is, and stops looking past the limit", () => {
+    const h = playing();
+    h.complete(AudioChannel.SFX);
+    expect(h.playback.timeLeftMs(AudioBus.Voice, 5000)).toBeNull();
+
+    h.left.set(AudioChannel.Voice, 700);
+    h.lengths.delete("b.mp3");
+    expect(h.playback.timeLeftMs(AudioBus.Voice, 5000)).toBeNull();
+    expect(h.playback.timeLeftMs(AudioBus.Alerts, 5000)).toBeNull();
+  });
+
+  it("the scheduler is told after the last words and before the close, and may cut the close", () => {
+    const h = playing();
+    const heard = vi.fn(() => h.playback.cancelActiveFire(AudioBus.Voice));
+    h.onLineHeard = heard;
+    h.complete(AudioChannel.SFX);
+    h.complete(AudioChannel.Voice);
+    vi.advanceTimersByTime(300);
+    expect(heard).not.toHaveBeenCalled();
+
+    h.complete(AudioChannel.Voice);
+
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(h.events.some(([kind, , path]) => kind === "play" && path === "close.mp3")).toBe(false);
+    expect(h.finished).toBeNull();
+  });
+
+  it("the close plays when the scheduler leaves the line alone", () => {
+    const h = playing([play("a.mp3"), sfx("close.mp3", "close")]);
+    h.complete(AudioChannel.Voice);
+
+    expect(h.events.at(-1)).toEqual(["play", AudioChannel.SFX, "close.mp3", false]);
   });
 });

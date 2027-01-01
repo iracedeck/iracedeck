@@ -11,6 +11,7 @@ import type { SimEventName, SimEventOf } from "@iracedeck/event-bus";
 
 import type { BusHold } from "./bus-holds.js";
 import type { ResolvedStep, ScenarioContext, ScenarioContract } from "./dsl.js";
+import type { PlayClipsOptions } from "./interpreter.js";
 import type { PendingQueue } from "./pending-queue.js";
 
 export type CompiledScenario = {
@@ -83,6 +84,20 @@ export type WaitingFire = {
   dueAt: number;
 };
 
+/**
+ * The call that starts when the bus's playing line ends (issue #1998): one
+ * that may cut that line, and waits the second or less it still needs. It is
+ * no entry of the queue — it goes ahead of all of it, and the spotter's calls
+ * are not `queueable` at all. At most one per bus, and only while a line plays.
+ */
+export type NextCall = (
+  | { source: "contract"; fire: WaitingFire }
+  | { source: "clips"; id: string; paths: readonly string[]; options: PlayClipsOptions }
+) & {
+  /** Cuts the line if it has not ended by then, so that a call never waits for long. */
+  timer: ReturnType<typeof setTimeout>;
+};
+
 /** Where an interrupted resumable fire left off, for continuation at idle-replay. */
 export type ResumeState = {
   /** The interrupted fire's FULL original expansion. */
@@ -132,6 +147,8 @@ export type BusState = {
      * on the bus starts it again.
      */
     quietTimer: ReturnType<typeof setTimeout> | null;
+    /** The call waiting for the playing line to end (issue #1998). */
+    next: NextCall | null;
   };
 };
 
@@ -211,7 +228,7 @@ export class BusTable implements TransportTable, BusTableView, BusTransportTable
     if (!state) {
       state = {
         transport: { active: null },
-        schedule: { queue: this.createQueue(), holds: [], holdTimer: null, quietTimer: null },
+        schedule: { queue: this.createQueue(), holds: [], holdTimer: null, quietTimer: null, next: null },
       };
       this.states.set(bus, state);
     }
@@ -260,6 +277,8 @@ export type ActiveFire = {
   prerollCount: number;
   cancelled: boolean;
   pauseTimer: ReturnType<typeof setTimeout> | null;
+  /** When the pause in flight ends, for the time left in the line (issue #1998); read only while `pauseTimer` is set. */
+  pauseEndsAt: number;
   /**
    * Channels this fire can touch — computed once from the expanded ops and
    * used by `cancelActiveFire` so we don't stop channels belonging to
@@ -333,12 +352,12 @@ export type ActiveFire = {
 /**
  * A playing fire as every module but playback sees it (issue #1514): every
  * field read-only, `ops`, `sourceOps` and `cutTail` as `ReadonlyArray`, and
- * without the two transport internals only playback touches (`pauseTimer`,
- * `onSettled`). The scheduler and the line ends read a bus's active fire
+ * without the transport internals only playback touches (`pauseTimer`,
+ * `pauseEndsAt`, `onSettled`). The scheduler and the line ends read a bus's active fire
  * through this and change it only by calling playback.
  */
 export type ActiveFireView = Readonly<
-  Omit<ActiveFire, "ops" | "sourceOps" | "cutTail" | "pauseTimer" | "onSettled">
+  Omit<ActiveFire, "ops" | "sourceOps" | "cutTail" | "pauseTimer" | "pauseEndsAt" | "onSettled">
 > & {
   readonly ops: readonly ExecOp[];
   readonly sourceOps: readonly ExecOp[];
