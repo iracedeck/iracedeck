@@ -86923,7 +86923,7 @@
         {
           "base": "pace-ahead-quicker",
           "texts": [
-            "ahead is quicker than us over a lap by"
+            "ahead is quicker than us by"
           ],
           "takes": 1,
           "usedBy": [
@@ -86935,7 +86935,7 @@
         {
           "base": "pace-ahead-slower",
           "texts": [
-            "ahead is slower than us over a lap by"
+            "ahead is slower than us by"
           ],
           "takes": 1,
           "usedBy": [
@@ -86947,7 +86947,7 @@
         {
           "base": "pace-behind-quicker",
           "texts": [
-            "behind is quicker than us over a lap by"
+            "behind is quicker than us by"
           ],
           "takes": 1,
           "usedBy": [
@@ -86959,7 +86959,7 @@
         {
           "base": "pace-behind-slower",
           "texts": [
-            "behind is slower than us over a lap by"
+            "behind is slower than us by"
           ],
           "takes": 1,
           "usedBy": [
