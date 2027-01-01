@@ -43,6 +43,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 
 import { getAudioAssetsManifest, seedGlobalSettings } from "./bootstrap-settings.js";
+import { setCarAheadReading } from "./car-ahead-reading.js";
 import { HARNESS_DEVELOPMENT_FLAGS } from "./development-flags.js";
 import { MockPlatformAdapter } from "./mock-platform-adapter.js";
 import { MockSDKController, type TelemetryPatch } from "./mock-sdk-controller.js";
@@ -143,7 +144,7 @@ export type HeardRig = {
   /** One event as `/api/bus/publish` publishes it: the mock's current telemetry as the envelope. */
   publish: (event: SimEventName, data?: Record<string, unknown>) => void;
   /**
-   * A press, in the UI's order: the setup patch, the setup sequence, the publish (any
+   * A press, in the UI's order: the car ahead, the setup patch, the setup sequence, the publish (any
    * `precedingEvents` first, back to back with the event, as
    * `/api/bus/publish` publishes a batch), the teardown — then a listen past
    * the end.
@@ -303,6 +304,8 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
     publish,
     press: (id) => {
       const shortcut = shortcutOf(id);
+
+      setCarAheadReading(shortcut.carAhead ?? null);
 
       if (shortcut.telemetryPatch !== undefined) apply([{ patch: shortcut.telemetryPatch }]);
 

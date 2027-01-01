@@ -76,7 +76,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 
 - `622-opponent-pit-entries.md` — **Opponent pit entries** (#622): the first per-car array diff, burst aggregation, family-less queueing, and values stashed in `where:` for speak-time reads; extended by #936, refined by #1728.
 - `936-opponent-penalty-flags-leader-s-final.md` — **Opponent penalty flags + leader's final lap** (#936): a store/policy split, a per-episode announce, an absorb-only crossing marker; window and wording superseded by #1274.
-- `1274-opponent-flags-only-for-the-cars.md` — **Opponent flags for the cars you race** (#1274, #1273): supersedes #936's window and wording — a driver-set range read live, a speak-time var reading the fire's payload.
+- `1274-opponent-flags-only-for-the-cars.md` — **Opponent flags for the cars you race** (#1274, #1273): supersedes #936's window and wording — a driver-set range read live, a speak-time var reading the fire's payload; refined by #2231 (names).
 - `933-gap-relevance-callouts-projection-driven-emission.md` — **Gap relevance callouts** (#933): emit by projected relevance (laps to contact), not by derivative, with episode latches, a shared cooldown; trend corrected by #1285, extended by #1572 and #1172.
 - `1285-lap-scale-trend-for-the-gap.md` — **Lap-scale gap trend** (#1285): corrects #933 — decide a lap-scale announcement on a lap-scale rate; a stopped-car regime a braking car cannot enter.
 - `1172-gap-calls-name-the-car.md` — **A line gains a car number** (#1172): refines #933 with #1127's pattern; the numbered branch is required; refined by #2230.
@@ -85,6 +85,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1119-faster-class-approaching.md` — **Faster class approaching** (#1119): no number that is only a guess; a follow-up tied to its first call by id; refined by #1199.
 - `1199-closing-car-safety-rating.md` — **Closing car's rating** (#1199): refines #1119 — offered until heard, remembered by approach id; the side read live; refined by #2064.
 - `1117-briefing-on-the-class-neighbors.md` — **Briefing on the class neighbors** (#1117): a clock in the catalog over offers from `race-model`; ratings said once through the shared record; the gate refuses a line whose every clause is empty.
+- `2239-the-car-ahead-after-a-pass.md` — **The car ahead after a pass** (#2239): the event says when, the live readers say who; a place between two lines on one event; a fact any line writes beside one only this line writes.
 - `2064-class-of-car-ahead.md` — **Class of the car ahead** (#2064): refines #1199 — one function names the line due among three contracts; a case tells the gate what the script said.
 
 ## Lap times, sectors and corner names

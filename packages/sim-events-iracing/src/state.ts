@@ -1778,6 +1778,12 @@ export type IncidentAheadState = {
   places: Array<{ pct: number; lastActiveAt: number }>;
   /** The corners an incident was just published in: where each starts on the lap, and the `SessionTime` of the call. */
   calledCorners: Array<{ startPct: number; at: number }>;
+  /**
+   * The cars on pit road and those that have not got going since, by `CarIdx`:
+   * the `SessionTime` each came onto the track, `null` before that. Kept
+   * through the silent phases, when cars leave the pits too.
+   */
+  leavingPits: Partial<Record<number, { joinedAt: number | null }>>;
   /** `SessionTime` before which no car's slowness counts; `null` before the first tick. */
   notBefore: number | null;
   /** `SessionTime` of the last tick, to see a gap by; `null` before the first. */
@@ -1806,6 +1812,7 @@ export function createIncidentAheadState(): IncidentAheadState {
     used: {},
     places: [],
     calledCorners: [],
+    leavingPits: {},
     notBefore: null,
     lastTickAt: null,
     finish: { over: false, chequered: false, playerPct: null, lap: null, at: null },
