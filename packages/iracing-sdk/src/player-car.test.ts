@@ -69,6 +69,14 @@ describe("readPlayerCar", () => {
   });
 });
 
+describe("a list of drivers that is none", () => {
+  it("leaves the number and the path unknown and keeps the rest", () => {
+    const car = readPlayerCar({ DriverInfo: { DriverCarIdx: 3, DriverCarFuelMaxLtr: 60, Drivers: {} } });
+
+    expect(car).toMatchObject({ number: null, path: null, tankCapacity: 60 });
+  });
+});
+
 describe("a car's tires", () => {
   it("each have a name of their own, also when iRacing gives two the same or one none", () => {
     const DriverTires = [

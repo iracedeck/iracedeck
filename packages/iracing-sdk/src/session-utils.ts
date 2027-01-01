@@ -469,9 +469,9 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  */
 function findDriver(sessionInfo: unknown, carIdx: number): DriverEntry | null {
   const driverInfo = (sessionInfo as Record<string, unknown>)?.DriverInfo as Record<string, unknown> | undefined;
-  const drivers = driverInfo?.Drivers as (DriverEntry | null)[] | undefined;
+  const drivers: unknown = driverInfo?.Drivers;
 
-  if (!drivers) return null;
+  if (!Array.isArray(drivers)) return null;
 
-  return drivers.find((d) => d?.CarIdx === carIdx) ?? null;
+  return (drivers as (DriverEntry | null)[]).find((d) => d?.CarIdx === carIdx) ?? null;
 }
