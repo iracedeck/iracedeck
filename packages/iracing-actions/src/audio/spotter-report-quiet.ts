@@ -4,8 +4,8 @@
  * says neither when the report starts nor when it ends, so the silence is a
  * fixed time from the request.
  */
-import { getScenarioEngine, isAudioScenariosInitialized, SPOTTER_REPORT_QUIET_MS } from "@iracedeck/audio-scenarios";
-import { AudioBus } from "@iracedeck/audio-service";
+import { getScenarioEngine, isAudioScenariosInitialized } from "@iracedeck/audio-scenarios";
+import { openDamageReportQuiet } from "@iracedeck/audio-scenarios/pit-crew";
 import { getGlobalSettings } from "@iracedeck/settings";
 
 /**
@@ -15,5 +15,5 @@ import { getGlobalSettings } from "@iracedeck/settings";
 export function keepQuietForDamageReport(): void {
   if (!getGlobalSettings().raceEngineerQuietOnDamageReport || !isAudioScenariosInitialized()) return;
 
-  getScenarioEngine().openQuietWindow(AudioBus.Voice, SPOTTER_REPORT_QUIET_MS);
+  openDamageReportQuiet(getScenarioEngine());
 }
