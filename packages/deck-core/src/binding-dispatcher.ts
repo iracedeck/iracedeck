@@ -36,7 +36,7 @@ import { getSimHub, isSimHubInitialized, isSimHubReachable } from "./simhub-serv
  * Extensible: add new variants here when new binding methods are introduced.
  */
 type HeldBinding = ({ type: "keyboard"; combination: KeyCombination } | { type: "simhub"; role: string }) & {
-  /** When it has lasted as long as its press must (#2097), on the clock of `Date.now`. */
+  /** When it has lasted as long as its press must (#2097), on the clock of `performance.now`, which no time sync moves. */
   mayEndAt: number;
   /** Its release under way, which a second one joins: two would let go of a shared modifier twice. */
   ending?: Promise<void>;
@@ -312,7 +312,7 @@ class BindingDispatcher implements IBindingDispatcher {
       } else {
         // Held: released by its key-up, or, when the owed stop above failed, by
         // the hold's own retry and onWillDisappear like any held role.
-        this.heldBindings.set(actionId, { type: "simhub", role, mayEndAt: Date.now() + minHoldMs });
+        this.heldBindings.set(actionId, { type: "simhub", role, mayEndAt: performance.now() + minHoldMs });
       }
 
       return started;
@@ -339,7 +339,7 @@ class BindingDispatcher implements IBindingDispatcher {
       this.logger.info("Key pressed and released");
       this.logger.debug(`Key combination: ${formatKeyBinding(binding)}`);
     } else if (success) {
-      this.heldBindings.set(actionId, { type: "keyboard", combination, mayEndAt: Date.now() + minHoldMs });
+      this.heldBindings.set(actionId, { type: "keyboard", combination, mayEndAt: performance.now() + minHoldMs });
       this.logger.info("Key pressed (holding)");
       this.logger.debug(`Key combination: ${formatKeyBinding(binding)}`);
     } else if (!isRefused) {
@@ -367,7 +367,7 @@ class BindingDispatcher implements IBindingDispatcher {
   /** Release what the context holds now, once it has lasted as long as it must. */
   private async releaseWhenDue(actionId: string): Promise<void> {
     const held = this.heldBindings.get(actionId);
-    const leftMs = held ? held.mayEndAt - Date.now() : 0;
+    const leftMs = held ? held.mayEndAt - performance.now() : 0;
 
     if (leftMs > 0) {
       await delay(leftMs);

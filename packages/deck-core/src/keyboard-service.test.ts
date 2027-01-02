@@ -871,6 +871,30 @@ describe("Keyboard Service", () => {
       await finished(keyboard.sendKeyCombination(CTRL_A));
       expect(log).toEqual(["up 1d+20", "down 38+76", "up 38+76", "focus", "down 1d+1e", "up 1d+1e"]);
     });
+
+    it("sends the Alt+F24 after two held keys that make a Ctrl+Alt chord together", async () => {
+      const { keyboard, log } = recordingKeyboard();
+      const ALT_W: KeyCombination = { key: "w", code: "KeyW", modifiers: ["alt"] }; // 38+11
+
+      await keyboard.pressKeyCombination(ALT_W);
+      await keyboard.pressKeyCombination(CTRL_D);
+      log.length = 0;
+      await finished(keyboard.releaseKeyCombination(ALT_W));
+      expect(log).toEqual(["up 38+11"]);
+
+      await finished(keyboard.releaseKeyCombination(CTRL_D));
+      expect(log).toEqual(["up 38+11", "up 1d+20", "down 38+76", "up 38+76"]);
+    });
+
+    it("stays out of an atomic sequence, which would lift it", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      await keyboard.pressKeyCombination(CTRL_D);
+      log.length = 0;
+      await keyboard.sendKeySequence([CTRL_W, CTRL_D]);
+
+      expect(log).toEqual(["focus", "batch 11 20"]);
+    });
   });
 
   describe("Alt+F24 after a Ctrl+Alt chord (issue #1508)", () => {
