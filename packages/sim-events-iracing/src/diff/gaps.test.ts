@@ -177,38 +177,57 @@ function thresholdEvents(events: PendingEvent[]): PendingEvent[] {
 }
 
 describe("diffGaps — live gaps", () => {
-  it("keeps the other gap, and the neighbour, when one car's reading throws", () => {
-    const state = createInitialState();
-    const { emit } = collect();
+  describe("when the car behind's reading throws", () => {
+    /** One tick on which every car but the one behind is read. */
+    const tickWithout = (state: TranslatorState, sessionTime: number, emit: (e: PendingEvent) => void): void => {
+      let car = 0;
 
-    run(state, emit, { fromLap: 1, toLap: 1.5, aheadGapS: 2.0, behindGapS: 3.5 });
+      diffGaps(
+        state,
+        tick(
+          sessionTime,
+          [0, 2, -3.5, -6].map((ahead) => (sessionTime + ahead) / 90),
+        ),
+        true,
+        PLAYER,
+        new Set<number>(),
+        [2, 1, 3, 4],
+        () => GAP_DEFAULT_ALERT_THRESHOLD_S,
+        emit,
+        null,
+        () => GAP_DEFAULT_MIN_CHANGE_S,
+        null,
+        false,
+        (unitEmit, unit) => {
+          if (car++ === BEHIND) return false;
 
-    let car = 0;
+          unit(unitEmit);
 
-    diffGaps(
-      state,
-      tick(136, [136 / 90, 138 / 90, 132.5 / 90, 130 / 90]),
-      true,
-      PLAYER,
-      new Set<number>(),
-      [2, 1, 3, 4],
-      () => GAP_DEFAULT_ALERT_THRESHOLD_S,
-      emit,
-      null,
-      () => GAP_DEFAULT_MIN_CHANGE_S,
-      null,
-      false,
-      (unitEmit, unit) => {
-        if (car++ === BEHIND) return false;
+          return true;
+        },
+      );
+    };
 
-        unit(unitEmit);
+    it("keeps the other gap, and the car as the neighbour without seconds", () => {
+      const state = createInitialState();
+      const { emit } = collect();
 
-        return true;
-      },
-    );
+      run(state, emit, { fromLap: 1, toLap: 1.5, aheadGapS: 2.0, behindGapS: 3.5 });
+      tickWithout(state, 136, emit);
 
-    expect(state.raceGaps.ahead.live?.gapSeconds).toBeCloseTo(2, 1);
-    expect(state.raceGaps.behind.live).toMatchObject({ carIdx: BEHIND, gapSeconds: null });
+      expect(state.raceGaps.ahead.live?.gapSeconds).toBeCloseTo(2, 1);
+      expect(state.raceGaps.behind.live).toMatchObject({ carIdx: BEHIND, gapSeconds: null });
+    });
+
+    it("keeps the seconds too on a repeated tick, since they were read at that very time", () => {
+      const state = createInitialState();
+      const { emit } = collect();
+
+      run(state, emit, { fromLap: 1, toLap: 1.5, aheadGapS: 2.0, behindGapS: 3.5 });
+      tickWithout(state, 135, emit);
+
+      expect(state.raceGaps.behind.live).toMatchObject({ carIdx: BEHIND, gapSeconds: expect.closeTo(3.5, 1) });
+    });
   });
 
   it("computes crossing-time gaps to both class neighbors after warm-up", () => {
