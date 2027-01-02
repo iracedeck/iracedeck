@@ -88458,6 +88458,48 @@
           "9B7ONnhqA5qwLLYOQiMi"
         ]
       }
+    },
+    "voice/default/position-pit-visit/no-positions-lost-01.mp3": {
+      "hash": "79fdf930724a46b4",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We didn't lose any positions during the pit.",
+      "generatedAt": "2027-01-01T18:18:17.411Z",
+      "requestId": "2MRBl0GssxT8GuPgJ4dx"
+    },
+    "voice/shawn/position-pit-visit/no-positions-lost-01.mp3": {
+      "hash": "5125011376410308",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "No places lost in the pits.",
+      "generatedAt": "2027-01-01T18:18:18.412Z",
+      "requestId": "ij8RIfS5gWGmTdhMaC2W"
+    },
+    "voice/default/position-intro-worse/currently-after-01.mp3": {
+      "hash": "9198b4590a06c1fb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're currently",
+      "generatedAt": "2027-01-01T18:18:19.814Z",
+      "requestId": "d6A7rTBokMsHaWSn4qHx",
+      "conditionedOn": {
+        "previous": [
+          "JYQH1FQOAMCFP0IHr5sf"
+        ]
+      }
+    },
+    "voice/shawn/position-intro-worse/currently-after-01.mp3": {
+      "hash": "9198b4590a06c1fb",
+      "voiceId": "ljX1ZrXuDIIRVcmiVSyR",
+      "model": "eleven_v4",
+      "textPreview": "We're currently",
+      "generatedAt": "2027-01-01T18:18:20.745Z",
+      "requestId": "ClvxK41C2Nyv9TyTgPsD",
+      "conditionedOn": {
+        "previous": [
+          "nLuRUvfkP2zB9ZEa3wvp"
+        ]
+      }
     }
   }
 }

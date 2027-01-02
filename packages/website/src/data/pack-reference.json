@@ -3098,7 +3098,7 @@
       "skip": false,
       "references": {
         "pools": [
-          "position-intro-worse/currently",
+          "position-intro-worse/currently-after",
           "position-overtake/passed-pitted-car",
           "position-overtake/passed-pitted-cars"
         ],
@@ -4022,7 +4022,7 @@
       "skip": false,
       "references": {
         "pools": [
-          "position-intro-worse/currently",
+          "position-intro-worse/currently-after",
           "position-invalid-lap/that-lap-didnt-count"
         ],
         "vars": [
@@ -4049,25 +4049,26 @@
       "id": "pit-crew.position-pit-visit",
       "family": null,
       "event": "position.pitVisitSettled",
-      "description": "About ten seconds after you are back on the track from pit road in a race, stop or drive-through, when the visit gained or cost you places; never after a tow or a full-course caution.",
+      "description": "About ten seconds after you are back on track in a race, stop or drive-through: the places gained or lost, or none when that is sure; never after a tow or a full-course caution.",
       "frame": "radio",
       "weight": 10,
       "weightBand": "CHATTER",
       "queueable": true,
       "interrupt": false,
-      "speakGate": "The driver is in the car and off pit road, no full-course caution is out and the race has not finished for the driver; speaking it starts the twenty seconds in which no other position readout speaks.",
+      "speakGate": "The driver is in the car and off pit road, no full-course caution is out, the race is not over for the driver, and a visit that cost no places has cost none since; starts the twenty-second window.",
       "endsOn": "You enter pit road while the position call is waiting or still being spoken.",
       "base": "voice/{voice}",
-      "comment": "What a visit to pit road in a race, a stop or a drive-through, did to your place, once the order has settled about ten seconds after you are back on the track: \"We lost a position during the pit.\" or \"We gained a position during the pit.\" for one place, \"We lost positions during the pit.\" or \"We gained positions during the pit.\" for more, then \"We're currently\" and the position, read live. Silent when the visit changed no places.",
-      "test": "Harness → Position → Pit stop lost one (5 → 6), Pit stop lost three (5 → 8), Pit stop gained one (6 → 5) or Pit stop gained two (7 → 5); Pit stop changed nothing (silent) says nothing. With the race or race-oval preset applied, each is heard at its live position. In-sim: in a race, stop in your pit box or drive through and let cars pass, or come out ahead of cars that stopped too; about ten seconds after you are back on the track the line plays.",
+      "comment": "What a visit to pit road in a race, a stop or a drive-through, did to your place, once the order has settled about ten seconds after you are back on the track: \"We lost a position during the pit.\" or \"We gained a position during the pit.\" for one place, \"We lost positions during the pit.\" or \"We gained positions during the pit.\" for more, then \"We're currently\" and the position, read live. A visit that cost no places and gained none says \"We didn't lose any positions during the pit.\" first, but only when every car of your class that was behind you could be followed and there was one; otherwise it is silent.",
+      "test": "Harness → Position → Pit stop lost one (5 → 6), Pit stop lost three (5 → 8), Pit stop gained one (6 → 5) or Pit stop gained two (7 → 5); Pit stop changed nothing (5 → 5) says so; Pit stop, one car not followed (silent) and Pit stop from last place (silent) say nothing. With the race or race-oval preset applied, each is heard at its live position. In-sim: in a race, stop in your pit box or drive through and let cars pass, or come out ahead of cars that stopped too; about ten seconds after you are back on the track the line plays.",
       "skip": false,
       "references": {
         "pools": [
-          "position-intro-worse/currently",
+          "position-intro-worse/currently-after",
           "position-pit-visit/gained-a-position",
           "position-pit-visit/gained-positions",
           "position-pit-visit/lost-a-position",
-          "position-pit-visit/lost-positions"
+          "position-pit-visit/lost-positions",
+          "position-pit-visit/no-positions-lost"
         ],
         "vars": [
           "positionReadout.number"
@@ -4079,6 +4080,7 @@
             "keys": [
               "gained-one",
               "gained-several",
+              "level",
               "lost-one",
               "lost-several"
             ]
@@ -4602,7 +4604,7 @@
       "skip": false,
       "references": {
         "pools": [
-          "position-intro-worse/currently",
+          "position-intro-worse/currently-after",
           "start-review/gained-many",
           "start-review/gained-several",
           "start-review/gained-some",
@@ -7966,12 +7968,13 @@
       },
       {
         "name": "position.pitVisitChange",
-        "description": "How many places the driver's own visit to pit road cost or gained, a pit stop or a drive-through, counted car by car from just before the pit lane to when the order settled after the car is back on the track, in class in a multi-class race. Resolves only for this callout; the case says nothing for a visit that changed no places.",
+        "description": "How many places the driver's own visit to pit road cost or gained, a pit stop or a drive-through, counted car by car from just before the pit lane to when the order settled after the car is back on the track, in class in a multi-class race. Resolves only for this callout; the case says nothing when it cannot be sure that no place was lost.",
         "keys": {
           "lost-one": "The visit cost one place.",
           "lost-several": "The visit cost two or more places.",
           "gained-one": "The visit gained one place.",
-          "gained-several": "The visit gained two or more places."
+          "gained-several": "The visit gained two or more places.",
+          "level": "The visit cost no places and gained none."
         },
         "usedBy": [
           "pit-crew.position-pit-visit"
@@ -84991,7 +84994,22 @@
           ],
           "takes": 1,
           "usedBy": [
-            "pit-crew.caution-position",
+            "pit-crew.caution-position"
+          ],
+          "viaVar": [
+            "position.intro",
+            "positionReadout.intro",
+            "raceStatus.intro"
+          ],
+          "playedBy": null
+        },
+        {
+          "base": "currently-after",
+          "texts": [
+            "We're currently"
+          ],
+          "takes": 1,
+          "usedBy": [
             "pit-crew.overtake-pitted-cars",
             "pit-crew.position-change",
             "pit-crew.position-pit-visit",
@@ -86552,6 +86570,18 @@
           "base": "lost-positions",
           "texts": [
             "We lost positions during the pit."
+          ],
+          "takes": 1,
+          "usedBy": [
+            "pit-crew.position-pit-visit"
+          ],
+          "viaVar": [],
+          "playedBy": null
+        },
+        {
+          "base": "no-positions-lost",
+          "texts": [
+            "We didn't lose any positions during the pit."
           ],
           "takes": 1,
           "usedBy": [

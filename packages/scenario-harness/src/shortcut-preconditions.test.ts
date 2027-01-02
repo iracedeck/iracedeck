@@ -532,8 +532,8 @@ describe("the race-preset-roster precondition (issue #1925)", () => {
         (s.telemetrySequence ?? []).some(({ patch }) => Array.isArray(patch.CarIdxLapCompleted)),
     );
 
-    // The nine start reviews, five pit stops, two pitted-cars, three race-lap and two retirement buttons.
-    expect(seeding.length).toBe(21);
+    // The nine start reviews, seven pit stops, two pitted-cars, three race-lap and two retirement buttons.
+    expect(seeding.length).toBe(23);
 
     // An order that carries the cars' classes is indexed for the multi-class roster (#1874).
     for (const s of seeding) {

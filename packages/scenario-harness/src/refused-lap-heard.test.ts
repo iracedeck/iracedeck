@@ -30,7 +30,7 @@ describe("what the refused-lap buttons are heard to do (issue #1582)", () => {
 
     expect(heard()).toEqual([
       "position-invalid-lap/that-lap-didnt-count",
-      "position-intro-worse/currently",
+      "position-intro-worse/currently-after",
       "position-number/5",
     ]);
   });

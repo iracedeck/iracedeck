@@ -282,6 +282,26 @@ export function stampPositionAnnouncement(now: number, position: number): void {
   lastPositionAnnouncedPosition = position;
 }
 
+/** What the shared position window recorded at one moment, for {@link restorePositionWindow}. */
+export type PositionWindow = { at: number; position: number | null };
+
+/** The shared position window as it stands. */
+export function getPositionWindow(): PositionWindow {
+  return { at: lastPositionAnnouncedAt, position: lastPositionAnnouncedPosition };
+}
+
+/**
+ * Put back the window `before` a line started it, for a line cut and not
+ * coming back, so its number was never heard (issue #2027). Does nothing when
+ * another line has started the window since `started`: that one stands.
+ */
+export function restorePositionWindow(started: PositionWindow, before: PositionWindow): void {
+  if (lastPositionAnnouncedAt !== started.at || lastPositionAnnouncedPosition !== started.position) return;
+
+  lastPositionAnnouncedAt = before.at;
+  lastPositionAnnouncedPosition = before.position;
+}
+
 /**
  * The sentence the pack reference publishes for the shared-cooldown gate.
  * One string for every readout that claims the window, so the four contracts

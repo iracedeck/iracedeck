@@ -2427,7 +2427,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // Places gained or lost in the player's own pit visit (issue #1756): spoken
   // on the translator's `position.pitVisitSettled`, about ten seconds after the
   // car rejoined the track, when a stop or a drive-through changed the player's
-  // place. The same race-finished, caution and pit-road reads as the position
+  // place, or surely did not (issue #2027). The same race-finished, caution and pit-road reads as the position
   // call; the number is
   // `positionReadout.number`, read live, and the gate STAMPS the shared window
   // with it (#1861), so the readouts in the twenty seconds after it defer.
@@ -2439,6 +2439,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
           getUnderFullCourseCaution: d.getUnderFullCourseCaution,
           getLatestTelemetry: d.getLatestTelemetry,
           getPlayerInPitLane: d.getPlayerInPitLane,
+          getLivePosition: d.getLivePosition,
         }),
         SCENARIO_ID_TO_POSITION_ID,
         getPositionCalloutEnabled,
