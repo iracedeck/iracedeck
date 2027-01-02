@@ -27,6 +27,7 @@ import { ProfileCaptureKeys } from "./profile-capture.js";
 import { TELEMETRY_CONTROL_COMMANDS } from "./telemetry-control-commands.js";
 import { saveTelemetrySnapshot } from "./telemetry-snapshot.js";
 
+/** @internal Exported for testing */
 export const TelemetryControlSettings = CommonSettings.extend({
   mode: z
     .enum([

@@ -18,6 +18,7 @@ import { FORCE_FEEDBACK_COMMANDS } from "./force-feedback-commands.js";
 import { DialSettings, FORCE_FEEDBACK_BOX, FORCE_FEEDBACK_DIAL, TURNED } from "./force-feedback-dial.js";
 import { migrateLfeIntensityModes } from "./migrate-lfe-intensity.js";
 
+/** @internal Exported for testing */
 export const ForceFeedbackSettings = CommonSettings.extend({
   mode: z
     .enum(["auto-compute-ffb-force", "ffb-force", "wheel-lfe", "bass-shaker-lfe"])

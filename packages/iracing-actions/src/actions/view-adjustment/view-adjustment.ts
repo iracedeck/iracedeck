@@ -22,6 +22,7 @@ import type { KeyFace } from "../../shared/static-key.js";
 import { VIEW_ADJUSTMENT_COMMANDS } from "./view-adjustment-commands.js";
 import { DialSettings, TURNED, VIEW_ADJUSTMENT_BOX, VIEW_ADJUSTMENT_DIAL, ViewDial } from "./view-adjustment-dial.js";
 
+/** @internal Exported for testing */
 export const ViewAdjustmentSettings = CommonSettings.extend({
   adjustment: z.enum(["fov", "horizon", "driver-height", "recenter-vr", "ui-size", "mouse-to-sim"]).default("fov"),
   direction: z.enum(["increase", "decrease"]).default("increase"),

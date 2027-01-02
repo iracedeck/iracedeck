@@ -79,6 +79,7 @@ const FACES: Readonly<Record<CameraEditorControl, KeyFace>> = {
   "load-car-camera": { iconSvg: loadCarCameraIconSvg, title: "CAR CAM\nLOAD" },
 };
 
+/** @internal Exported for testing */
 export const CameraEditorControlsSettings = CommonSettings.extend({
   control: z.enum(CAMERA_EDITOR_CONTROLS).default("open-camera-tool"),
 });
