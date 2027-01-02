@@ -301,8 +301,8 @@ export function replayPlaceAt(
     canStep: {
       lap: canStepFrom(position.frame, laps),
       session: canStepFrom(position.frame, sessions),
-      viewedCarsIncident: canStepToIncident(position.frame, "viewed-car", source),
-      myIncident: canStepToIncident(position.frame, "my-car", source),
+      focused: { incident: canStepToIncident(position.frame, "viewed-car", source) },
+      self: { incident: canStepToIncident(position.frame, "my-car", source) },
     },
   };
 

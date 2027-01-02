@@ -303,9 +303,9 @@ function leadsToIncident(ird: SimState | null, target: IncidentTarget, way: "bac
     case "all-cars":
       return true;
     case "viewed-car":
-      return ird?.replay.canStep.viewedCarsIncident[way] ?? false;
+      return ird?.replay.canStep.focused.incident[way] ?? false;
     case "always-my-car":
-      return ird?.replay.canStep.myIncident[way] ?? false;
+      return ird?.replay.canStep.self.incident[way] ?? false;
   }
 }
 

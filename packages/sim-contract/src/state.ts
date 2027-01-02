@@ -426,10 +426,10 @@ export interface ReplayState {
   readonly canStep: {
     readonly lap: StepsEitherWay;
     readonly session: StepsEitherWay;
-    /** The incidents of the car on camera. */
-    readonly viewedCarsIncident: StepsEitherWay;
-    /** The driver's own incidents. */
-    readonly myIncident: StepsEitherWay;
+    /** The car on camera. */
+    readonly focused: { readonly incident: StepsEitherWay };
+    /** The driver's own car. */
+    readonly self: { readonly incident: StepsEitherWay };
   };
   /** The steps the sim is still looking for, one after the other: how many are left, negative backwards. `null` with none. */
   readonly search: { readonly for: "lap" | "session" | "incident"; readonly stepsLeft: number } | null;

@@ -148,10 +148,10 @@ export const SIM_INTENTS = [
   "replay.previousLap",
   "replay.nextIncident",
   "replay.previousIncident",
-  "replay.nextViewedCarsIncident",
-  "replay.previousViewedCarsIncident",
-  "replay.nextMyIncident",
-  "replay.previousMyIncident",
+  "replay.focused.incident.next",
+  "replay.focused.incident.previous",
+  "replay.self.incident.next",
+  "replay.self.incident.previous",
   "replay.jumpToBeginning",
   "replay.jumpToLive",
   "replay.jumpToViewedCarsFastestLap",
@@ -311,6 +311,7 @@ export type SteppedIntent =
   | "replay.slowMotion"
   | "replay.slowMotionRewind"
   | Extract<SimIntent, `${"replay.frame" | "replay.next" | "replay.previous"}${string}`>
+  | Extract<SimIntent, `replay.${string}.${"next" | "previous"}`>
   | Extract<SimIntent, `${"camera" | "timing"}.${"next" | "previous"}${string}`>;
 
 /** One of those that says everything by its name and the count. */
