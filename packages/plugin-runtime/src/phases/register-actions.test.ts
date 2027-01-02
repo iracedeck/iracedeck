@@ -1,44 +1,36 @@
 /**
  * `registerActions` hands every instance the deprecation rules of the UUID it
  * is registered under, before it is wrapped and registered (#1813). The action
- * list is mocked with real UUIDs, so the rules are the real registry's.
+ * list has real UUIDs, so the rules are the real registry's.
  */
 import { DEPRECATIONS } from "@iracedeck/app-constants";
 import type { IDeckActionHandler } from "@iracedeck/deck-core";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanupTempBinDirs, createFakeCore, createFakeExtension } from "../test-support/fake-host.js";
+import { createFakeActions } from "../test-support/fake-product.js";
 import { type FakeActionInstance, fakeUsageDescriptor } from "../test-support/module-mocks.js";
 import { implement, resetRecorder } from "../test-support/recorder.js";
 import type { Input } from "../types.js";
 import { registerActions } from "./register-actions.js";
 
 vi.mock("@iracedeck/deck-core", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/deck-iracing", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/usage-data", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("../actions.js", async () => {
-  const { ACTION_HOOKS, fakeActionInstance, fakeUsageDescriptor } = await import("../test-support/module-mocks.js");
-  const { stub } = await import("../test-support/recorder.js");
-  const entry = (uuid: string) => ({ uuid, scope: uuid, create: fakeActionInstance, usage: fakeUsageDescriptor(uuid) });
-
-  return {
-    ...Object.fromEntries(ACTION_HOOKS.map((name) => [name, stub(name)])),
-    SHARED_ACTIONS: [
-      "com.iracedeck.sd.core.camera-focus",
-      // The legacy Camera Cycle registration: the same class as Camera Controls, its own rules.
-      "com.iracedeck.sd.core.camera-cycle",
-      "com.iracedeck.sd.core.replay-transport",
-      "com.iracedeck.sd.core.replay-control",
-    ].map(entry),
-    STREAM_DECK_ACTIONS: [],
-  };
-});
 
 const CAMERA_CONTROLS = "com.iracedeck.sd.core.camera-focus";
 const CAMERA_CYCLE_LEGACY = "com.iracedeck.sd.core.camera-cycle";
 const REPLAY_TRANSPORT = "com.iracedeck.sd.core.replay-transport";
 const REPLAY_CONTROL = "com.iracedeck.sd.core.replay-control";
 const EXTRA = "com.iracedeck.sd.core.switch-profile";
+
+/** The product's list, with real UUIDs, so the rules are the real registry's. */
+const ACTIONS = createFakeActions([
+  CAMERA_CONTROLS,
+  // The legacy Camera Cycle registration: the same class as Camera Controls, its own rules.
+  CAMERA_CYCLE_LEGACY,
+  REPLAY_TRANSPORT,
+  REPLAY_CONTROL,
+]);
 
 const ruleIds = (rules: readonly { id: string }[] | undefined): string[] | undefined => rules?.map((rule) => rule.id);
 
@@ -70,7 +62,7 @@ describe("registerActions: deprecation rules (#1813)", () => {
       register(uuid, handler);
     };
 
-    registerActions(core, { native: {} } as unknown as Input, { recorder: {} as never });
+    registerActions(core, ACTIONS, {} as Input, { recorder: {} as never });
   });
 
   it("hands every instance its rules before the adapter registers it, the host's extras too", () => {
@@ -152,7 +144,7 @@ describe("registerActions: usage counting (#1814)", () => {
       handlers.push([uuid, handler]);
     };
 
-    registerActions(core, { native: {} } as unknown as Input, { recorder: recorder as never });
+    registerActions(core, ACTIONS, {} as Input, { recorder: recorder as never });
 
     expect(handlers.map(([uuid]) => uuid)).toEqual([
       CAMERA_CONTROLS,

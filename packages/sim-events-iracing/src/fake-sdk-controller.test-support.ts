@@ -4,9 +4,11 @@
  * (`replay-recorder.equivalence.test.ts`, `race-replay.test.ts`).
  */
 import {
+  HEALTHY_SESSION_INFO,
   initialPauseState,
   type PauseState,
   ReplayStateTracker,
+  type SessionInfoHealth,
   type TelemetryCallback,
   type TelemetryData,
 } from "@iracedeck/iracing-sdk";
@@ -41,6 +43,10 @@ export class FakeSdkController implements TranslatorController {
 
   getSessionInfo(): SessionInfo {
     return this.sessionInfo;
+  }
+
+  getSessionInfoHealth(): SessionInfoHealth {
+    return HEALTHY_SESSION_INFO;
   }
 
   getReplayState(nowMs: number = Date.now()): ReturnType<ReplayStateTracker["read"]> {

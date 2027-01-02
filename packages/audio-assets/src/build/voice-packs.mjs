@@ -45,8 +45,10 @@
  * spellings it no longer records: an older plugin lists only the names a voice
  * records, so its users who picked such a spelling would fall back to `driver`.
  * Both packs are at 3.14.0, because their gap, sector and fastest lap scripts
- * ask for the driver's name (`gap.driverName` and its like, #2230). Before that
- * 3.13.0, the first plugin that makes the calls their clips of that release are
+ * ask for the driver's name (`gap.driverName` and its like, #2230), and because
+ * it is the first plugin that makes the limiter reminder a call of its own
+ * (#2157): the packs' readbacks no longer open with it, so an older plugin would
+ * never say it. Before that 3.13.0, the first plugin that makes the calls their clips of that release are
  * for: the leader catching the pace car (#1170) and the briefing with its
  * `briefing.*` names (#1117). Before that 3.12.0, because their scripts no longer carry the ten- and
  * five-to-go flag calls an older plugin still makes (#1975): dropping a callout

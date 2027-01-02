@@ -2,7 +2,7 @@
  * The session the player is in, described in the catalog's sim-neutral terms
  * (#1814): iRacing's half of `@iracedeck/event-bus`'s `SessionDescriptor`,
  * answered through the translator's `getSessionDescriptor()` and read by usage
- * data through `plugin-runtime`'s `UsageSim`. Pure: every function here reads
+ * data through `iracing-runtime`'s `UsageSim`. Pure: every function here reads
  * the session YAML (and, for the current session, the tick's `SessionNum`) it
  * is handed. Spec: `docs/superpowers/specs/2026-11-28-issue-1814-usage-data.md`,
  * section 5.4.

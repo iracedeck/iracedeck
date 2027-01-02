@@ -8,7 +8,7 @@ import { createPropertyInspectorAppearHandler, createSettingsListener, pushVoice
 vi.mock("@iracedeck/settings", async (io) => (await import("../../test-support/module-mocks.js")).recordedModule(io));
 
 const WARNINGS: PiWarning[] = [
-  { id: "native-addon-iracing", level: "error", message: "iracing" },
+  { id: "native-addon-fakesim", level: "error", message: "fake sim" },
   { id: "native-addon-audio", level: "error", message: "audio" },
 ];
 
@@ -68,9 +68,9 @@ describe("the settings phase's listeners (#1377)", () => {
       listener(GlobalSettingsSchema.parse({}));
 
       expect(banners).toEqual([
-        ["native-addon-iracing", "error", "iracing"],
+        ["native-addon-fakesim", "error", "fake sim"],
         ["native-addon-audio", "error", "audio"],
-        ["native-addon-iracing", "error", "iracing"],
+        ["native-addon-fakesim", "error", "fake sim"],
         ["native-addon-audio", "error", "audio"],
       ]);
       expect(saved).toEqual(["0a0b", undefined]);
@@ -95,7 +95,7 @@ describe("the settings phase's listeners (#1377)", () => {
 
       current = [WARNINGS[0]];
       listener(GlobalSettingsSchema.parse({}));
-      expect(banners).toEqual([["native-addon-iracing", "error", "iracing"]]);
+      expect(banners).toEqual([["native-addon-fakesim", "error", "fake sim"]]);
     });
 
     it("sets no banner when every addon loaded", () => {

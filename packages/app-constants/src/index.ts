@@ -85,6 +85,7 @@ export {
   type StandardCameraGroupOption,
   type StandardCameraGroupSection,
 } from "./camera-catalog.js";
+export { foldCameraGroupName, isNameWithLostLetters, normalizeCameraGroupName } from "./camera-group-name.js";
 
 // Where a host's own plugin log lives, for the adapter contract and the watchdog (issues #1349, #1367)
 export type { LogLocation } from "./log-location.js";

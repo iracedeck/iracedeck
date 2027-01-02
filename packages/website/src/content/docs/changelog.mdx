@@ -9,6 +9,48 @@ import ChangelogLeadIn from "../../components/ChangelogLeadIn.astro";
 
 Release notes for each version of iRaceDeck. The newest release is listed first. For installation help, see the [installation guide](/docs/getting-started/installation/); to grab the latest build, head to the [downloads page](/downloads/).
 
+## 3.13.0
+
+_2027-01-02_
+
+**Features**
+
+- In a race, the **Race Engineer** now briefs you on the cars one place ahead of and behind you in your class: the gap and which way it is moving, and the first time also the driver's license, safety rating and iRating. You hear it when a new car takes one of those places, and then every few laps, three unless you change it. A driver whose first name the voice has recorded is called by it (*"Chris is catching us."*). If you would rather hear the car number (*"Car eighty-five is catching us."*), choose it with the new **Call Other Drivers By** setting. The briefing is on by default, under Race Engineer Callouts → Briefing. See [Briefing](/docs/actions/audio-voice/pit-crew/#briefing-races).
+- The **Race Engineer** knows 572 more driver names, among them Vinnie, Josh and Chet, and all of them can be picked under **Your Name**. More spellings are recognized too, so a driver near you is called by name more often in the briefing: Kristopher as Christopher, Volodymyr as Vladimir. Names with letters such as ø and ł, like Jørgen and Łukasz, are recognized as well. The lines that say your name at the start of a session, at the race start, at a lost place and at the finish are reworded around it: *"Time to race. Niklas, qualifying put us to P five."* This comes with an update of the voices. See [Race Engineer](/docs/actions/audio-voice/pit-crew/).
+- Templates have new variables that are ready to read, without knowing iRacing's own names or units: `{{ird.car.speed}}` shows your speed in km/h or mph as you have it in iRacing, `{{ird.session.bestLapTime}}` your best lap as `1:32.345`, and `{{ird.race.standingClass}}` where you stand in your class. In a calculation the same names always have the same unit. They work in key titles, Telemetry Display, Chat and Race Admin, and every template you already have shows what it did. See [Template Variables](/docs/features/template-variables/#live-values).
+- Under a full-course caution, the Race Engineer now warns you when the leader catches the pace car and the cars ahead are about to slow: *"Leader's caught the pace car. Expect the cars ahead to slow."* Turn it off with **Leader caught the pace car** under **Race Engineer Callouts**. See [Full-course caution](/docs/actions/audio-voice/pit-crew/#full-course-caution).
+- When you catch a car of another class in a multiclass race, the **Race Engineer** now says whether it is slower or faster: "Slower car ahead" or "Faster car ahead", followed by the driver's license and safety rating, or by itself when the driver has no rating. Switch it off with **Slower or faster class ahead** under Race Engineer Callouts → Closing Cars. See [Closing cars](/docs/actions/audio-voice/pit-crew/#closing-cars-races).
+
+**Improvements**
+
+- Keys, dials and callouts no longer pause for a moment each time iRaceDeck presses a key in iRacing, so the deck stays responsive while you press several keys in a row or spin a dial.
+- The **Position** key now follows the live running order in the pits, so in a race it shows the same position the Race Engineer calls out. It used to switch to iRacing's official position there, which can be out of date. When you have no position it shows no number, instead of the last one iRacing counted. See [Session Info](/docs/actions/display-session/session-info/#position).
+- The **Race Engineer** now reads your pit service and reminds you of the limiter in time at tracks where the racing line runs through the pit approach zone, such as Oran Park: once he knows how you usually drive past the pit entry, he speaks when you brake for it, not only at the pit road line, and he no longer takes you for pitting when you are pushed wide into the zone on the first lap of a race. See [Pit Crew](/docs/actions/audio-voice/pit-crew/#pit-service-readback).
+- **Your Name** in the Settings window can be searched: type part of a name, move with the arrow keys and press Enter. Generic names such as Boss and Mate now come first, in a group of their own. The SimHub role list on key bindings works with the arrow keys and Enter too. See [Settings](/docs/getting-started/settings/#race-engineer).
+- The website now recommends **SimHub**'s built-in virtual controllers for new Control Mapper setups; vJoy keeps working. It also offers an output mapping you can import as a starting point, with ready-made roles for 326 iRacing controls. See [Setting up SimHub Control Mapper](/docs/features/key-bindings/#setting-up-simhub-control-mapper).
+- The **Replay Control** dial's Track Order mode now moves the camera one car for every detent, also when you turn it quickly, and turning back cancels the moves it has not made yet. After a fast spin it stops within five cars. See [Track Order](/docs/actions/view-camera/replay-control/#track-order).
+- The **Race Engineer** no longer starts a routine line, such as "P17 is pitting.", just before the pit exit call that would cut it off. Routine lines now wait until you are back on the track, and one that would come too late is left out. Pit speeding and limiter warnings, flags and anything you ask for with a key are still said at once. See [Traffic at the pit exit](/docs/actions/audio-voice/pit-crew/#leaving-the-pits).
+- iRaceDeck now **remembers the tracks where the racing line runs through the pit approach zone**, such as Oran Park. After a visit of a few laps the **Race Engineer** no longer reads your pit service by mistake on your first lap when you come back. See [What iRaceDeck Learns About Tracks](/docs/getting-started/settings/#what-iracedeck-learns-about-tracks).
+- In a race with both a lap and a time limit, the **Time / Laps Remaining** key now picks the limit that ends it the same way the Race Engineer's calls do, so the key and the calls agree. Until the leader has finished their first racing lap, it shows the laps. See [Session Info](/docs/actions/display-session/session-info/#time--laps-remaining).
+
+**Bug Fixes**
+
+- The **Race Engineer** no longer calls a pit stop on every lap at tracks where the racing line stays in the pit approach zone for more than 100 m, such as Oran Park South, for you or for other cars. On your first visit you can still hear it for the first car or two, or once for yourself, until he knows the track. See [Pit Crew](/docs/actions/audio-voice/pit-crew/#pit-service-readback).
+- The Race Engineer now reminds you when you leave your pit box with the pit limiter off. He nearly always stayed silent there before, because he only checked as the car left the box, when it was still too slow to count. See [Pit limiter reminders](/docs/actions/audio-voice/pit-crew/#pit-limiter-reminders).
+- The **Race Engineer** could end your race a lap early when the leader finished just as you crossed the line to start your last lap. The checkered flag call and your result now wait until you finish yourself. See [Pit Crew](/docs/actions/audio-voice/pit-crew/).
+- **Camera Editor Adjustments** no longer moves the wrong way in nine modes: Longitude, Altitude, Key Step, Vanish X, Vanish Y, Blimp Radius, Blimp Velocity, F-number and Focus Depth had their increase and decrease keys swapped. Pairs of keys you never changed are corrected once, automatically; a pair where you changed either key stays as it is. If you had worked around it, by swapping the keys in iRacing or choosing the opposite Direction, undo that for the pairs that were corrected. See [Camera Editor Adjustments](/docs/actions/view-camera/camera-editor-adjustments/).
+- **Session Info**'s Gaps rows no longer go blank in practice, warmup, testing and open qualifying when you or the car next to you clips the pit entry on the racing line, as every car does at Oran Park: the gap and its color carry on, and a car leaves the rows only when it really pits. The Race Engineer's calls about a faster car closing in no longer come late there either. See [Session Info](/docs/actions/display-session/session-info/#gaps).
+- **Replay Control** keys no longer keep showing a replay as playing after you pause it with iRacing's own replay buttons. See [Replay Control](/docs/actions/view-camera/replay-control/).
+- The **Flags** key now shows green at the start of a race. It could show blue there, because iRacing raises the two together. See [Session Info](/docs/actions/display-session/session-info/#flags).
+- The Race Engineer no longer tells you to watch the kerbs after a 1x off-track, which was wrong wherever there were none: he now says "Watch out for track limits." The call also has new lines, a few of them sarcastic. See [Incident callouts](/docs/actions/audio-voice/pit-crew/#incident-callouts).
+- The **spotter** no longer says "Clear" when iRacing closes or crashes with a car alongside.
+- Changing **Long-press threshold** while you hold a dial now counts from your next press, so the touch strip no longer previews one press while letting go fires another.
+- On the **Windshield Tearoff** key (Pit Quick Actions), the text no longer runs over the border.
+
+**Maintenance**
+
+- The website's [Architecture](/docs/development/architecture/) page for developers is rewritten, with new drawings that show how the parts of iRaceDeck fit together.
+
 ## 3.12.0
 
 _2026-12-29_

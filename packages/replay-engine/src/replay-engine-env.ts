@@ -1,6 +1,6 @@
 /**
  * What the replay engine reads and sends through (#1467): one env, injected
- * once by plugin-runtime's `initReplay` phase, so the engine depends on the
+ * once by iracing-runtime's replay module, so the engine depends on the
  * sim SDK's types and on nothing in the deck layer or the settings. It
  * replaces the gate's `ReplayGateEnv` and the search queue's env, and
  * `_configureReplayEngine` replaces their test hooks.

@@ -1,7 +1,8 @@
 import type StreamDeck from "@elgato/streamdeck";
 import type { ElgatoPlatformAdapter } from "@iracedeck/deck-adapter-elgato";
 import { getFeatureFlag, initProfileSwitcher, requestProfileSwitch } from "@iracedeck/deck-core";
-import { type HostSim, STREAM_DECK_ACTIONS } from "@iracedeck/plugin-runtime";
+import { STREAM_DECK_ACTIONS } from "@iracedeck/iracing-runtime";
+import type { HostSim } from "@iracedeck/plugin-runtime";
 import { getGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

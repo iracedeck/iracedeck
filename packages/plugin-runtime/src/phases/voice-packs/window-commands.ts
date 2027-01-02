@@ -4,7 +4,6 @@
  * installer, the logger and the packs folder the scan named.
  */
 import type { ILogger } from "@iracedeck/logger";
-import { openDirectoryInExplorer } from "@iracedeck/settings-window";
 import {
   isManagedVoicePack,
   type VoicePackInstaller,
@@ -71,12 +70,11 @@ export function buildVoicePackWindowCommands({
 
       void voicePackInstaller.remove(id);
     },
-    // Same rule again for the Voices card's Open folder button (#1100). A
-    // DIRECTORY opener, not the file-revealing one the Storage card uses:
+    // Same rule again for the Voices card's Open folder button (#1100). The
+    // settings window phase injects a DIRECTORY opener for it, not the file-revealing one the Storage card uses:
     // `/select` would show the packs folder's parent with `Voices` merely
     // highlighted, one level above where the text beside the button says to
     // drop a pack.
-    openDirectory: openDirectoryInExplorer,
     voicePacksPath: voicePacksRoot,
   };
 }

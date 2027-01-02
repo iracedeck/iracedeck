@@ -5,7 +5,7 @@
  */
 
 // Main SDK class
-export { IRacingSDK } from "./IRacingSDK.js";
+export { HEALTHY_SESSION_INFO, IRacingSDK, type SessionInfoHealth } from "./IRacingSDK.js";
 
 // SDK Controller (manages connections and subscribers)
 export {
@@ -227,6 +227,9 @@ export {
 // shared by the translator's pit-speeding threshold and the Pit Speed Limiter key
 export { type ParsedPitSpeedLimit, parseTrackPitSpeedLimit } from "./pit-speed-limit.js";
 
+// The driver's own car, from the session info
+export { type PlayerCar, type PlayerCarTire, readPlayerCar, tireIndexOf, tireNameOf } from "./player-car.js";
+
 // Session info utilities
 export {
   type CameraGroup,
@@ -242,8 +245,6 @@ export {
   getPlayerCarNumberFromSessionInfo,
   getAllCarNumbers,
   isReplayOnlySession,
-  foldCameraGroupName,
-  normalizeCameraGroupName,
   readCameraGroupNames,
   readSubSessionId,
   readTrackConfigName,

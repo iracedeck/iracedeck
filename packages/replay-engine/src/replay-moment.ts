@@ -12,6 +12,7 @@ import { readSessionInfo } from "./lap-press.js";
 import { readReplayPosition } from "./replay-command-gate.js";
 import { engineReads } from "./replay-engine-env.js";
 import { type ReplaySpeed, speedMultiplier } from "./replay-jump-speed.js";
+import { createMarkersReader, type MarkersReading } from "./replay-markers-view.js";
 import type { ReplayPosition } from "./replay-position-state.js";
 import { pendingReplaySearch, type ReplaySearchTarget } from "./replay-search-queue.js";
 import { rememberedSpeed } from "./replay-speed-state.js";
@@ -38,6 +39,8 @@ export interface ReplayMoment extends SimReading {
   readonly hasRace: boolean | null;
   readonly searchFor: ReplaySearchTarget | null;
   readonly searchStepsLeft: number;
+  /** The session's markers, or `null` when they can't be told. */
+  readonly markers: MarkersReading | null;
 }
 
 /** Whether a replay is on screen and the reading can't say where it is: a tick read mid-seek, which carries frame 0. */
@@ -80,6 +83,7 @@ function isSameMoment(a: ReplayMoment, b: ReplayMoment): boolean {
  * iRacing has written nothing.
  */
 export function createReplayMomentReader(): () => ReplayMoment {
+  const readMarkers = createMarkersReader();
   let last: ReplayMoment | null = null;
   let sampled: ReplaySpeed | null = null;
 
@@ -107,6 +111,7 @@ export function createReplayMomentReader(): () => ReplayMoment {
       hasRace: last !== null && last.sessionInfo === sessionInfo ? last.hasRace : readHasRace(sessionInfo),
       searchFor: search?.target ?? null,
       searchStepsLeft: search?.count ?? 0,
+      markers: readMarkers(),
     };
 
     if (last === null || !isSameMoment(last, moment)) last = moment;

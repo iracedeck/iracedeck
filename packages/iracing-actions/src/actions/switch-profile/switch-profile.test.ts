@@ -12,10 +12,10 @@ import {
 import { ContextSettingsActionBase } from "../../shared/context-settings-action.test-support.js";
 import {
   defaultProfileForDevice,
-  generateSwitchProfileSvg,
   profileTitle,
   SWITCH_PROFILE_UUID,
   SwitchProfile,
+  switchProfileFace,
 } from "./switch-profile.js";
 
 vi.mock("@iracedeck/icons/switch-profile/replay.svg", () => ({ default: "<svg>REPLAY</svg>" }));
@@ -101,8 +101,6 @@ vi.mock("@iracedeck/deck-core", async () => {
     },
     ConnectionStateAwareAction: class extends ContextSettingsActionBase {
       logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-      setKeyImage = vi.fn();
-      setRegenerateCallback = vi.fn();
     },
     PROFILE_NAMES: {
       default: "iRaceDeck Default",
@@ -129,11 +127,6 @@ vi.mock("@iracedeck/deck-core", async () => {
 vi.mock("@iracedeck/settings", () => ({
   getGlobalColors: vi.fn(() => ({})),
 }));
-
-/** Build a settings object; the mocked schema keeps it loose. */
-function settings(profile: string): Parameters<typeof generateSwitchProfileSvg>[0] {
-  return { profile } as Parameters<typeof generateSwitchProfileSvg>[0];
-}
 
 /** A minimal mock action context (key). */
 function keyAction(overrides: Record<string, unknown> = {}) {
@@ -202,44 +195,42 @@ describe("SwitchProfile", () => {
     });
   });
 
-  describe("generateSwitchProfileSvg", () => {
+  describe("switchProfileFace", () => {
     it("uses the clapper icon for the Replay profile, with or without a device suffix", () => {
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Replay"))).toBe("assembled:<svg>REPLAY</svg>");
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Replay XL"))).toBe("assembled:<svg>REPLAY</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Replay" }).iconSvg).toBe("<svg>REPLAY</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Replay XL" }).iconSvg).toBe("<svg>REPLAY</svg>");
     });
 
     it("uses the chat icon for a Chat profile", () => {
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Chat"))).toBe("assembled:<svg>CHAT</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Chat" }).iconSvg).toBe("<svg>CHAT</svg>");
     });
 
     it("uses the car-selector icon for the Car Selector profile, with or without a device suffix (#790)", () => {
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Car Selector"))).toBe("assembled:<svg>CAR SELECTOR</svg>");
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Car Selector XL"))).toBe("assembled:<svg>CAR SELECTOR</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Car Selector" }).iconSvg).toBe("<svg>CAR SELECTOR</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Car Selector XL" }).iconSvg).toBe("<svg>CAR SELECTOR</svg>");
     });
 
     it("renders the car-selector artwork for the legacy Race Admin Cars name", () => {
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Race Admin Cars"))).toBe("assembled:<svg>CAR SELECTOR</svg>");
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Race Admin Cars XL"))).toBe(
-        "assembled:<svg>CAR SELECTOR</svg>",
-      );
+      expect(switchProfileFace({ profile: "iRaceDeck Race Admin Cars" }).iconSvg).toBe("<svg>CAR SELECTOR</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Race Admin Cars XL" }).iconSvg).toBe("<svg>CAR SELECTOR</svg>");
     });
 
     it("uses each session-kind profile's own icon, with or without a device suffix (#1456, #1111)", () => {
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Practice"))).toBe("assembled:<svg>PRACTICE</svg>");
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Practice XL"))).toBe("assembled:<svg>PRACTICE</svg>");
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Test"))).toBe("assembled:<svg>TEST</svg>");
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Test SD"))).toBe("assembled:<svg>TEST</svg>");
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Qualifying"))).toBe("assembled:<svg>QUALIFYING</svg>");
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Qualifying Plus"))).toBe("assembled:<svg>QUALIFYING</svg>");
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Race"))).toBe("assembled:<svg>RACE</svg>");
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Race Plus XL"))).toBe("assembled:<svg>RACE</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Practice" }).iconSvg).toBe("<svg>PRACTICE</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Practice XL" }).iconSvg).toBe("<svg>PRACTICE</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Test" }).iconSvg).toBe("<svg>TEST</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Test SD" }).iconSvg).toBe("<svg>TEST</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Qualifying" }).iconSvg).toBe("<svg>QUALIFYING</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Qualifying Plus" }).iconSvg).toBe("<svg>QUALIFYING</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Race" }).iconSvg).toBe("<svg>RACE</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Race Plus XL" }).iconSvg).toBe("<svg>RACE</svg>");
     });
 
     it("falls back to the iRaceDeck icon for Default, unknown, or no selection", () => {
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Default"))).toBe("assembled:<svg>DEFAULT</svg>");
-      expect(generateSwitchProfileSvg(settings("iRaceDeck Default XL"))).toBe("assembled:<svg>DEFAULT</svg>");
-      expect(generateSwitchProfileSvg(settings("Something Else"))).toBe("assembled:<svg>DEFAULT</svg>");
-      expect(generateSwitchProfileSvg(settings(""))).toBe("assembled:<svg>DEFAULT</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Default" }).iconSvg).toBe("<svg>DEFAULT</svg>");
+      expect(switchProfileFace({ profile: "iRaceDeck Default XL" }).iconSvg).toBe("<svg>DEFAULT</svg>");
+      expect(switchProfileFace({ profile: "Something Else" }).iconSvg).toBe("<svg>DEFAULT</svg>");
+      expect(switchProfileFace({ profile: "" }).iconSvg).toBe("<svg>DEFAULT</svg>");
     });
   });
 
@@ -314,7 +305,7 @@ describe("SwitchProfile", () => {
       expect(a.setSettings).toHaveBeenCalledWith({ ...newer, _deviceProfiles: xlEntries });
     });
 
-    it("reports no marker and draws no icon from a superseded event; the newer event does both (#1761)", async () => {
+    it("reports no marker from a superseded event; the newer event does (#1761)", async () => {
       _resetSelectIntents();
       setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
 
@@ -334,9 +325,6 @@ describe("SwitchProfile", () => {
         expect(notifyProfileVisible).not.toHaveBeenCalled();
         // A Replay marker would have cleared the intent; the superseded event leaves it.
         expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
-        expect(a.setTitle).not.toHaveBeenCalled();
-        expect(action["setKeyImage"]).not.toHaveBeenCalled();
-        expect(action["setRegenerateCallback"]).not.toHaveBeenCalled();
 
         const newer = { profile: "iRaceDeck Car Selector XL", hostProfile: "iRaceDeck Car Selector" };
 
@@ -351,10 +339,6 @@ describe("SwitchProfile", () => {
         expect(notifyProfileVisible).toHaveBeenCalledTimes(1);
         expect(notifyProfileVisible).toHaveBeenCalledWith("dev-1", "iRaceDeck Car Selector XL");
         expect(getSelectIntent("dev-1")).toEqual({ action: "focus-camera" });
-        expect(a.setTitle).toHaveBeenCalledTimes(1);
-        expect(a.setTitle).toHaveBeenCalledWith("");
-        expect(action["setKeyImage"]).toHaveBeenCalledTimes(1);
-        expect(action["setKeyImage"]).toHaveBeenCalledWith(expect.anything(), "assembled:<svg>CAR SELECTOR</svg>");
       } finally {
         _resetSelectIntents();
       }
@@ -374,7 +358,6 @@ describe("SwitchProfile", () => {
 
       expect(a.setSettings).not.toHaveBeenCalled();
       expect(notifyProfileVisible).not.toHaveBeenCalled();
-      expect(action["setKeyImage"]).not.toHaveBeenCalled();
     });
 
     it("keeps this appearance's addedWithVersion stamp under the list (#1761)", async () => {
@@ -396,7 +379,7 @@ describe("SwitchProfile", () => {
       }
     });
 
-    it("still reports its marker, clears the intent and draws its icon when the list write is rejected (#1761)", async () => {
+    it("still reports its marker and clears the intent when the list write is rejected (#1761)", async () => {
       _resetSelectIntents();
       setSelectIntent("dev-1", { action: "focus-camera" }, silentLogger);
       const action = new SwitchProfile();
@@ -409,8 +392,6 @@ describe("SwitchProfile", () => {
       expect(a.setSettings).toHaveBeenCalledTimes(1);
       expect(notifyProfileVisible).toHaveBeenCalledWith("dev-1", "iRaceDeck Replay XL");
       expect(getSelectIntent("dev-1")).toBeUndefined();
-      expect(a.setTitle).toHaveBeenCalledWith("");
-      expect(action["setKeyImage"]).toHaveBeenCalledTimes(1);
       expect(action["logger"].warn).toHaveBeenCalledWith(expect.stringContaining("host refused"));
       _resetSelectIntents();
     });

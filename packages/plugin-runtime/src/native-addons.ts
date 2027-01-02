@@ -15,7 +15,8 @@
  * logs nothing new, raises no banner and clears none: nothing else writes
  * these ids, and the condition is fixed for the run.
  *
- * Every user-facing string lives in the constants below, so a wording change
+ * Every user-facing string lives in the words and templates below, the sim's own
+ * words in its `SimNativeAddon`, so a wording change
  * is a one-line edit. The `other` cause keeps #1373's banner and log line
  * byte for byte; the `application-control` cause (Windows Smart App Control or
  * an application control policy refused the file) says that a reinstall will
@@ -26,19 +27,23 @@
  */
 import type { PiWarning } from "@iracedeck/app-constants";
 import type { NativeLoadStatus as AudioNativeLoadStatus } from "@iracedeck/audio-native";
-import type { NativeLoadStatus as IRacingNativeLoadStatus } from "@iracedeck/iracing-native";
 import type { ResvgLoadStatus } from "@iracedeck/rasterizer";
 import type { NativeAddonEntry, NativeAddonKind } from "@iracedeck/usage-report";
 
 import type { NativeLoadFailureCause } from "./native-load-cause.js";
+import type { NativeLoadStatus, SimNativeAddon } from "./product.js";
 import { isSimulatedBlock } from "./simulated-native-block.js";
 
 /** The rasterizer's status: resvg's load, or `disabled` when the build's `pngRasterization` flag is off and resvg is never tried. */
 export type RasterizerLoadStatus = ResvgLoadStatus | { readonly kind: "disabled" };
 
-/** The three native components' load statuses, as `initCore` read them at startup. */
+/**
+ * The three native components' load statuses, as `initCore` read them at
+ * startup. `sim` is the sim's own add-on, which outside this package goes by
+ * its own name ({@link nativeAddonNames}).
+ */
 export interface NativeAddonStatuses {
-  readonly iracing: IRacingNativeLoadStatus;
+  readonly sim: NativeLoadStatus;
   readonly audio: AudioNativeLoadStatus;
   readonly rasterizer: RasterizerLoadStatus;
 }
@@ -49,30 +54,68 @@ export type NativeAddon = keyof NativeAddonStatuses;
 export type NativeLoadCauses = Readonly<Partial<Record<NativeAddon, NativeLoadFailureCause>>>;
 
 /** The `_warnings` id of each component's banner. */
-export const NATIVE_ADDON_WARNING_IDS: Readonly<Record<NativeAddon, string>> = {
-  iracing: "native-addon-iracing",
-  audio: "native-addon-audio",
-  rasterizer: "native-addon-rasterizer",
-};
+export function nativeAddonWarningIds(sim: Pick<SimNativeAddon, "warningId">): Readonly<Record<NativeAddon, string>> {
+  return { sim: sim.warningId, audio: "native-addon-audio", rasterizer: "native-addon-rasterizer" };
+}
+
+/** What each component is called in the snapshot, the usage report and the test switch. */
+export function nativeAddonNames(sim: Pick<SimNativeAddon, "key">): Readonly<Record<NativeAddon, string>> {
+  return { sim: sim.key, audio: "audio", rasterizer: "rasterizer" };
+}
 
 /** Listed in this order everywhere: the log, the banners, the snapshot. */
-const ADDONS: readonly NativeAddon[] = ["iracing", "audio", "rasterizer"];
+const NATIVE_ADDONS: readonly NativeAddon[] = ["sim", "audio", "rasterizer"];
+
+/** The words the log and the banner use for a component. */
+interface AddonWords {
+  /** The log line's subject, which names the file a support log needs. */
+  readonly logSubject: string;
+  readonly logConsequence: string;
+  readonly component: string;
+  readonly bannerConsequence: string;
+}
 
 /**
- * The log line's parts: the subject, which names the file a support log needs,
- * and the consequence. The line reads `<subject> failed to load[<cause>]; <consequence>: <error>`.
+ * The log line reads `<subject> failed to load[<cause>]; <consequence>: <error>`.
+ * The sim's words come with the sim.
  */
-const LOG_SUBJECT: Readonly<Record<NativeAddon, string>> = {
-  iracing: "iRacing native addon (iracing_native.node)",
-  audio: "Audio native addon (audio_native.node)",
-  rasterizer: "PNG rasterizer (resvg)",
+const AUDIO_WORDS: AddonWords = {
+  logSubject: "Audio native addon (audio_native.node)",
+  logConsequence: "the Race Engineer and the radar will be silent",
+  component: "audio component",
+  bannerConsequence: "the Race Engineer and the radar are silent",
 };
 
-const LOG_CONSEQUENCE: Readonly<Record<NativeAddon, string>> = {
-  iracing: "iRacing will read as not running",
-  audio: "the Race Engineer and the radar will be silent",
-  rasterizer: "PNG rasterization is off and keys are sent as SVG",
+/** A product without a Race Engineer plays nothing but the deck's own sounds. */
+const AUDIO_WORDS_WITHOUT_RACE_ENGINEER: AddonWords = {
+  ...AUDIO_WORDS,
+  logConsequence: "button sounds will be silent",
+  bannerConsequence: "button sounds are silent",
 };
+
+const RASTERIZER_WORDS: AddonWords = {
+  logSubject: "PNG rasterizer (resvg)",
+  logConsequence: "PNG rasterization is off and keys are sent as SVG",
+  component: "icon renderer",
+  bannerConsequence: "key icons are drawn by your deck software instead and some may look different",
+};
+
+/** What the words depend on in the product: its sim's add-on, and whether it has a Race Engineer to fall silent. */
+export interface AddonWording {
+  readonly sim: SimNativeAddon;
+  readonly hasRaceEngineer: boolean;
+}
+
+function wordsOf({ sim, hasRaceEngineer }: AddonWording, addon: NativeAddon): AddonWords {
+  switch (addon) {
+    case "sim":
+      return sim;
+    case "audio":
+      return hasRaceEngineer ? AUDIO_WORDS : AUDIO_WORDS_WITHOUT_RACE_ENGINEER;
+    case "rasterizer":
+      return RASTERIZER_WORDS;
+  }
+}
 
 /** What the line says after "failed to load", per cause; `other` adds nothing, so #1373's line is unchanged. */
 const LOG_CAUSE: Readonly<Record<NativeLoadFailureCause, string>> = {
@@ -85,7 +128,7 @@ const LOG_CAUSE: Readonly<Record<NativeLoadFailureCause, string>> = {
  * rasterizer has a fallback (keys go as SVG), so its line is a warning.
  */
 const LOG_LEVEL: Readonly<Record<NativeAddon, "error" | "warn">> = {
-  iracing: "error",
+  sim: "error",
   audio: "error",
   rasterizer: "warn",
 };
@@ -99,27 +142,26 @@ const LOG_LEVEL: Readonly<Record<NativeAddon, "error" | "warn">> = {
 const REMEDY =
   "Reinstall the plugin and check that your antivirus has not quarantined it. The plugin log has the details.";
 
-const OTHER_BANNER: Readonly<Record<NativeAddon, string | null>> = {
-  iracing: `iRaceDeck could not load its iRacing component, so keys cannot read or control iRacing. ${REMEDY}`,
-  audio: `iRaceDeck could not load its audio component, so the Race Engineer and the radar are silent. ${REMEDY}`,
-  // No banner: the keys still draw, as SVG, and the warn line says why.
-  rasterizer: null,
-};
+/** The rasterizer has none: the keys still draw, as SVG, and the warn line says why. */
+function otherBanner(addon: NativeAddon, { component, bannerConsequence }: AddonWords): string | null {
+  return addon === "rasterizer"
+    ? null
+    : `iRaceDeck could not load its ${component}, so ${bannerConsequence}. ${REMEDY}`;
+}
 
 /**
  * The banners for a file Windows refused (#1694). A reinstall puts back the
  * same refused file, so they say so and send the user to the Troubleshooting
- * page instead. No path, as #1373 decided.
+ * page instead. No path, as #1373 decided. The rasterizer's is worth one
+ * although the keys still draw: Windows blocking one file says it may block
+ * others too.
  */
 const APPLICATION_CONTROL_TAIL =
   "Reinstalling will not help. The Troubleshooting page on iracedeck.com explains what to do.";
 
-const APPLICATION_CONTROL_BANNER: Readonly<Record<NativeAddon, string>> = {
-  iracing: `Windows blocked iRaceDeck's iRacing component (Smart App Control or an application control policy), so keys cannot read or control iRacing. ${APPLICATION_CONTROL_TAIL}`,
-  audio: `Windows blocked iRaceDeck's audio component (Smart App Control or an application control policy), so the Race Engineer and the radar are silent. ${APPLICATION_CONTROL_TAIL}`,
-  // Banner-worthy although the keys still draw: Windows blocking one file says it may block others too.
-  rasterizer: `Windows blocked iRaceDeck's icon renderer (Smart App Control or an application control policy), so key icons are drawn by your deck software instead and some may look different. ${APPLICATION_CONTROL_TAIL}`,
-};
+function applicationControlBanner({ component, bannerConsequence }: AddonWords): string {
+  return `Windows blocked iRaceDeck's ${component} (Smart App Control or an application control policy), so ${bannerConsequence}. ${APPLICATION_CONTROL_TAIL}`;
+}
 
 /** A failed load: which component, and the error it threw. */
 export interface NativeLoadFailure {
@@ -129,7 +171,7 @@ export interface NativeLoadFailure {
 
 /** The failed components, in order, with their error messages. */
 export function failedNativeAddons(statuses: NativeAddonStatuses): NativeLoadFailure[] {
-  return ADDONS.flatMap((addon) => {
+  return NATIVE_ADDONS.flatMap((addon) => {
     const status = statuses[addon];
 
     return status.kind === "load-failed" ? [{ addon, error: status.error }] : [];
@@ -163,11 +205,19 @@ export interface NativeLoadLogLine {
  * reads as `other`, which is how `initCore` writes a failure whose cause is
  * still being read: #1373's line, at once.
  */
-export function nativeLoadLogLines(statuses: NativeAddonStatuses, causes: NativeLoadCauses): NativeLoadLogLine[] {
-  return failedNativeAddons(statuses).map(({ addon, error }) => ({
-    level: LOG_LEVEL[addon],
-    message: `${LOG_SUBJECT[addon]} failed to load${LOG_CAUSE[causeOf(causes, addon)]}; ${LOG_CONSEQUENCE[addon]}: ${error}`,
-  }));
+export function nativeLoadLogLines(
+  wording: AddonWording,
+  statuses: NativeAddonStatuses,
+  causes: NativeLoadCauses,
+): NativeLoadLogLine[] {
+  return failedNativeAddons(statuses).map(({ addon, error }) => {
+    const { logSubject, logConsequence } = wordsOf(wording, addon);
+
+    return {
+      level: LOG_LEVEL[addon],
+      message: `${logSubject} failed to load${LOG_CAUSE[causeOf(causes, addon)]}; ${logConsequence}: ${error}`,
+    };
+  });
 }
 
 /**
@@ -177,13 +227,14 @@ export function nativeLoadLogLines(statuses: NativeAddonStatuses, causes: Native
  * gets none: its first line already said everything.
  */
 export function nativeLoadFollowUpLines(
+  wording: AddonWording,
   statuses: NativeAddonStatuses,
   textCauses: NativeLoadCauses,
   causes: NativeLoadCauses,
 ): NativeLoadLogLine[] {
   return failedNativeAddons(statuses).flatMap(({ addon }) =>
     textCauses[addon] === undefined && causes[addon] === "application-control"
-      ? [{ level: LOG_LEVEL[addon], message: `${LOG_SUBJECT[addon]}: ${LOG_FOLLOW_UP_BLOCKED}` }]
+      ? [{ level: LOG_LEVEL[addon], message: `${wordsOf(wording, addon).logSubject}: ${LOG_FOLLOW_UP_BLOCKED}` }]
       : [],
   );
 }
@@ -193,12 +244,19 @@ export function nativeLoadFollowUpLines(
  * id: the application-control text for that cause, #1373's otherwise. The
  * rasterizer has a banner for application control only. Empty when none failed.
  */
-export function evaluateNativeAddonWarnings(statuses: NativeAddonStatuses, causes: NativeLoadCauses): PiWarning[] {
-  return failedNativeAddons(statuses).flatMap(({ addon }) => {
-    const message =
-      causeOf(causes, addon) === "application-control" ? APPLICATION_CONTROL_BANNER[addon] : OTHER_BANNER[addon];
+export function evaluateNativeAddonWarnings(
+  wording: AddonWording,
+  statuses: NativeAddonStatuses,
+  causes: NativeLoadCauses,
+): PiWarning[] {
+  const ids = nativeAddonWarningIds(wording.sim);
 
-    return message === null ? [] : [{ id: NATIVE_ADDON_WARNING_IDS[addon], level: "error" as const, message }];
+  return failedNativeAddons(statuses).flatMap(({ addon }) => {
+    const words = wordsOf(wording, addon);
+    const message =
+      causeOf(causes, addon) === "application-control" ? applicationControlBanner(words) : otherBanner(addon, words);
+
+    return message === null ? [] : [{ id: ids[addon], level: "error" as const, message }];
   });
 }
 
@@ -221,9 +279,10 @@ export type NativeAddonSnapshot =
  * @param causes - The diagnosed causes, or `undefined` while the diagnosis is out.
  */
 export function snapshotNativeAddons(
+  sim: Pick<SimNativeAddon, "key">,
   statuses: NativeAddonStatuses,
   causes: NativeLoadCauses | undefined,
-): Record<NativeAddon, NativeAddonSnapshot> {
+): Record<string, NativeAddonSnapshot> {
   const view = (addon: NativeAddon): NativeAddonSnapshot => {
     const status = statuses[addon];
 
@@ -241,7 +300,9 @@ export function snapshotNativeAddons(
     }
   };
 
-  return { iracing: view("iracing"), audio: view("audio"), rasterizer: view("rasterizer") };
+  const names = nativeAddonNames(sim);
+
+  return Object.fromEntries(NATIVE_ADDONS.map((addon) => [names[addon], view(addon)]));
 }
 
 /**
@@ -250,7 +311,7 @@ export function snapshotNativeAddons(
  * rather than report a block or a failure that did not happen.
  */
 export function simulatedNativeAddons(statuses: NativeAddonStatuses): NativeAddon[] {
-  return ADDONS.filter((addon) => isSimulatedBlock(statuses[addon]));
+  return NATIVE_ADDONS.filter((addon) => isSimulatedBlock(statuses[addon]));
 }
 
 /**
@@ -263,11 +324,14 @@ export function simulatedNativeAddons(statuses: NativeAddonStatuses): NativeAddo
  * A simulated block is left out ({@link simulatedNativeAddons}).
  */
 export function usageNativeAddons(
+  sim: Pick<SimNativeAddon, "key">,
   statuses: NativeAddonStatuses,
   causes: NativeLoadCauses | undefined,
 ): NativeAddonEntry[] {
-  return ADDONS.filter((addon) => !isSimulatedBlock(statuses[addon])).map((addon) => ({
-    addon,
+  const names = nativeAddonNames(sim);
+
+  return NATIVE_ADDONS.filter((addon) => !isSimulatedBlock(statuses[addon])).map((addon) => ({
+    addon: names[addon],
     kind: usageAddonKind(statuses[addon].kind, causes?.[addon]),
   }));
 }

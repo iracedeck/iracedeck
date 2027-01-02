@@ -1033,6 +1033,11 @@ export function getLatestTelemetry(): TelemetryData | null {
   return instance?.latestTelemetry ?? null;
 }
 
+/** The session info as it stands, or `null` before the first tick, as for {@link getLatestTelemetry}. */
+export function getLatestSessionInfo(): Record<string, unknown> | null {
+  return instance?.latestTelemetry ? (instance.controller.getSessionInfo() as Record<string, unknown> | null) : null;
+}
+
 /**
  * What stands for what the translator knows now, compared by identity (#2142):
  * new with each tick, and new again once the tick's live steps have run. So an
@@ -1193,7 +1198,7 @@ export function getSessionKind(): SessionKind | null {
  * rules). `null` when the translator has no telemetry yet (before the first
  * tick, after a disconnect) or session info names no track. The same frozen
  * object while the session info and the session number are unchanged
- * (`sessionDescriptorMemo`). What usage data reads through `plugin-runtime`'s
+ * (`sessionDescriptorMemo`). What usage data reads through `iracing-runtime`'s
  * `UsageSim`; never published on the bus.
  */
 export function getSessionDescriptor(): SessionDescriptor | null {
@@ -3379,6 +3384,8 @@ export function readSimState(): SimStateSnapshot {
     freshConnectReplaySkipLogged: self.freshConnectReplaySkipLogged,
     pitSpeedLimitMps: self.pitSpeedLimitMps,
     pitSpeedLimitKey: self.pitSpeedLimitKey,
+    // A call, but one that only hands back a field of the SDK's
+    sessionInfoRepairedKeys: self.controller.getSessionInfoHealth().repairedKeys,
   };
   // The replay recorder's state (issue #1468), which left `TranslatorState`
   // for its own subscriber. A call, but one that only hands back three fields

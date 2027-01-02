@@ -6,7 +6,7 @@
  * key is one of its keys, and the descriptor of a registration UUID. A
  * registration takes its descriptor by literal key (`usageDescriptor`, on the
  * barrel); only the tests that hold every registration of every host to a
- * descriptor and back look one up by UUID, here and in `plugin-runtime`'s
+ * descriptor and back look one up by UUID, here and in `iracing-runtime`'s
  * `actions.test.ts`. Keeping them off the barrel keeps this package's
  * production code to a type-only import of `@iracedeck/usage-data`.
  * Nothing here imports `vitest`.

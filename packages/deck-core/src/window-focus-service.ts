@@ -64,7 +64,7 @@ import type { WindowFocusOverride } from "./common-settings.js";
  * addon as a module side effect, which a platform-agnostic, heavily
  * unit-tested package must not do). The values are part of the native
  * contract: keep them in sync with `packages/iracing-native/src/index.ts`.
- * `focus-result.test.ts` in the Stream Deck plugin — which depends on both
+ * `focus-result.test.ts` in `iracing-runtime` — which depends on both
  * packages — asserts the two stay identical.
  */
 export const FocusResult = {

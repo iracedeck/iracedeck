@@ -129,6 +129,7 @@ const OVERTAKE_CLIPS = [
   `voice/${VOICE}/position-overtake/passed-pitted-car-01.mp3`,
   `voice/${VOICE}/position-overtake/passed-pitted-cars-01.mp3`,
   `voice/${VOICE}/position-intro-worse/currently-01.mp3`,
+  `voice/${VOICE}/position-intro-worse/currently-after-01.mp3`,
   `voice/${VOICE}/position-overtake/come-on-01.mp3`,
   `voice/${VOICE}/names/niklas.mp3`,
   `voice/${VOICE}/names/driver.mp3`,
@@ -201,7 +202,7 @@ let currentDriverName: string | null;
 let currentLive: Live | null;
 let currentGate: Gate | null;
 let raceFinished: boolean;
-let overtakeEnabled: Record<"gained" | "lost" | "pitted-cars", boolean>;
+let overtakeEnabled: Record<"gained" | "lost" | "pitted-cars" | "next-ahead", boolean>;
 /** The latest tick the registration reads (#1722); `null` = none, which never refuses. */
 let currentTelemetry: Partial<TelemetryData> | null;
 /** The translator's pit-lane answer (#1926); `null` = unknown, which never refuses. */
@@ -240,7 +241,7 @@ beforeEach(() => {
   currentLive = { position: 5, classPosition: 5, isMultiClass: false };
   currentGate = { ...CLEAR_GATE };
   raceFinished = false;
-  overtakeEnabled = { gained: true, lost: true, "pitted-cars": true };
+  overtakeEnabled = { gained: true, lost: true, "pitted-cars": true, "next-ahead": true };
   currentTelemetry = null;
   currentInPitLane = null;
   underCaution = false;
@@ -835,7 +836,7 @@ describe("the bundled script's overtake reaction entries (issue #1065)", () => {
 
   it("addresses exactly the published clip sources — the slashed form throughout — and every one has a clip in the bundled voice", () => {
     const sources = [
-      "position-intro-worse/currently",
+      "position-intro-worse/currently-after",
       "position-overtake/come-on",
       "position-overtake/dont-give-up-positions",
       "position-overtake/nice-pass",
@@ -884,7 +885,7 @@ describe("places gained on pitted cars (issue #943)", () => {
 
   const PITTED_ONE = `voice/${VOICE}/position-overtake/passed-pitted-car-01.mp3`;
   const PITTED_SEVERAL = `voice/${VOICE}/position-overtake/passed-pitted-cars-01.mp3`;
-  const CURRENTLY = `voice/${VOICE}/position-intro-worse/currently-01.mp3`;
+  const CURRENTLY = `voice/${VOICE}/position-intro-worse/currently-after-01.mp3`;
   const LEADER = `voice/${VOICE}/position-overtake/nice-pass-leader-01.mp3`;
 
   function number(n: number): string {
@@ -1082,7 +1083,7 @@ describe("places gained on pitted cars (issue #943)", () => {
     firePitted();
     expect(voicePaths()).toEqual([]);
 
-    overtakeEnabled = { gained: false, lost: false, "pitted-cars": true };
+    overtakeEnabled = { gained: false, lost: false, "pitted-cars": true, "next-ahead": true };
     firePitted();
     expect(voicePaths()).toEqual([PITTED_ONE, CURRENTLY, number(5)]);
   });
@@ -1174,7 +1175,7 @@ describe("places gained on pitted cars (issue #943)", () => {
           several: ["pool:position-overtake/passed-pitted-cars"],
         },
       },
-      "pool:position-intro-worse/currently",
+      "pool:position-intro-worse/currently-after",
       "{{positionReadout.number}}",
     ]);
   });

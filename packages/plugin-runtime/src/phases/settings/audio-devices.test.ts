@@ -8,9 +8,6 @@ vi.mock("@iracedeck/settings", async (io) => (await import("../../test-support/m
 vi.mock("@iracedeck/audio-service", async (io) =>
   (await import("../../test-support/module-mocks.js")).recordedModule(io),
 );
-vi.mock("@iracedeck/iracing-native", async (io) =>
-  (await import("../../test-support/module-mocks.js")).recordedModule(io),
-);
 vi.mock("@iracedeck/audio-native", async (io) =>
   (await import("../../test-support/module-mocks.js")).recordedModule(io),
 );

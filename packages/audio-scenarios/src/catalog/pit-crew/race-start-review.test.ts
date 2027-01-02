@@ -73,7 +73,7 @@ const manifest: AudioAssetsManifest = {
     "sfx/IRD-tick-close.mp3",
     "sfx/IRD-ambient-pit.mp3",
     `voice/${VOICE}/radio/never-mind-01.mp3`,
-    `voice/${VOICE}/position-intro-worse/currently-01.mp3`,
+    `voice/${VOICE}/position-intro-worse/currently-after-01.mp3`,
     ...Array.from({ length: 40 }, (_, i) => `voice/${VOICE}/position-number/${i + 1}.mp3`),
     ...GRADE_BASES.map((base) => `voice/${VOICE}/start-review/${base}-01.mp3`),
     `voice/${VOICE}/start-review/plenty-left-01.mp3`,
@@ -549,7 +549,7 @@ describe("what the driver hears (spec decision 7, the bundled script)", () => {
   ])("a net of %i (P%i to P%i) opens with %s, then the live position", (places, from, to, base) => {
     review(settled({ places, previousPosition: from, position: to, lapsAfterThis: 40 }));
 
-    const expected = [`start-review/${base}-01`, "position-intro-worse/currently-01", `position-number/${to}`];
+    const expected = [`start-review/${base}-01`, "position-intro-worse/currently-after-01", `position-number/${to}`];
 
     if (places < 0) expected.push("start-review/plenty-left-01");
 
@@ -577,7 +577,7 @@ describe("what the driver hears (spec decision 7, the bundled script)", () => {
 
     expect(spoken()).toEqual([
       "start-review/lost-some-01",
-      "position-intro-worse/currently-01",
+      "position-intro-worse/currently-after-01",
       "position-number/10",
       "start-review/laps-to-fix-15-01",
     ]);
@@ -622,7 +622,7 @@ describe("what the driver hears (spec decision 7, the bundled script)", () => {
     live = { position: 5, classPosition: 2, isMultiClass: false };
     review(settled({ places: 0, previousPosition: 5, position: 5, classPosition: 2, previousClassPosition: 2 }));
 
-    expect(spoken()).toEqual(["start-review/held-01", "position-intro-worse/currently-01", "position-number/5"]);
+    expect(spoken()).toEqual(["start-review/held-01", "position-intro-worse/currently-after-01", "position-number/5"]);
     expect(canAnnouncePosition()).toBe(false);
   });
 
@@ -656,7 +656,7 @@ describe("what the driver hears (spec decision 7, the bundled script)", () => {
 
       expect(spoken()).toEqual([
         "start-review/lost-some-01",
-        "position-intro-worse/currently-01",
+        "position-intro-worse/currently-after-01",
         "position-number/7",
         "start-review/laps-to-fix-19-01",
       ]);
@@ -673,7 +673,7 @@ describe("what the driver hears (spec decision 7, the bundled script)", () => {
 
       expect(spoken()).toEqual([
         "start-review/lost-many-01",
-        "position-intro-worse/currently-01",
+        "position-intro-worse/currently-after-01",
         "position-number/7",
         "start-review/plenty-left-01",
       ]);
@@ -682,7 +682,11 @@ describe("what the driver hears (spec decision 7, the bundled script)", () => {
     it("says nothing after the position in a one-lap race", () => {
       review(settled({ places: -1, previousPosition: 7, position: 8, lapsAfterThis: 0 }));
 
-      expect(spoken()).toEqual(["start-review/lost-some-01", "position-intro-worse/currently-01", "position-number/8"]);
+      expect(spoken()).toEqual([
+        "start-review/lost-some-01",
+        "position-intro-worse/currently-after-01",
+        "position-number/8",
+      ]);
     });
 
     it("drops only the tail when the voice lacks the count's line", () => {
@@ -692,7 +696,11 @@ describe("what the driver hears (spec decision 7, the bundled script)", () => {
       });
       review(settled({ places: -2, previousPosition: 5, position: 7, lapsAfterThis: 19 }));
 
-      expect(spoken()).toEqual(["start-review/lost-some-01", "position-intro-worse/currently-01", "position-number/7"]);
+      expect(spoken()).toEqual([
+        "start-review/lost-some-01",
+        "position-intro-worse/currently-after-01",
+        "position-number/7",
+      ]);
     });
 
     it("is never said on a good start", () => {
@@ -926,24 +934,24 @@ describe("the bundled scripts' start-review entry", () => {
         of: {
           gainedMany: [
             "pool:start-review/gained-many",
-            "pool:position-intro-worse/currently",
+            "pool:position-intro-worse/currently-after",
             "{{positionReadout.number}}",
           ],
           gainedSeveral: [
             "pool:start-review/gained-several",
-            "pool:position-intro-worse/currently",
+            "pool:position-intro-worse/currently-after",
             "{{positionReadout.number}}",
           ],
           gainedSome: [
             "pool:start-review/gained-some",
-            "pool:position-intro-worse/currently",
+            "pool:position-intro-worse/currently-after",
             "{{positionReadout.number}}",
           ],
-          held: ["pool:start-review/held", "pool:position-intro-worse/currently", "{{positionReadout.number}}"],
+          held: ["pool:start-review/held", "pool:position-intro-worse/currently-after", "{{positionReadout.number}}"],
           heldLead: ["pool:start-review/held-lead"],
           lostSome: [
             "pool:start-review/lost-some",
-            "pool:position-intro-worse/currently",
+            "pool:position-intro-worse/currently-after",
             "{{positionReadout.number}}",
             {
               optional: [
@@ -960,7 +968,7 @@ describe("the bundled scripts' start-review entry", () => {
           ],
           lostMany: [
             "pool:start-review/lost-many",
-            "pool:position-intro-worse/currently",
+            "pool:position-intro-worse/currently-after",
             "{{positionReadout.number}}",
             {
               optional: [

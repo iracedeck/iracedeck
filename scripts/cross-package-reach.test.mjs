@@ -118,10 +118,11 @@ const REPO = "/@repo";
  */
 const ALLOWED = {
   "packages/plugin-build/src/plugin-rollup.mjs": {
-    reaches: ["iracing-actions", "plugin-runtime"],
+    reaches: ["iracing-actions", "iracing-runtime", "plugin-runtime"],
     reason:
-      "the shared plugin Rollup config (#1349). Its TypeScript include globs `../iracing-actions/src/**/*.ts` and " +
-      "`../plugin-runtime/src/**/*.ts` are relative to the calling plugin's directory and compile the two " +
+      "the shared plugin Rollup config (#1349). Its TypeScript include globs `../iracing-actions/src/**/*.ts`, " +
+      "`../iracing-runtime/src/**/*.ts` and `../plugin-runtime/src/**/*.ts` are relative to the calling plugin's " +
+      "directory and compile the three " +
       "raw-TypeScript packages into each bundle",
   },
   "packages/plugin-build/src/sources.mjs": {
@@ -1483,6 +1484,10 @@ ${source}`;
  *     (`closureRoots`), so what that package loads, by any form and in any
  *     extension, is walked from there. A specifier naming the `@iracedeck`
  *     scope but no workspace package fails.
+ *   * A specifier in `through` is walked on from instead: the entry file it
+ *     names there is followed like a relative one. It is for a package that is
+ *     not sim-neutral as a whole but has one entry that loads no sim (#2293).
+ *     Exact, so a subpath of it is checked like any other package's.
  *   * A bare third-party specifier (`zod`), an Astro virtual module
  *     (`astro:assets`) and a Node builtin (`node:fs`, `fs`) are ignored; an
  *     absolute path or other URL scheme cannot be followed and fails, and so
@@ -1497,9 +1502,10 @@ ${source}`;
  * @param {Map<string, string>} input.packageDirs workspace package name → its directory under `packages/`
  * @param {Set<string>} input.neutral the sim-neutral package directories
  * @param {Map<string, string[]>} [input.companions] component → the files whose text the release writes into it
+ * @param {Map<string, string>} [input.through] package specifier → the source file of the entry to walk on from
  * @returns {{ visited: string[], problems: string[] }}
  */
-export function runtimeClosure({ roots, read, packageDirs, neutral, companions = new Map() }) {
+export function runtimeClosure({ roots, read, packageDirs, neutral, companions = new Map(), through = new Map() }) {
   const present = roots.filter((root) => read(root) !== undefined);
   const from = new Map(present.map((root) => [root, null]));
   const queue = [...present];
@@ -1691,6 +1697,15 @@ export function runtimeClosure({ roots, read, packageDirs, neutral, companions =
 
       if (UNFOLLOWABLE.test(specifier) && !specifier.startsWith("node:")) {
         problems.push(`${chain(file)} imports ${specifier}, an absolute path or URL this check cannot follow`);
+        continue;
+      }
+
+      const entry = through.get(specifier);
+
+      if (entry !== undefined) {
+        if (read(entry) === undefined)
+          problems.push(`${chain(file)} imports ${specifier}, whose entry ${entry} does not exist`);
+        else follow([entry]);
         continue;
       }
 
@@ -2227,6 +2242,56 @@ describe("the check itself (positive controls)", () => {
   });
 });
 
+describe("the composition root loads no sim package at runtime (#2293)", () => {
+  const ENTRY = "packages/plugin-runtime/src/index.ts";
+  const SCENARIOS = "packages/audio-scenarios/src/index.ts";
+  const roots = FILES.filter(
+    (file) => file.startsWith("packages/plugin-runtime/") && !isTestSource(file) && !/\.d\.[cm]?ts$/.test(file),
+  );
+  const closure = (read = readRepoFile) =>
+    runtimeClosure({
+      roots,
+      read,
+      packageDirs: PACKAGE_DIRS,
+      // Its sources import each other by path; the product's own test support names it by package.
+      neutral: new Set([...NEUTRAL, "plugin-runtime"]),
+      // Not sim-neutral as a whole, but its root is the scenario engine alone; `/pit-crew` stays refused.
+      through: new Map([["@iracedeck/audio-scenarios", SCENARIOS]]),
+    });
+  const planted = (at, plant) => closure((file) => (file === at ? plant + readRepoFile(file) : readRepoFile(file)));
+  let real;
+  let sim;
+  let pitCrew;
+  let between;
+  beforeAll(() => {
+    real = closure();
+    sim = planted(ENTRY, 'const sdk = await import("@iracedeck/iracing-sdk");\n');
+    pitCrew = planted(ENTRY, 'import { registerPitCrew } from "@iracedeck/audio-scenarios/pit-crew";\n');
+    between = planted(SCENARIOS, 'import { Flags } from "@iracedeck/iracing-sdk";\n');
+  }, TREE_WALK_TIMEOUT);
+
+  it("walks from every source of plugin-runtime and on through the scenario engine", () => {
+    expect(roots).toContain(ENTRY);
+    expect(roots.length).toBeGreaterThan(30);
+    expect(real.visited).toEqual(expect.arrayContaining([...roots, SCENARIOS]));
+    expect(real.visited.some((file) => file.startsWith("packages/audio-scenarios/src/catalog/pit-crew/"))).toBe(false);
+  });
+
+  it("loads only sim-neutral workspace packages", () => {
+    expect(real.problems).toEqual([]);
+  });
+
+  it("refuses a dynamic import of a sim package, the pit crew catalog, and a sim the scenario engine brings in", () => {
+    expect(sim.problems).toEqual([expect.stringContaining(`${ENTRY} imports @iracedeck/iracing-sdk: `)]);
+    expect(pitCrew.problems).toEqual([
+      expect.stringContaining(`${ENTRY} imports @iracedeck/audio-scenarios/pit-crew: `),
+    ]);
+    expect(between.problems).toEqual([
+      expect.stringMatching(/ → packages\/audio-scenarios\/src\/index\.ts imports @iracedeck\/iracing-sdk: /),
+    ]);
+  });
+});
+
 describe("the runtime-closure check itself (positive controls, #1662)", () => {
   const ROOT_FILE = "packages/website/scripts/gallery.mts";
   const packageDirs = new Map([
@@ -2479,6 +2544,31 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
     });
 
     expect({ visited, problems }).toEqual({ visited: [ROOT_FILE], problems: [] });
+  });
+
+  it("walks on from a `through` entry, its exact name only, and fails one whose file is gone (#2293)", () => {
+    const entry = "packages/iracing-actions/src/index.ts";
+    const walkThrough = (source, tree) =>
+      runtimeClosure({
+        roots: [ROOT_FILE],
+        read: (file) => ({ [ROOT_FILE]: source, ...tree })[file],
+        packageDirs,
+        neutral,
+        through: new Map([["@iracedeck/iracing-actions", entry]]),
+      });
+    const load = 'import "@iracedeck/iracing-actions";';
+
+    expect(walkThrough(load, { [entry]: "export const x = 1;" })).toEqual({
+      visited: [ROOT_FILE, entry],
+      problems: [],
+    });
+    expect(walkThrough(load, { [entry]: 'import "@iracedeck/iracing-sdk";' }).problems).toEqual([
+      expect.stringContaining(`${ROOT_FILE} → ${entry} imports @iracedeck/iracing-sdk: `),
+    ]);
+    expect(walkThrough('import "@iracedeck/iracing-actions/sub";', { [entry]: "" }).problems).toEqual([
+      expect.stringContaining("imports @iracedeck/iracing-actions/sub: "),
+    ]);
+    expect(walkThrough(load, {}).problems).toEqual([expect.stringContaining(`whose entry ${entry} does not exist`)]);
   });
 
   it("fails a specifier it cannot follow: unresolvable, out of the repository, absolute, computed, or no package", () => {
@@ -2772,7 +2862,7 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
   describe("qa's reproducers, planted into the real pages they were found on", () => {
     const downloads = "packages/website/src/content/docs/downloads.mdx";
     const notFound = "packages/website/src/pages/404.astro";
-    const cameraGroups = "../../../iracing-actions/src/actions/camera-controls/camera-groups.ts";
+    const raceAdminCommands = "../../../iracing-actions/src/actions/race-admin/race-admin-commands.ts";
     const hidden = (opener) =>
       `\n\`\`\`md\nimport { ECOSYSTEMS } from "../../data/brands"; ${opener}\n\`\`\`\n\nimport X from "@iracedeck/iracing-actions";\n`;
     const indented = (indent) =>
@@ -2787,7 +2877,7 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
     const namesActions = (file) => new RegExp(`^${file} names @iracedeck/iracing-actions: packages/iracing-actions/`);
     const loadsSdk = (file) =>
       new RegExp(
-        `^${file} → packages/iracing-actions/src/actions/camera-controls/camera-groups\\.ts imports @iracedeck/iracing-sdk: `,
+        `^${file} → packages/iracing-actions/src/actions/race-admin/race-admin-commands\\.ts imports @iracedeck/iracing-sdk: `,
       );
 
     it.each([
@@ -2796,13 +2886,13 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
       [
         "F2, a regular expression after a )",
         notFound,
-        `\n{(() => { if (1) /\`/.test(""); return null })()}\n<script src="${cameraGroups}"></script>\n{"\`" + "})()}"}\n`,
+        `\n{(() => { if (1) /\`/.test(""); return null })()}\n<script src="${raceAdminCommands}"></script>\n{"\`" + "})()}"}\n`,
         loadsSdk,
       ],
       [
         "F2, a regular expression after a block's }",
         notFound,
-        `\n{(() => { { } /\`/.test(""); return null })()}\n<script src="${cameraGroups}"></script>\n{"\`" + "})()}"}\n`,
+        `\n{(() => { { } /\`/.test(""); return null })()}\n<script src="${raceAdminCommands}"></script>\n{"\`" + "})()}"}\n`,
         loadsSdk,
       ],
       ["a fenced comment opener hiding an import after it", downloads, hidden("/*"), namesActions],
@@ -2829,25 +2919,25 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
         namesActions,
       ],
       [
-        "an .mdx relative import of camera-groups",
+        "an .mdx relative import of race-admin-commands",
         downloads,
-        `\nimport Cam from "../${cameraGroups}";\n`,
+        `\nimport Cam from "../${raceAdminCommands}";\n`,
         (file) =>
           new RegExp(
-            `^${file} → packages/iracing-actions/src/actions/camera-controls/camera-groups\\.ts imports @iracedeck/iracing-sdk: `,
+            `^${file} → packages/iracing-actions/src/actions/race-admin/race-admin-commands\\.ts imports @iracedeck/iracing-sdk: `,
           ),
       ],
-      ["a processed <script src>", notFound, `\n<script src="${cameraGroups}"></script>\n`, loadsSdk],
+      ["a processed <script src>", notFound, `\n<script src="${raceAdminCommands}"></script>\n`, loadsSdk],
       [
         "an is:inline <script src>, the over-approximation",
         notFound,
-        `\n<script is:inline src="${cameraGroups}"></script>\n`,
+        `\n<script is:inline src="${raceAdminCommands}"></script>\n`,
         loadsSdk,
       ],
       [
         "a <script src> spelled with character references",
         notFound,
-        `\n<script src="${cameraGroups.replaceAll(".", "&#46;")}"></script>\n`,
+        `\n<script src="${raceAdminCommands.replaceAll(".", "&#46;")}"></script>\n`,
         loadsSdk,
       ],
       [
@@ -2881,7 +2971,7 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
         `^${file} makes a machine-specific path on line ${line} this check cannot follow; use a relative path ` +
           "inside the repository$",
       );
-    const outOfRepo = "../../../../../ir-1662/packages/iracing-actions/src/actions/camera-controls/camera-groups.ts";
+    const outOfRepo = "../../../../../ir-1662/packages/iracing-actions/src/actions/race-admin/race-admin-commands.ts";
 
     it.each([
       [
@@ -2907,7 +2997,7 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
         notFound,
         intoFrontmatter(
           notFound,
-          `import QaX from "../../../iracing-act\\\nions/src/actions/camera-controls/camera-groups.ts";`,
+          `import QaX from "../../../iracing-act\\\nions/src/actions/race-admin/race-admin-commands.ts";`,
         ),
         loadsSdk,
       ],
@@ -2916,7 +3006,7 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
         notFound,
         intoFrontmatter(
           notFound,
-          'import QaX from "C:/repo/ir-1662/packages/iracing-actions/src/actions/camera-controls/camera-groups.ts";',
+          'import QaX from "C:/repo/ir-1662/packages/iracing-actions/src/actions/race-admin/race-admin-commands.ts";',
         ),
         machinePath(2),
       ],
@@ -2925,7 +3015,7 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
         notFound,
         intoFrontmatter(
           notFound,
-          'import QaX from "/@fs/C:/repo/ir-1662/packages/iracing-actions/src/actions/camera-controls/camera-groups.ts";',
+          'import QaX from "/@fs/C:/repo/ir-1662/packages/iracing-actions/src/actions/race-admin/race-admin-commands.ts";',
         ),
         machinePath(2),
       ],

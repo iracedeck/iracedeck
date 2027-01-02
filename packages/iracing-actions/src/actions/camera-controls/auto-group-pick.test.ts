@@ -1,24 +1,22 @@
-import type { CameraGroup } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
 import {
   AUTO_GROUP_DEFAULT_GROUPS,
-  autoGroupCandidates,
   autoGroupNames,
   AutoGroupPickField,
   AutoGroupSubsetField,
-  isAutoGroupUnavailable,
   pickAutoGroup,
 } from "./auto-group-pick.js";
+import { type NumberedGroup, resolveSessionGroups } from "./camera-groups.js";
 
 /** A session's groups in the sim's order, numbered from 1 as the sim numbers them. */
-function session(...names: string[]): CameraGroup[] {
+function session(...names: string[]): NumberedGroup[] {
   return names.map((groupName, i) => ({ groupNum: i + 1, groupName }));
 }
 
 const TRACK = session("Nose", "Cockpit", "TV1", "TV2", "TV3", "Chase");
 
-function groupNum(groups: CameraGroup[], name: string): number {
+function groupNum(groups: NumberedGroup[], name: string): number {
   const found = groups.find((g) => g.groupName === name);
 
   if (!found) throw new Error(`no ${name}`);
@@ -59,46 +57,8 @@ describe("auto group settings fields", () => {
   });
 });
 
-describe("autoGroupCandidates", () => {
-  it("keeps the session's order, not the list's, and skips the names the track lacks", () => {
-    const result = autoGroupCandidates(["TV3", "Blimp", "Nose", "TV1"], TRACK);
-
-    expect(result.groups.map((g) => g.groupName)).toEqual(["Nose", "TV1", "TV3"]);
-    expect(result.missing).toEqual(["Blimp"]);
-    expect(result.ambiguous).toEqual([]);
-  });
-
-  it("matches a name in another case, and reports one that matches several groups", () => {
-    const custom = session("DynamicTV", "Pit", "PIT");
-    const result = autoGroupCandidates(["dynamictv", "pit", "PIT"], custom);
-
-    expect(result.groups.map((g) => g.groupName)).toEqual(["DynamicTV", "PIT"]);
-    expect(result.ambiguous).toEqual(["pit"]);
-    expect(result.missing).toEqual([]);
-  });
-});
-
-describe("isAutoGroupUnavailable", () => {
-  it("is unavailable while a session is loaded and no ticked name is in it", () => {
-    expect(isAutoGroupUnavailable(["Blimp"], TRACK)).toBe(true);
-  });
-
-  it("counts an empty list as no candidates", () => {
-    expect(isAutoGroupUnavailable([], TRACK)).toBe(true);
-  });
-
-  it("is available when one ticked name is in the session", () => {
-    expect(isAutoGroupUnavailable(["Blimp", "TV2"], TRACK)).toBe(false);
-  });
-
-  it("is never unavailable with no session's groups to judge by", () => {
-    expect(isAutoGroupUnavailable([], [])).toBe(false);
-    expect(isAutoGroupUnavailable(["Blimp"], [])).toBe(false);
-  });
-});
-
 describe("pickAutoGroup", () => {
-  const tvs = autoGroupCandidates(["TV1", "TV2", "TV3"], TRACK).groups;
+  const tvs = resolveSessionGroups(["TV1", "TV2", "TV3"], TRACK).groups;
   const tv1 = groupNum(TRACK, "TV1");
   const tv2 = groupNum(TRACK, "TV2");
   const tv3 = groupNum(TRACK, "TV3");
@@ -111,7 +71,7 @@ describe("pickAutoGroup", () => {
     });
 
     it("switches to the one candidate when the camera is elsewhere, either pick", () => {
-      const one = autoGroupCandidates(["TV2"], TRACK).groups;
+      const one = resolveSessionGroups(["TV2"], TRACK).groups;
 
       expect(pickAutoGroup(one, nose, "in-order", null)?.groupName).toBe("TV2");
       expect(pickAutoGroup(one, nose, "in-order", "TV2")?.groupName).toBe("TV2");
@@ -119,7 +79,7 @@ describe("pickAutoGroup", () => {
     });
 
     it("sends nothing when the camera is already in the one candidate, either pick", () => {
-      const one = autoGroupCandidates(["TV2"], TRACK).groups;
+      const one = resolveSessionGroups(["TV2"], TRACK).groups;
 
       expect(pickAutoGroup(one, tv2, "in-order", null)).toBeNull();
       expect(pickAutoGroup(one, tv2, "in-order", "TV2")).toBeNull();
@@ -144,7 +104,7 @@ describe("pickAutoGroup", () => {
       let current = nose;
 
       for (let i = 0; i < 6; i++) {
-        const next = pickAutoGroup(tvs, current, "in-order", last);
+        const next: NumberedGroup | null = pickAutoGroup(tvs, current, "in-order", last);
 
         if (next === null) throw new Error("nothing picked");
 
@@ -163,11 +123,11 @@ describe("pickAutoGroup", () => {
     });
 
     it("never repeats the camera's group with two or more candidates", () => {
-      const two = autoGroupCandidates(["TV1", "TV3"], TRACK).groups;
+      const two = resolveSessionGroups(["TV1", "TV3"], TRACK).groups;
 
       for (const current of [tv1, tv3, nose]) {
         for (const last of [null, "TV1", "TV3", "Gone"]) {
-          const next = pickAutoGroup(two, current, "in-order", last);
+          const next: NumberedGroup | null = pickAutoGroup(two, current, "in-order", last);
 
           expect(next).not.toBeNull();
           expect(next?.groupNum).not.toBe(current);
@@ -177,7 +137,7 @@ describe("pickAutoGroup", () => {
 
     it("finds the last pick by name, so a session that numbers the groups differently carries on", () => {
       const renumbered = session("TV3", "Chase", "TV2", "TV1");
-      const candidates = autoGroupCandidates(["TV1", "TV2", "TV3"], renumbered).groups;
+      const candidates = resolveSessionGroups(["TV1", "TV2", "TV3"], renumbered).groups;
 
       // Session order is TV3, TV2, TV1: after TV2 comes TV1.
       expect(pickAutoGroup(candidates, groupNum(renumbered, "Chase"), "in-order", "TV2")?.groupName).toBe("TV1");
@@ -185,7 +145,7 @@ describe("pickAutoGroup", () => {
 
     it("finds the last pick in another case", () => {
       const custom = session("DynamicTV", "Static");
-      const candidates = autoGroupCandidates(["DynamicTV", "Static"], custom).groups;
+      const candidates = resolveSessionGroups(["DynamicTV", "Static"], custom).groups;
 
       expect(pickAutoGroup(candidates, null, "in-order", "dynamictv")?.groupName).toBe("Static");
     });
@@ -193,7 +153,7 @@ describe("pickAutoGroup", () => {
     it("starts over when the last pick matches two candidates only in case, and takes an exact match over them", () => {
       // Two groups differing only in case, each ticked by its own spelling, so both are candidates.
       const custom = session("Pit", "PIT", "Static");
-      const candidates = autoGroupCandidates(["Pit", "PIT", "Static"], custom).groups;
+      const candidates = resolveSessionGroups(["Pit", "PIT", "Static"], custom).groups;
 
       expect(candidates.map((g) => g.groupName)).toEqual(["Pit", "PIT", "Static"]);
       // "pit" cannot say which was picked: In order starts at the first candidate.
@@ -208,7 +168,7 @@ describe("pickAutoGroup", () => {
     });
 
     it("skips names the track lacks", () => {
-      const candidates = autoGroupCandidates(["TV1", "Blimp", "TV3"], TRACK).groups;
+      const candidates = resolveSessionGroups(["TV1", "Blimp", "TV3"], TRACK).groups;
 
       expect(pickAutoGroup(candidates, nose, "in-order", "TV1")?.groupName).toBe("TV3");
       expect(pickAutoGroup(candidates, nose, "in-order", "TV3")?.groupName).toBe("TV1");

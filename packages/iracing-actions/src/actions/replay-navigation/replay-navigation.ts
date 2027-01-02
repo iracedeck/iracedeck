@@ -1,18 +1,8 @@
 import {
-  assembleIcon,
   CommonSettings,
-  getGlobalBorderSettings,
-  getGlobalGraphicSettings,
-  getGlobalTitleSettings,
   type IDeckDialDownEvent,
   type IDeckDialRotateEvent,
-  type IDeckDidReceiveSettingsEvent,
   type IDeckKeyDownEvent,
-  type IDeckWillAppearEvent,
-  resolveBorderSettings,
-  resolveGraphicSettings,
-  resolveIconColors,
-  resolveTitleSettings,
 } from "@iracedeck/deck-core";
 import { SimIRacingAction } from "@iracedeck/deck-iracing";
 import eraseTapeIcon from "@iracedeck/icons/replay-navigation/erase-tape.svg";
@@ -28,10 +18,10 @@ import searchSessionTimeIcon from "@iracedeck/icons/replay-navigation/search-ses
 import setPlayPositionIcon from "@iracedeck/icons/replay-navigation/set-play-position.svg";
 import { type ReplayCommand } from "@iracedeck/iracing-sdk";
 import { pressReplayCommand, type ReplayGateCommand } from "@iracedeck/replay-engine";
-import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+import { type KeyFace, staticKeyView } from "../../shared/static-key.js";
 
 type NavigationAction =
   | "next-session"
@@ -120,27 +110,9 @@ export const ReplayNavigationSettings = CommonSettings.extend({
 
 export type ReplayNavigationSettings = z.infer<typeof ReplayNavigationSettings>;
 
-/**
- * @internal Exported for testing
- *
- * Generates an SVG data URI icon for the replay navigation action.
- */
-export function generateReplayNavigationSvg(
-  settings: { navigation: NavigationAction } & Partial<CommonSettings>,
-): string {
-  const { navigation } = settings;
-
-  const iconSvg = NAVIGATION_ICONS[navigation] || NAVIGATION_ICONS["next-session"];
-  const defaultTitle = REPLAY_NAVIGATION_TITLES[navigation] || REPLAY_NAVIGATION_TITLES["next-session"];
-
-  const colors = resolveIconColors(iconSvg, getGlobalColors(), settings.colorOverrides);
-  const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, defaultTitle);
-
-  const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
-
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
-
-  return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic });
+/** @internal Exported for testing */
+export function replayNavigationFace({ navigation }: Pick<ReplayNavigationSettings, "navigation">): KeyFace {
+  return { iconSvg: NAVIGATION_ICONS[navigation], title: REPLAY_NAVIGATION_TITLES[navigation] };
 }
 
 /**
@@ -200,17 +172,11 @@ function navigationCommand(settings: ReplayNavigationSettings): ReplayGateComman
 }
 
 export class ReplayNavigation extends SimIRacingAction<ReplayNavigationSettings> {
-  override async onWillAppear(ev: IDeckWillAppearEvent<ReplayNavigationSettings>): Promise<void> {
-    await super.onWillAppear(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.updateDisplay(ev, settings);
-  }
-
-  override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<ReplayNavigationSettings>): Promise<void> {
-    await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.updateDisplay(ev, settings);
-  }
+  protected override readonly keyView = staticKeyView<ReplayNavigationSettings>({
+    readSettings: (stored) => this.parseSettings(stored),
+    needs: () => null,
+    face: replayNavigationFace,
+  });
 
   override async onKeyDown(ev: IDeckKeyDownEvent<ReplayNavigationSettings>): Promise<void> {
     this.logger.info("Key down received");
@@ -279,15 +245,5 @@ export class ReplayNavigation extends SimIRacingAction<ReplayNavigationSettings>
     } else {
       this.logger.debug(`Result: ${success}`);
     }
-  }
-
-  private async updateDisplay(
-    ev: IDeckWillAppearEvent<ReplayNavigationSettings> | IDeckDidReceiveSettingsEvent<ReplayNavigationSettings>,
-    settings: ReplayNavigationSettings,
-  ): Promise<void> {
-    const svgDataUri = generateReplayNavigationSvg(settings);
-    await ev.action.setTitle("");
-    await this.setKeyImage(ev, svgDataUri);
-    this.setRegenerateCallback(ev.action.id, () => generateReplayNavigationSvg(settings));
   }
 }

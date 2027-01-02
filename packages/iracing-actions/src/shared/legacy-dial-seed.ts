@@ -4,19 +4,11 @@
  *
  * Eleven dial actions (Camera Editor Adjustments, Cockpit Misc, Force
  * Feedback, the seven Setup actions, View Adjustment) carry a pre-dial-surface
- * encoder placement's flat `setting` over to `dial.setting`. Each keeps its own
- * `seedDialFromLegacySetting(raw)` in its dial surface, since each reads its
- * own legacy key and rotation list: it returns the delivered payload with
- * `dial: { setting }` added when the payload is eligible (no `dial` stored, a
- * valid rotation `setting`), else `null`. This module turns that answer into
- * the updater `BaseAction.seedSettings` writes, so none of the eleven builders
- * changes:
- *
- * ```ts
- * const seed = legacyDialSettingSeed(seedDialFromLegacySetting(ev.payload.settings));
- *
- * if (seed) await this.seedSettings(ev, seed);
- * ```
+ * encoder placement's flat `setting` over to `dial.setting`.
+ * {@link seedDialFromLegacySetting} says what is carried over, each action
+ * naming its own legacy key and rotation list, and
+ * {@link legacyDialSettingSeed} turns that into the updater
+ * `BaseAction.seedSettings` writes. `DualSurfaceAction` runs both.
  */
 import type { ContextSettingsUpdater } from "@iracedeck/deck-core";
 
@@ -26,8 +18,31 @@ function isSettingsObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The `dial.setting` seed for a delivered payload a dial surface's
- * `seedDialFromLegacySetting` judged eligible: `null` when `seeded` is `null`
+ * What a dial placed before its action's dial had settings of its own was
+ * turned for: the delivered settings with `dial: { setting }` added, or `null`
+ * where there is nothing to carry over: a `dial` is stored, or `field` holds no
+ * value a dial of the action can turn.
+ *
+ * @param turned - The settings the action's dial can turn
+ * @param field - Where a key of the action stores its mode
+ */
+export function seedDialFromLegacySetting(
+  raw: unknown,
+  turned: readonly string[],
+  field = "setting",
+): Record<string, unknown> | null {
+  if (!isSettingsObject(raw)) return null;
+
+  const legacy = raw[field];
+
+  if (raw.dial !== undefined || typeof legacy !== "string" || !turned.includes(legacy)) return null;
+
+  return { ...raw, dial: { setting: legacy } };
+}
+
+/**
+ * The `dial.setting` seed for a delivered payload {@link seedDialFromLegacySetting}
+ * judged eligible: `null` when `seeded` is `null`
  * (not eligible) or carries no `dial.setting`; otherwise an updater that adds
  * that `dial.setting` while the record it runs on has none, merged onto the
  * record's own `dial` object (`{ ...current, dial: { ...current.dial, setting } }`),
@@ -40,7 +55,7 @@ function isSettingsObject(value: unknown): value is Record<string, unknown> {
  * record whose `dial` is not an object (garbage no seed may replace) is left
  * as it is. Pure and add-only, as `seedSettings` requires.
  *
- * @param seeded - What the action's `seedDialFromLegacySetting(ev.payload.settings)` returned
+ * @param seeded - What {@link seedDialFromLegacySetting} returned for the delivered payload
  */
 export function legacyDialSettingSeed(seeded: Readonly<Record<string, unknown>> | null): ContextSettingsUpdater | null {
   if (seeded === null || !isSettingsObject(seeded.dial)) return null;

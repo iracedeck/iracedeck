@@ -1,4 +1,5 @@
 import type { ReplayMoment, ReplayStateGroup } from "@iracedeck/replay-engine";
+import { UNKNOWN_CAMERA } from "@iracedeck/sim-contract";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createCameraStateGroup } from "./camera-state-group.js";
@@ -27,6 +28,10 @@ const ON_CAMERA = {
   carNumber: "7",
   position: 2,
   canShowMyCar: true,
+  group: null,
+  groups: null,
+  subCamera: null,
+  subCamerasBeside: null,
   beside: {
     onTrack: { behind: "12", ahead: "07" },
     byNumber: { previous: "12", next: "07" },
@@ -153,6 +158,7 @@ describe("the camera group", () => {
     see({ sessionInfo: null }, null);
 
     expect(createGroup().capture()()).toEqual({
+      ...UNKNOWN_CAMERA,
       carNumber: null,
       position: null,
       canShowMyCar: false,
@@ -188,6 +194,7 @@ describe("the camera group", () => {
     see({ isOnScreen: true, isSavedReplay: true }, { CamCarIdx: 3 });
 
     expect(createGroup().capture()()).toEqual({
+      ...UNKNOWN_CAMERA,
       carNumber: null,
       position: null,
       canShowMyCar: true,
@@ -328,5 +335,90 @@ describe("the camera group", () => {
     tick();
     replayChanged();
     expect(listener).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("the camera itself", () => {
+  const CAMERAS = {
+    ...SESSION,
+    CameraInfo: {
+      Groups: [
+        { GroupNum: 3, GroupName: "Pit Lane2", Cameras: [{ CameraNum: 1, CameraName: "Lane" }] },
+        {
+          GroupNum: 2,
+          GroupName: "TV1",
+          Cameras: [
+            { CameraNum: 3, CameraName: "C" },
+            { CameraNum: 1, CameraName: "A" },
+            { CameraNum: 2, CameraName: "B" },
+          ],
+        },
+      ],
+    },
+  };
+  const seeCamera = (CamGroupNumber: number, CamCameraNumber: number, sessionInfo: object = CAMERAS) =>
+    see({ sessionInfo }, { CamGroupNumber, CamCameraNumber });
+
+  it("is named by the session, its groups in iRacing's order", () => {
+    seeCamera(2, 3);
+    expect(createGroup().capture()()).toMatchObject({
+      group: "TV1",
+      groups: ["TV1", "Pit Lane 2"],
+      subCamera: "C",
+      subCamerasBeside: { previous: "B", next: "A" },
+    });
+  });
+
+  it("has none beside it in a group of one, and the ends of the list when the list lacks it", () => {
+    seeCamera(3, 1);
+    expect(createGroup().capture()()).toMatchObject({
+      group: "Pit Lane 2",
+      subCamera: "Lane",
+      subCamerasBeside: null,
+    });
+
+    seeCamera(2, 9);
+    expect(createGroup().capture()()).toMatchObject({
+      subCamera: null,
+      subCamerasBeside: { previous: "C", next: "A" },
+    });
+  });
+
+  it("is unknown for a group the session does not list", () => {
+    seeCamera(8, 1);
+    expect(createGroup().capture()()).toMatchObject({ group: null, subCamera: null, subCamerasBeside: null });
+  });
+
+  it("keeps the name of a group already named while the list can't be read, for as long as the camera stays on it", () => {
+    const group = createGroup();
+    const end = group.signal.onChange(() => {});
+
+    seeCamera(2, 1);
+    group.capture()();
+    tick();
+    seeCamera(2, 1, SESSION);
+    expect(group.capture()()).toMatchObject({ group: "TV1", groups: null });
+    tick();
+    seeCamera(3, 1, SESSION);
+    expect(group.capture()().group).toBeNull();
+
+    seeCamera(2, 1);
+    group.capture()();
+    end();
+    seeCamera(2, 1, SESSION);
+    expect(group.capture()().group).toBeNull();
+  });
+
+  it("forgets the name of the group once the sim has gone, since the next session may number them otherwise", () => {
+    const group = createGroup();
+
+    group.signal.onChange(() => {});
+    seeCamera(2, 1);
+    group.capture()();
+    see({ sessionInfo: null }, null);
+    tick();
+    seeCamera(2, 1, SESSION);
+
+    expect(group.capture()().group).toBeNull();
   });
 });

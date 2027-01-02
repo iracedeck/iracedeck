@@ -18,7 +18,8 @@
  * nor a gap told within {@link GAP_JUST_SAID_MS}. The gap to a car that just
  * became the neighbor is said only above the driver's gap alert threshold,
  * since closer than that they can see it. A line left with nothing but "Car
- * ahead" is not spoken.
+ * ahead" is not spoken. A car just called after a pass ("Sam ahead.", #2239)
+ * waits {@link BRIEFING_WAIT_AFTER_CALLED_AHEAD_MS} for its briefing.
  *
  * **Who it is about.** The driver's choice (#2248): the first name where the
  * voice records it, "Chris is catching us", or the car number, "Car eighty-five
@@ -74,6 +75,9 @@ export const BRIEFING_COOLDOWN_MS = 30_000;
 
 /** A gap another line told this recently is not told again. */
 export const GAP_JUST_SAID_MS = 30_000;
+
+/** How long a car just called after a pass ("Sam ahead.", issue #2239) goes without a briefing. */
+export const BRIEFING_WAIT_AFTER_CALLED_AHEAD_MS = 30_000;
 
 export const BRIEFING_DEFAULT_LAPS = 3;
 
@@ -155,11 +159,20 @@ function offerOf(ctx: Pick<ScenarioContext, "event">): ClassNeighborOffered | nu
   return ctx.event?.event === "classNeighbor.offered" ? (ctx.event as SimEventOf<"classNeighbor.offered">).data : null;
 }
 
+/** Whether the call after a pass has just named the offered car as the one ahead. */
+function isJustCalled(offer: ClassNeighborOffered, now: number): boolean {
+  const called = offer.side === "ahead" ? lastSaid(offer.carIdx, "calledAhead") : null;
+
+  return called !== null && now - called.at < BRIEFING_WAIT_AFTER_CALLED_AHEAD_MS;
+}
+
 /** Whether it is time for a line about the offered car (module header). */
 function isDue(offer: ClassNeighborOffered, now: number, everyLaps: number): boolean {
   const last = lastBriefing(offer.side);
 
   if (last !== null && now - last.at < BRIEFING_COOLDOWN_MS) return false;
+
+  if (isJustCalled(offer, now)) return false;
 
   const own = briefings[offer.side].get(offer.carIdx);
 
@@ -238,6 +251,7 @@ function hasNews(offer: ClassNeighborOffered, now: number, deps: BriefingDeps): 
   return isRatingToTell(offer, "license") || isRatingToTell(offer, "irating") || gapToTell(offer, now, deps) !== null;
 }
 
+const WHO_VAR = "briefing.who";
 const GAP_SECOND_VAR = "briefing.gapSecond";
 const LICENSE_VAR = "briefing.license";
 const SAFETY_RATING_VAR = "briefing.safetyRating";
@@ -282,7 +296,7 @@ export function registerBriefingVocabulary(
   };
 
   engine.defineVar(
-    "briefing.who",
+    WHO_VAR,
     whoRef,
     'Who the line is about, as the user chose under Call other drivers by. Their first name, drawn from the names group (names/adam): the clips of the name itself, else of a name it sounds the same as, else of a close one. Or their car number, drawn from the car-number group (car-number/42), which already says "car". Many drivers have a name the voice does not record, and there is nothing to say for them, so ask briefing.hasWho first.',
   );
@@ -387,6 +401,7 @@ function recordTold(ctx: ScenarioContext, offer: ClassNeighborOffered, deps: Bri
           : undefined,
       irating: told.irating ? (driver?.irating ?? undefined) : undefined,
       gap: gap ? toSeconds(gap) : undefined,
+      isAhead: (offer.side === "ahead" && Boolean(ctx.vars[WHO_VAR])) || undefined,
     },
     ctx.now,
   );
@@ -451,6 +466,9 @@ function briefingContract(side: GapSide, deps: BriefingDeps): ScenarioContract {
         if (offer === null) return true;
 
         if (wasHeard) keepSaid(ctx.event);
+
+        // The call may have come between, while this one waited after its cut.
+        if (isJustCalled(offer, ctx.now)) return false;
 
         // Said again from the start, so this is when it is heard.
         return cleanRacingAllows(deps) && isStillNeighbor(offer, deps) && recordTold(ctx, offer, deps);

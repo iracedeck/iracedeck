@@ -10,13 +10,7 @@ vi.mock("@iracedeck/app-updates", async (io) =>
   (await import("../../test-support/module-mocks.js")).recordedModule(io),
 );
 vi.mock("@iracedeck/settings", async (io) => (await import("../../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/deck-iracing", async (io) =>
-  (await import("../../test-support/module-mocks.js")).recordedModule(io),
-);
 vi.mock("@iracedeck/settings-window", async (io) =>
-  (await import("../../test-support/module-mocks.js")).recordedModule(io),
-);
-vi.mock("@iracedeck/iracing-native", async (io) =>
   (await import("../../test-support/module-mocks.js")).recordedModule(io),
 );
 vi.mock("@iracedeck/audio-native", async (io) =>

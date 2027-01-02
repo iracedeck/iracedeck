@@ -58,6 +58,26 @@ interface IntentEntry {
 }
 
 const intents = new Map<string, IntentEntry>();
+const listeners = new Set<() => void>();
+
+/** Calls `listener` whenever a device gets or loses an intent. Returns what ends it. */
+export function onSelectIntentChange(listener: () => void): () => void {
+  listeners.add(listener);
+
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function store(key: string, entry: IntentEntry): void {
+  intents.set(key, entry);
+  listeners.forEach((listener) => listener());
+}
+
+function drop(key: string): void {
+  intents.delete(key);
+  listeners.forEach((listener) => listener());
+}
 
 function normalize(deviceId: string | undefined): string {
   return deviceId ?? "";
@@ -97,13 +117,13 @@ export function setSelectIntent(
       return;
     }
 
-    intents.delete(key);
+    drop(key);
     logger.info("Focus intent dropped: no Car Selector key appeared");
     logger.debug(
       `No select-car key appeared on device ${key || "(unknown)"} within ${SELECT_INTENT_CONFIRM_MS} ms of the focus intent`,
     );
   }, SELECT_INTENT_CONFIRM_MS);
-  intents.set(key, entry);
+  store(key, entry);
 
   return entry as unknown as SelectIntentHandle;
 }
@@ -140,7 +160,7 @@ export function dropPendingSelectIntent(deviceId: string | undefined, armed: Sel
   }
 
   cancelTimer(entry);
-  intents.delete(key);
+  drop(key);
 }
 
 /** Drop the device's selection intent, pending or confirmed. No-op when none is set. */
@@ -150,7 +170,7 @@ export function clearSelectIntent(deviceId: string | undefined): void {
 
   if (entry) {
     cancelTimer(entry);
-    intents.delete(key);
+    drop(key);
   }
 }
 

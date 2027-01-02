@@ -1,763 +1,236 @@
-import {
-  assembleIcon,
-  type BusyMark,
-  getGlobalBorderSettings,
-  getGlobalGraphicSettings,
-  getGlobalTitleSettings,
-  IconUpdateThrottle,
-  type IDeckDialDownEvent,
-  type IDeckDialRotateEvent,
-  type IDeckDialUpEvent,
-  type IDeckDidReceiveSettingsEvent,
-  type IDeckKeyDownEvent,
-  type IDeckTouchTapEvent,
-  type IDeckWillAppearEvent,
-  type IDeckWillDisappearEvent,
-  type PressShape,
-  resolveBorderSettings,
-  resolveGraphicSettings,
-  resolveIconColors,
-  resolveTitleSettings,
+import type {
+  IDeckDidReceiveSettingsEvent,
+  IDeckKeyDownEvent,
+  IDeckWillAppearEvent,
+  IDeckWillDisappearEvent,
+  SimDialView,
+  SimKeyView,
 } from "@iracedeck/deck-core";
-import { SimIRacingAction } from "@iracedeck/deck-iracing";
-import addIconSvg from "@iracedeck/icons/replay-markers/add.svg";
-import confirmAddedIconSvg from "@iracedeck/icons/replay-markers/confirm-added.svg";
-import confirmDeletedIconSvg from "@iracedeck/icons/replay-markers/confirm-deleted.svg";
-import deleteIncidentIconSvg from "@iracedeck/icons/replay-markers/delete-incident.svg";
-import deleteManualIconSvg from "@iracedeck/icons/replay-markers/delete-manual.svg";
-import deleteIconSvg from "@iracedeck/icons/replay-markers/delete.svg";
-import nextIncidentIconSvg from "@iracedeck/icons/replay-markers/next-incident.svg";
-import nextManualIconSvg from "@iracedeck/icons/replay-markers/next-manual.svg";
-import nextIconSvg from "@iracedeck/icons/replay-markers/next.svg";
-import previousIncidentIconSvg from "@iracedeck/icons/replay-markers/previous-incident.svg";
-import previousManualIconSvg from "@iracedeck/icons/replay-markers/previous-manual.svg";
-import previousIconSvg from "@iracedeck/icons/replay-markers/previous.svg";
-import { getReplaySessionStore, isReplaySessionStoreInitialized, type ReplayMarker } from "@iracedeck/replay-store";
-import { getGlobalColors } from "@iracedeck/settings";
+import type { ILogger } from "@iracedeck/logger";
 
-import { debugDroppedFields } from "../../shared/keep-valid-settings.js";
-import { getReplayBusyLook, registerReplayBusySurface } from "../../shared/replay-busy-indicator.js";
-import { replayBusyKeyMark } from "../../shared/replay-busy-mark.js";
-import { unavailableLook } from "../../shared/unavailable-look.js";
-import { type MarkerOrigin, originBadgeTemplateValues } from "./marker-origin.js";
-import { ReplayMarkersDialSurface } from "./replay-markers-dial-surface.js";
+import type { CommandDialHost } from "../../shared/command-dial-surface.js";
+import { DualSurfaceAction, type SettingsEvent } from "../../shared/dual-surface-action.js";
+import type { Press } from "../../shared/press.js";
 import {
-  addMarkerAt,
-  awaitMarkerStepStart,
-  CONFIRMATION_FLASH_MS,
-  deleteMarkerAt,
-  followMarkerJump,
-  jumpToMarkerFrame,
-  type MarkerDirection,
-  markerOriginOf,
-  previewDeleteMarker,
-  previewToggleDelete,
-  readReplayContext,
-  type ReplayContext,
-  type ReplayContextResult,
-  type ReplayContextSource,
-  resolveJumpTarget,
-} from "./replay-markers-ops.js";
+  getReplayBusyLook,
+  registerReplayBusySurface,
+  type ReplayBusyLook,
+} from "../../shared/replay-busy-indicator.js";
+import { replayBusyDialMark, replayBusyKeyMark } from "../../shared/replay-busy-mark.js";
+import { REPLAY_MARKERS_COMMANDS } from "./replay-markers-commands.js";
+import { type MarkerDialHold, ReplayMarkersDialSurface } from "./replay-markers-dial-surface.js";
+import { addedText, type MarkerDialLocal, type MarkerDialShown, markersDialView } from "./replay-markers-dial-view.js";
+import {
+  drawKey,
+  keyNeeds,
+  type MarkerKeyLocal,
+  type MarkerKeyShown,
+  showKey,
+  sparesIncidents,
+} from "./replay-markers-key-view.js";
 import {
   parseReplayMarkersSettings,
+  type ReplayMarkersDialSettings,
   type ReplayMarkersMode,
   type ReplayMarkersSettings,
 } from "./replay-markers-settings.js";
 
-// The keypad's helpers moved to their own modules so the dial surface shares
-// them (#1230); re-exported so this module's API is unchanged.
-export { buildMarker, CONFIRMATION_FLASH_MS, pickMarkerToDelete } from "./replay-markers-ops.js";
-export {
-  DELETE_WINDOW_DEFAULT,
-  ReplayMarkersDialSettings,
-  ReplayMarkersSettings,
-  SECONDS_BACK_DEFAULT,
-  SECONDS_BACK_MAX,
-} from "./replay-markers-settings.js";
-
-/**
- * Replay Markers (issue #1162): mark a moment and jump back to it. A marker is
- * an absolute replay frame kept in the per-session replay store; Next and
- * Previous jump to one with the shared replay jump sequence, which leaves the
- * replay the way the Replay jump playback setting says (#1276). Design:
- * `docs/superpowers/specs/2026-09-13-issue-1162-replay-markers.md`. Since
- * #1230 the action is dual-surface: a dial instance routes every event to
- * {@link ReplayMarkersDialSurface}. Since #1454 Delete greys when no marker is
- * within its Delete Window, and Add / Delete shows and runs whichever of the
- * two a press would do
- * (`docs/superpowers/specs/2026-10-18-issue-1454-replay-marker-delete-window.md`).
- * Since #1854 a key acting on a marker shows a badge saying whether the one
- * being reviewed was placed by hand or added at an incident.
- */
-
-/** The modes that jump, and so grey out when there is nowhere to jump to. */
-type ReplayMarkersJumpMode = Extract<ReplayMarkersMode, MarkerDirection>;
-
-function isJumpMode(mode: ReplayMarkersMode): mode is ReplayMarkersJumpMode {
-  return mode === "next" || mode === "previous";
-}
-
-/** The two operations an Add / Delete key switches between (#1454). */
-export type MarkerOperation = "add" | "delete";
-
-/** What a key draws: its mode, or for Add / Delete the operation a press would run. */
-type ReplayMarkersLook = Exclude<ReplayMarkersMode, "add-delete">;
-
-/**
- * The resting look recorded for a key whose look follows the replay:
- * `available` / `unavailable` for Next, Previous and Delete, the operation for
- * Add / Delete. Add Marker's look never changes and records nothing.
- */
-type RestingLook = "available" | "unavailable" | MarkerOperation;
-
-/**
- * What a key whose look follows the replay shows at rest: the look, and the
- * origin of the marker being reviewed, drawn as a badge (#1854; null for none,
- * and always null while the key shows Add).
- */
-interface RestingState {
-  look: RestingLook;
-  origin: MarkerOrigin | null;
-}
-
-/** Which marker a Delete by `mode` removes: an Add / Delete key passes over incident markers from the car (#1854). */
-function deletePreviewOf(mode: ReplayMarkersSettings["mode"]): typeof previewDeleteMarker {
-  return mode === "add-delete" ? previewToggleDelete : previewDeleteMarker;
-}
-
-/** The origin a key shows for the marker its press acts on; none without one. */
-function originOf(target: ReplayMarker | null): MarkerOrigin | null {
-  return target === null ? null : markerOriginOf(target);
-}
-
-/** Whether two resting states draw the same key. */
-function sameRestingState(a: RestingState | null, b: RestingState | null): boolean {
-  if (a === null || b === null) return a === b;
-
-  return a.look === b.look && sameOrigin(a.origin, b.origin);
-}
-
-function sameOrigin(a: MarkerOrigin | null, b: MarkerOrigin | null): boolean {
-  if (a === null || b === null) return a === b;
-
-  return a.kind === "incident" && b.kind === "incident" ? a.count === b.count : a.kind === b.kind;
-}
-
-/** Title text for each look (format: "subLabel\nmainLabel"). */
-const REPLAY_MARKERS_TITLES: Record<ReplayMarkersLook, string> = {
-  add: "MARKER\nADD",
-  delete: "MARKER\nDELETE",
-  next: "MARKER\nNEXT",
-  previous: "MARKER\nPREVIOUS",
-};
-
-/** The origin of the marker an Add press makes, drawn on every Add look. */
-const ADDED_ORIGIN: MarkerOrigin = { kind: "manual" };
-
-const REPLAY_MARKERS_ICONS: Record<ReplayMarkersLook, string> = {
-  add: addIconSvg,
-  delete: deleteIconSvg,
-  next: nextIconSvg,
-  previous: previousIconSvg,
-};
-
-/**
- * The icons that carry the origin badge (#1854): the look's own artwork with
- * a band across the marker, in the Graphic 2 colour, holding the incident's
- * count or a pressing hand. Each kind has its own default colour (red and
- * blue); a Graphic 2 colour the user sets applies to both. Add's one icon has
- * the hand, since the marker it makes is always a manual one.
- */
-const ORIGIN_ICONS: Record<Exclude<ReplayMarkersLook, "add">, Record<MarkerOrigin["kind"], string>> = {
-  delete: { incident: deleteIncidentIconSvg, manual: deleteManualIconSvg },
-  next: { incident: nextIncidentIconSvg, manual: nextManualIconSvg },
-  previous: { incident: previousIncidentIconSvg, manual: previousManualIconSvg },
-};
-
-/** The confirmation a successful Add or Delete flashes on the key. */
-export type ReplayMarkerConfirmation = "added" | "deleted";
-
-const CONFIRMATION_ICONS: Record<ReplayMarkerConfirmation, string> = {
-  added: confirmAddedIconSvg,
-  deleted: confirmDeletedIconSvg,
-};
-
-const CONFIRMATION_TITLES: Record<ReplayMarkerConfirmation, string> = {
-  added: "MARKER\nADDED",
-  deleted: "MARKER\nDELETED",
-};
-
-/**
- * What a key shows besides its plain mode icon: the brief Added / Deleted
- * flash, or `"unavailable"` — a Next / Previous key whose press would send
- * nothing right now, or a Delete key with no marker in reach (#1454).
- */
-export type ReplayMarkersKeyState = ReplayMarkerConfirmation | "unavailable";
-
 /**
  * @internal Exported for testing
  *
- * The key icon for a mode, or — with `state` — the brief Added / Deleted
- * flash or the greyed "unavailable" look. The flash keeps the key's title
- * styling but not its colour or title text overrides: it is a fixed green /
- * red signal, so it reads the same on every key. The unavailable look is the
- * key's own icon, overrides and all, greyed and faded (`unavailableLook`,
- * shared with Replay Control's Jump to Race Start), so a customised key still
- * reads as itself, only switched off.
- *
- * With `busy` (#1437), the key's own icon in its own colours with the replay
- * busy mark in place of the artwork. It beats both states: the press is what
- * the user is looking at, so neither the grey nor a flash is drawn while it
- * stands.
- *
- * An Add / Delete key (#1454) draws the Add or the Delete key's look, as
- * `operation` says (Add when it is omitted), with its own overrides on both.
- *
- * With `origin` (#1854), a Next, Previous or Delete look carries the badge
- * saying where the marker its press acts on came from; an Add look always
- * carries the hand. The badge is part of the
- * artwork, so it greys with it, gives way to the busy mark with it, and stays
- * under a title text override.
+ * How long a key or a dial says that a marker was added or deleted.
  */
-export function generateReplayMarkersSvg(
-  settings: ReplayMarkersSettings,
-  state?: ReplayMarkersKeyState,
-  busy?: BusyMark,
-  operation?: MarkerOperation,
-  origin: MarkerOrigin | null = null,
-): string {
-  if (busy) state = undefined;
+export const CONFIRMATION_FLASH_MS = 1_000;
 
-  if (state === "added" || state === "deleted") {
-    const confirmation = state;
-    const iconSvg = CONFIRMATION_ICONS[confirmation];
-    const colors = resolveIconColors(iconSvg, getGlobalColors(), undefined);
-    const { titleText: _ignored, ...titleStyle } = settings.titleOverrides ?? {};
-    const title = resolveTitleSettings(
-      iconSvg,
-      getGlobalTitleSettings(),
-      { ...titleStyle, showTitle: true },
-      CONFIRMATION_TITLES[confirmation],
-    );
-    const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
-    const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
-
-    return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic });
-  }
-
-  const unavailable = state === "unavailable";
-  const look: ReplayMarkersLook = settings.mode === "add-delete" ? (operation ?? "add") : settings.mode;
-  const shownOrigin = look === "add" ? ADDED_ORIGIN : origin;
-  const iconSvg =
-    look !== "add" && shownOrigin
-      ? ORIGIN_ICONS[look][shownOrigin.kind]
-      : (REPLAY_MARKERS_ICONS[look] ?? REPLAY_MARKERS_ICONS.add);
-  const colors = resolveIconColors(iconSvg, getGlobalColors(), settings.colorOverrides);
-  const title = resolveTitleSettings(
-    iconSvg,
-    getGlobalTitleSettings(),
-    settings.titleOverrides,
-    REPLAY_MARKERS_TITLES[look] ?? REPLAY_MARKERS_TITLES.add,
-  );
-  const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
-
-  return assembleIcon({
-    graphicSvg: iconSvg,
-    title,
-    graphic,
-    busy,
-    ...(shownOrigin ? { templateValues: originBadgeTemplateValues(shownOrigin, colors.graphic2Color) } : {}),
-    ...(unavailable ? unavailableLook(colors, border) : { colors, border }),
-  });
-}
+const isStep = (mode: ReplayMarkersMode): mode is "next" | "previous" => mode === "next" || mode === "previous";
 
 export const REPLAY_MARKERS_UUID = "com.iracedeck.sd.core.replay-markers" as const;
 
-export class ReplayMarkers extends SimIRacingAction<ReplayMarkersSettings> {
-  private readonly activeContexts = new Map<string, ReplayMarkersSettings>();
-  private readonly flashTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  private readonly imageThrottle = new IconUpdateThrottle();
-  /**
-   * Per key whose look follows the replay (every mode but Add): the resting
-   * state on the key. A tick redraws only when a fresh read differs from it,
-   * and an Add / Delete press runs the operation recorded here (#1454).
-   */
-  private readonly shownState = new Map<string, RestingState>();
-  /**
-   * Per Next / Previous key: the unregister of its registration with the
-   * replay busy indicator (#1437). Add and Delete send no replay command and
-   * have no entry.
-   */
+/**
+ * Replay Markers (#1162): marks a moment of the recording and jumps back to it,
+ * with a key or a dial (#1230). It draws from the markers in the neutral state
+ * and asks for the rest (#714).
+ */
+export class ReplayMarkers extends DualSurfaceAction<ReplayMarkersSettings, MarkerDialHold> {
+  protected override readonly dialSurface = new ReplayMarkersDialSurface(this.dialHost());
+
+  protected override readonly keyView: SimKeyView = {
+    readSettings: (stored) => this.parseSettings(stored),
+    // A jump outlives the key it was pressed on, so a key coming back shows how far its own has come.
+    startingLocal: (contextId, { mode }) =>
+      isStep(mode) ? { busy: replayBusyKeyMark(getReplayBusyLook(contextId, true)) } : undefined,
+    needs: keyNeeds,
+    view: showKey,
+    draw: drawKey,
+  } satisfies SimKeyView<ReplayMarkersSettings, MarkerKeyShown, MarkerKeyLocal>;
+
+  protected override readonly dialView: SimDialView = {
+    readSettings: (stored) => this.parseSettings(stored).dial,
+    startingLocal: (contextId) => ({ mark: replayBusyDialMark(getReplayBusyLook(contextId, true)) }),
+    ...markersDialView,
+  } satisfies SimDialView<ReplayMarkersDialSettings, MarkerDialShown, MarkerDialLocal>;
+
+  /** What ends each registration with the replay busy indicator (#1437). */
   private readonly busyRegistrations = new Map<string, () => void>();
+  /** What ends each flash. */
+  private readonly flashes = new Map<string, NodeJS.Timeout>();
 
-  /** Where both surfaces read the replay context from. */
-  private readonly contextSource: ReplayContextSource = {
-    getConnectionStatus: () => this.sdkController.getConnectionStatus(),
-    getCurrentTelemetry: () => this.sdkController.getCurrentTelemetry(),
-    getSessionInfo: () => this.sdkController.getSessionInfo(),
-    getReplayState: (nowMs) => this.sdkController.getReplayState(nowMs),
-    isStoreInitialized: () => isReplaySessionStoreInitialized(),
-    getStore: () => getReplaySessionStore(),
-  };
-
-  /** The dial half of the action (#1230); every dial event routes here. */
-  private readonly dialSurface = new ReplayMarkersDialSurface({
-    logger: this.logger,
-    setDialImage: (action, image) => this.setDialImage(action, image),
-    setDialNameCard: (action, image) => this.setDialNameCard(action, image),
-    readReplayContext: () => this.readReplayContext(),
-    readTelemetry: () => this.sdkController.getCurrentTelemetry(),
-  });
+  constructor(logger?: ILogger) {
+    super({ parse: parseReplayMarkersSettings }, logger);
+  }
 
   override async onWillAppear(ev: IDeckWillAppearEvent<ReplayMarkersSettings>): Promise<void> {
     await super.onWillAppear(ev);
-    const contextId = ev.action.id;
-    const settings = this.parseSettings(ev.payload.settings);
-
-    if (ev.action.isDial()) {
-      await this.dialSurface.willAppear(ev.action, settings.dial);
-      // The dial's screen follows the replay as it plays and the marker list as
-      // any key or dial edits it; a tick only compares, and renders on a change.
-      this.sdkController.subscribe(contextId, () => this.dialSurface.onTick(contextId));
-
-      return;
-    }
-
-    this.activeContexts.set(contextId, settings);
-    // Before the first draw: an unregistered key reads rest, and a key coming
-    // back while its jump still stands shows the look at once.
-    this.syncBusyRegistration(contextId, settings.mode);
-    await this.updateDisplay(ev, settings);
-    // Every mode but Add follows the replay as it plays and the marker list as
-    // any key edits it; a tick only compares, and renders on a flip.
-    this.sdkController.subscribe(contextId, () => this.refreshAvailability(contextId));
-  }
-
-  override async onWillDisappear(ev: IDeckWillDisappearEvent<ReplayMarkersSettings>): Promise<void> {
-    const contextId = ev.action.id;
-    this.imageThrottle.clear(contextId);
-    this.sdkController.unsubscribe(contextId);
-    this.dialSurface.willDisappear(contextId);
-    this.cancelFlash(contextId);
-    this.activeContexts.delete(contextId);
-    this.shownState.delete(contextId);
-    this.busyRegistrations.get(contextId)?.();
-    this.busyRegistrations.delete(contextId);
-    await super.onWillDisappear(ev);
+    this.followProgress(ev);
   }
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<ReplayMarkersSettings>): Promise<void> {
     await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-
-    if (ev.action.isDial()) {
-      await this.dialSurface.didReceiveSettings(ev.action, settings.dial);
-
-      return;
-    }
-
-    this.activeContexts.set(ev.action.id, settings);
-    this.cancelFlash(ev.action.id);
-    this.syncBusyRegistration(ev.action.id, settings.mode);
-    await this.updateDisplay(ev, settings);
+    this.endFlash(ev.action.id);
+    this.followProgress(ev);
   }
 
-  /**
-   * Registers a Next / Previous key with the replay busy indicator, replacing
-   * any registration it had, or unregisters a key whose mode no longer jumps.
-   * The jump is the key's own command, so it draws working. The new
-   * registration goes in before the old one is dropped, so a look standing for
-   * the token carries over.
-   */
-  private syncBusyRegistration(contextId: string, mode: ReplayMarkersMode): void {
-    const previous = this.busyRegistrations.get(contextId);
+  override async onWillDisappear(ev: IDeckWillDisappearEvent<ReplayMarkersSettings>): Promise<void> {
+    const { id } = ev.action;
 
-    if (isJumpMode(mode)) {
-      this.busyRegistrations.set(
-        contextId,
-        registerReplayBusySurface({
-          token: contextId,
-          drawsWorking: true,
-          redraw: () => this.redrawBusyKey(contextId),
-        }),
-      );
-    } else {
-      this.busyRegistrations.delete(contextId);
-    }
-
-    previous?.();
-  }
-
-  /**
-   * The replay busy indicator's redraw (#1437), through the same throttle as
-   * the availability redraw, so the two together stay within ten images a
-   * second and the newest render wins. Eight frames a second are 125 ms
-   * apart, outside the throttle's 100 ms window, so no frame is dropped; a
-   * look that ends inside the window is drawn at the window's end. The render
-   * reads the look when it runs, not the one it was scheduled for.
-   */
-  private redrawBusyKey(contextId: string): void {
-    this.imageThrottle.schedule(contextId, async () => {
-      const settings = this.activeContexts.get(contextId);
-
-      if (!settings) return;
-
-      await this.updateKeyImage(contextId, this.keySvg(contextId, settings));
-    });
+    this.endFlash(id);
+    this.busyRegistrations.get(id)?.();
+    this.busyRegistrations.delete(id);
+    await super.onWillDisappear(ev);
   }
 
   override async onKeyDown(ev: IDeckKeyDownEvent<ReplayMarkersSettings>): Promise<void> {
     const settings = this.parseSettings(ev.payload.settings);
-    this.logger.info(`Key down: ${settings.mode}`);
+    const { id } = ev.action;
+    const shown = this.getViewShown(id) as MarkerKeyShown | undefined;
 
-    // A press that beat a mode change (#1454): the key still shows the mode it
-    // was drawn for, so a press in the new mode would do what it does not show.
-    const drawnMode = this.activeContexts.get(ev.action.id)?.mode;
+    this.logger.info("Key down received");
+    this.logger.debug(`mode=${settings.mode}, key shows ${shown?.look ?? "nothing"}`);
 
-    if (drawnMode !== undefined && drawnMode !== settings.mode) {
-      this.logger.debug(`Key shows ${drawnMode}, press says ${settings.mode}; ignoring until the key is redrawn`);
+    if (!shown || shown.mode !== settings.mode) {
+      this.logger.debug("The key doesn't show this mode yet; ignoring");
 
       return;
     }
 
-    const confirmation = this.execute(settings, ev.action.id);
-
-    if (confirmation) this.flash(ev.action.id, settings, confirmation);
+    // What the key shows, never a fresh look (#1454): the key can lag the
+    // replay a little, and one that said Add must not delete.
+    if (shown.look === "add" || shown.look === "delete") await this.changeFromKey(id, shown.look, settings);
+    // Not awaited: a step can wait for a search to land, and it never rejects.
+    else void this.sendIntent(REPLAY_MARKERS_COMMANDS[shown.look].intent, { origin: { contextId: id } });
   }
 
-  override async onDialRotate(ev: IDeckDialRotateEvent<ReplayMarkersSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
-    this.dialSurface.rotate(ev.action, settings.dial, ev.payload.ticks, ev.payload.pressed === true);
+  protected override dialHost(): ReplayMarkersDialSurface["host"] {
+    const host: CommandDialHost<MarkerDialHold> = super.dialHost();
+
+    return {
+      ...host,
+      getState: () => this.simState(),
+      send: (press, contextId, steps) => this.turnDial(press, contextId, steps),
+      setPreview: (contextId, hold) => this.updateLocal(contextId, { isHeld: hold !== null }),
+      change: (contextId, what, dial) => this.changeFromDial(contextId, what, dial),
+    };
   }
 
-  /**
-   * The press shape of a dial press (#269), from the dial surface, which
-   * classifies the release.
-   */
-  dialPressShape(ev: IDeckDialDownEvent<ReplayMarkersSettings>): PressShape {
-    return this.dialSurface.pressShape(ev.action, this.parseSettings(ev.payload.settings).dial);
-  }
+  /** Not awaited, as a key's step isn't: a further turn goes on from where this one leads. */
+  private async turnDial(press: Press, contextId: string, steps?: number): Promise<void> {
+    if (!("intent" in press)) return;
 
-  /** The press shape of a touch on the strip (#269), from the dial surface. */
-  touchPressShape(ev: IDeckTouchTapEvent<ReplayMarkersSettings>): PressShape {
-    return this.dialSurface.touchShape(
-      ev.action,
-      this.parseSettings(ev.payload.settings).dial,
-      ev.payload.hold === true,
-    );
-  }
+    const isNext = press.intent === "replay.nextMarker";
 
-  override async onDialDown(ev: IDeckDialDownEvent<ReplayMarkersSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
-    this.dialSurface.down(ev.action, settings.dial);
-  }
-
-  override async onDialUp(ev: IDeckDialUpEvent<ReplayMarkersSettings>): Promise<void> {
-    await this.dialSurface.up(ev.action.id);
-  }
-
-  override async onTouchTap(ev: IDeckTouchTapEvent<ReplayMarkersSettings>): Promise<void> {
-    const settings = this.parseSettings(ev.payload.settings);
-    this.dialSurface.touchTap(ev.action, settings.dial, ev.payload.hold === true);
-  }
-
-  private parseSettings(settings: unknown): ReplayMarkersSettings {
-    return parseReplayMarkersSettings(settings, debugDroppedFields(this.logger));
-  }
-
-  private readReplayContext(): ReplayContextResult {
-    return readReplayContext(this.contextSource);
-  }
-
-  /**
-   * Run the mode. Returns the confirmation to flash for an Add or Delete that
-   * changed the store, and undefined for everything else — a press that does
-   * nothing shows nothing. A Next / Previous press is handed to
-   * {@link stepToMarker}, which may wait for a search of the plugin's to land
-   * before it steps; its jump then finishes on its own
-   * ({@link followMarkerJump}).
-   */
-  private execute(settings: ReplayMarkersSettings, contextId: string): ReplayMarkerConfirmation | undefined {
-    const context = this.readReplayContext();
-
-    if (!context.ok) {
-      this.logger.debug(`${context.reason}; ignoring`);
-
-      return undefined;
-    }
-
-    switch (settings.mode) {
-      case "add":
-        return this.addMarker(context, settings);
-      case "delete":
-        return this.deleteMarker(context, settings);
-      case "add-delete": {
-        // What the key shows, never a fresh read (#1454): the look can lag the
-        // replay by a throttle window, and a key that showed Add must not
-        // delete. A shown Delete whose marker has just left the window does
-        // nothing, and the next tick redraws Add.
-        const operation = this.shownOperation(contextId);
-
-        if (operation === null) {
-          // Pressed before the key was drawn as Add / Delete (a mode change
-          // still on its way): it shows neither, so it does neither.
-          this.logger.debug("add-delete: key does not show Add or Delete yet; ignoring");
-
-          return undefined;
-        }
-
-        this.logger.debug(`add-delete: key shows ${operation}`);
-
-        return operation === "delete" ? this.deleteMarker(context, settings) : this.addMarker(context, settings);
-      }
-      case "next":
-      case "previous": {
-        if (!context.inReplay) {
-          this.logger.debug(
-            `${settings.mode}: replay not playing, and iRacing ignores replay commands from the car; open the replay first`,
-          );
-
-          return undefined;
-        }
-
-        this.stepToMarker(settings.mode, contextId);
-
-        return undefined;
-      }
-    }
-  }
-
-  /**
-   * A Next / Previous press's step (#1660), from where a step starts
-   * ({@link awaitMarkerStepStart}): the replay's pending target while the
-   * replay has not reached it (#1230, #1430), so a press right after a turn or
-   * another press steps on; while a search of the plugin's is on its way, its
-   * landing, which the press waits for with the key's still mark showing (the
-   * wait carries its context id); else the cursor. With none — the
-   * replay left while it waited, or a saved replay's tick read mid-seek past
-   * the grace with no hold — nothing is sent. A throw once the start has
-   * settled is logged.
-   */
-  private stepToMarker(mode: MarkerDirection, contextId: string): void {
-    void awaitMarkerStepStart(
-      () => this.readReplayContext(),
-      (context, start) => {
-        if (!context.ok) {
-          this.logger.debug(`${mode}: ${context.reason}; nothing sent`);
-
-          return;
-        }
-
-        if (start.frame === null) {
-          this.logger.debug(`${mode}: ${start.reason}; nothing sent`);
-
-          return;
-        }
-
-        const target = resolveJumpTarget(mode, context, start.frame);
-
-        if (!target) {
-          this.logger.info(`No ${mode} marker`);
-          this.logger.debug(`current=${context.frame} anchor=${start.frame} (${start.from})`);
-
-          return;
-        }
-
-        // Takes the replay cursor (#1203) and records the target before it
-        // returns; a paused replay has its seek by then too. The rest — the
-        // landing, and the speed the setting asks for — follows the press.
-        const jump = jumpToMarkerFrame(
-          mode,
-          target.frame,
-          () => this.sdkController.getCurrentTelemetry(),
-          Date.now(),
-          contextId,
-        );
-        this.logger.info(`Jumped to ${mode} marker`);
-        this.logger.debug(`current=${context.frame}, anchor=${start.frame} (${start.from}), target=${target.frame}`);
-        followMarkerJump(this.logger, `${mode} marker`, target.frame, jump);
-      },
-      contextId,
-    ).catch((err: unknown) => {
-      this.logger.error(`${mode} marker: step failed: ${err instanceof Error ? err.message : String(err)}`);
+    void this.sendIntent(isNext ? "replay.nextMarker" : "replay.previousMarker", {
+      origin: { contextId, isDial: true, isRepeat: true },
+      steps,
     });
   }
 
-  private addMarker(context: ReplayContext, settings: ReplayMarkersSettings): ReplayMarkerConfirmation | undefined {
-    const { marker, added } = addMarkerAt(context, settings.secondsBack);
-    this.logger.info(added ? "Marker added" : "Marker not added");
-    this.logger.debug(`frame=${marker.frame} current=${context.frame} secondsBack=${settings.secondsBack}`);
-
-    return added ? "added" : undefined;
-  }
-
-  private deleteMarker(context: ReplayContext, settings: ReplayMarkersSettings): ReplayMarkerConfirmation | undefined {
-    const removed = deleteMarkerAt(context, settings.deleteWindow, deletePreviewOf(settings.mode));
-    this.logger.info(removed ? "Marker deleted" : "No marker near the current frame");
-    this.logger.debug(`current=${context.frame} window=${settings.deleteWindow}s removed=${removed?.frame ?? "none"}`);
-
-    return removed ? "deleted" : undefined;
-  }
-
-  /**
-   * The operation an Add / Delete key shows, as last drawn, or null when the
-   * key has not been drawn as Add / Delete — still showing another mode's look
-   * because the press beat the settings change that made it Add / Delete.
-   */
-  private shownOperation(contextId: string): MarkerOperation | null {
-    const look = this.shownState.get(contextId)?.look;
-
-    return look === "add" || look === "delete" ? look : null;
-  }
-
-  /**
-   * The icon a context shows now, computed fresh: the replay busy look while
-   * the indicator reports one (#1437), else {@link restingSvg}. A busy key
-   * records no availability, since none is on the key; the redraw at the end
-   * of the look records it.
-   */
-  private keySvg(contextId: string, settings: ReplayMarkersSettings): string {
-    const busy = replayBusyKeyMark(getReplayBusyLook(contextId));
-
-    if (busy) return generateReplayMarkersSvg(settings, undefined, busy);
-
-    return this.restingSvg(contextId, settings);
-  }
-
-  /**
-   * The resting state a key would show now, read fresh, or null for Add
-   * Marker, whose look never changes. Next / Previous grey when a press would
-   * send nothing — the one predicate the press and the dial's turn and side
-   * marks apply ({@link resolveJumpTarget}), measured from where a view
-   * measures (the shared pending landing, #1230, else the cursor, which it
-   * reads while a search is on its way too: the key does not wait, and redraws
-   * on the landing, #1660). Delete greys when a press would remove nothing
-   * ({@link previewDeleteMarker}, the press's own pick), from the car as well
-   * as in a replay, since it sends no replay command; and Add / Delete shows
-   * Delete while a marker is within its window and Add otherwise (#1454;
-   * {@link previewToggleDelete}). Next, Previous and Delete carry the origin of
-   * the marker the press would jump to or remove, and none without one (#1854).
-   */
-  private restingState(settings: ReplayMarkersSettings): RestingState | null {
-    const { mode } = settings;
-
-    if (mode === "add") return null;
-
-    const context = this.readReplayContext();
-
-    if (!context.ok) return { look: mode === "add-delete" ? "add" : "unavailable", origin: null };
-
-    if (isJumpMode(mode)) {
-      const target = resolveJumpTarget(mode, context);
-
-      return { look: target !== null ? "available" : "unavailable", origin: originOf(target) };
-    }
-
-    const target = deletePreviewOf(mode)(context, settings.deleteWindow);
-
-    if (mode === "add-delete" && target === null) return { look: "add", origin: null };
-
-    const look = mode === "add-delete" ? "delete" : target !== null ? "available" : "unavailable";
-
-    return { look, origin: originOf(target) };
-  }
-
-  /**
-   * The icon a context shows at rest, computed fresh. For every mode but Add
-   * it also records which state went out, so a tick renders only on a change.
-   */
-  private restingSvg(contextId: string, settings: ReplayMarkersSettings): string {
-    const state = this.restingState(settings);
-
-    if (state === null) {
-      this.shownState.delete(contextId);
-
-      return generateReplayMarkersSvg(settings);
-    }
-
-    this.shownState.set(contextId, state);
-
-    const { look, origin } = state;
-
-    if (look === "add" || look === "delete") {
-      return generateReplayMarkersSvg(settings, undefined, undefined, look, origin);
-    }
-
-    return generateReplayMarkersSvg(
-      settings,
-      look === "unavailable" ? "unavailable" : undefined,
-      undefined,
-      undefined,
-      origin,
-    );
-  }
-
-  /**
-   * Per tick: re-read a key's resting state and redraw it, at most 10 Hz, only
-   * when it differs from what the key shows. A key in its confirmation flash
-   * is left alone; the flash's own end redraws it.
-   */
-  private refreshAvailability(contextId: string): void {
-    if (!this.needsRedraw(contextId)) return;
-
-    this.imageThrottle.schedule(contextId, async () => {
-      // Re-checked at flush time: the state may have flipped back, or the key
-      // changed mode, went away or started a flash since the tick.
-      if (!this.needsRedraw(contextId)) return;
-
-      const settings = this.activeContexts.get(contextId);
-
-      if (settings) await this.updateKeyImage(contextId, this.keySvg(contextId, settings));
-    });
-  }
-
-  /**
-   * Whether a tick must redraw the key: a key whose resting look differs from
-   * what it shows. Never for Add Marker, never while a flash runs, nor while
-   * the replay busy look stands (#1437): the key shows no resting look then,
-   * and the indicator's redraw at the end of the look draws it fresh.
-   */
-  private needsRedraw(contextId: string): boolean {
-    const settings = this.activeContexts.get(contextId);
-
-    if (!settings || settings.mode === "add" || this.flashTimers.has(contextId)) return false;
-
-    if (getReplayBusyLook(contextId).kind !== "rest") return false;
-
-    return !sameRestingState(this.shownState.get(contextId) ?? null, this.restingState(settings));
-  }
-
-  private flash(contextId: string, settings: ReplayMarkersSettings, confirmation: ReplayMarkerConfirmation): void {
-    this.cancelFlash(contextId);
-    void this.updateKeyImage(contextId, generateReplayMarkersSvg(settings, confirmation));
-
-    const timer = setTimeout(() => {
-      this.flashTimers.delete(contextId);
-      const current = this.activeContexts.get(contextId);
-
-      if (current) void this.updateKeyImage(contextId, this.keySvg(contextId, current));
-    }, CONFIRMATION_FLASH_MS);
-
-    this.flashTimers.set(contextId, timer);
-  }
-
-  private cancelFlash(contextId: string): void {
-    const timer = this.flashTimers.get(contextId);
-
-    if (timer) {
-      clearTimeout(timer);
-      this.flashTimers.delete(contextId);
-    }
-  }
-
-  private async updateDisplay(
-    ev: IDeckWillAppearEvent<ReplayMarkersSettings> | IDeckDidReceiveSettingsEvent<ReplayMarkersSettings>,
-    settings: ReplayMarkersSettings,
+  private async changeFromKey(
+    contextId: string,
+    look: "add" | "delete",
+    { mode, secondsBack, deleteWindow }: ReplayMarkersSettings,
   ): Promise<void> {
-    const contextId = ev.action.id;
-    await ev.action.setTitle("");
-    await this.setKeyImage(ev, this.keySvg(contextId, settings));
-    this.setRegenerateCallback(contextId, () => this.keySvg(contextId, this.activeContexts.get(contextId) ?? settings));
+    const isDone =
+      look === "add"
+        ? await this.add(contextId, secondsBack)
+        : await this.delete(contextId, deleteWindow, sparesIncidents(this.simState(), mode));
+
+    if (isDone) {
+      this.flash(contextId, { flash: { confirmation: look === "add" ? "added" : "deleted", look } });
+    }
+  }
+
+  private async changeFromDial(
+    contextId: string,
+    what: "add" | "delete",
+    { secondsBack, deleteWindow }: ReplayMarkersDialSettings,
+  ): Promise<void> {
+    if (what === "delete") {
+      if (await this.delete(contextId, deleteWindow, false)) this.flash(contextId, { flash: "DELETED" });
+
+      return;
+    }
+
+    const at = this.simState()?.replay.markers?.at;
+
+    if (!(await this.add(contextId, secondsBack))) return;
+
+    const markers = this.simState()?.replay.markers;
+
+    if (at !== undefined && markers) this.flash(contextId, { flash: addedText(markers, at, secondsBack) });
+  }
+
+  private async add(contextId: string, secondsBack: number): Promise<boolean> {
+    return (await this.sendIntent("replay.addMarker", { origin: { contextId }, value: secondsBack })) === "sent";
+  }
+
+  private async delete(contextId: string, within: number, sparesIncidents: boolean): Promise<boolean> {
+    const value = { within, sparesIncidents };
+
+    return (await this.sendIntent("replay.deleteMarker", { origin: { contextId }, value })) === "sent";
+  }
+
+  private flash(contextId: string, change: MarkerKeyLocal | MarkerDialLocal): void {
+    this.endFlash(contextId);
+    this.updateLocal(contextId, change);
+    this.flashes.set(
+      contextId,
+      setTimeout(() => {
+        this.flashes.delete(contextId);
+        this.updateLocal(contextId, { flash: undefined });
+      }, CONFIRMATION_FLASH_MS),
+    );
+  }
+
+  private endFlash(contextId: string): void {
+    clearTimeout(this.flashes.get(contextId));
+    this.flashes.delete(contextId);
+  }
+
+  /**
+   * Shows how far the context's own jump has come, for what can jump: every dial
+   * and a key that steps. The new registration goes in before the old one ends,
+   * so what is on the screen carries over.
+   */
+  private followProgress({ action, payload }: SettingsEvent<ReplayMarkersSettings>): void {
+    const { id } = action;
+    const endPrevious = this.busyRegistrations.get(id);
+    const isDial = action.isDial();
+    const show = (look: ReplayBusyLook): void =>
+      this.updateLocal(id, isDial ? { mark: replayBusyDialMark(look) } : { busy: replayBusyKeyMark(look) });
+
+    if (isDial || isStep(this.parseSettings(payload.settings).mode)) {
+      this.busyRegistrations.set(id, registerReplayBusySurface({ token: id, drawsWorking: true, redraw: show }));
+      // The first image has the mark already (`startingLocal`): this is for a change since, which nobody told of.
+      show(getReplayBusyLook(id));
+    } else {
+      this.busyRegistrations.delete(id);
+    }
+
+    endPrevious?.();
+  }
+
+  /** Changes some of what is remembered for a key's or a dial's screen, and leaves the rest. */
+  private updateLocal(contextId: string, change: MarkerKeyLocal | MarkerDialLocal): void {
+    this.setViewLocal(contextId, { ...(this.getViewLocal(contextId) as object | undefined), ...change });
   }
 }

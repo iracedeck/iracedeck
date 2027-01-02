@@ -10,6 +10,7 @@
  * press whose focus fails still counts.
  */
 import { DEPRECATIONS } from "@iracedeck/app-constants";
+import { playPressSound } from "@iracedeck/audio-feedback";
 import {
   initMousePointer,
   initPressSounds,
@@ -19,39 +20,38 @@ import {
   withSimState,
   withWindowFocus,
 } from "@iracedeck/deck-core";
-import { hasElevationMismatch, isIRacingActive } from "@iracedeck/deck-iracing";
 import { type UsageData, usageKeyOf, withUsageCounting } from "@iracedeck/usage-data";
 
-import { playPressSound, setReplayBusyIndicatorLogger, SHARED_ACTIONS } from "../actions.js";
+import type { ActionCatalog } from "../product.js";
 import type { Core, Input } from "../types.js";
 
-export function registerActions(core: Core, input: Input, usage: Pick<UsageData, "recorder">): void {
-  const { adapter } = core;
-  const { native } = input;
+export function registerActions(
+  core: Core,
+  actions: Pick<ActionCatalog, "registrations" | "beforeRegister">,
+  input: Input,
+  usage: Pick<UsageData, "recorder">,
+): void {
+  const { adapter, sim } = core;
 
-  // Initialize window focus service for focusing iRacing before any action. The
-  // app monitor's isIRacingActive is injected rather than imported inside
-  // deck-core, which would close an import cycle through the SDK singleton (#1176),
-  // and the elevation check is injected for the same reason (#1351).
+  // Initialize window focus service for focusing the sim before any action. All
+  // three are the sim's (#2293), which deck-core knows nothing of.
   initWindowFocus(
     adapter.createLogger("WindowFocus"),
-    () => native.focusIRacingWindow(),
-    isIRacingActive,
-    hasElevationMismatch,
+    () => input.focusWindow(),
+    sim.process.isRunning,
+    sim.process.hasElevationMismatch,
   );
 
   // Initialize the mouse pointer service for the Mouse to Sim mode (#926)
-  initMousePointer(adapter.createLogger("MousePointer"), (x, y) => native.moveMouseToIRacingWindow(x, y));
+  initMousePointer(adapter.createLogger("MousePointer"), (x, y) => input.movePointer(x, y));
 
-  // The replay busy indicator (#1437) has no registration entry point of its
-  // own; its lines (a look started or ended, a spinner stopped at its ceiling)
-  // go to a scope set here, once, before the replay actions are constructed (#1467).
-  setReplayBusyIndicatorLogger(adapter.createLogger("ReplayBusy"));
+  // What the product's actions need set once, before the first of them is constructed.
+  actions.beforeRegister((scope) => adapter.createLogger(scope));
 
   // Press sounds (#269): deck-core's wrapper decides when a press plays the tap
   // or the long sound and reads the mode and the sim connection itself; it
   // plays through the player installed here, the clips and the Feedback channel that live
-  // with the audio code in iracing-actions. Installed once, before the first
+  // with the audio code in `audio-feedback`. Installed once, before the first
   // action registers, so no press can reach a wrapper without a player.
   initPressSounds({ play: playPressSound, logger: adapter.createLogger("PressSounds") });
 
@@ -61,7 +61,7 @@ export function registerActions(core: Core, input: Input, usage: Pick<UsageData,
   // get both behaviours from this one line and no action implements either
   // itself. `withWindowFocus` (#1654) does what the adapter-level focus
   // listeners did before it, but per key: at a key press, dial press and dial
-  // rotation it focuses iRacing as the key's own `windowFocus` setting says
+  // rotation it focuses the sim as the key's own `windowFocus` setting says
   // (the global mode for a key left at "Use global setting"), before the
   // handler runs, and it runs every press inside that setting's scope, so the
   // keystrokes the press sends are focused the same way. It sits outside
@@ -92,7 +92,7 @@ export function registerActions(core: Core, input: Input, usage: Pick<UsageData,
   // cannot move the press-sound timing above. The action is reported under
   // the key its UUID derives (`usageKeyOf`), never a declared one, with the
   // descriptor its registration must carry.
-  for (const action of [...SHARED_ACTIONS, ...(core.host.extension?.extraActions ?? [])]) {
+  for (const action of [...actions.registrations, ...(core.host.extension?.extraActions ?? [])]) {
     const instance = action.create(adapter.createLogger(action.scope));
 
     instance.setDeprecations(DEPRECATIONS.filter((rule) => rule.actionUuids.includes(action.uuid)));

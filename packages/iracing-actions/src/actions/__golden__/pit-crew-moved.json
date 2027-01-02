@@ -1,0 +1,712 @@
+{
+  "keys 0": {
+    "shown in the race": {
+      "{\"mode\":\"race-engineer\"}": "OFF #993d313cf231",
+      "{\"mode\":\"radar\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar-volume\"}": "VOL + | 50% #ed44db4d7dd6",
+      "{\"mode\":\"corner-names\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"race-engineer\",\"direction\":\"up\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"direction\":\"down\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesTap\":\"both\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesTap\":\"corners\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesTap\":\"sectors\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesLongPress\":\"none\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesLongPress\":\"both\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesLongPress\":\"corners\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesLongPress\":\"sectors\"}": "OFF #993d313cf231",
+      "{\"mode\":\"radar\",\"direction\":\"up\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"direction\":\"down\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesTap\":\"both\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesTap\":\"corners\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesTap\":\"sectors\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesLongPress\":\"none\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesLongPress\":\"both\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesLongPress\":\"corners\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesLongPress\":\"sectors\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar-volume\",\"direction\":\"up\"}": "VOL + | 50% #ed44db4d7dd6",
+      "{\"mode\":\"radar-volume\",\"direction\":\"down\"}": "VOL − | 50% #af50b552e3c2",
+      "{\"mode\":\"radar-volume\",\"cornerNamesTap\":\"both\"}": "VOL + | 50% #ed44db4d7dd6",
+      "{\"mode\":\"radar-volume\",\"cornerNamesTap\":\"corners\"}": "VOL + | 50% #ed44db4d7dd6",
+      "{\"mode\":\"radar-volume\",\"cornerNamesTap\":\"sectors\"}": "VOL + | 50% #ed44db4d7dd6",
+      "{\"mode\":\"radar-volume\",\"cornerNamesLongPress\":\"none\"}": "VOL + | 50% #ed44db4d7dd6",
+      "{\"mode\":\"radar-volume\",\"cornerNamesLongPress\":\"both\"}": "VOL + | 50% #ed44db4d7dd6",
+      "{\"mode\":\"radar-volume\",\"cornerNamesLongPress\":\"corners\"}": "VOL + | 50% #ed44db4d7dd6",
+      "{\"mode\":\"radar-volume\",\"cornerNamesLongPress\":\"sectors\"}": "VOL + | 50% #ed44db4d7dd6",
+      "{\"mode\":\"corner-names\",\"direction\":\"up\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"corner-names\",\"direction\":\"down\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"corner-names\",\"cornerNamesTap\":\"both\"}": "ON #ac7ef0bd6a86",
+      "{\"mode\":\"corner-names\",\"cornerNamesTap\":\"corners\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"corner-names\",\"cornerNamesTap\":\"sectors\"}": "ON #623edc4c32d9",
+      "{\"mode\":\"corner-names\",\"cornerNamesLongPress\":\"none\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"corner-names\",\"cornerNamesLongPress\":\"both\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"corner-names\",\"cornerNamesLongPress\":\"corners\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"corner-names\",\"cornerNamesLongPress\":\"sectors\"}": "ON #d3079fafc6c4"
+    },
+    "{\"mode\":\"race-engineer\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #def719a0379f",
+        "atRest": "ON #def719a0379f"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #993d313cf231",
+        "atRest": "OFF #993d313cf231"
+      }
+    },
+    "{\"mode\":\"radar\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #63e57679e869",
+        "atRest": "ON #63e57679e869"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #d92bfd0b147f",
+        "atRest": "OFF #d92bfd0b147f"
+      }
+    },
+    "{\"mode\":\"radar-volume\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL + | 55% #14c2766bc251",
+        "atRest": "VOL + | 55% #14c2766bc251"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL + | 60% #9d651ca64c90",
+        "atRest": "VOL + | 60% #9d651ca64c90"
+      }
+    },
+    "{\"mode\":\"corner-names\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "CORNER | SECTOR #aa1b9dd3b1e6",
+        "atRest": "CORNER | SECTOR #aa1b9dd3b1e6"
+      },
+      "held": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": "OFF #673b2e0d2de2",
+        "atRest": "OFF #673b2e0d2de2"
+      }
+    },
+    "{\"mode\":\"race-engineer\",\"direction\":\"up\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #def719a0379f",
+        "atRest": "ON #def719a0379f"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #993d313cf231",
+        "atRest": "OFF #993d313cf231"
+      }
+    },
+    "{\"mode\":\"race-engineer\",\"direction\":\"down\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #def719a0379f",
+        "atRest": "ON #def719a0379f"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #993d313cf231",
+        "atRest": "OFF #993d313cf231"
+      }
+    },
+    "{\"mode\":\"race-engineer\",\"cornerNamesTap\":\"both\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #def719a0379f",
+        "atRest": "ON #def719a0379f"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #993d313cf231",
+        "atRest": "OFF #993d313cf231"
+      }
+    },
+    "{\"mode\":\"race-engineer\",\"cornerNamesTap\":\"corners\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #def719a0379f",
+        "atRest": "ON #def719a0379f"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #993d313cf231",
+        "atRest": "OFF #993d313cf231"
+      }
+    },
+    "{\"mode\":\"race-engineer\",\"cornerNamesTap\":\"sectors\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #def719a0379f",
+        "atRest": "ON #def719a0379f"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #993d313cf231",
+        "atRest": "OFF #993d313cf231"
+      }
+    },
+    "{\"mode\":\"race-engineer\",\"cornerNamesLongPress\":\"none\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #def719a0379f",
+        "atRest": "ON #def719a0379f"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #993d313cf231",
+        "atRest": "OFF #993d313cf231"
+      }
+    },
+    "{\"mode\":\"race-engineer\",\"cornerNamesLongPress\":\"both\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #def719a0379f",
+        "atRest": "ON #def719a0379f"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #993d313cf231",
+        "atRest": "OFF #993d313cf231"
+      }
+    },
+    "{\"mode\":\"race-engineer\",\"cornerNamesLongPress\":\"corners\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #def719a0379f",
+        "atRest": "ON #def719a0379f"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #993d313cf231",
+        "atRest": "OFF #993d313cf231"
+      }
+    },
+    "{\"mode\":\"race-engineer\",\"cornerNamesLongPress\":\"sectors\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #def719a0379f",
+        "atRest": "ON #def719a0379f"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #993d313cf231",
+        "atRest": "OFF #993d313cf231"
+      }
+    },
+    "{\"mode\":\"radar\",\"direction\":\"up\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #63e57679e869",
+        "atRest": "ON #63e57679e869"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #d92bfd0b147f",
+        "atRest": "OFF #d92bfd0b147f"
+      }
+    },
+    "{\"mode\":\"radar\",\"direction\":\"down\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #63e57679e869",
+        "atRest": "ON #63e57679e869"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #d92bfd0b147f",
+        "atRest": "OFF #d92bfd0b147f"
+      }
+    },
+    "{\"mode\":\"radar\",\"cornerNamesTap\":\"both\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #63e57679e869",
+        "atRest": "ON #63e57679e869"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #d92bfd0b147f",
+        "atRest": "OFF #d92bfd0b147f"
+      }
+    },
+    "{\"mode\":\"radar\",\"cornerNamesTap\":\"corners\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #63e57679e869",
+        "atRest": "ON #63e57679e869"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #d92bfd0b147f",
+        "atRest": "OFF #d92bfd0b147f"
+      }
+    },
+    "{\"mode\":\"radar\",\"cornerNamesTap\":\"sectors\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #63e57679e869",
+        "atRest": "ON #63e57679e869"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #d92bfd0b147f",
+        "atRest": "OFF #d92bfd0b147f"
+      }
+    },
+    "{\"mode\":\"radar\",\"cornerNamesLongPress\":\"none\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #63e57679e869",
+        "atRest": "ON #63e57679e869"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #d92bfd0b147f",
+        "atRest": "OFF #d92bfd0b147f"
+      }
+    },
+    "{\"mode\":\"radar\",\"cornerNamesLongPress\":\"both\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #63e57679e869",
+        "atRest": "ON #63e57679e869"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #d92bfd0b147f",
+        "atRest": "OFF #d92bfd0b147f"
+      }
+    },
+    "{\"mode\":\"radar\",\"cornerNamesLongPress\":\"corners\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #63e57679e869",
+        "atRest": "ON #63e57679e869"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #d92bfd0b147f",
+        "atRest": "OFF #d92bfd0b147f"
+      }
+    },
+    "{\"mode\":\"radar\",\"cornerNamesLongPress\":\"sectors\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #63e57679e869",
+        "atRest": "ON #63e57679e869"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #d92bfd0b147f",
+        "atRest": "OFF #d92bfd0b147f"
+      }
+    },
+    "{\"mode\":\"radar-volume\",\"direction\":\"up\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL + | 65% #85f95d6bf2f0",
+        "atRest": "VOL + | 65% #85f95d6bf2f0"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL + | 70% #c1ebb71bfb53",
+        "atRest": "VOL + | 70% #c1ebb71bfb53"
+      }
+    },
+    "{\"mode\":\"radar-volume\",\"direction\":\"down\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL − | 65% #946d96ae0826",
+        "atRest": "VOL − | 65% #946d96ae0826"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL − | 60% #4ca4817996a0",
+        "atRest": "VOL − | 60% #4ca4817996a0"
+      }
+    },
+    "{\"mode\":\"radar-volume\",\"cornerNamesTap\":\"both\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL + | 65% #85f95d6bf2f0",
+        "atRest": "VOL + | 65% #85f95d6bf2f0"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL + | 70% #c1ebb71bfb53",
+        "atRest": "VOL + | 70% #c1ebb71bfb53"
+      }
+    },
+    "{\"mode\":\"radar-volume\",\"cornerNamesTap\":\"corners\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL + | 75% #4a333132ddb1",
+        "atRest": "VOL + | 75% #4a333132ddb1"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL + | 80% #79408d356893",
+        "atRest": "VOL + | 80% #79408d356893"
+      }
+    },
+    "{\"mode\":\"radar-volume\",\"cornerNamesTap\":\"sectors\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL + | 85% #11223acd7b7a",
+        "atRest": "VOL + | 85% #11223acd7b7a"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL + | 90% #b93a0a4afda5",
+        "atRest": "VOL + | 90% #b93a0a4afda5"
+      }
+    },
+    "{\"mode\":\"radar-volume\",\"cornerNamesLongPress\":\"none\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL + | 95% #d2a2e71f3faf",
+        "atRest": "VOL + | 95% #d2a2e71f3faf"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL + | 100% #f77f46c59288",
+        "atRest": "VOL + | 100% #f77f46c59288"
+      }
+    },
+    "{\"mode\":\"radar-volume\",\"cornerNamesLongPress\":\"both\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL + | 100% #f77f46c59288",
+        "atRest": "VOL + | 100% #f77f46c59288"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL + | 100% #f77f46c59288",
+        "atRest": "VOL + | 100% #f77f46c59288"
+      }
+    },
+    "{\"mode\":\"radar-volume\",\"cornerNamesLongPress\":\"corners\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL + | 100% #f77f46c59288",
+        "atRest": "VOL + | 100% #f77f46c59288"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL + | 100% #f77f46c59288",
+        "atRest": "VOL + | 100% #f77f46c59288"
+      }
+    },
+    "{\"mode\":\"radar-volume\",\"cornerNamesLongPress\":\"sectors\"} in the race": {
+      "tapped": {
+        "sent": [],
+        "soon": "VOL + | 100% #f77f46c59288",
+        "atRest": "VOL + | 100% #f77f46c59288"
+      },
+      "held": {
+        "sent": [],
+        "soon": "VOL + | 100% #f77f46c59288",
+        "atRest": "VOL + | 100% #f77f46c59288"
+      }
+    },
+    "{\"mode\":\"corner-names\",\"direction\":\"up\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "CORNER | SECTOR #efcd234db365",
+        "atRest": "CORNER | SECTOR #efcd234db365"
+      },
+      "held": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": "ON #d3079fafc6c4",
+        "atRest": "ON #d3079fafc6c4"
+      }
+    },
+    "{\"mode\":\"corner-names\",\"direction\":\"down\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "CORNER | SECTOR #aa1b9dd3b1e6",
+        "atRest": "CORNER | SECTOR #aa1b9dd3b1e6"
+      },
+      "held": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": "OFF #673b2e0d2de2",
+        "atRest": "OFF #673b2e0d2de2"
+      }
+    },
+    "{\"mode\":\"corner-names\",\"cornerNamesTap\":\"both\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #ac7ef0bd6a86",
+        "atRest": "ON #ac7ef0bd6a86"
+      },
+      "held": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": "CORNER | SECTOR #fd63e0d0d92c",
+        "atRest": "CORNER | SECTOR #fd63e0d0d92c"
+      }
+    },
+    "{\"mode\":\"corner-names\",\"cornerNamesTap\":\"corners\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #673b2e0d2de2",
+        "atRest": "OFF #673b2e0d2de2"
+      },
+      "held": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": "CORNER | SECTOR #aa1b9dd3b1e6",
+        "atRest": "CORNER | SECTOR #aa1b9dd3b1e6"
+      }
+    },
+    "{\"mode\":\"corner-names\",\"cornerNamesTap\":\"sectors\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #09e42bfbe378",
+        "atRest": "OFF #09e42bfbe378"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #623edc4c32d9",
+        "atRest": "ON #623edc4c32d9"
+      }
+    },
+    "{\"mode\":\"corner-names\",\"cornerNamesLongPress\":\"none\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #d3079fafc6c4",
+        "atRest": "ON #d3079fafc6c4"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #673b2e0d2de2",
+        "atRest": "OFF #673b2e0d2de2"
+      }
+    },
+    "{\"mode\":\"corner-names\",\"cornerNamesLongPress\":\"both\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #d3079fafc6c4",
+        "atRest": "ON #d3079fafc6c4"
+      },
+      "held": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": "OFF #673b2e0d2de2",
+        "atRest": "OFF #673b2e0d2de2"
+      }
+    },
+    "{\"mode\":\"corner-names\",\"cornerNamesLongPress\":\"corners\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "ON #d3079fafc6c4",
+        "atRest": "ON #d3079fafc6c4"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "OFF #673b2e0d2de2",
+        "atRest": "OFF #673b2e0d2de2"
+      }
+    },
+    "{\"mode\":\"corner-names\",\"cornerNamesLongPress\":\"sectors\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "CORNER | SECTOR #efcd234db365",
+        "atRest": "CORNER | SECTOR #efcd234db365"
+      },
+      "held": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": "ON #d3079fafc6c4",
+        "atRest": "ON #d3079fafc6c4"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"race-engineer\"}": "OFF #993d313cf231",
+      "{\"mode\":\"radar\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar-volume\"}": "VOL + | 100% #f77f46c59288",
+      "{\"mode\":\"corner-names\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"race-engineer\",\"direction\":\"up\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"direction\":\"down\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesTap\":\"both\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesTap\":\"corners\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesTap\":\"sectors\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesLongPress\":\"none\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesLongPress\":\"both\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesLongPress\":\"corners\"}": "OFF #993d313cf231",
+      "{\"mode\":\"race-engineer\",\"cornerNamesLongPress\":\"sectors\"}": "OFF #993d313cf231",
+      "{\"mode\":\"radar\",\"direction\":\"up\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"direction\":\"down\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesTap\":\"both\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesTap\":\"corners\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesTap\":\"sectors\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesLongPress\":\"none\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesLongPress\":\"both\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesLongPress\":\"corners\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar\",\"cornerNamesLongPress\":\"sectors\"}": "OFF #d92bfd0b147f",
+      "{\"mode\":\"radar-volume\",\"direction\":\"up\"}": "VOL + | 100% #f77f46c59288",
+      "{\"mode\":\"radar-volume\",\"direction\":\"down\"}": "VOL − | 100% #8b5b445a53cf",
+      "{\"mode\":\"radar-volume\",\"cornerNamesTap\":\"both\"}": "VOL + | 100% #f77f46c59288",
+      "{\"mode\":\"radar-volume\",\"cornerNamesTap\":\"corners\"}": "VOL + | 100% #f77f46c59288",
+      "{\"mode\":\"radar-volume\",\"cornerNamesTap\":\"sectors\"}": "VOL + | 100% #f77f46c59288",
+      "{\"mode\":\"radar-volume\",\"cornerNamesLongPress\":\"none\"}": "VOL + | 100% #f77f46c59288",
+      "{\"mode\":\"radar-volume\",\"cornerNamesLongPress\":\"both\"}": "VOL + | 100% #f77f46c59288",
+      "{\"mode\":\"radar-volume\",\"cornerNamesLongPress\":\"corners\"}": "VOL + | 100% #f77f46c59288",
+      "{\"mode\":\"radar-volume\",\"cornerNamesLongPress\":\"sectors\"}": "VOL + | 100% #f77f46c59288",
+      "{\"mode\":\"corner-names\",\"direction\":\"up\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"corner-names\",\"direction\":\"down\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"corner-names\",\"cornerNamesTap\":\"both\"}": "ON #ac7ef0bd6a86",
+      "{\"mode\":\"corner-names\",\"cornerNamesTap\":\"corners\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"corner-names\",\"cornerNamesTap\":\"sectors\"}": "ON #623edc4c32d9",
+      "{\"mode\":\"corner-names\",\"cornerNamesLongPress\":\"none\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"corner-names\",\"cornerNamesLongPress\":\"both\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"corner-names\",\"cornerNamesLongPress\":\"corners\"}": "ON #d3079fafc6c4",
+      "{\"mode\":\"corner-names\",\"cornerNamesLongPress\":\"sectors\"}": "ON #d3079fafc6c4"
+    }
+  },
+  "keys 1": {
+    "shown in the race": {
+      "{\"mode\":\"race-engineer\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 | OFF #fa32b41b28b3"
+    },
+    "{\"mode\":\"race-engineer\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "LAP 2 | ON #48de8c8af919",
+        "atRest": "LAP 2 | ON #48de8c8af919"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "LAP 2 | OFF #fa32b41b28b3",
+        "atRest": "LAP 2 | OFF #fa32b41b28b3"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"race-engineer\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP  | OFF #1f7ee2968224"
+    }
+  }
+}

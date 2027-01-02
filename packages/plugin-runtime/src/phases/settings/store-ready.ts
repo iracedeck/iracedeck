@@ -23,15 +23,17 @@ import {
   updateGlobalSettings,
 } from "@iracedeck/settings";
 
-import { migrateLfeIntensityBindingKeys } from "../../actions.js";
+import type { ActionCatalog } from "../../product.js";
 import type { Audio, VoicePacks } from "../../types.js";
 import { warnIfCatalogOverride } from "./catalog-override-warning.js";
 import type { SettingsWindowStep } from "./settings-window.js";
 import type { StartupNotices } from "./startup-notices.js";
 
 export interface StoreReadyDeps {
+  readonly actions: Pick<ActionCatalog, "migrateRetiredBindings">;
   readonly audio: Audio;
-  readonly voicePacks: VoicePacks;
+  /** Absent without a Race Engineer. */
+  readonly voicePacks: VoicePacks | undefined;
   /** Only its path is read: the Diagnostics card shows it. */
   readonly store: Pick<SettingsStore, "path">;
   /** The track store's folder (#1112): the Diagnostics card's Track data row shows it. */
@@ -46,6 +48,7 @@ export interface StoreReadyStep {
 }
 
 export function createStoreReadyStep({
+  actions,
   audio,
   voicePacks,
   store,
@@ -69,7 +72,7 @@ export function createStoreReadyStep({
       // The startup notices may run from now on (#1061, #680), opening the window
       // through the phase's own opener. Armed together with the flag, as the
       // single flag they once shared was, so a migration below that throws
-      // leaves them runnable on the next iRacing exit exactly as before.
+      // leaves them runnable on the next exit of the sim exactly as before.
       notices.arm(settingsWindow.openSettingsWindow);
 
       // First step is the issue #515 migration: drop the four pre-rename Pit
@@ -95,22 +98,22 @@ export function createStoreReadyStep({
       // principle rather than inherit a disable of the old, broken cue.
       deleteGlobalSettings(["calloutEnabledFlagOneLapToGreen"]);
 
-      // Issue #848: the Force Feedback LFE "intensity" modes were retired as
-      // duplicates of Wheel/BassShaker LFE (iRacing has one control pair per
-      // LFE device, labeled differently across its settings pages). Carry any
-      // bindings stored under the retired keys over to the canonical
-      // louder/quieter keys (never overwriting a configured one), then drop
-      // the retired keys. Idempotent.
-      migrateLfeIntensityBindingKeys();
+      // Carry the bindings of the product's retired modes over to the modes
+      // that replaced them (#848 was the first). Idempotent.
+      actions.migrateRetiredBindings();
 
       // Issue #1007: the retired `…EnabledOnStartup` booleans became startup
       // policies. Migrate first so the policies below are the user's real
       // choice, apply them to the live gates, then arm the gate sync — in that
       // order, because arming records the post-write values as already applied
       // and a startup write must never sound like a user toggle.
-      migrateStartupPolicies(audio.featureGateLogger);
-      applyStartupFeatureGates(audio.featureGateLogger);
-      audio.armFeatureGateSync();
+      // Both gates are the Race Engineer module's, so without one there is
+      // nothing to apply.
+      if (audio.featureGates) {
+        migrateStartupPolicies(audio.featureGates.logger);
+        applyStartupFeatureGates(audio.featureGates.logger);
+        audio.featureGates.arm();
+      }
 
       // Open Getting Started on a first run (#1061) or the website changelog
       // once when a newer stable version is detected (issue #680) — via the
@@ -153,7 +156,7 @@ export function createStoreReadyStep({
         () => settingsWindow.channel.publishUnavailable(),
       );
 
-      warnIfCatalogOverride(voicePacks.logger);
+      if (voicePacks) warnIfCatalogOverride(voicePacks.logger);
     },
   };
 }

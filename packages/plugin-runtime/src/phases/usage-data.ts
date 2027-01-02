@@ -1,8 +1,8 @@
 /**
  * Phase 8 (#1814): the opt-in usage data client. It fills `UsageSources` —
  * everything `@iracedeck/usage-data` reads that is not the sim, so that
- * package imports none of the packages these facts come from — takes the sim
- * phase's `sim.usage`, and constructs the client.
+ * package imports none of the packages these facts come from — takes the
+ * running sim's `usage`, and constructs the client.
  *
  * Construct-only: nothing here loads, subscribes or arms. The id lists and the
  * build facts are read now, because every producer and the registered catalog
@@ -19,7 +19,6 @@ import { SETTINGS_WINDOW_OPEN_WARNING_ID, SETTINGS_WINDOW_SERVER_WARNING_ID } fr
 import { getScenarioEngine } from "@iracedeck/audio-scenarios";
 import { splitVoiceId } from "@iracedeck/callout-script";
 import { getPluginPlatform, getPluginVersion } from "@iracedeck/deck-core";
-import { CAMERA_CATALOG_REJECTED_WARNING_ID, ELEVATION_WARNING_ID } from "@iracedeck/deck-iracing";
 import { observeBoundaryReports } from "@iracedeck/logger";
 import {
   onWarningRaised,
@@ -34,9 +33,9 @@ import { createUsageData, resolveUsageDataPath, type UsageData, type UsageSource
 import { VOICE_PACK_CUSTOM, VOICE_PACK_NONE } from "@iracedeck/usage-report";
 import { VOICE_SCRIPT_WARNING_ID } from "@iracedeck/voice-packs";
 
-import { BINDING_SETTING_KEYS } from "../actions.js";
 import { readBuildInfo, usageBuildInfo } from "../build-info.js";
-import { NATIVE_ADDON_WARNING_IDS, simulatedNativeAddons, usageNativeAddons } from "../native-addons.js";
+import { nativeAddonWarningIds, simulatedNativeAddons, usageNativeAddons } from "../native-addons.js";
+import type { ActionCatalog, SimModule } from "../product.js";
 import type { Core, Sim, VoicePacks } from "../types.js";
 
 /**
@@ -56,8 +55,8 @@ export function usageDeviceHostOf(platform: string): string {
 }
 
 /**
- * Every `_warnings` banner id the plugin raises (spec §5.3), each from its
- * producer's exported constant, so a renamed id moves here with it. A raised
+ * Every `_warnings` banner id the plugin raises (spec §5.3), the sim's own
+ * from its module and each of the others from its producer's exported constant, so a renamed id moves here with it. A raised
  * id outside this list counts as `warning:other`, so a producer added later
  * costs nothing but an `other` until it is listed.
  *
@@ -66,17 +65,18 @@ export function usageDeviceHostOf(platform: string): string {
  * `other`; and the voice-pack catalog override, which is a log line
  * (`warnIfCatalogOverride`), not a banner.
  */
-export const USAGE_WARNING_IDS: readonly string[] = Object.freeze([
-  SETUP_WARNING_QUALIFYING_PATTERN_WARNING_ID,
-  SETUP_WARNING_RACE_PATTERN_WARNING_ID,
-  SETTINGS_FILE_REJECTED_WARNING_ID,
-  SETTINGS_WINDOW_SERVER_WARNING_ID,
-  SETTINGS_WINDOW_OPEN_WARNING_ID,
-  ...Object.values(NATIVE_ADDON_WARNING_IDS),
-  VOICE_SCRIPT_WARNING_ID,
-  ELEVATION_WARNING_ID,
-  CAMERA_CATALOG_REJECTED_WARNING_ID,
-]);
+export function usageWarningIds(sim: Pick<SimModule, "native" | "warningIds">): readonly string[] {
+  return [
+    SETUP_WARNING_QUALIFYING_PATTERN_WARNING_ID,
+    SETUP_WARNING_RACE_PATTERN_WARNING_ID,
+    SETTINGS_FILE_REJECTED_WARNING_ID,
+    SETTINGS_WINDOW_SERVER_WARNING_ID,
+    SETTINGS_WINDOW_OPEN_WARNING_ID,
+    ...Object.values(nativeAddonWarningIds(sim.native)),
+    VOICE_SCRIPT_WARNING_ID,
+    ...sim.warningIds,
+  ];
+}
 
 /** The pack provenances that name a pack iRaceDeck publishes, so its id may be reported. */
 const REPORTABLE_PACK_PROVENANCE: ReadonlySet<string> = new Set(["catalog", "bundled-seed"]);
@@ -85,9 +85,11 @@ const REPORTABLE_PACK_PROVENANCE: ReadonlySet<string> = new Set(["catalog", "bun
  * The active Race Engineer voice as the report carries it: `<pack>::<voice>`
  * when its pack was installed from our catalog or seeded bundled, `custom` for
  * any other pack (sideloaded, the development root, one no longer installed),
- * `none` when there is no voice at all. Read at seal.
+ * `none` when there is no voice at all, or no Race Engineer. Read at seal.
  */
-export function classifyActiveVoice(voicePacks: Pick<VoicePacks, "state" | "service">): string {
+export function classifyActiveVoice(voicePacks: Pick<VoicePacks, "state" | "service"> | undefined): string {
+  if (!voicePacks) return VOICE_PACK_NONE;
+
   const active = resolveActiveRaceEngineerVoice(voicePacks.state.raceEngineerVoices);
 
   if (active === null) return VOICE_PACK_NONE;
@@ -108,28 +110,29 @@ export function classifyActiveVoice(voicePacks: Pick<VoicePacks, "state" | "serv
  * @internal
  */
 export function buildUsageSources(
-  core: Pick<Core, "adapter" | "nativeAddons" | "nativeLoadDiagnosis">,
-  voicePacks: VoicePacks,
+  core: Pick<Core, "adapter" | "sim" | "nativeAddons" | "nativeLoadDiagnosis">,
+  actions: Pick<ActionCatalog, "bindingSettingKeys">,
+  voicePacks: VoicePacks | undefined,
 ): UsageSources {
+  const addonWarningIds = nativeAddonWarningIds(core.sim.native);
   // A simulated block (#1694's manual-test switch) raises real banners; they
   // say nothing about this install, so they are never counted.
-  const simulatedWarnings = new Set(
-    simulatedNativeAddons(core.nativeAddons).map((addon) => NATIVE_ADDON_WARNING_IDS[addon]),
-  );
+  const simulatedWarnings = new Set(simulatedNativeAddons(core.nativeAddons).map((addon) => addonWarningIds[addon]));
   const isReal = (id: string): boolean => !simulatedWarnings.has(id);
 
   return {
     build: usageBuildInfo(readBuildInfo(core.adapter)),
     deviceHost: usageDeviceHostOf(getPluginPlatform()),
-    nativeAddons: () => usageNativeAddons(core.nativeAddons, core.nativeLoadDiagnosis.causes),
-    bindingKeys: BINDING_SETTING_KEYS,
+    nativeAddons: () => usageNativeAddons(core.sim.native, core.nativeAddons, core.nativeLoadDiagnosis.causes),
+    bindingKeys: actions.bindingSettingKeys,
     classifyVoice: () => classifyActiveVoice(voicePacks),
     // The catalog the Race Engineer phase registered; read once, since
-    // registration happens only at startup.
-    calloutIds: Array.from(getScenarioEngine().contracts(), (contract) => contract.id),
-    onCalloutStarted: (listener) => getScenarioEngine().onCalloutStarted(listener),
+    // registration happens only at startup. Without that phase there is no
+    // engine to ask.
+    calloutIds: voicePacks ? Array.from(getScenarioEngine().contracts(), (contract) => contract.id) : [],
+    onCalloutStarted: (listener) => (voicePacks ? getScenarioEngine().onCalloutStarted(listener) : () => undefined),
     onBoundaryReport: (listener) => observeBoundaryReports(listener),
-    warningIds: USAGE_WARNING_IDS,
+    warningIds: usageWarningIds(core.sim),
     raisedWarnings: () => raisedWarningIds().filter(isReal),
     onWarningRaised: (listener) =>
       onWarningRaised((id) => {
@@ -140,15 +143,21 @@ export function buildUsageSources(
 
 /**
  * Construct the usage data client (#1814). `voicePacks` must be the voice-pack
- * phase's handoff (the active voice's pack and provenance), and this phase runs
+ * phase's handoff (the active voice's pack and provenance), absent when that
+ * phase and the Race Engineer's did not run, and this phase runs
  * after the Race Engineer's, whose registered catalog is the callout id list.
  * Its usage file is `usage-data.json` beside the settings file, so
  * `IRACEDECK_SETTINGS_PATH` moves it too.
  */
-export function initUsageData(core: Core, sim: Pick<Sim, "usage">, voicePacks: VoicePacks): UsageData {
+export function initUsageData(
+  core: Core,
+  actions: Pick<ActionCatalog, "bindingSettingKeys">,
+  sim: { readonly running: Pick<Sim["running"], "usage"> },
+  voicePacks: VoicePacks | undefined,
+): UsageData {
   return createUsageData({
-    sources: buildUsageSources(core, voicePacks),
-    sim: sim.usage,
+    sources: buildUsageSources(core, actions, voicePacks),
+    sim: sim.running.usage,
     path: resolveUsageDataPath(resolveSettingsStorePath({ platform: getPluginPlatform(), env: process.env })),
     version: getPluginVersion(),
     logger: core.adapter.createLogger("UsageData"),

@@ -12,6 +12,7 @@
  * 4. `buildVoicePackLaunch` — the launch step `startServices` starts.
  * 5. `buildVoicePackWindowCommands` — the settings window's voice-pack commands.
  */
+import type { RaceEngineerModule } from "../product.js";
 import type { Audio, Core, VoicePacks } from "../types.js";
 import { buildVoicePackInstaller } from "./voice-packs/installer.js";
 import { buildVoicePackLaunch } from "./voice-packs/launch.js";
@@ -19,7 +20,11 @@ import { buildVoicePackScan } from "./voice-packs/scan.js";
 import { COMPILED_IN_VOICE_PACK_ENTRIES, seedableBundledPacks } from "./voice-packs/seed.js";
 import { buildVoicePackWindowCommands } from "./voice-packs/window-commands.js";
 
-export function initVoicePacks(core: Core, audio: Audio): VoicePacks {
+export function initVoicePacks(
+  core: Core,
+  audio: Audio,
+  raceEngineer: Pick<RaceEngineerModule, "stopPlayback">,
+): VoicePacks {
   const scan = buildVoicePackScan(core, audio);
 
   // The startup scan. It runs before the scenario engine and before
@@ -34,7 +39,7 @@ export function initVoicePacks(core: Core, audio: Audio): VoicePacks {
     audioDir: audio.rootDir,
     logger: scan.logger,
   });
-  const installer = buildVoicePackInstaller(core, scan, bundled);
+  const installer = buildVoicePackInstaller(core, scan, bundled, raceEngineer.stopPlayback);
   const launch = buildVoicePackLaunch(scan, installer);
   const windowCommands = buildVoicePackWindowCommands({
     service: scan.service,

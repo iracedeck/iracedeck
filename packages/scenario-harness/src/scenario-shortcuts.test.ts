@@ -723,11 +723,11 @@ describe('the "Autofuel takeover (replay)" shortcut (issue #474)', () => {
   /** The events the button itself produces, in order: what every preset has to end up playing. */
   const BUTTON_EVENTS: Published[] = [
     { event: "pitService.toggled", data: { service: "fuel", on: true } },
+    { event: "carControl.limiterToggled", data: { on: true } },
     { event: "pitLane.approaching", data: {} },
     { event: "pitService.readbackRequested", data: { reason: "entry" } },
     { event: "pitService.autoFuelSwitched", data: { on: true, refuel: false } },
     { event: "pitLane.entered", data: {} },
-    { event: "carControl.limiterToggled", data: { on: true } },
   ];
   /** The two replay-mode bookkeeping steps that bracket the run: the sequence's first and the teardown's. */
   const seedSteps = press.filter((s) => s.patch.IsReplayPlaying === true);
@@ -1951,7 +1951,8 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
     // is taken out inside one too (#1925), the four approach-zone buttons
     // (#1728), and since #1952 the three race-lap position buttons and the
     // three older caution buttons, for their race order, and "Limiter off on
-    // pit road", which takes its car off it, and the two retirement buttons, for
+    // pit road" and "Limiter dropped", which take their car off it, "Pit entry,
+    // limiter off, another car's pit call playing" (#2157), and the two retirement buttons, for
     // their race order (#1874), and no other.
     expect(withTeardown.map((s) => s.id).sort()).toEqual([
       "auto-fuel-off-no-refuel",
@@ -1973,8 +1974,11 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "incident-collision-during-spotter-call-qualifying",
       "incident-crash-into-full-course-caution",
       "incident-escalation-while-another-line-plays",
+      "limiter-dropped",
       "limiter-dropped-exit",
       "limiter-dropped-exit-early",
+      "limiter-entry-cuts-pit-call",
+      "limiter-entry-pit-call-waiting",
       "limiter-missing",
       "live-view-exit-drops-queued",
       "live-view-exit-keeps-race-result",
@@ -1995,9 +1999,11 @@ describe("the teardown after a failed run (issues #1167, #1113)", () => {
       "pit-status-empty-stop",
       "position-pit-visit-gained-one",
       "position-pit-visit-gained-two",
-      "position-pit-visit-level-silent",
+      "position-pit-visit-level",
       "position-pit-visit-lost-one",
       "position-pit-visit-lost-three",
+      "position-pit-visit-nobody-behind-silent",
+      "position-pit-visit-uncounted-silent",
       "position-race-improved",
       "race-status-cadence-hit",
       "race-status-leader",

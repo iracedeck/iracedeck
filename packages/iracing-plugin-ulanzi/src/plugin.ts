@@ -1,12 +1,13 @@
 /**
  * iRaceDeck Ulanzi plugin — the UlanziStudio entry point (#1349).
  *
- * Startup is `@iracedeck/plugin-runtime`'s `startPlugin`; this file builds
- * the host's adapter. The phases and their order:
+ * Startup is `@iracedeck/plugin-runtime`'s `startPlugin`, which is handed
+ * iRacing as its product (#2293); this file builds the host's adapter. The phases and their order:
  * `.claude/rules/plugin-structure.md`. Action UUIDs are the canonical
  * `com.iracedeck.sd.core.*` ones (UlanziStudio doesn't validate the UUID prefix).
  */
 import { UlanziPlatformAdapter } from "@iracedeck/deck-adapter-ulanzi";
+import { iracingProduct } from "@iracedeck/iracing-runtime";
 import { startPlugin } from "@iracedeck/plugin-runtime";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,4 +22,4 @@ const binDir = dirname(fileURLToPath(import.meta.url));
 // plugins use.
 const adapter = new UlanziPlatformAdapter(undefined, join(binDir, "..", "log"));
 
-startPlugin({ adapter, binDir });
+startPlugin({ adapter, binDir }, iracingProduct);

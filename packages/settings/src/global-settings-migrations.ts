@@ -268,17 +268,15 @@ const NOT_SEEDED: Readonly<Record<Exclude<SettingsStoreHostDerivation, "host-der
  * header gives for renames holds here too: a schema-declared key always holds
  * at least its default, so seeding one would do nothing. Any stored value,
  * `""` and `null` included, is kept: a cleared binding is the user's choice.
- * (The Property Inspector field is less strict — it re-saves its default when
- * it mounts over `""` — so a cleared binding lasts only until that panel next
- * opens. This seed does not add a second place that undoes it.)
+ * The Property Inspector field keeps to the same rule (#967).
  *
  * Each default is the short string of `key-bindings.json` (`"V"`,
  * `"Shift+V"`), written as the JSON the binding field saves for it
  * (`defaultBindingStoredValue`, the field's own parser). A default naming no
- * recordable key is skipped with a warning. The field, handed one, saves `""`;
- * the seed deliberately stores nothing instead, because a stored `""` reads as
- * a binding the user cleared, and a key that is no longer absent would never
- * be seeded again once the default is fixed.
+ * recordable key is skipped with a warning. Nothing is stored,
+ * by the field neither, because a stored `""` reads as a binding the user
+ * cleared, and a key that is no longer absent would never be seeded again once
+ * the default is fixed.
  *
  * Runs once per start, at the first moment the store is ready
  * (`runOnceSettingsStoreReady`). It writes only when the store is host-derived

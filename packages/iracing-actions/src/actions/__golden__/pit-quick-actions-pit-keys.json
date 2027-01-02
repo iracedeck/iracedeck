@@ -1,0 +1,1748 @@
+{
+  "a car that takes whole liters": {
+    "shown with nothing asked for, units 1": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | OFF #8a98f1b56ff1",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #17b4865bc6a3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    },
+    "shown with everything asked for, units 1": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | ON #4a28db82be4f",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | ON #983280da37da",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | ON #d194a62627b3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079"
+    },
+    "shown with two tires and some fuel, unarmed asked for, units 1": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | OFF #8a98f1b56ff1",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #17b4865bc6a3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    },
+    "shown with nothing asked for, units 0": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | OFF #8a98f1b56ff1",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #17b4865bc6a3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    },
+    "shown with everything asked for, units 0": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | ON #4a28db82be4f",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | ON #983280da37da",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | ON #d194a62627b3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079"
+    },
+    "shown with two tires and some fuel, unarmed asked for, units 0": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | OFF #8a98f1b56ff1",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #17b4865bc6a3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    },
+    "{\"mode\":\"clear-all-checkboxes\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "0.00 L, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "LAP 2 | ON #4a28db82be4f",
+        "atRest": "LAP 2 | ON #4a28db82be4f",
+        "asked": "0.00 L, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "LAP 2 | OFF #e4c118d754f2",
+        "atRest": "LAP 2 | OFF #e4c118d754f2",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "FAST | REPAIR | ON #983280da37da",
+        "atRest": "FAST | REPAIR | ON #983280da37da",
+        "asked": "0.00 L, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "FAST | REPAIR | OFF #8a98f1b56ff1",
+        "atRest": "FAST | REPAIR | OFF #8a98f1b56ff1",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "LAP 2 | ON #d194a62627b3",
+        "atRest": "LAP 2 | ON #d194a62627b3",
+        "asked": "0.00 L, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "LAP 2 | OFF #17b4865bc6a3",
+        "atRest": "LAP 2 | OFF #17b4865bc6a3",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"action\":\"windshield-tearoff\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "0.00 L, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "5.00 L, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "5.00 L, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "5.00 L, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "5.00 L, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "LAP 2 | OFF #e4c118d754f2",
+        "atRest": "LAP 2 | OFF #e4c118d754f2",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "LAP 2 | ON #4a28db82be4f",
+        "atRest": "LAP 2 | ON #4a28db82be4f",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "FAST | REPAIR | OFF #8a98f1b56ff1",
+        "atRest": "FAST | REPAIR | OFF #8a98f1b56ff1",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "FAST | REPAIR | ON #983280da37da",
+        "atRest": "FAST | REPAIR | ON #983280da37da",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "LAP 2 | OFF #17b4865bc6a3",
+        "atRest": "LAP 2 | OFF #17b4865bc6a3",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "LAP 2 | ON #d194a62627b3",
+        "atRest": "LAP 2 | ON #d194a62627b3",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"pit-summary\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"action\":\"windshield-tearoff\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, FastRepair, compound 1, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "5.00 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 1, autofuel"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "2.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "2.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "2.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "2.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "2.00 L, LFTireChange, LRTireChange, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "LAP 2 | ON #4a28db82be4f",
+        "atRest": "LAP 2 | ON #4a28db82be4f",
+        "asked": "2.00 L, LFTireChange, LRTireChange, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "LAP 2 | OFF #e4c118d754f2",
+        "atRest": "LAP 2 | OFF #e4c118d754f2",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "FAST | REPAIR | ON #983280da37da",
+        "atRest": "FAST | REPAIR | ON #983280da37da",
+        "asked": "2.00 L, LFTireChange, LRTireChange, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "FAST | REPAIR | OFF #8a98f1b56ff1",
+        "atRest": "FAST | REPAIR | OFF #8a98f1b56ff1",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "LAP 2 | ON #d194a62627b3",
+        "atRest": "LAP 2 | ON #d194a62627b3",
+        "asked": "2.00 L, LFTireChange, LRTireChange, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "LAP 2 | OFF #17b4865bc6a3",
+        "atRest": "LAP 2 | OFF #17b4865bc6a3",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"action\":\"windshield-tearoff\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "2.00 L, LFTireChange, LRTireChange, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "2.00 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #0dc171d2c3bb",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #42a098dd5d89",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | N/A #bdfac77c37e9",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  | N/A #a41263e5cb2e",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #d6dd008dcc87",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  | N/A #29b893e93bab",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #a765e0b00486",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #2c5819544f19",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | N/A #bdfac77c37e9"
+    },
+    "sent without the sim": [
+      "pit.clear",
+      "pit.clear",
+      "key f1",
+      "key f1"
+    ],
+    "shown once it is back": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | OFF #8a98f1b56ff1",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #17b4865bc6a3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    }
+  },
+  "a car that takes whole gallons": {
+    "shown with nothing asked for, units 1": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | OFF #8a98f1b56ff1",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #17b4865bc6a3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    },
+    "shown with everything asked for, units 1": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | ON #4a28db82be4f",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | ON #983280da37da",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | ON #d194a62627b3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079"
+    },
+    "shown with two tires and some fuel, unarmed asked for, units 1": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | OFF #8a98f1b56ff1",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #17b4865bc6a3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    },
+    "shown with nothing asked for, units 0": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | OFF #8a98f1b56ff1",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #17b4865bc6a3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    },
+    "shown with everything asked for, units 0": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | ON #4a28db82be4f",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | ON #983280da37da",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | ON #d194a62627b3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079"
+    },
+    "shown with two tires and some fuel, unarmed asked for, units 0": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | OFF #8a98f1b56ff1",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #17b4865bc6a3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    },
+    "{\"mode\":\"clear-all-checkboxes\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "0.00 L, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "LAP 2 | ON #4a28db82be4f",
+        "atRest": "LAP 2 | ON #4a28db82be4f",
+        "asked": "0.00 L, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "LAP 2 | OFF #e4c118d754f2",
+        "atRest": "LAP 2 | OFF #e4c118d754f2",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "FAST | REPAIR | ON #983280da37da",
+        "atRest": "FAST | REPAIR | ON #983280da37da",
+        "asked": "0.00 L, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "FAST | REPAIR | OFF #8a98f1b56ff1",
+        "atRest": "FAST | REPAIR | OFF #8a98f1b56ff1",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "LAP 2 | ON #d194a62627b3",
+        "atRest": "LAP 2 | ON #d194a62627b3",
+        "asked": "0.00 L, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "LAP 2 | OFF #17b4865bc6a3",
+        "atRest": "LAP 2 | OFF #17b4865bc6a3",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"action\":\"windshield-tearoff\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "0.00 L, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "18.93 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "18.93 L, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "18.93 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "18.93 L, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "LAP 2 | OFF #e4c118d754f2",
+        "atRest": "LAP 2 | OFF #e4c118d754f2",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "LAP 2 | ON #4a28db82be4f",
+        "atRest": "LAP 2 | ON #4a28db82be4f",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "FAST | REPAIR | OFF #8a98f1b56ff1",
+        "atRest": "FAST | REPAIR | OFF #8a98f1b56ff1",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "FAST | REPAIR | ON #983280da37da",
+        "atRest": "FAST | REPAIR | ON #983280da37da",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "LAP 2 | OFF #17b4865bc6a3",
+        "atRest": "LAP 2 | OFF #17b4865bc6a3",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "LAP 2 | ON #d194a62627b3",
+        "atRest": "LAP 2 | ON #d194a62627b3",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"action\":\"windshield-tearoff\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "18.93 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "7.57 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "7.57 L, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "7.57 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "7.57 L, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "7.57 L, LFTireChange, LRTireChange, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "LAP 2 | ON #4a28db82be4f",
+        "atRest": "LAP 2 | ON #4a28db82be4f",
+        "asked": "7.57 L, LFTireChange, LRTireChange, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "LAP 2 | OFF #e4c118d754f2",
+        "atRest": "LAP 2 | OFF #e4c118d754f2",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "FAST | REPAIR | ON #983280da37da",
+        "atRest": "FAST | REPAIR | ON #983280da37da",
+        "asked": "7.57 L, LFTireChange, LRTireChange, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "FAST | REPAIR | OFF #8a98f1b56ff1",
+        "atRest": "FAST | REPAIR | OFF #8a98f1b56ff1",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "LAP 2 | ON #d194a62627b3",
+        "atRest": "LAP 2 | ON #d194a62627b3",
+        "asked": "7.57 L, LFTireChange, LRTireChange, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "LAP 2 | OFF #17b4865bc6a3",
+        "atRest": "LAP 2 | OFF #17b4865bc6a3",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"action\":\"windshield-tearoff\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "7.57 L, LFTireChange, LRTireChange, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "7.57 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #0dc171d2c3bb",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #42a098dd5d89",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | N/A #bdfac77c37e9",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  | N/A #a41263e5cb2e",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #d6dd008dcc87",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  | N/A #29b893e93bab",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #a765e0b00486",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #2c5819544f19",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | N/A #bdfac77c37e9"
+    },
+    "sent without the sim": [
+      "pit.clear",
+      "pit.clear",
+      "key f1",
+      "key f1"
+    ],
+    "shown once it is back": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | OFF #8a98f1b56ff1",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #17b4865bc6a3",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    }
+  },
+  "a car on an oval": {
+    "shown with nothing asked for, units 1": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #b9df7ac34957",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | N/A #a99cbabf0190",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    },
+    "shown with everything asked for, units 1": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | ON #4a28db82be4f",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #b9df7ac34957",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | N/A #a99cbabf0190",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079"
+    },
+    "shown with two tires and some fuel, unarmed asked for, units 1": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #b9df7ac34957",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | N/A #a99cbabf0190",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    },
+    "shown with nothing asked for, units 0": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #b9df7ac34957",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | N/A #a99cbabf0190",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    },
+    "shown with everything asked for, units 0": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | ON #4a28db82be4f",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #b9df7ac34957",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | N/A #a99cbabf0190",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | ON #9b87270cf079"
+    },
+    "shown with two tires and some fuel, unarmed asked for, units 0": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #b9df7ac34957",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | N/A #a99cbabf0190",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    },
+    "{\"mode\":\"clear-all-checkboxes\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "0.00 L, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "LAP 2 | ON #4a28db82be4f",
+        "atRest": "LAP 2 | ON #4a28db82be4f",
+        "asked": "0.00 L, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "LAP 2 | OFF #e4c118d754f2",
+        "atRest": "LAP 2 | OFF #e4c118d754f2",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "FAST | REPAIR | N/A #b9df7ac34957",
+        "atRest": "FAST | REPAIR | N/A #b9df7ac34957",
+        "asked": "0.00 L, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "FAST | REPAIR | N/A #b9df7ac34957",
+        "atRest": "FAST | REPAIR | N/A #b9df7ac34957",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "LAP 2 | N/A #a99cbabf0190",
+        "atRest": "LAP 2 | N/A #a99cbabf0190",
+        "asked": "0.00 L, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "LAP 2 | N/A #a99cbabf0190",
+        "atRest": "LAP 2 | N/A #a99cbabf0190",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with nothing asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "0.00 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"action\":\"windshield-tearoff\"} with nothing asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "0.00 L, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "0.00 L, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "0.50 L, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "0.50 L, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "0.50 L, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "0.50 L, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "LAP 2 | OFF #e4c118d754f2",
+        "atRest": "LAP 2 | OFF #e4c118d754f2",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "LAP 2 | ON #4a28db82be4f",
+        "atRest": "LAP 2 | ON #4a28db82be4f",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "FAST | REPAIR | N/A #b9df7ac34957",
+        "atRest": "FAST | REPAIR | N/A #b9df7ac34957",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "FAST | REPAIR | N/A #b9df7ac34957",
+        "atRest": "FAST | REPAIR | N/A #b9df7ac34957",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "LAP 2 | N/A #a99cbabf0190",
+        "atRest": "LAP 2 | N/A #a99cbabf0190",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "LAP 2 | N/A #a99cbabf0190",
+        "atRest": "LAP 2 | N/A #a99cbabf0190",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"pit-summary\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with everything asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"action\":\"windshield-tearoff\"} with everything asked for": {
+      "first": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, FastRepair, compound 2, autofuel"
+      },
+      "second": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "0.50 L, LFTireChange, RFTireChange, LRTireChange, RRTireChange, FuelFill, WindshieldTearoff, FastRepair, compound 2, autofuel"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "0.20 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "PIT | CLEAR ALL #02936cb1c180",
+        "atRest": "PIT | CLEAR ALL #02936cb1c180",
+        "asked": "0.20 L, compound 0"
+      }
+    },
+    "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "0.20 L, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clear"
+        ],
+        "soon": "LAP 2 #829ce7acc816",
+        "atRest": "LAP 2 #829ce7acc816",
+        "asked": "0.20 L, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "0.20 L, LFTireChange, LRTireChange, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "LAP 2 | ON #4a28db82be4f",
+        "atRest": "LAP 2 | ON #4a28db82be4f",
+        "asked": "0.20 L, LFTireChange, LRTireChange, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "LAP 2 | OFF #e4c118d754f2",
+        "atRest": "LAP 2 | OFF #e4c118d754f2",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "FAST | REPAIR | N/A #b9df7ac34957",
+        "atRest": "FAST | REPAIR | N/A #b9df7ac34957",
+        "asked": "0.20 L, LFTireChange, LRTireChange, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "FAST | REPAIR | N/A #b9df7ac34957",
+        "atRest": "FAST | REPAIR | N/A #b9df7ac34957",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.fastRepair"
+        ],
+        "soon": "LAP 2 | N/A #a99cbabf0190",
+        "atRest": "LAP 2 | N/A #a99cbabf0190",
+        "asked": "0.20 L, LFTireChange, LRTireChange, FastRepair, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearFastRepair"
+        ],
+        "soon": "LAP 2 | N/A #a99cbabf0190",
+        "atRest": "LAP 2 | N/A #a99cbabf0190",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "PIT | SUMMARY #8a05dd222ddf",
+        "atRest": "PIT | SUMMARY #8a05dd222ddf",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      },
+      "second": {
+        "sent": [
+          "key f1"
+        ],
+        "soon": "LAP 2 #1fb74e16cd25",
+        "atRest": "LAP 2 #1fb74e16cd25",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "{\"action\":\"windshield-tearoff\"} with two tires and some fuel, unarmed asked for": {
+      "first": {
+        "sent": [
+          "pit.windshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "atRest": "WINDSHIELD | TEAROFF | ON #9b87270cf079",
+        "asked": "0.20 L, LFTireChange, LRTireChange, WindshieldTearoff, compound 0"
+      },
+      "second": {
+        "sent": [
+          "pit.clearWindshield"
+        ],
+        "soon": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "atRest": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+        "asked": "0.20 L, LFTireChange, LRTireChange, compound 0"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #0dc171d2c3bb",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #42a098dd5d89",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | N/A #bdfac77c37e9",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  | N/A #a41263e5cb2e",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #d6dd008dcc87",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  | N/A #29b893e93bab",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #a765e0b00486",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP  #2c5819544f19",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | N/A #bdfac77c37e9"
+    },
+    "sent without the sim": [
+      "pit.clear",
+      "pit.clear",
+      "key f1",
+      "key f1"
+    ],
+    "shown once it is back": {
+      "{\"mode\":\"clear-all-checkboxes\"}": "PIT | CLEAR ALL #02936cb1c180",
+      "{\"mode\":\"clear-all-checkboxes\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #829ce7acc816",
+      "{\"mode\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f",
+      "{\"mode\":\"windshield-tearoff\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | OFF #e4c118d754f2",
+      "{\"mode\":\"request-fast-repair\"}": "FAST | REPAIR | N/A #b9df7ac34957",
+      "{\"mode\":\"request-fast-repair\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 | N/A #a99cbabf0190",
+      "{\"mode\":\"pit-summary\"}": "PIT | SUMMARY #8a05dd222ddf",
+      "{\"mode\":\"pit-summary\",\"borderOverrides\":{\"enabled\":true},\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true}}": "LAP 2 #1fb74e16cd25",
+      "{\"action\":\"windshield-tearoff\"}": "WINDSHIELD | TEAROFF | OFF #bdeb6e72409f"
+    }
+  }
+}

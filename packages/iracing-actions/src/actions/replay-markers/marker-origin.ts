@@ -1,23 +1,16 @@
 /**
  * Where a replay marker came from (#1854), and how the two surfaces say it:
  * the dial's caption (`INCIDENT 2x` / `MANUAL`) and what the coloured band on a
- * key draws. Which marker each speaks of is `replay-markers-ops.ts`'s: the one
- * being reviewed on the dial (`reviewedMarkerOrigin`), the one the press acts
- * on for a key.
+ * key draws. The dial speaks of the marker being reviewed, a key of the one its
+ * press acts on.
  *
  * Pure and free of the action class, so the website's icon gallery fills its
  * sample keys through the same function the device does.
  */
 import { hexToGrayscale } from "@iracedeck/icon-composer";
+import type { MarkerOrigin } from "@iracedeck/sim-contract";
 
 import { type SwitchValueFrame, switchValueTemplateValues } from "../../shared/switch-target-value.js";
-
-/**
- * A marker added at the driver's own incident, with the incident's total when
- * it was added (null when the file carries none that reads), or one placed by
- * hand.
- */
-export type MarkerOrigin = { kind: "incident"; count: number | null } | { kind: "manual" };
 
 /** The dial's caption for the marker being reviewed. */
 export function markerOriginCaption(origin: MarkerOrigin): string {

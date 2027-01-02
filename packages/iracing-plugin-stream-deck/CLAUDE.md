@@ -1,8 +1,8 @@
 # @iracedeck/iracing-plugin-stream-deck
 
-Core Stream Deck plugin for iRaceDeck. Registers actions from `@iracedeck/iracing-actions` with the Elgato Stream Deck via `@iracedeck/deck-adapter-elgato`. Its `src/plugin.ts` is a shell (#1349): it builds the `ElgatoPlatformAdapter` and the host extension (`src/elgato-extension.ts`: Switch Profile, the profile switcher, the automatic profile switch by session kind, the connected-deck list, the device type for the changelog URL) and calls `@iracedeck/plugin-runtime`'s `startPlugin`, which runs the startup phases (`.claude/rules/plugin-structure.md`).
+Core Stream Deck plugin for iRaceDeck. Registers actions from `@iracedeck/iracing-actions` with the Elgato Stream Deck via `@iracedeck/deck-adapter-elgato`. Its `src/plugin.ts` is a shell (#1349): it builds the `ElgatoPlatformAdapter` and the host extension (`src/elgato-extension.ts`: Switch Profile, the profile switcher, the automatic profile switch by session kind, the connected-deck list, the device type for the changelog URL) and calls `@iracedeck/plugin-runtime`'s `startPlugin` with `@iracedeck/iracing-runtime`'s `iracingProduct` (#2293), which runs the startup phases (`.claude/rules/plugin-structure.md`).
 
-The automatic profile switch by session kind (#1111) is `src/session-profile-reactor.ts`, started from the extension's `start({ sim })` when the `profiles` feature flag is on. It is sim-neutral, and since #1500 so is the extension: `sim` is the `HostSim` the bootstrap builds in `initSim`, and the extension injects its session kind, raw session type, tick and sim exit into the reactor, so neither file imports a sim package. A `no-restricted-imports` block in `eslint.config.js` refuses `@iracedeck/deck-iracing`, `@iracedeck/sim-events-iracing`, `@iracedeck/iracing-sdk` and `@iracedeck/iracing-native` in `packages/iracing-plugin-*/src/**`; what the shell needs of the sim is added to `HostSim` in `plugin-runtime`, never imported here. `sim.onTick` runs after the translator has handled each tick, so the kind read inside is that tick's — the sim's contract, not the order of the SDK controller's subscribers, and the extension subscribes nothing to the controller itself. The extension also injects the global settings, the connected decks, `availableProfilesForDevice` (exported by `@iracedeck/iracing-actions`, the one reader of `profiles.json`) and deck-core's `getCurrentProfile` / `requestProfileSwitch`. At each tick, while the toggle is on, it gives the current (kind, mapped profile) pair to each connected deck that has not had it yet, so a manual switch mid-session is never fought and a deck the app reports late (the plugin started mid-session) is still switched; a row set to "Do not change the profile" marks the decks without switching them, and turning the toggle off forgets the session, the decks to return included, so turning it on again applies at once. Each connected deck gets its own variant through `resolveProfileNameForDevice`, on page 0, through `requestProfileSwitch` so the per-device history Back to previous walks sees it (#762); a deck with no variant is skipped, and a deck in `profileAutoSwitchExcludedDecks` (#1969) is neither switched nor returned, read live so a change mid-session applies at once. Before a deck's first automatic switch it remembers `getCurrentProfile`, and when iRacing exits it returns each deck it switched to that profile, or to the deck's bundled Default when none was known (a deck the user moved while it was left out goes back to the profile they moved it to), then forgets the session. A pure `resolveProfileForKind(kind, settings)` maps a kind to its row's display name. Design: Decision 4 of `docs/superpowers/specs/2026-09-04-issue-1111-profile-by-session-kind.md`.
+The automatic profile switch by session kind (#1111) is `src/session-profile-reactor.ts`, started from the extension's `start({ sim })` when the `profiles` feature flag is on. It is sim-neutral, and since #1500 so is the extension: `sim` is the `HostSim` the product's sim returns to `initSim`, and the extension injects its session kind, raw session type, tick and sim exit into the reactor, so neither file reads a sim package (the extension takes its actions, `STREAM_DECK_ACTIONS`, from `iracing-runtime`). A `no-restricted-imports` block in `eslint.config.js` refuses `@iracedeck/deck-iracing`, `@iracedeck/sim-events-iracing`, `@iracedeck/iracing-sdk` and `@iracedeck/iracing-native` in `packages/iracing-plugin-*/src/**`; what the shell needs of the sim is added to `HostSim` in `plugin-runtime` and filled in `iracing-runtime`, never imported here. `sim.onTick` runs after the translator has handled each tick, so the kind read inside is that tick's — the sim's contract, not the order of the SDK controller's subscribers, and the extension subscribes nothing to the controller itself. The extension also injects the global settings, the connected decks, `availableProfilesForDevice` (exported by `@iracedeck/iracing-actions`, the one reader of `profiles.json`) and deck-core's `getCurrentProfile` / `requestProfileSwitch`. At each tick, while the toggle is on, it gives the current (kind, mapped profile) pair to each connected deck that has not had it yet, so a manual switch mid-session is never fought and a deck the app reports late (the plugin started mid-session) is still switched; a row set to "Do not change the profile" marks the decks without switching them, and turning the toggle off forgets the session, the decks to return included, so turning it on again applies at once. Each connected deck gets its own variant through `resolveProfileNameForDevice`, on page 0, through `requestProfileSwitch` so the per-device history Back to previous walks sees it (#762); a deck with no variant is skipped, and a deck in `profileAutoSwitchExcludedDecks` (#1969) is neither switched nor returned, read live so a change mid-session applies at once. Before a deck's first automatic switch it remembers `getCurrentProfile`, and when iRacing exits it returns each deck it switched to that profile, or to the deck's bundled Default when none was known (a deck the user moved while it was left out goes back to the profile they moved it to), then forgets the session. A pure `resolveProfileForKind(kind, settings)` maps a kind to its row's display name. Design: Decision 4 of `docs/superpowers/specs/2026-09-04-issue-1111-profile-by-session-kind.md`.
 
 Action implementations live in `packages/iracing-actions/src/actions/<action-name>/`, with one folder per action. Shared utilities (base actions, keyboard service, icon templates, etc.) live in `packages/deck-core/src/`, and the global settings in `packages/settings/src/`. Actions import from `@iracedeck/deck-core`, and the global-settings names from `@iracedeck/settings`. Each name has one import path: this package re-exports none of them, and a test of those modules lives beside its module in the package that owns it (#1494 moved the last ones out of `src/shared/`, and #1375 removed the folder with its duplicate SVG shim; `src/svg.d.ts` is the one shim, as in the other shells).
 
@@ -14,7 +14,7 @@ Committed custom touch layouts for dial-capable actions live under `com.iracedec
 
 ## Adding a New Action
 
-Each action requires a set of new and modified files. Use `splits-delta-cycle` as the reference pattern for simple actions with global key bindings.
+Each action requires a set of new and modified files. Use `look-direction` as the reference for an action with keys alone, and `splits-delta-cycle` for one whose dial steps something.
 
 ### Files to create
 
@@ -22,84 +22,68 @@ Replace `{action-name}` with the kebab-case name (e.g., `my-action`) and `{Actio
 
 #### 1. Action source — `packages/iracing-actions/src/actions/{action-name}/{action-name}.ts`
 
-Mirror `splits-delta-cycle.ts` — the binding-dispatch pattern (never direct keyboard access):
+An action is written on the neutral contract (#714): its `keyView` says what a key shows, and `sendIntent` asks for something without knowing how the sim is told. What each mode asks for is in `{action-name}-commands.ts` beside it (step 10). Mirror `look-direction.ts`:
 
 ```typescript
-import {
-  assembleIcon,
-  CommonSettings,
-  ConnectionStateAwareAction,
-  getGlobalBorderSettings,
-  getGlobalGraphicSettings,
-  getGlobalTitleSettings,
-  type IDeckDidReceiveSettingsEvent,
-  type IDeckKeyDownEvent,
-  type IDeckWillAppearEvent,
-  resolveBorderSettings,
-  resolveGraphicSettings,
-  resolveIconColors,
-  resolveTitleSettings,
-} from "@iracedeck/deck-core";
-import { getGlobalColors } from "@iracedeck/settings";
-import defaultIconSvg from "@iracedeck/icons/{action-name}/default.svg";
+import { CommonSettings, ConnectionStateAwareAction, type IDeckKeyDownEvent } from "@iracedeck/deck-core";
+import nextIconSvg from "@iracedeck/icons/{action-name}/next.svg";
+import previousIconSvg from "@iracedeck/icons/{action-name}/previous.svg";
 import z from "zod";
 
-// Settings schema (use CommonSettings directly if no action-specific settings)
-const {ActionName}Settings = CommonSettings.extend({
-  direction: z.enum(["next", "previous"]).default("next"),
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+import { type KeyFace, staticKeyView } from "../../shared/static-key.js";
+import { {ACTION_NAME}_COMMANDS } from "./{action-name}-commands.js";
+
+const FACES: Readonly<Record<keyof typeof {ACTION_NAME}_COMMANDS, KeyFace>> = {
+  next: { iconSvg: nextIconSvg, title: "NEXT" },
+  previous: { iconSvg: previousIconSvg, title: "PREVIOUS" },
+};
+
+/**
+ * @internal Exported for testing
+ */
+export const {ActionName}Settings = CommonSettings.extend({
+  mode: z.enum(["next", "previous"]).default("next"),
 });
 
-type {ActionName}Settings = z.infer<typeof {ActionName}Settings>;
+export type {ActionName}Settings = z.infer<typeof {ActionName}Settings>;
 
 /**
- * @internal Exported for testing
- */
-export const GLOBAL_KEY_NAME = "{camelCaseCategory}{CamelCaseBinding}";
-
-/**
- * @internal Exported for testing
- */
-export function generate{ActionName}Svg(settings: {ActionName}Settings, bindingMissing = false): string {
-  const colors = resolveIconColors(defaultIconSvg, getGlobalColors(), settings.colorOverrides);
-  const title = resolveTitleSettings(defaultIconSvg, getGlobalTitleSettings(), settings.titleOverrides);
-  const border = resolveBorderSettings(defaultIconSvg, getGlobalBorderSettings(), settings.borderOverrides);
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
-  return assembleIcon({ graphicSvg: defaultIconSvg, colors, title, border, graphic, bindingMissing });
-}
-
-/**
- * {ActionName} Action
- * Description of what this action does.
+ * {ActionName}: what this action does.
  */
 export const {ACTION_NAME}_UUID = "com.iracedeck.sd.core.{action-name}" as const;
 
+// The logger is injected by plugin-runtime's registerActions: no logger field here.
 export class {ActionName} extends ConnectionStateAwareAction<{ActionName}Settings> {
-  // Logger is injected via constructor (by plugin-runtime's registerActions) — no logger field needed.
-  //
-  // Lifecycle (see splits-delta-cycle.ts for the full implementation):
-  // - onWillAppear / onDidReceiveSettings: call super FIRST, parse settings with
-  //   parseKeepingValidFields (shared/keep-valid-settings.ts, #1850: one bad
-  //   field falls back alone, never the whole key), then update the display.
-  //   Nothing to declare about bindings or the connection: the base class
-  //   draws the disconnected look (#1599). Only a
-  //   mode that works without iRacing overrides needsSim(settings) to return false.
-  // - onKeyDown: execute the binding via await this.tapBinding(key). Use
-  //   holdBinding/releaseBinding for hold-style actions (see
-  //   .claude/rules/keyboard-shortcuts.md). Never call getKeyboard() in actions.
-  // - updateDisplay: compute the per-context missing-binding flag (#612) and
-  //   register the regenerate callback:
-  //     const svg = generate{ActionName}Svg(settings, this.isBindingMissing(key));
-  //     await this.setKeyImage(ev, svg);
-  //     this.setRegenerateCallback(ev.action.id, () =>
-  //       generate{ActionName}Svg(settings, this.isBindingMissing(key)));
+  protected override readonly keyView = staticKeyView<{ActionName}Settings>({
+    readSettings: (stored) => this.parseSettings(stored),
+    needs: ({ mode }) => {ACTION_NAME}_COMMANDS[mode],
+    face: ({ mode }) => FACES[mode],
+  });
+
+  override async onKeyDown(ev: IDeckKeyDownEvent<{ActionName}Settings>): Promise<void> {
+    this.logger.info("Key down received");
+    const { mode } = this.parseSettings(ev.payload.settings);
+
+    await this.sendIntent({ACTION_NAME}_COMMANDS[mode].intent, { origin: { contextId: ev.action.id } });
+  }
+
+  // One bad stored field falls back alone, never the whole key (#1850).
+  private parseSettings(settings: unknown): {ActionName}Settings {
+    return parseKeepingValidFields({ActionName}Settings, settings, debugDroppedFields(this.logger));
+  }
 }
 ```
 
-Full requirements (base class, UUID export, event types, Zod usage, super calls, logging) are in `.claude/rules/stream-deck-actions.md`; binding execution rules are in `.claude/rules/keyboard-shortcuts.md`.
+- A press that lasts for as long as the key is down passes `press: "hold"`; the base ends it, so nothing handles the key's release.
+- A key that shows something live has a `keyView` of its own (`readSettings`, `needs`, `view`, `draw`) instead of `staticKeyView`. That, a dial's `dialView` and what the base class does for an action: *Moving an action* in `packages/sim-contract/CLAUDE.md`. An intent that doesn't exist yet: *Adding an intent* there.
+- The base draws the key, its disconnected look (#1599) and its missing-binding warning (#612). Only a mode that works without the sim overrides `needsSim(settings)` to return false.
+
+Full requirements (base class, UUID export, event types, Zod usage, super calls, logging) are in `.claude/rules/stream-deck-actions.md`.
 
 #### 2. Unit tests — `packages/iracing-actions/src/actions/{action-name}/{action-name}.test.ts`
 
-Must mock `@iracedeck/deck-core`, and `@iracedeck/settings` for the global-settings names such as `getGlobalSettings` and `getGlobalColors`, before importing — the canonical mock block (including the binding-dispatch stubs `tapBinding` / `holdBinding` / `releaseBinding`) is in `.claude/rules/action-tests.md`. Actions that pass `bindingMissing` into icon generation must additionally stub `isBindingMissing` on the mock `ConnectionStateAwareAction`. See `packages/iracing-actions/src/actions/splits-delta-cycle/splits-delta-cycle.test.ts` for the full pattern.
+Run the action on `NeutralDeck` (`packages/iracing-actions/src/shared/neutral-deck.test-support.ts`) and mock no module: the test binds keys, sets the car and reads what was tapped or held. See `packages/iracing-actions/src/actions/look-direction/look-direction.test.ts`, and for an action whose press is a hold, its `withHoldsEnded`. The mock blocks in `.claude/rules/action-tests.md` are for what talks to iRacing directly.
 
 #### 3. Icon SVGs — `packages/icons/{action-name}/*.svg`
 
@@ -186,14 +170,14 @@ Match the include set of the reference `splits-delta-cycle/splits-delta-cycle.ej
 </html>
 ```
 
-- The `ird-binding-status` line under the Mode selector is **mandatory** for any action with a comms-catalog entry (#612, see step 10). Always `<%=` (HTML-escaped) for the `comms` attribute, never `<%-`.
+- The `ird-binding-status` line under the Mode selector is **mandatory** for any action listed in `action-commands.ts` (#612, see step 10). Always `<%=` (HTML-escaped) for the `comms` attribute, never `<%-`.
 - **Never add a plugin-global setting to an action PI** (#1003). `key-bindings-section` is the only global surface left, and only because an action's own bindings are contextual to it. Everything else belongs in the settings window — see `.claude/rules/settings-window.md`.
 - `require('./data/...')` resolves relative to `packages/iracing-actions/src/actions/data/` regardless of nesting depth.
 - Partial reference, shared CSS classes, and the conditional show/hide pattern for mode-dependent settings: `.claude/rules/pi-templates.md` and `.claude/rules/stream-deck-actions.md` (the reference `.ejs` has a working conditional-visibility script).
 
 ### Files to modify
 
-#### 7. Register in the shared action list — `packages/plugin-runtime/src/actions.ts`
+#### 7. Register in the shared action list — `packages/iracing-runtime/src/actions.ts`
 
 One registration serves all three plugins (#1349); no plugin's `plugin.ts` changes. **Maintain alphabetical order** in both the import block and the list.
 
@@ -203,7 +187,7 @@ First, export the UUID and class from `packages/iracing-actions/src/index.ts`:
 export { {ACTION_NAME}_UUID, {ActionName} } from "./actions/{action-name}/{action-name}.js";
 ```
 
-Then in `packages/plugin-runtime/src/actions.ts`, import from `@iracedeck/iracing-actions` and add an entry to `SHARED_ACTIONS` — the scope is the logger name the action logs under:
+Then in `packages/iracing-runtime/src/actions.ts`, import from `@iracedeck/iracing-actions` and add an entry to `SHARED_ACTIONS` — the scope is the logger name the action logs under:
 
 ```typescript
 import { {ACTION_NAME}_UUID, {ActionName} } from "@iracedeck/iracing-actions";
@@ -211,7 +195,7 @@ import { {ACTION_NAME}_UUID, {ActionName} } from "@iracedeck/iracing-actions";
 { uuid: {ACTION_NAME}_UUID, scope: "{ActionName}", create: (logger) => new {ActionName}(logger) },
 ```
 
-An action only Stream Deck has goes in `STREAM_DECK_ACTIONS` instead, which the Elgato extension hands the bootstrap as its `extraActions` (Switch Profile is the one today). Add the same UUID and scope to the `SHARED_SCOPES` table in `packages/plugin-runtime/src/actions.test.ts`; that test also fails until every plugin's manifest declares exactly the registered actions — so the manifests come next: this plugin's (step 8), `packages/iracing-plugin-mirabox/com.iracedeck.sd.core.sdPlugin/manifest.json` and `packages/iracing-plugin-ulanzi/com.ulanzi.iracedeck.ulanziPlugin/manifest.json`.
+An action only Stream Deck has goes in `STREAM_DECK_ACTIONS` instead, which the Elgato extension hands the bootstrap as its `extraActions` (Switch Profile is the one today). Add the same UUID and scope to the `SHARED_SCOPES` table in `packages/iracing-runtime/src/actions.test.ts`; that test also fails until every plugin's manifest declares exactly the registered actions — so the manifests come next: this plugin's (step 8), `packages/iracing-plugin-mirabox/com.iracedeck.sd.core.sdPlugin/manifest.json` and `packages/iracing-plugin-ulanzi/com.ulanzi.iracedeck.ulanziPlugin/manifest.json`.
 
 #### 8. Declare in manifest — `com.iracedeck.sd.core.sdPlugin/manifest.json`
 
@@ -239,17 +223,17 @@ Add entry to the `Actions` array:
 
 #### 9. Add key bindings — `packages/iracing-actions/src/actions/data/key-bindings.json`
 
-Add a new category with binding entries — field reference in `.claude/rules/pi-templates.md` §"Key Bindings JSON Format". The `setting` value is the flat global setting key and **must match** what the action passes to `tapBinding` / `holdBinding` and `isBindingMissing`.
+Add a new category with binding entries — field reference in `.claude/rules/pi-templates.md` §"Key Bindings JSON Format". The `setting` value is the flat global setting key and **must match** the `binding` that the intent's route names in `packages/deck-iracing/src/intent-routes.ts`.
 
-#### 10. Add comms catalog entry — `packages/iracing-actions/src/actions/comms-catalog.ts` (#612)
+#### 10. List what each mode asks for — `packages/iracing-actions/src/actions/action-commands.ts` (#612)
 
-Add one `CommDescriptor` per mode (api / chat / keybind — use the `keybind` / `keybindBy` / `keybindKeys` / `keybindAnyKeys` / `keybindFixed` helpers). Editing the catalog in a Claude Code session regenerates the JSON the PI reads through the post-edit hook; outside one, run it yourself:
+Declare the modes' intents in the action's `<action>-commands.ts`, such as `next: one("replay.nextLap")` with `one` from `@iracedeck/sim-contract`, and list it here with the setting that selects the mode. Editing either in a Claude Code session regenerates the JSON the PI reads through the post-edit hook; outside one, run it yourself:
 
 ```bash
 pnpm generate:action-comms
 ```
 
-A freshness test (`comms-catalog.test.ts`) fails if the committed `data/action-comms.json` drifts from the catalog, and a cross-check requires every keybind key to exist in `key-bindings.json`. Together with the `ird-binding-status` line (step 6) and the `bindingMissing` icon flag (step 1), this is the mandatory #612 wiring — details in `.claude/rules/stream-deck-actions.md` §"Per-Mode Communication Method & Binding Status". Display-only actions that issue no iRacing command get no entry and no status line.
+A freshness test (`action-commands.test.ts`) fails if the committed `data/action-comms.json` drifts from them, and a cross-check requires every keybind key to exist in `key-bindings.json`. Together with the `ird-binding-status` line (step 6) and the view's `needs` (step 1), this is the mandatory #612 wiring — details in `.claude/rules/stream-deck-actions.md` §"Per-Mode Communication Method & Binding Status". Display-only actions that issue no iRacing command get no entry and no status line.
 
 #### 11. Add documentation URL — `packages/iracing-actions/src/actions/data/docs-urls.json`
 
@@ -274,7 +258,7 @@ After implementation, verify all pass before committing:
 ```bash
 pnpm lint:fix    # Auto-fix lint issues
 pnpm format:fix  # Auto-fix formatting
-pnpm test        # All tests pass (includes the comms-catalog freshness test)
+pnpm test        # All tests pass (includes the action-comms freshness test)
 pnpm build       # Build succeeds (skip if watch mode is running)
 ```
 
@@ -288,7 +272,7 @@ node scripts/generate-icon-defaults.mjs
 **Also update the actions reference** when adding, removing, or modifying actions:
 - `docs/reference/actions.json` — add/update the action entry with all modes
 - `.claude/skills/iracedeck-actions/SKILL.md` — update category overview and per-category tables
-- All plugin packages — the shared list in `packages/plugin-runtime/src/actions.ts`, and the manifest for `iracing-plugin-stream-deck`, `iracing-plugin-mirabox`, **and** `iracing-plugin-ulanzi`
+- All plugin packages — the shared list in `packages/iracing-runtime/src/actions.ts`, and the manifest for `iracing-plugin-stream-deck`, `iracing-plugin-mirabox`, **and** `iracing-plugin-ulanzi`
 
 ## Telemetry-Aware Icons
 

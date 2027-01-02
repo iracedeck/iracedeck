@@ -63,7 +63,8 @@ export function otherDriverNameRef(
  * both, so the branch and the clip can't disagree.
  *
  * @param family - The prefix of the family's vocabulary.
- * @param carIdxOf - The car the fire is about, from its own event, never "the car ahead" of the moment.
+ * @param carIdxOf - The car the fire is about, from its own event, never "the car ahead" of the moment. The one line
+ *   whose event names no car is the call after a pass (`overtake-next-ahead.ts`).
  */
 export function defineDriverName(
   engine: Pick<IScenarioEngine, "defineVar" | "defineCond" | "recordedBases">,

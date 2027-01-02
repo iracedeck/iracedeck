@@ -14,16 +14,9 @@ export {
   onIRacingTerminated,
 } from "./app-monitor.js";
 export { IRACING_EXIT_SDK_CONFIRM_MS } from "./exit-confirm.js";
-export { isAutofuelActive, isAutofuelEnabled, isFuelFillOn, isPitstopActive } from "./fuel-telemetry.js";
-export {
-  formatFuelAmount,
-  fuelFromDisplayUnits,
-  fuelToDisplayUnits,
-  getFuelUnitSuffix,
-  isMetricUnits,
-} from "./unit-conversion.js";
 export { createElevationCheckSubscriber, type ElevationCheckOptions, hasElevationMismatch } from "./elevation-check.js";
 export { ELEVATION_WARNING_ID, ELEVATION_WARNING_MESSAGE, evaluateElevationWarning } from "./elevation-warning.js";
+export { evaluateSessionStringWarning, SESSION_STRING_WARNING_ID } from "./session-string-warning.js";
 export {
   createReplaySessionSubscriber,
   replaySessionHeaderFromSessionInfo,
