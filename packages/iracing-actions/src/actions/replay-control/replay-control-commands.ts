@@ -38,13 +38,13 @@ export const REPLAY_CONTROL_COMMANDS = {
   "prev-lap": one("replay.previousLap"),
   "next-incident": bySetting("incidentTarget", {
     "all-cars": "replay.nextIncident",
-    "viewed-car": "replay.nextViewedCarsIncident",
-    "always-my-car": "replay.nextMyIncident",
+    "viewed-car": "replay.viewedCar.incident.next",
+    "always-my-car": "replay.myCar.incident.next",
   } satisfies Record<IncidentTarget, SimIntent>),
   "prev-incident": bySetting("incidentTarget", {
     "all-cars": "replay.previousIncident",
-    "viewed-car": "replay.previousViewedCarsIncident",
-    "always-my-car": "replay.previousMyIncident",
+    "viewed-car": "replay.viewedCar.incident.previous",
+    "always-my-car": "replay.myCar.incident.previous",
   } satisfies Record<IncidentTarget, SimIntent>),
   "jump-to-beginning": one("replay.jumpToBeginning"),
   "jump-to-live": one("replay.jumpToLive"),
@@ -74,8 +74,8 @@ export interface TurnSteps<Intent extends SteppedIntent = SteppedIntent> {
 /** The steps of the dial's Incident mode, by whose incidents they go through (#1641). */
 export const REPLAY_DIAL_INCIDENT_STEPS = {
   "all-cars": { clockwise: "replay.nextIncident", counterClockwise: "replay.previousIncident" },
-  "viewed-car": { clockwise: "replay.nextViewedCarsIncident", counterClockwise: "replay.previousViewedCarsIncident" },
-  "always-my-car": { clockwise: "replay.nextMyIncident", counterClockwise: "replay.previousMyIncident" },
+  "viewed-car": { clockwise: "replay.viewedCar.incident.next", counterClockwise: "replay.viewedCar.incident.previous" },
+  "always-my-car": { clockwise: "replay.myCar.incident.next", counterClockwise: "replay.myCar.incident.previous" },
 } as const satisfies Readonly<Record<IncidentTarget, TurnSteps>>;
 
 /** Every other mode of the dial whose turn takes steps of its own; the rest walk the ladder of speeds. */

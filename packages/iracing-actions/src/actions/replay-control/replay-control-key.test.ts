@@ -56,8 +56,8 @@ describe("what a key shows", () => {
   describe("Next / Previous Incident (#1641)", () => {
     const canStep = {
       ...replayState().canStep,
-      viewedCarsIncident: { back: true, forward: false },
-      myIncident: { back: false, forward: true },
+      viewedCar: { incident: { back: true, forward: false } },
+      myCar: { incident: { back: false, forward: true } },
     };
     const isUnavailable = (
       mode: string,
@@ -122,10 +122,10 @@ describe("what an incident key asks for (#1641)", () => {
   it.each([
     ["next-incident", undefined, "replay.nextIncident"],
     ["prev-incident", "all-cars", "replay.previousIncident"],
-    ["next-incident", "viewed-car", "replay.nextViewedCarsIncident"],
-    ["prev-incident", "viewed-car", "replay.previousViewedCarsIncident"],
-    ["next-incident", "always-my-car", "replay.nextMyIncident"],
-    ["prev-incident", "always-my-car", "replay.previousMyIncident"],
+    ["next-incident", "viewed-car", "replay.viewedCar.incident.next"],
+    ["prev-incident", "viewed-car", "replay.viewedCar.incident.previous"],
+    ["next-incident", "always-my-car", "replay.myCar.incident.next"],
+    ["prev-incident", "always-my-car", "replay.myCar.incident.previous"],
   ])("%s of %s is %s", async (mode, incidentTarget, intent) => {
     const event = {
       action: { id: "key-1", isDial: () => false, isKey: () => true, setTitle: vi.fn(), setImage: vi.fn() },

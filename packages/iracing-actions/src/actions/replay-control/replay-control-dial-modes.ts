@@ -126,9 +126,9 @@ function incidentsOf(
     case "all-cars":
       return { caption: searchCaption(replay, "incident", () => ""), sides: BOTH_WAYS };
     case "viewed-car":
-      return { caption: numbered(camera.carNumber), sides: sidesOf(replay.canStep.viewedCarsIncident) };
+      return { caption: numbered(camera.carNumber), sides: sidesOf(replay.canStep.viewedCar.incident) };
     case "always-my-car":
-      return { caption: numbered(car.number), sides: sidesOf(replay.canStep.myIncident) };
+      return { caption: numbered(car.number), sides: sidesOf(replay.canStep.myCar.incident) };
   }
 }
 
