@@ -1,20 +1,20 @@
 /**
  * Fuel Service — the fuel step check (issue #1314).
  *
- * iRacing banks a requested fuel amount on a car-specific grid: the MX-5 banks
+ * Some sims bank a requested fuel amount on a car-specific grid: iRacing's MX-5 banks
  * whole US gallons (3.785 L), the Porsche 911 GT3 whole liters, and nothing in
- * session info or telemetry says which. A request smaller than half the car's
+ * what the sim reports says which. A request smaller than half the car's
  * step rounds straight back to where it was, so an Add / Reduce press would do
  * nothing. Rather than a per-car table, every stepping press is checked:
  *
- * - after a send, `PitSvFuel` is watched for up to {@link FUEL_STEP_WATCH_MS};
+ * - after a send, the requested amount is watched for up to {@link FUEL_STEP_WATCH_MS};
  *   once it moves in the press's direction the press is done;
  * - when it does not move, the next whole liter further in the same direction
  *   is sent and watched again, up to {@link FUEL_STEP_MAX_EXTRA_LTR} past the
  *   press's own request, after which the check stops and logs at info (tank
  *   full, request at zero, or the car is not in a pit-service state);
  * - the smallest move that is known to land is remembered per car (the
- *   player's `CarPath`) and direction for the plugin's lifetime, and a later
+ *   player's car) and direction for the plugin's lifetime, and a later
  *   press whose own move is smaller is bumped up to it, so it lands on its
  *   first send — while a press larger than the car's step goes out unchanged
  *   (see {@link FuelStepper} for how the memory is kept);
@@ -24,15 +24,16 @@
  *   instead of restarting a check that never finishes;
  * - any other command sent through the {@link FuelPipeline} (a Clear Fuel or
  *   Set Fuel Amount press, a dial gesture, the fill-to monitor's clear) cancels
- *   the running check and the queued press, so a later escalation cannot undo it.
+ *   the running check and the queued press, so a later escalation cannot undo it;
+ *   autofuel turning on does the same, since the amount is then the sim's to set.
  *
  * A step completes by one of two rules, chosen by the request's form
  * ({@link FuelStepRequest}):
  *
  * - **the move rule** (Add / Reduce Fuel, the dial's Add Amount): done once
- *   `PitSvFuel` moves in the press's direction;
+ *   the requested amount moves in the press's direction;
  * - **the floor rule** (the dial's Target Amount, #1483): the request is a
- *   floor, the least the stop must add, and the step is done once `PitSvFuel`
+ *   floor, the least the stop must add, and the step is done once the requested amount
  *   is at or above it. Fill To rounds its add up so a stop never finishes
  *   under target, and a car whose step is coarser than a liter would otherwise
  *   round that add back down to the grid point below. The stepper picks the
@@ -40,7 +41,7 @@
  *   liter at a time while the bank stays short, bounded as above.
  *
  * The car's fuel step itself (one grid point: 3.785 L on the MX-5, 1 L on the
- * Porsche) is learned per `CarPath` from steps that landed exactly one grid
+ * Porsche) is learned per car from steps that landed exactly one grid
  * point away, and is what the floor rule's first request and the dial's
  * fill-to monitor use (see {@link FuelStepper}).
  *
@@ -49,23 +50,23 @@
  * pit request. Specs: `docs/superpowers/specs/2026-10-18-issue-1314-fuel-step-per-car.md`,
  * `docs/superpowers/specs/2026-10-25-issue-1483-fill-to-fuel-step.md`.
  */
-import type { SessionInfo, TelemetryData } from "@iracedeck/iracing-sdk";
 import type { ILogger } from "@iracedeck/logger";
+import type { SimState } from "@iracedeck/sim-contract";
 
 import type { FuelPipeline } from "./fuel-pipeline.js";
 
 /**
  * @internal Exported for testing
  *
- * How long one send is watched for `PitSvFuel` to move. Telemetry runs at 60 Hz
- * and iRacing reflects a pit command within a tick or two, so this is generous.
+ * How long one send is watched for the requested amount to move. The sim reports at 60 Hz
+ * and reflects a pit command within a tick or two, so this is generous.
  */
 export const FUEL_STEP_WATCH_MS = 300;
 
 /**
  * @internal Exported for testing
  *
- * How often `PitSvFuel` is re-read while a send is watched (about one tick).
+ * How often the requested amount is re-read while a send is watched (about one tick).
  */
 export const FUEL_STEP_POLL_MS = 20;
 
@@ -77,7 +78,7 @@ export const FUEL_STEP_POLL_MS = 20;
  */
 export const FUEL_STEP_MAX_EXTRA_LTR = 8;
 
-/** A `PitSvFuel` change smaller than this is float noise, not a move. */
+/** A change of the requested amount smaller than this is float noise, not a move. */
 const MOVE_EPSILON_LTR = 0.01;
 
 /**
@@ -137,7 +138,7 @@ export interface FuelStepFloorRequest {
 }
 
 /**
- * What a press asks for, resolved from the `PitSvFuel` baseline when its check
+ * What a press asks for, resolved from the baseline (the requested amount) when its check
  * STARTS — a queued press must run from the baseline the previous check left.
  */
 export type FuelStepRequest = FuelStepMoveRequest | FuelStepFloorRequest;
@@ -145,23 +146,23 @@ export type FuelStepRequest = FuelStepMoveRequest | FuelStepFloorRequest;
 /**
  * How a step ended.
  *
- * - `landed` — the move rule: `PitSvFuel` moved in the press's direction. The
- *   floor rule: `PitSvFuel` is at or above the floor — at once when it differs
+ * - `landed` — the move rule: the requested amount moved in the press's direction. The
+ *   floor rule: the requested amount is at or above the floor — at once when it differs
  *   from the baseline, or, when it still equals a baseline already at or above
  *   the floor, once the watch has expired (the send may not have shown yet).
  * - `unmoved` — the move rule: nothing moved up to {@link FUEL_STEP_MAX_EXTRA_LTR}
  *   past the request. The floor rule: the bank stayed below the floor that far.
  * - `emptied` — the request reached zero, so the request was emptied instead (see {@link FuelStepper}).
- * - `unchecked` — sent once without a check (`direction: null`, or `PitSvFuel` unreadable).
+ * - `unchecked` — sent once without a check (`direction: null`, or the requested amount unreadable).
  * - `skipped` — the resolver asked for nothing (or a floor at or below zero).
  * - `superseded` — a newer press replaced this one in the queue before it ran.
- * - `cancelled` — another fuel command took over the request.
+ * - `cancelled` — another fuel command, or autofuel, took over the request.
  */
 export type FuelStepOutcome = "landed" | "unmoved" | "emptied" | "unchecked" | "skipped" | "superseded" | "cancelled";
 
 export interface FuelStepResult {
   outcome: FuelStepOutcome;
-  /** `PitSvFuel` when the step started (liters); undefined when it never started. */
+  /** The requested amount when the step started (liters); undefined when it never started. */
   baselineLtr?: number;
   /** The floor of a floor request (liters); undefined for a move request or a step that never resolved. */
   floorLtr?: number;
@@ -174,7 +175,7 @@ export interface FuelStepResult {
   sentLtr?: number;
   /** Whole liters sent beyond the press's own request (the bump to the learned minimum move included). */
   extraLtr: number;
-  /** `PitSvFuel` when the step ended; undefined when unreadable or the step never started. */
+  /** The requested amount when the step ended; undefined when unreadable or the step never started. */
   endLtr?: number;
 }
 
@@ -190,12 +191,20 @@ export type FuelStepEndHandler = (result: FuelStepResult) => void;
 /** What the stepper reads from the owning action. */
 export interface FuelStepHost {
   readonly logger: ILogger;
-  getTelemetry(): TelemetryData | null;
-  getSessionInfo(): SessionInfo | null;
+  /** The sim now: a check reads it from a timer. */
+  getState(): SimState | null;
+  /**
+   * A check has run its course and none follows it, so the request is anybody's
+   * again. Not told of a check another command cancelled: that command owns the
+   * request, and has not gone out yet.
+   */
+  onIdle(): void;
 }
 
 /** A press waiting in the queue, or the one whose check is running. */
 interface PendingStep {
+  /** The key or dial that asked, whose name its commands carry. */
+  contextId: string;
   resolve: FuelStepResolver;
   onEnd?: FuelStepEndHandler;
   done: (result: FuelStepResult) => void;
@@ -209,13 +218,13 @@ interface RunningStep extends PendingStep {
   baselineLtr: number;
   firstLtr: number;
   /** The player's car, the key the learned fuel step is kept under; null when unknown. */
-  carPath: string | null;
+  carId: string | null;
   /**
-   * The minimum-move memory key (`<CarPath>|<direction>`), or null when the car
+   * The minimum-move memory key (`<car>|<direction>`), or null when the car
    * is unknown or the step follows the floor rule (which never uses it).
    */
   memoryKey: string | null;
-  /** The last `PitSvFuel` read while watching (the baseline until a read). */
+  /** The requested amount as last read while watching (the baseline until a read). */
   lastReadingLtr: number;
   /** {@link lastReadingLtr} when the current send went out: what the previous send left banked. */
   readingBeforeSendLtr: number;
@@ -238,46 +247,15 @@ interface RunningStep extends PendingStep {
   timer: ReturnType<typeof setTimeout> | null;
 }
 
-/**
- * Reads `PitSvFuel` (the requested pit fuel add, liters) from telemetry, or
- * undefined when unavailable. The one reader both Fuel Service surfaces use:
- * it lives here, the leaf of the fuel modules, so the dial surface can import
- * it without a cycle.
- */
-export function readPitSvFuel(telemetry: TelemetryData | null): number | undefined {
-  const value = telemetry?.PitSvFuel;
-
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
-
-/**
- * The player's car path (`DriverInfo.Drivers[DriverCarIdx].CarPath`, e.g.
- * `"mx5 mx52016"`), the key the minimum moves and the fuel step are remembered
- * under — also read by the dial's fill-to monitor to look up the learned step
- * (#1483). Null when session info does not name it.
- */
-export function readPlayerCarPath(sessionInfo: SessionInfo | null): string | null {
-  const driverInfo = (sessionInfo as Record<string, unknown> | null)?.DriverInfo as Record<string, unknown> | undefined;
-  const carIdx = driverInfo?.DriverCarIdx;
-  const drivers = driverInfo?.Drivers;
-
-  if (typeof carIdx !== "number" || !Array.isArray(drivers)) return null;
-
-  const player = drivers.find(
-    (driver): driver is Record<string, unknown> =>
-      typeof driver === "object" && driver !== null && (driver as Record<string, unknown>).CarIdx === carIdx,
-  );
-  const carPath = player?.CarPath;
-
-  return typeof carPath === "string" && carPath.length > 0 ? carPath : null;
-}
+/** The litres now asked for of the next stop, or undefined when the sim doesn't say. */
+const requestedLtr = (ird: SimState | null): number | undefined => ird?.pit.refuelAmount ?? undefined;
 
 /**
  * @internal Exported for testing
  *
  * The floor rule's first whole-liter request for a floor (#1483). With the
  * car's fuel step known it is the whole liter nearest the smallest grid point
- * at or above the floor — iRacing rounds a request to the nearest grid point,
+ * at or above the floor — the sim rounds a request to the nearest grid point,
  * so that liter banks that point — and never less than the floor rounded up.
  * With the step unknown it is the floor rounded up, which on a whole-liter car
  * already banks the floor. The epsilon keeps float noise (5.0000000001) from
@@ -295,7 +273,7 @@ export function floorFirstRequestLtr(floorLtr: number, stepLtr: number | undefin
 
 /**
  * The fuel step check: sends a stepping press through the {@link FuelPipeline},
- * reads `PitSvFuel` back, and steps further until the request moves. See the
+ * reads the requested amount back, and steps further until the request moves. See the
  * module comment for the rules.
  *
  * **Every request is a whole number of liters.** The broadcast carries an
@@ -308,12 +286,11 @@ export function floorFirstRequestLtr(floorLtr: number, stepLtr: number | undefin
  * to 11.5 (banked 11) and taught a 1.5 L minimum, so a later 1 L key press
  * added 2 L.
  *
- * **A request at or below zero is never sent as `pit.fuel`.** `pit.fuel(0)` means
- * "keep the existing amount", so a request that would reach zero (a reduce
- * press, or a reduce escalation stepping past the last whole step) goes through
- * {@link FuelPipeline.sendNoFuel} instead (1 L then clear) and the step ends
- * there as `emptied`. A reduce that LANDS at zero (a gallon car banks
- * `pit.fuel(1)` as 0 gal) is followed by the clear and ends `emptied` too, so
+ * **A request that would reach zero empties the request.** One at or below zero
+ * (a reduce press, or a reduce escalation stepping past the last whole step)
+ * goes through {@link FuelPipeline.sendNoFuel} and the step ends there as
+ * `emptied`. A reduce that LANDS at zero (a gallon car banks
+ * a request for 1 L as 0 gal) is followed by the clear and ends `emptied` too, so
  * every car leaves the same state: zero is the floor, there is nothing further to step to,
  * and the clear leaves fueling off — the state the keypad's reduce-to-zero
  * has always left.
@@ -342,12 +319,12 @@ export function floorFirstRequestLtr(floorLtr: number, stepLtr: number | undefin
  *   at the largest move any baseline on the car's grid needs — about half a
  *   step plus one liter of whole-liter rounding (≈ 2.9 L on the MX-5), well
  *   under one step, so a bumped press never skips a step.
- * - A late reflection teaches nothing. If iRacing shows a send later than the
+ * - A late reflection teaches nothing. If the sim shows a send later than the
  *   watch, the check escalates and then "lands" on the EARLIER send's effect;
  *   learning that escalated move would be permanent, since a bumped first send
  *   always moves at least the minimum and nothing would ever lower it again
  *   (every later 1 L press on a liter car would add 2 L until a restart). So
- *   an escalated landing whose `PitSvFuel` sits within
+ *   an escalated landing whose requested amount sits within
  *   {@link LATE_REFLECTION_LTR} of the previous send — the one declared
  *   unmoved — is not learned from. It cannot misfire on a real grid: a send
  *   that rounded back sits within half a step of the baseline, and a true
@@ -356,11 +333,11 @@ export function floorFirstRequestLtr(floorLtr: number, stepLtr: number | undefin
  * - A press that never moved (`unmoved`), was emptied, or was not checked
  *   teaches nothing.
  *
- * **The floor rule (#1483).** A floor request is done once `PitSvFuel` is at or
+ * **The floor rule (#1483).** A floor request is done once the requested amount is at or
  * above the floor. A reading at the floor that differs from the baseline ends
  * the step at once; one that still EQUALS the baseline ends it only when the
  * watch expires, because the send may not show yet — lowering a target from
- * 11.35 L to a 3.5 L floor sends 4, and `PitSvFuel` reads 11.35 for a tick
+ * 11.35 L to a 3.5 L floor sends 4, and the requested amount reads 11.35 for a tick
  * before 3.785 shows. A reading below the floor is never done: at the watch's
  * end the next whole liter up is sent, bounded by {@link FUEL_STEP_MAX_EXTRA_LTR}
  * like the move rule, ending `unmoved`. The first request is
@@ -370,13 +347,13 @@ export function floorFirstRequestLtr(floorLtr: number, stepLtr: number | undefin
  * reads or writes it: that memory is a distance from the baseline, which the
  * floor rule does not measure.
  *
- * **The learned fuel step.** One grid point of the car, kept per `CarPath` for
+ * **The learned fuel step.** One grid point of the car, kept per car for
  * the plugin's lifetime as the SMALLEST evidence seen ({@link fuelStepFor}).
  * Only a step that landed, of either rule and direction, is evidence, and only
  * where the move is known to span exactly one grid point:
  *
  * - an escalated landing: the request one liter short banked the previous
- *   reading, and iRacing rounds to the nearest grid point, so two requests a
+ *   reading, and the sim rounds to the nearest grid point, so two requests a
  *   liter apart bank the same or ADJACENT grid points — the landing minus the
  *   reading the previous send left is one step. A send that shows only after
  *   its watch makes that reading stale, so such a landing is excluded — by the
@@ -393,9 +370,9 @@ export function floorFirstRequestLtr(floorLtr: number, stepLtr: number | undefin
  * that only costs extra escalations, since every floor step is checked.
  */
 export class FuelStepper {
-  /** The smallest move (liters from the baseline) known to land, by `<CarPath>|<direction>`. */
+  /** The smallest move (liters from the baseline) known to land, by `<car>|<direction>`. */
   private readonly minimumMoves = new Map<string, number>();
-  /** The car's learned fuel step (liters, one grid point), by `CarPath` (#1483). */
+  /** The car's learned fuel step (liters, one grid point), by car (#1483). */
   private readonly fuelSteps = new Map<string, number>();
   private running: RunningStep | null = null;
   private queued: PendingStep | null = null;
@@ -407,7 +384,7 @@ export class FuelStepper {
     private readonly pipeline: FuelPipeline,
   ) {
     this.pipeline.setCommandListener(() => {
-      if (!this.ownCommand) this.cancel();
+      if (!this.ownCommand) this.cancel("another fuel command");
     });
   }
 
@@ -421,8 +398,8 @@ export class FuelStepper {
    *
    * The learned minimum move (liters) for a car and direction (0 when none).
    */
-  minimumMoveFor(carPath: string, direction: FuelStepDirection): number {
-    return this.minimumMoves.get(`${carPath}|${direction}`) ?? 0;
+  minimumMoveFor(carId: string, direction: FuelStepDirection): number {
+    return this.minimumMoves.get(`${carId}|${direction}`) ?? 0;
   }
 
   /**
@@ -430,8 +407,8 @@ export class FuelStepper {
    * none is known (#1483). The floor rule's first request uses it, and so does
    * the dial's fill-to monitor, to tell a bank a whole step above the need.
    */
-  fuelStepFor(carPath: string): number | undefined {
-    return this.fuelSteps.get(carPath);
+  fuelStepFor(carId: string): number | undefined {
+    return this.fuelSteps.get(carId);
   }
 
   /**
@@ -439,9 +416,9 @@ export class FuelStepper {
    * check is running; otherwise the press waits in the one-deep queue. The
    * promise resolves when the press's step ends, however it ends.
    */
-  sendFuelStep(resolve: FuelStepResolver, onEnd?: FuelStepEndHandler): Promise<FuelStepResult> {
+  sendFuelStep(contextId: string, resolve: FuelStepResolver, onEnd?: FuelStepEndHandler): Promise<FuelStepResult> {
     return new Promise((done) => {
-      const step: PendingStep = { resolve, onEnd, done };
+      const step: PendingStep = { contextId, resolve, onEnd, done };
 
       if (this.running) {
         const replaced = this.queued;
@@ -462,10 +439,11 @@ export class FuelStepper {
   }
 
   /**
-   * Ends the running check and drops the queued press: another fuel command now
-   * owns the request. Called through the pipeline's command listener.
+   * Ends the running check and drops the queued press: `newOwner` now owns the
+   * request. That is another fuel command, told of through the pipeline's
+   * command listener, or autofuel once it is on.
    */
-  cancel(): void {
+  cancel(newOwner: string): void {
     const queued = this.queued;
     const running = this.running;
     this.queued = null;
@@ -473,13 +451,13 @@ export class FuelStepper {
     if (queued) this.finishPending(queued, "cancelled");
 
     if (running) {
-      this.host.logger.debug("Fuel step: cancelled by another fuel command");
-      this.end(running, "cancelled", readPitSvFuel(this.host.getTelemetry()), false);
+      this.host.logger.debug(`Fuel step: cancelled by ${newOwner}`);
+      this.end(running, "cancelled", requestedLtr(this.host.getState()), false);
     }
   }
 
   private start(step: PendingStep): void {
-    const baselineLtr = readPitSvFuel(this.host.getTelemetry());
+    const baselineLtr = requestedLtr(this.host.getState());
     const request = step.resolve(baselineLtr ?? 0);
 
     if (!request) {
@@ -501,13 +479,13 @@ export class FuelStepper {
     // before #1314. An empty request still goes through the empty path.
     if (direction === null || baselineLtr === undefined) {
       if (firstLtr <= 0) {
-        this.own(() => this.pipeline.sendNoFuel());
+        this.own(() => this.pipeline.sendNoFuel(step.contextId));
         this.finishStarted(step, { outcome: "emptied", baselineLtr, firstLtr, sentLtr: firstLtr, extraLtr: 0 });
 
         return;
       }
 
-      this.own(() => this.pipeline.fuel(firstLtr));
+      this.own(() => this.pipeline.fuel(firstLtr, step.contextId));
       this.finishStarted(step, {
         outcome: "unchecked",
         baselineLtr,
@@ -520,8 +498,8 @@ export class FuelStepper {
       return;
     }
 
-    const carPath = readPlayerCarPath(this.host.getSessionInfo());
-    const memoryKey = carPath === null ? null : `${carPath}|${direction}`;
+    const carId = this.host.getState()?.car.id ?? null;
+    const memoryKey = carId === null ? null : `${carId}|${direction}`;
     const minimumMoveLtr = memoryKey === null ? 0 : (this.minimumMoves.get(memoryKey) ?? 0);
     const ownMoveLtr = Math.abs(firstLtr - baselineLtr);
     // The whole liters that bring the press's own move up to the learned
@@ -534,7 +512,7 @@ export class FuelStepper {
       floorLtr: null,
       baselineLtr,
       firstLtr,
-      carPath,
+      carId,
       memoryKey,
       lastReadingLtr: baselineLtr,
       readingBeforeSendLtr: baselineLtr,
@@ -552,7 +530,7 @@ export class FuelStepper {
 
     if (bumpLtr > 0) {
       this.host.logger.debug(
-        `Fuel step: starting ${bumpLtr} L past the request to move ${minimumMoveLtr.toFixed(2)}L (learned for ${carPath})`,
+        `Fuel step: starting ${bumpLtr} L past the request to move ${minimumMoveLtr.toFixed(2)}L (learned for ${carId})`,
       );
     }
 
@@ -572,12 +550,12 @@ export class FuelStepper {
       return;
     }
 
-    const carPath = readPlayerCarPath(this.host.getSessionInfo());
-    const stepLtr = carPath === null ? undefined : this.fuelSteps.get(carPath);
+    const carId = this.host.getState()?.car.id ?? null;
+    const stepLtr = carId === null ? undefined : this.fuelSteps.get(carId);
     const firstLtr = floorFirstRequestLtr(floorLtr, stepLtr);
 
     if (baselineLtr === undefined) {
-      this.own(() => this.pipeline.fuel(firstLtr));
+      this.own(() => this.pipeline.fuel(firstLtr, step.contextId));
       this.finishStarted(step, {
         outcome: "unchecked",
         baselineLtr,
@@ -596,7 +574,7 @@ export class FuelStepper {
       floorLtr,
       baselineLtr,
       firstLtr,
-      carPath,
+      carId,
       memoryKey: null,
       lastReadingLtr: baselineLtr,
       readingBeforeSendLtr: baselineLtr,
@@ -627,20 +605,20 @@ export class FuelStepper {
     run.sentLtr = liters;
 
     if (liters <= 0) {
-      this.own(() => this.pipeline.sendNoFuel());
+      this.own(() => this.pipeline.sendNoFuel(run.contextId));
       this.host.logger.debug(`Fuel step: request ${liters.toFixed(2)}L reached zero — emptied it instead`);
       this.end(run, "emptied", undefined, true);
 
       return;
     }
 
-    this.own(() => this.pipeline.fuel(liters));
+    this.own(() => this.pipeline.fuel(liters, run.contextId));
     run.watchedMs = 0;
     this.check(run);
   }
 
   /**
-   * Reads `PitSvFuel` back: done when the run's rule is met (it moved, or it
+   * Reads the requested amount back: done when the run's rule is met (it moved, or it
    * reached the floor), otherwise watch on, step further or give up.
    */
   private check(run: RunningStep): void {
@@ -648,7 +626,7 @@ export class FuelStepper {
 
     if (this.running !== run) return;
 
-    const nowLtr = readPitSvFuel(this.host.getTelemetry());
+    const nowLtr = requestedLtr(this.host.getState());
 
     if (nowLtr !== undefined) this.observe(run, nowLtr);
 
@@ -673,11 +651,11 @@ export class FuelStepper {
         );
       }
 
-      // A reduce that lands at zero (on the MX-5, `pit.fuel(1)` banks 0 gal) is
+      // A reduce that lands at zero (on the MX-5, a request for 1 L banks 0 gal) is
       // the empty request: clear the box too, as `sendNoFuel` does on a car
       // whose reduce reaches zero by request, so both leave fueling off.
       if (run.direction === "reduce" && nowLtr <= MOVE_EPSILON_LTR) {
-        this.own(() => this.pipeline.clearFuel());
+        this.own(() => this.pipeline.clearFuel(run.contextId));
         this.host.logger.debug("Fuel step: reduce landed at zero — cleared fueling");
         this.end(run, "emptied", nowLtr, true);
 
@@ -757,7 +735,7 @@ export class FuelStepper {
    * the landing is known to span exactly one grid point (see the class comment).
    */
   private learnStep(run: RunningStep, landedLtr: number): void {
-    if (run.carPath === null) return;
+    if (run.carId === null) return;
 
     let evidenceLtr: number;
 
@@ -773,11 +751,11 @@ export class FuelStepper {
 
     if (evidenceLtr < FUEL_STEP_MIN_LTR) return;
 
-    const known = this.fuelSteps.get(run.carPath);
+    const known = this.fuelSteps.get(run.carId);
 
     if (known === undefined || evidenceLtr < known) {
-      this.fuelSteps.set(run.carPath, evidenceLtr);
-      this.host.logger.debug(`Fuel step: learned a ${evidenceLtr.toFixed(2)}L fuel step for ${run.carPath}`);
+      this.fuelSteps.set(run.carId, evidenceLtr);
+      this.host.logger.debug(`Fuel step: learned a ${evidenceLtr.toFixed(2)}L fuel step for ${run.carId}`);
     }
   }
 
@@ -874,6 +852,9 @@ export class FuelStepper {
       this.queued = null;
       this.start(next);
     }
+
+    // The queued press may have been done with a single send.
+    if (!this.running) this.host.onIdle();
   }
 
   /** Reports a press that never started (superseded in the queue, or cancelled). */

@@ -66,6 +66,11 @@ describe("the ird template variables", () => {
           "Metric",
           "Imperial",
         ],
+        "pit.tireChangeGranularity": [
+          "Corner",
+          "Side",
+          "All",
+        ],
         "session.endsOn": [
           "Laps",
           "Time",

@@ -351,14 +351,12 @@ const titleByIcon = new Map<string, string>();
 for (const dirent of readdirSync(ACTIONS_ROOT, { withFileTypes: true })) {
   if (!dirent.isDirectory() || dirent.name === "data" || dirent.name === "settings") continue;
 
-  const sourcePath = path.join(ACTIONS_ROOT, dirent.name, `${dirent.name}.ts`);
-  let source: string;
-
-  try {
-    source = readFileSync(sourcePath, "utf-8");
-  } catch {
-    continue;
-  }
+  // The whole folder, not only the action's own file: its keys may be drawn in one beside it (#714).
+  const folder = path.join(ACTIONS_ROOT, dirent.name);
+  const source = readdirSync(folder)
+    .filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !file.endsWith(".test-support.ts"))
+    .map((file) => readFileSync(path.join(folder, file), "utf-8"))
+    .join("\n");
 
   const titles = parseTitlesMaps(source);
 

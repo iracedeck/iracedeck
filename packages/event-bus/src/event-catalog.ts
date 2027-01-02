@@ -2071,11 +2071,16 @@ export type SimEventMap = {
     {
       /** Net places lost in the visit, counted car by car: negative for a net gain, 0 for none. */
       placesLost: number;
-      /** Cars behind the player before the visit that `placesLost` compared, in class in a multi-class race. */
+      /**
+       * Cars behind the player before the visit whose outcome is certain, in
+       * class in a multi-class race. This asks more than `placesLost` does (the
+       * class must be known on both sides of the visit), so a car can count as
+       * a place lost and still be in `carsBehindUncounted`.
+       */
       carsBehindCounted: number;
       /**
-       * Cars behind the player before the visit that may be ahead now but could
-       * not be compared. One that is surely still behind, as a car that left the
+       * Cars behind the player before the visit that may have cost a place,
+       * without certainty. One that is surely still behind, as a car that left the
        * race is, is in neither number.
        */
       carsBehindUncounted: number;

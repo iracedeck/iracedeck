@@ -53,6 +53,8 @@ import {
 import { SUB_CAMERA_BINDING_KEYS } from "./camera-controls/sub-camera-bindings.js";
 import { WIPERS_AND_VISOR_BINDING_KEYS } from "./car-control/wipers-and-visor-bindings.js";
 import { describeModes } from "./describe-commands.js";
+import { FUEL_DIAL_GESTURE_COMMANDS, FUEL_SERVICE_COMMANDS } from "./fuel-service/fuel-service-commands.js";
+import { PIT_QUICK_ACTIONS_COMMANDS } from "./pit-quick-actions/pit-quick-actions-commands.js";
 import {
   REPLAY_CONTROL_COMMANDS,
   REPLAY_DIAL_GESTURE_COMMANDS,
@@ -65,6 +67,7 @@ import { SETUP_ENGINE_COMMANDS, SETUP_ENGINE_DIAL_COMMANDS } from "./setup-engin
 import { SETUP_FUEL_COMMANDS, SETUP_FUEL_DIAL_COMMANDS } from "./setup-fuel/setup-fuel-modes.js";
 import { SETUP_HYBRID_COMMANDS, SETUP_HYBRID_DIAL_COMMANDS } from "./setup-hybrid/setup-hybrid-modes.js";
 import { SETUP_TRACTION_COMMANDS, SETUP_TRACTION_DIAL_COMMANDS } from "./setup-traction/setup-traction-modes.js";
+import { TIRE_SERVICE_COMMANDS } from "./tire-service/tire-service-commands.js";
 
 const api: CommDescriptor = { method: "api" };
 const chat: CommDescriptor = { method: "chat" };
@@ -129,31 +132,14 @@ function dialRotation(category: KeybindDialCategory): CommDescriptor {
 export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
   // One entry for BOTH Fuel Service surfaces (#759): the keypad modes (keyed by
   // the `mode` setting) and the dial gesture-slot values (the dial PI passes its
-  // own mode-setting per slot, e.g. `dial.pressAction`) share one map — the keys
-  // don't collide. All fuel-value modes are `api` since the chat→SDK switch.
-  "fuel-service": entry("mode", {
-    "toggle-fuel-fill": api,
-    "add-fuel": api,
-    "reduce-fuel": api,
-    "set-fuel-amount": api,
-    "clear-fuel": api,
-    "toggle-autofuel": keybind("fuelServiceToggleAutofuel"),
-    "lap-margin-increase": keybind("fuelServiceLapMarginIncrease"),
-    "lap-margin-decrease": keybind("fuelServiceLapMarginDecrease"),
-    // Dial gesture-slot values. "switch-mode" and "none" intentionally omitted —
-    // they issue no iRacing command, so the binding-status line renders nothing
-    // for them.
-    "toggle-fueling": api,
-    "fill-to-max": api,
-    "toggle-autofuel-mode": keybind("fuelServiceToggleAutofuel"),
-  }),
+  // own mode-setting per slot, e.g. `dial.pressAction`) share one map; the keys
+  // don't collide.
+  "fuel-service": entry(
+    "mode",
+    describeModes({ ...FUEL_SERVICE_COMMANDS, ...FUEL_DIAL_GESTURE_COMMANDS }, IRACING_ROUTES),
+  ),
 
-  "tire-service": entry("mode", {
-    "change-all-tires": chat,
-    "clear-tires": api,
-    "change-compound": api,
-    "toggle-tires": chat,
-  }),
+  "tire-service": entry("mode", describeModes(TIRE_SERVICE_COMMANDS, IRACING_ROUTES)),
 
   "black-box-selector": entry("mode", {
     direct: keybindBy("blackBox", BLACK_BOX_GLOBAL_KEYS),
@@ -672,10 +658,7 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
     "take-giant-screenshot": keybind("mediaCaptureGiantScreenshot"),
   }),
 
-  "pit-quick-actions": entry("mode", {
-    ...allApi(["clear-all-checkboxes", "windshield-tearoff", "request-fast-repair"]),
-    "pit-summary": keybind("pitQuickActionsPitSummary"),
-  }),
+  "pit-quick-actions": entry("mode", describeModes(PIT_QUICK_ACTIONS_COMMANDS, IRACING_ROUTES)),
 
   // Joined from what the action asks for and how iRacing carries it out (#714).
   "replay-control": entry("mode", describeModes(REPLAY_CONTROL_COMMANDS, IRACING_ROUTES)),

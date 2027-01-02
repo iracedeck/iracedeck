@@ -116,7 +116,7 @@ This table is the one place that says how far the move has come. The design and 
 
 | Reader | Moved |
 | --- | --- |
-| Actions | The seven setup actions, key and dial. Replay Control, key and dial. Session Info. Telemetry Display, whose text can also use iRacing's own names. What Chat's keys show; its commands have not moved |
+| Actions | The seven setup actions, key and dial. Fuel Service, key and dial. Pit Quick Actions. What Tire Service reads; the pit macros it types have not moved. Replay Control, key and dial. Session Info. Telemetry Display, whose text can also use iRacing's own names. What Chat's keys show; its commands have not moved |
 | Race Engineer callouts | The driver's own live place, the same value the Position key shows while racing. They get events from the bus and read the rest from the translator |
 
 ## The neutral contract
@@ -720,7 +720,7 @@ These are the places where the picture on this page doesn't hold yet.
 
 ### Actions read iRacing directly
 
-Counted on 2026-12-31: 18 action files read iRacing's SDK controller. Of these, 16 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 10 files call `getCommands()`.
+Counted on 2026-12-31: 15 action files read iRacing's SDK controller. Of these, 13 are classes built on `SimIRacingAction`, and two are helpers: Race Admin's commands and Camera Controls' Auto Group. 8 files call `getCommands()`.
 
 ### The Race Engineer reads iRacing's shapes
 

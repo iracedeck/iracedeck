@@ -1034,6 +1034,11 @@ export function getLatestTelemetry(): TelemetryData | null {
   return instance?.latestTelemetry ?? null;
 }
 
+/** The session info as it stands, or `null` before the first tick, as for {@link getLatestTelemetry}. */
+export function getLatestSessionInfo(): Record<string, unknown> | null {
+  return instance?.latestTelemetry ? (instance.controller.getSessionInfo() as Record<string, unknown> | null) : null;
+}
+
 /**
  * What stands for what the translator knows now, compared by identity (#2142):
  * new with each tick, and new again once the tick's live steps have run. So an
