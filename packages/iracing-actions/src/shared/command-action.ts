@@ -4,10 +4,8 @@
  * is read from its tables of commands, so a mode is declared once.
  */
 import {
-  getDualPressThresholdMs,
   type IDeckKeyDownEvent,
   type ModeNeeds,
-  type PressShape,
   type SimDialView,
   type SimKeyView,
   svgToDataUri,
@@ -40,7 +38,10 @@ export interface CommandActionDefinition<S extends DualSurfaceSettings> extends 
     /** What the key's mode sends; `null` for one that sends the sim nothing. */
     readonly needs: (settings: S) => ModeNeeds | null;
     readonly face: (settings: S) => KeyFace;
-    /** Whether what the key asks for lasts for as long as it is held; left out, no mode's does. */
+    /**
+     * Whether what the key asks for lasts for as long as it is held; left out, no mode's does.
+     * Such a key still bleeps as a tap: a long-press sound would read as "let go now" (#2267).
+     */
     readonly isHeld?: (settings: S) => boolean;
   };
   readonly dial: CommandDialDefinition<S["dial"]>;
@@ -88,13 +89,6 @@ export abstract class CommandAction<S extends DualSurfaceSettings> extends DualS
     this.logger.info("Key down received");
 
     await this.pressKey(ev.action.id, this.parseSettings(ev.payload.settings));
-  }
-
-  /** The press shape of a key press (#269): a hold for a mode that lasts as long, and otherwise a tap. */
-  keyPressShape(ev: IDeckKeyDownEvent<S>): PressShape {
-    return this.isHeld(this.parseSettings(ev.payload.settings))
-      ? { kind: "hold", thresholdMs: getDualPressThresholdMs() }
-      : { kind: "tap" };
   }
 
   /** Sends what the key's mode asks for. A subclass does what a mode does that sends nothing. */
