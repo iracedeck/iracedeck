@@ -207,7 +207,7 @@ import {
   SCENARIO_ID_TO_LAP_TIME_ID,
 } from "./lap-time.js";
 import { registerLimiterCueEngine } from "./limiter-cue-engine.js";
-import { NO_LIMITER_CONTRACTS, registerNoLimiterVocabulary, SCENARIO_ID_TO_NO_LIMITER_ID } from "./no-limiter.js";
+import { buildNoLimiterContracts, registerNoLimiterVocabulary, SCENARIO_ID_TO_NO_LIMITER_ID } from "./no-limiter.js";
 import {
   OPPONENT_FLAG_CONTRACTS,
   OPPONENT_FLAG_OTHERS_SCENARIO_ID,
@@ -221,6 +221,7 @@ import {
 } from "./opponent-pit.js";
 import type { CallDriversBy, DriverFirstNameResolver } from "./other-driver.js";
 import { type OvertakeGateResolver, PERMISSIVE_OVERTAKE_GATE } from "./overtake-gate.js";
+import { buildOvertakeNextAheadContract, registerOvertakeNextAheadVocabulary } from "./overtake-next-ahead.js";
 import {
   buildOvertakeGainedContract,
   buildOvertakeLostContract,
@@ -669,6 +670,11 @@ export {
   overtakeGainIsAnnounceable,
   overtakeLossIsAnnounceable,
 } from "./overtake.js";
+export {
+  NEXT_AHEAD_MAX_GAP_SECONDS,
+  OVERTAKE_NEXT_AHEAD_CLIP_SOURCES,
+  SAME_CAR_AHEAD_MS,
+} from "./overtake-next-ahead.js";
 export {
   _resetPositionReadoutCooldown,
   _setReactionRandom,
@@ -1774,7 +1780,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // brief uses, so the two can never disagree about the number.
   registerNoLimiterVocabulary(engine, d.getSessionStartSnapshot);
 
-  for (const c of NO_LIMITER_CONTRACTS) {
+  for (const c of buildNoLimiterContracts(d)) {
     engine.defineContract(
       wrapWithMaster(
         wrapCalloutScenario(c, SCENARIO_ID_TO_NO_LIMITER_ID, getNoLimiterCalloutEnabled, "no-limiter callout", logger),
@@ -1964,7 +1970,11 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // per-flag opt-ins before anything feeds the aggregation, so the aggregate
   // by construction only describes enabled flags — gating it on one subject's
   // toggle would let a disabled subject silence it (#936 review).
-  registerOpponentFlagVocabulary(engine, d.getLiveCarPosition);
+  registerOpponentFlagVocabulary(
+    engine,
+    { getCallDriversBy: d.getCallDriversBy, getDriverFirstName: d.getDriverFirstName },
+    d.getLiveCarPosition,
+  );
 
   for (const c of OPPONENT_FLAG_CONTRACTS) {
     engine.defineContract(
@@ -2417,7 +2427,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // Places gained or lost in the player's own pit visit (issue #1756): spoken
   // on the translator's `position.pitVisitSettled`, about ten seconds after the
   // car rejoined the track, when a stop or a drive-through changed the player's
-  // place. The same race-finished, caution and pit-road reads as the position
+  // place, or surely did not (issue #2027). The same race-finished, caution and pit-road reads as the position
   // call; the number is
   // `positionReadout.number`, read live, and the gate STAMPS the shared window
   // with it (#1861), so the readouts in the twenty seconds after it defer.
@@ -2429,6 +2439,7 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
           getUnderFullCourseCaution: d.getUnderFullCourseCaution,
           getLatestTelemetry: d.getLatestTelemetry,
           getPlayerInPitLane: d.getPlayerInPitLane,
+          getLivePosition: d.getLivePosition,
         }),
         SCENARIO_ID_TO_POSITION_ID,
         getPositionCalloutEnabled,
@@ -2609,7 +2620,19 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
   // the voice script's: the gained reaction branches on the
   // `overtake.gainedReaction` case, the lost reaction says `driver.name`, and
   // the readouts speak the `positionReadout.*` vars.
+  const nextAheadDeps = {
+    getRacingClassNeighbors: d.getRacingClassNeighbors,
+    getLiveGaps: d.getLiveGaps,
+    getCarNumber: d.getCarNumber,
+    getDriverFirstName: d.getDriverFirstName,
+    getCallDriversBy: d.getCallDriversBy,
+    getRaceFinishedFired: d.getRaceFinishedFired,
+    getUnderFullCourseCaution: d.getUnderFullCourseCaution,
+    getOvertakeGate: d.getOvertakeGate,
+  };
+
   registerOvertakeVocabulary(engine, d.getDriverName);
+  registerOvertakeNextAheadVocabulary(engine, nextAheadDeps);
   registerPositionReadoutVocabulary(engine, d.getLivePosition);
 
   for (const c of [
@@ -2625,6 +2648,9 @@ export function registerPitCrew(bus: IEventBus, deps: PitCrewDeps = {}): void {
       d.getLatestTelemetry,
       d.getPlayerInPitLane,
     ),
+    // Who is next ahead (issue #2239). Before the position readouts below: on
+    // an idle radio the first one registered speaks first.
+    buildOvertakeNextAheadContract(nextAheadDeps),
   ]) {
     engine.defineContract(
       wrapWithMaster(

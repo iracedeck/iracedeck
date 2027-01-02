@@ -56,6 +56,7 @@ export default defineConfig({
       "@iracedeck/app-constants": packageSrc("app-constants"),
       "@iracedeck/app-updates": packageSrc("app-updates"),
       "@iracedeck/audio-native": packageSrc("audio-native"),
+      "@iracedeck/audio-feedback": packageSrc("audio-feedback"),
       "@iracedeck/audio-scenarios/pit-crew": packageSrc("audio-scenarios", "src/catalog/pit-crew/index.ts"),
       "@iracedeck/audio-scenarios": packageSrc("audio-scenarios"),
       "@iracedeck/audio-service/testing": packageSrc("audio-service", "src/testing.ts"),

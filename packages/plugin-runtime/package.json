@@ -20,6 +20,7 @@
     "@iracedeck/app-constants": "workspace:*",
     "@iracedeck/app-updates": "workspace:*",
     "@iracedeck/audio-assets": "workspace:*",
+    "@iracedeck/audio-feedback": "workspace:*",
     "@iracedeck/audio-native": "workspace:*",
     "@iracedeck/audio-scenarios": "workspace:*",
     "@iracedeck/audio-service": "workspace:*",

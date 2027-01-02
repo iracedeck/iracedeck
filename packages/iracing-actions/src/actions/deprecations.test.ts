@@ -9,7 +9,8 @@ import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { actionPropertyInspectors, wrapperRange } from "../pi-templates/action-templates.test-support.js";
-import { CAMERA_FOCUS_UUID, CameraControlsSettings } from "./camera-controls/camera-controls.js";
+import { CameraControlsSettings } from "./camera-controls/camera-controls-settings.js";
+import { CAMERA_FOCUS_UUID } from "./camera-controls/camera-controls.js";
 import { migrateFocusOnExitingToMostExciting } from "./camera-controls/migrate-focus-on-exiting.js";
 import { REPLAY_NAVIGATION_UUID, ReplayNavigationSettings } from "./replay-navigation/replay-navigation.js";
 import { REPLAY_SPEED_UUID, ReplaySpeedSettings } from "./replay-speed/replay-speed.js";

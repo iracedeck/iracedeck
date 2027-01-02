@@ -1,52 +1,36 @@
 /**
- * Audio Controls — dial surface (issue #782).
+ * The dial of Audio Controls (#782): turning it steps a volume, and pressing it
+ * talks, mutes or cuts the spotter's call.
  *
- * The encoder half of the Audio Controls action, following the Fuel Service
- * dial-surface pattern (#759). Rotating adjusts the selected category's
- * volume; the press is configurable as Push to Talk (hold), Mute/Unmute,
- * Mute a Driver (#863, voice chat only), or Skip Spotter Call (#1015, spotter
- * only). The dial's own screen — the Stream Deck+ touch strip or the Stream
- * Dock knob screen (#1013), each with its own drawing — shows a live 0–100
- * level bar for the iRaceDeck-internal categories (Race Engineer, Radar) —
- * their volumes are plugin-owned globals.
- * The iRacing categories (voice chat, master, spotter — #809) go through blind
- * key bindings and iRacing exposes no volume/mute state, so their strip shows
- * category identity only (a documented limitation, not an implementation gap).
+ * What the dial's screen shows is {@link audioDialView}. The level of iRaceDeck's
+ * own sounds is a plugin-wide setting, so every change of it, made anywhere,
+ * draws the dial again; iRacing reports neither its volumes nor its mutes.
  */
-import { type DeckTriggerDescription, type IDeckActionContext, svgToDataUri } from "@iracedeck/deck-core";
+import { tickSimVolumeStep } from "@iracedeck/audio-feedback";
+import {
+  type DeckTriggerDescription,
+  type DialLook,
+  type IDeckActionContext,
+  type SimDialView,
+  svgToDataUri,
+} from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
-import { onGlobalSettingsChange } from "@iracedeck/settings";
+import type { PlainIntent, SendOutcome } from "@iracedeck/sim-contract";
 
-import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
-import { DialSurfaceBase } from "../../shared/dial-surface-base.js";
+import { DialSurfaceBase, type DialSurfaceHost } from "../../shared/dial-surface-base.js";
 import { tapTimes } from "../../shared/tap-times.js";
 import { INTERNAL_AUDIO_BUSES } from "./audio-buses.js";
+import { dialNeeds, dialPressIntent, isDialPressAvailable, turnIntent } from "./audio-controls-commands.js";
 import {
-  type AudioControlsSettings,
   type AudioDialSettings,
-  DIAL_MUTE_BINDINGS,
-  DIAL_MUTE_DRIVER_BINDINGS,
-  DIAL_SKIP_CALL_BINDINGS,
   type DialCategory,
   type DialPressAction,
-  isDialPressAvailable,
   isInternalAudioCategory,
-  pressBindingKeys,
-  PUSH_TO_TALK_KEY,
-  resolveRotationBinding,
-  rotationBindingKeys,
 } from "./audio-controls-settings.js";
-import { type AudioStripState, renderAudioCanvasFor } from "./audio-dial-render.js";
+import { renderAudioCanvasFor } from "./audio-dial-render.js";
 
-/** Cap on binding taps dispatched for one rotate event (a fast spin coalesces ticks). */
-const MAX_TAPS_PER_EVENT = 5;
-
-/**
- * Leading+trailing throttle window for feedback renders, honoring the
- * documented ≤10 setFeedback/sec/dial cap (a fast internal-volume spin fires
- * a render per detent plus a global-settings echo per persist).
- */
-const RENDER_THROTTLE_MS = 100;
+/** The most steps one event takes of a volume of the sim's: a fast spin reports several at once. */
+const MAX_STEPS_PER_TURN = 5;
 
 const ROTATE_LABELS: Record<DialCategory, string> = {
   "voice-chat": "Adjust voice chat volume",
@@ -56,408 +40,212 @@ const ROTATE_LABELS: Record<DialCategory, string> = {
   radar: "Adjust radar volume",
 };
 
-const PRESS_LABELS: Record<DialPressAction, string | undefined> = {
+const PRESS_LABELS: Record<Exclude<DialPressAction, "none">, string> = {
   "push-to-talk": "Push to talk (hold)",
   "mute-unmute": "Mute / unmute",
   "mute-driver": "Mute a driver",
   "skip-call": "Skip spotter call",
-  none: undefined,
 };
 
-/**
- * @internal Exported for testing
- *
- * Computes the encoder trigger descriptions from the current dial settings.
- * The push is labelled only when it can fire for the dial's category: a stored
- * press its Mode does not offer (Master + Mute a Driver) is a value the PI
- * never writes, and advertising it would promise a press that only logs
- * (#1196).
- */
+/** The hints the host shows for the dial. A press that can't fire in its Mode gets none: it would promise something (#1196). */
 export function buildAudioTriggerDescription(dial: AudioDialSettings): DeckTriggerDescription {
-  const description: DeckTriggerDescription = { rotate: ROTATE_LABELS[dial.category] };
-  const pushLabel = isDialPressAvailable(dial) ? PRESS_LABELS[dial.pressAction] : undefined;
+  const rotate = ROTATE_LABELS[dial.category];
 
-  if (pushLabel) description.push = pushLabel;
-
-  return description;
+  return dial.pressAction !== "none" && isDialPressAvailable(dial)
+    ? { rotate, push: PRESS_LABELS[dial.pressAction] }
+    : { rotate };
 }
 
-/** Per-context runtime state. */
+/**
+ * Whether the dial's press can never fire (#1196): its Mode doesn't offer it,
+ * or it is Push to Talk on a knob that doesn't report its release. The settings
+ * page would write neither, so the screen warns. `none` is a choice, no fault.
+ */
+function isPressUnavailable(dial: AudioDialSettings): boolean {
+  if (dial.pressAction === "none") return false;
+
+  return !isDialPressAvailable(dial) || (dial.pressAction === "push-to-talk" && !__FEATURE_DIAL_EXTENDED_GESTURES__);
+}
+
+/** What the dial shows beside its settings: whether the microphone is open. */
+type OnAir = boolean;
+
+/** What the action has to say about its dials' screens. */
+interface AudioDialViewOptions {
+  readonly readSettings: (stored: unknown) => AudioDialSettings;
+  readonly isOnAir: (contextId: string) => OnAir;
+}
+
+export function audioDialView({ readSettings, isOnAir }: AudioDialViewOptions): SimDialView {
+  return {
+    readSettings,
+    // New settings during a press leave the microphone open.
+    startingLocal: (contextId: string) => isOnAir(contextId),
+    needs: (dial: AudioDialSettings) => dialNeeds(dial),
+    view: (_ird: unknown, _dial: AudioDialSettings, onAir: OnAir | undefined) => onAir === true,
+    draw: (pttHeld: OnAir, dial: AudioDialSettings, { canvas, bindingMissing }: DialLook) => {
+      const { category } = dial;
+      const bus = isInternalAudioCategory(category) ? INTERNAL_AUDIO_BUSES[category] : null;
+
+      return svgToDataUri(
+        renderAudioCanvasFor(canvas, {
+          category,
+          volume: bus?.read(),
+          enabled: bus?.isEnabled(),
+          pttHeld,
+          bindingMissing: bindingMissing || isPressUnavailable(dial),
+        }),
+      );
+    },
+  } satisfies SimDialView<AudioDialSettings, OnAir, OnAir>;
+}
+
 interface AudioDialContext {
-  settings: AudioControlsSettings;
+  dial: AudioDialSettings;
   action: IDeckActionContext;
-  /** True while the PTT binding is held for this context. */
-  pttHeld: boolean;
-  /** Trailing-throttle timer for feedback renders, or null when idle. */
-  renderTimer: ReturnType<typeof setTimeout> | null;
-  /** Whether a render was requested during the current throttle window. */
-  renderQueued: boolean;
+  /** The press under way that opens the microphone, from its start until its release. */
+  talking: symbol | null;
+  /** Whether it is open. */
+  isOnAir: OnAir;
 }
 
-/**
- * What the dial surface needs from the owning action: scoped logging and the
- * base-class binding delegates (which must stay on the action so #612
- * warning semantics are unchanged).
- */
-export interface AudioDialHost {
+/** What the surface needs from its action. */
+export interface AudioDialHost extends DialSurfaceHost {
   readonly logger: ILogger;
-  setDialImage(action: IDeckActionContext, image: string): Promise<void>;
-  setDialNameCard(action: IDeckActionContext, image: string): void;
-  tapBinding(settingKey: string): Promise<boolean>;
-  holdBinding(actionId: string, settingKey: string): Promise<void>;
-  releaseBinding(actionId: string): Promise<void>;
-  isBindingMissing(keys: string | string[] | null | undefined): boolean;
+  /** Asks the sim for something on the dial's behalf; a hold ends with the press. */
+  send(intent: PlainIntent, contextId: string, press: "tap" | "hold"): Promise<SendOutcome>;
+  /** Shows on the dial's screen whether the microphone is open. */
+  setOnAir(contextId: string, onAir: OnAir): void;
 }
 
-/**
- * The dial surface of the Audio Controls action. One instance per
- * AudioControls instance; holds every dial context's runtime state and all
- * dial-side behavior. The owning action routes events here after parsing
- * settings.
- */
-export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioControlsSettings> {
-  /**
-   * Unsubscribe handle for the global-settings listener. Registered lazily on
-   * the first dial appear and kept for the plugin lifetime (the action is a
-   * singleton) — the internal categories' volume/gate can change from the PI
-   * sliders, Pit Crew keys, or another Audio Controls instance, and the strip
-   * must track it live.
-   */
-  private unsubscribeGlobalSettings: (() => void) | null = null;
-
+export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioDialSettings> {
   constructor(protected override readonly host: AudioDialHost) {
     super();
   }
 
-  async willAppear(action: IDeckActionContext, settings: AudioControlsSettings): Promise<void> {
-    const ctx = this.ensureContext(action, settings);
-    ctx.settings = settings;
-    this.ensureGlobalListener();
-    await this.applyTriggerDescription(ctx);
-    this.scheduleRender(ctx);
+  isOnAir(contextId: string): OnAir {
+    return this.contextsState.get(contextId)?.isOnAir === true;
   }
 
-  async willDisappear(actionId: string): Promise<void> {
-    const ctx = this.contextsState.get(actionId);
+  async willAppear(action: IDeckActionContext, dial: AudioDialSettings): Promise<void> {
+    this.ensureContext(action, dial);
+    await this.describeTriggers(action, dial);
+  }
 
-    if (ctx) {
-      // SAFETY: never leave the PTT key held after the context is gone.
-      if (ctx.pttHeld) await this.host.releaseBinding(actionId);
+  async didReceiveSettings(action: IDeckActionContext, dial: AudioDialSettings): Promise<void> {
+    this.ensureContext(action, dial);
+    await this.describeTriggers(action, dial);
+  }
 
-      if (ctx.renderTimer !== null) clearTimeout(ctx.renderTimer);
+  private async describeTriggers(action: IDeckActionContext, dial: AudioDialSettings): Promise<void> {
+    if (__FEATURE_DIAL_EXTENDED_GESTURES__ && action.isDial()) {
+      await action.setTriggerDescription(buildAudioTriggerDescription(dial));
     }
-
-    this.forgetContext(actionId);
   }
 
-  async didReceiveSettings(action: IDeckActionContext, settings: AudioControlsSettings): Promise<void> {
-    const ctx = this.ensureContext(action, settings);
-    ctx.settings = settings;
-    await this.applyTriggerDescription(ctx);
-    this.scheduleRender(ctx);
+  willDisappear(contextId: string): void {
+    const ctx = this.contextsState.get(contextId);
+
+    // The dial may be back, with a press of its own, before this one's send is.
+    if (ctx) ctx.talking = null;
+
+    this.forgetContext(contextId);
   }
 
-  async rotate(action: IDeckActionContext, settings: AudioControlsSettings, ticks: number): Promise<void> {
-    const ctx = this.inputContext(action, settings, "rotate");
+  async rotate(action: IDeckActionContext, dial: AudioDialSettings, ticks: number): Promise<void> {
+    const ctx = this.inputContext(action, dial, "rotate");
 
     if (!ctx) return;
-
-    ctx.settings = settings;
 
     if (ticks === 0) return;
 
-    const category = settings.dial.category;
+    if (isInternalAudioCategory(dial.category)) {
+      // Ticks for each step taken by itself (#1455).
+      const level = INTERNAL_AUDIO_BUSES[dial.category].stepBy(ticks);
 
-    // Internal categories step the plugin-owned volume globals directly (the
-    // #590 deferral this closes) — one signed multi-step persist+apply. The
-    // step helper ticks each applied detent itself (#1455), so nothing ticks
-    // here.
-    if (isInternalAudioCategory(category)) {
-      const next = INTERNAL_AUDIO_BUSES[category].stepBy(ticks);
-      this.host.logger.debug(`${category} volume → ${next} (ticks=${ticks})`);
-      this.scheduleRender(ctx);
+      this.host.logger.debug(`${dial.category} volume → ${level} (ticks=${ticks})`);
 
       return;
     }
 
-    // Keybind categories tap the volume binding once per detent, capped so a
-    // fast spin can't queue a long tap burst (iRacing steps a fixed amount per
-    // press — there is no absolute-volume command to scale instead). Each tap
-    // that was sent ticks once (#1455), so the ticks share the taps' cap.
-    const key = resolveRotationBinding(category, ticks);
-    const direction = ticks > 0 ? "up" : "down";
+    const intent = turnIntent(dial.category, ticks > 0);
 
-    if (this.host.isBindingMissing(key)) {
-      this.host.logger.debug(`Rotate ignored — ${key} binding not configured`);
+    if (!intent) return;
 
-      return;
-    }
+    await tapTimes(Math.min(Math.abs(ticks), MAX_STEPS_PER_TURN), async () => {
+      const isSent = (await this.host.send(intent, action.id, "tap")) === "sent";
 
-    const taps = Math.min(Math.abs(ticks), MAX_TAPS_PER_EVENT);
+      // One for each step that went out, so that they can be counted by ear (#1455).
+      if (isSent) tickSimVolumeStep(ticks > 0 ? "up" : "down");
 
-    await tapTimes(taps, async () => {
-      if (await this.host.tapBinding(key)) tickIRacingVolumeStep(direction);
+      return isSent;
     });
   }
 
-  async down(action: IDeckActionContext, settings: AudioControlsSettings): Promise<void> {
-    const ctx = this.inputContext(action, settings, "down");
+  /** Every press acts at once: the dial has no long press to tell it from. */
+  async down(action: IDeckActionContext, dial: AudioDialSettings): Promise<void> {
+    const ctx = this.inputContext(action, dial, "down");
 
     if (!ctx) return;
 
-    ctx.settings = settings;
-    const press = settings.dial.pressAction;
+    if (dial.pressAction === "none") return;
 
-    if (press === "none") return;
-
-    if (press === "push-to-talk") {
-      // Push to Talk holds a key until the release, and a Mirabox knob press
-      // never reports its release (the adapter completes the press at its
-      // dialDown), so there is no hold to transmit for. The PI does not
-      // offer it where the extended gestures are compiled out; a value stored
-      // before (or copied from a Stream Deck+ profile) does nothing.
-      if (!__FEATURE_DIAL_EXTENDED_GESTURES__) {
-        this.host.logger.info("PTT press ignored — push-to-talk needs a release this host does not send");
-
-        return;
-      }
-
-      if (this.host.isBindingMissing(PUSH_TO_TALK_KEY)) {
-        this.host.logger.warn("PTT press ignored — push-to-talk binding not configured");
-
-        return;
-      }
-
-      ctx.pttHeld = true;
-      this.host.logger.info("Audio dial PTT held");
-      await this.host.holdBinding(action.id, PUSH_TO_TALK_KEY);
-      this.scheduleRender(ctx);
+    if (isPressUnavailable(dial)) {
+      this.host.logger.warn(`${PRESS_LABELS[dial.pressAction]} is not available for this dial (${dial.category})`);
 
       return;
     }
 
-    // Mute a Driver (#863) fires immediately on dialDown, like Mute / Unmute:
-    // no long-press slot exists, so no release-time classification is needed.
-    if (press === "mute-driver") {
-      this.host.logger.info("Audio dial mute-driver pressed");
-      await this.doMuteDriver(ctx);
+    this.host.logger.info("Audio dial pressed");
+    this.host.logger.debug(`Press: ${dial.pressAction}, ${dial.category}`);
 
-      return;
-    }
+    if (dial.pressAction === "push-to-talk") return this.talk(ctx);
 
-    // Skip Spotter Call (#1015) fires immediately on dialDown, like the mutes.
-    if (press === "skip-call") {
-      this.host.logger.info("Audio dial skip-call pressed");
-      await this.doSkipCall(ctx);
+    const intent = dialPressIntent(dial);
 
-      return;
-    }
-
-    // Mute / Unmute fires immediately on dialDown (no long-press slot exists,
-    // so no release-time classification is needed).
-    this.host.logger.info("Audio dial mute pressed");
-    await this.doMute(ctx);
+    if (intent) await this.host.send(intent, action.id, "tap");
+    else if (isInternalAudioCategory(dial.category)) INTERNAL_AUDIO_BUSES[dial.category].toggle(this.host.logger);
   }
 
-  async up(actionId: string): Promise<void> {
-    const ctx = this.contextsState.get(actionId);
+  /** The end of the press closes the microphone: the plugin sees to that for every hold. */
+  up(contextId: string): void {
+    const ctx = this.contextsState.get(contextId);
 
-    if (!ctx?.pttHeld) return;
+    if (!ctx) return;
 
-    ctx.pttHeld = false;
-    this.host.logger.info("Audio dial PTT released");
-    await this.host.releaseBinding(actionId);
-    this.scheduleRender(ctx);
+    ctx.talking = null;
+    this.showOnAir(ctx, false);
   }
 
-  /**
-   * Runs Mute / Unmute for the current category: the internal categories flip
-   * their feature gate with semantics identical to the Pit Crew toggle keys
-   * (shared pathway); voice chat taps its mute binding blind. Master has no
-   * mute (no iRacing keybind exists) and spotter's silence binding is Skip
-   * Spotter Call, not a mute (#1015) — the PI offers Mute / Unmute for neither,
-   * so a reached master or spotter here is a stale persisted value (a spotter
-   * one is normally rewritten by the #1015 migration first): log + no-op.
-   */
-  private async doMute(ctx: AudioDialContext): Promise<void> {
-    const category = ctx.settings.dial.category;
-
-    if (isInternalAudioCategory(category)) {
-      INTERNAL_AUDIO_BUSES[category].toggle(this.host.logger);
-      this.scheduleRender(ctx);
-
-      return;
-    }
-
-    const muteKey = DIAL_MUTE_BINDINGS[category];
-
-    if (!muteKey) {
-      this.host.logger.warn(`Mute / Unmute is not available for the ${category} category`);
-
-      return;
-    }
-
-    if (this.host.isBindingMissing(muteKey)) {
-      this.host.logger.warn(`Mute press ignored — the ${category} mute binding (${muteKey}) is not configured`);
-
-      return;
-    }
-
-    await this.host.tapBinding(muteKey);
+  /** The plugin has closed every microphone, also of a dial that is still held. */
+  simGone(): void {
+    for (const contextId of this.contextsState.keys()) this.up(contextId);
   }
 
-  /**
-   * Runs Mute a Driver (#863) for the current category: a blind tap of the
-   * category's driver-mute binding — iRacing's *Mute a Driver*, which silences
-   * whoever is transmitting on voice chat. Only voice chat has one, and the PI
-   * offers the press for that Mode alone, so any other category reached here
-   * is a stale persisted value (the `doMute` master precedent): log + no-op.
-   * There is no readback, so nothing to render.
-   */
-  private async doMuteDriver(ctx: AudioDialContext): Promise<void> {
-    const category = ctx.settings.dial.category;
-    const muteDriverKey = isInternalAudioCategory(category) ? undefined : DIAL_MUTE_DRIVER_BINDINGS[category];
+  private async talk(ctx: AudioDialContext): Promise<void> {
+    const press = Symbol("press");
 
-    if (!muteDriverKey) {
-      this.host.logger.warn(`Mute a Driver is not available for the ${category} category`);
+    ctx.talking = press;
 
-      return;
-    }
+    const outcome = await this.host.send("voiceChat.pushToTalk", ctx.action.id, "hold");
 
-    if (this.host.isBindingMissing(muteDriverKey)) {
-      this.host.logger.warn(
-        `Mute a Driver press ignored — the ${category} driver-mute binding (${muteDriverKey}) is not configured`,
-      );
-
-      return;
-    }
-
-    await this.host.tapBinding(muteDriverKey);
+    // Not once it was released in the meantime, nor for a later press.
+    if (outcome === "sent" && ctx.talking === press) this.showOnAir(ctx, true);
   }
 
-  /**
-   * Runs Skip Spotter Call (#1015) for the current category: a blind tap of
-   * iRacing's *Spotter Silence*, which cuts the spotter call currently playing
-   * — a one-shot, since iRacing has no permanent spotter mute. Only spotter
-   * has the binding and the PI offers the press for that Mode alone, so any
-   * other category reached here is a stale persisted value: log + no-op.
-   */
-  private async doSkipCall(ctx: AudioDialContext): Promise<void> {
-    const category = ctx.settings.dial.category;
-    const skipCallKey = isInternalAudioCategory(category) ? undefined : DIAL_SKIP_CALL_BINDINGS[category];
+  private showOnAir(ctx: AudioDialContext, onAir: OnAir): void {
+    if (ctx.isOnAir === onAir) return;
 
-    if (!skipCallKey) {
-      this.host.logger.warn(`Skip Spotter Call is not available for the ${category} category`);
-
-      return;
-    }
-
-    if (this.host.isBindingMissing(skipCallKey)) {
-      this.host.logger.warn(
-        `Skip Spotter Call press ignored — the ${category} skip-call binding (${skipCallKey}) is not configured`,
-      );
-
-      return;
-    }
-
-    await this.host.tapBinding(skipCallKey);
+    ctx.isOnAir = onAir;
+    this.host.setOnAir(ctx.action.id, onAir);
   }
 
-  /** A new context for a lifecycle event (`willAppear`, `didReceiveSettings`); the base stores it. */
-  protected override createContext(action: IDeckActionContext, settings: AudioControlsSettings): AudioDialContext {
-    return { settings, action, pttHeld: false, renderTimer: null, renderQueued: false };
+  protected override createContext(action: IDeckActionContext, dial: AudioDialSettings): AudioDialContext {
+    return { dial, action, talking: null, isOnAir: false };
   }
 
-  /**
-   * An existing context refreshes its action only: `willAppear`,
-   * `didReceiveSettings` and the input members assign `ctx.settings`
-   * themselves, at their call sites.
-   */
-  protected override refreshContext(
-    ctx: AudioDialContext,
-    action: IDeckActionContext,
-    _settings: AudioControlsSettings,
-  ): void {
+  protected override refreshContext(ctx: AudioDialContext, action: IDeckActionContext, dial: AudioDialSettings): void {
     ctx.action = action;
-  }
-
-  private ensureGlobalListener(): void {
-    if (this.unsubscribeGlobalSettings) return;
-
-    this.unsubscribeGlobalSettings = onGlobalSettingsChange(() => {
-      for (const ctx of this.contextsState.values()) this.scheduleRender(ctx);
-    });
-  }
-
-  /**
-   * Leading+trailing render throttle per context: the first request renders
-   * immediately; requests inside the window coalesce into one trailing render.
-   * Keeps a fast spin (render per detent + a global-settings echo per persist)
-   * under the ≤10 setFeedback/sec/dial cap.
-   */
-  private scheduleRender(ctx: AudioDialContext): void {
-    if (ctx.renderTimer !== null) {
-      ctx.renderQueued = true;
-
-      return;
-    }
-
-    void this.renderFeedback(ctx);
-    ctx.renderTimer = setTimeout(() => {
-      ctx.renderTimer = null;
-
-      if (ctx.renderQueued) {
-        ctx.renderQueued = false;
-        this.scheduleRender(ctx);
-      }
-    }, RENDER_THROTTLE_MS);
-  }
-
-  /** Pushes the encoder trigger descriptions for a dial (Elgato only). */
-  private async applyTriggerDescription(ctx: AudioDialContext): Promise<void> {
-    if (!__FEATURE_DIAL_EXTENDED_GESTURES__ || !ctx.action.isDial()) return;
-
-    await ctx.action.setTriggerDescription(buildAudioTriggerDescription(ctx.settings.dial));
-  }
-
-  /** Resolve everything the strip renderer needs for this context. */
-  private stripState(ctx: AudioDialContext): AudioStripState {
-    const category = ctx.settings.dial.category;
-    const bus = isInternalAudioCategory(category) ? INTERNAL_AUDIO_BUSES[category] : undefined;
-
-    return {
-      category,
-      volume: bus?.read(),
-      enabled: bus?.isEnabled(),
-      pttHeld: ctx.pttHeld,
-      bindingMissing:
-        this.isPressUnavailable(ctx.settings.dial) ||
-        this.host.isBindingMissing([...rotationBindingKeys(category), ...pressBindingKeys(ctx.settings.dial)]),
-    };
-  }
-
-  /**
-   * Whether the stored press is one this dial can never fire (#1196): a press
-   * its category does not offer, or Push to Talk on a host that never sends
-   * the release it needs (see {@link down}). Either is a value the PI would
-   * not write here, so the screen warns rather than passing for a working
-   * press. `none` is a choice, not a fault.
-   */
-  private isPressUnavailable(dial: AudioDialSettings): boolean {
-    if (dial.pressAction === "none") return false;
-
-    if (dial.pressAction === "push-to-talk" && !__FEATURE_DIAL_EXTENDED_GESTURES__) return true;
-
-    return !isDialPressAvailable(dial);
-  }
-
-  /** Pushes the dial's own screen — the strip or the knob drawing (#1013); nothing when it has none. */
-  private async renderFeedback(ctx: AudioDialContext): Promise<void> {
-    const canvas = ctx.action.dialCanvas();
-
-    if (!canvas) return;
-
-    const state = this.stripState(ctx);
-    await this.host.setDialImage(ctx.action, svgToDataUri(renderAudioCanvasFor(canvas, state)));
+    ctx.dial = dial;
   }
 }

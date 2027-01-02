@@ -1,5 +1,6 @@
-import type { SessionInfo, TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
+import type { SimState } from "@iracedeck/sim-contract";
+import { simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import { FuelPipeline } from "./fuel-pipeline.js";
@@ -10,76 +11,53 @@ import {
   type FuelStepDirection,
   FuelStepper,
   type FuelStepResult,
-  readPitSvFuel,
-  readPlayerCarPath,
 } from "./fuel-step.js";
 
-const { mockPitFuel, mockPitClearFuel } = vi.hoisted(() => ({
-  mockPitFuel: vi.fn((_liters: number) => true),
-  mockPitClearFuel: vi.fn(() => true),
-}));
+/** The commands as they went out: an amount asked for, and fueling turned off. */
+const setAmount = vi.fn((_litres: number, _contextId: string) => Promise.resolve("sent" as const));
+const cancel = vi.fn((_contextId: string) => Promise.resolve("sent" as const));
 
-vi.mock("@iracedeck/deck-iracing", () => ({
-  getCommands: () => ({ pit: { fuel: mockPitFuel, clearFuel: mockPitClearFuel } }),
-}));
+/** The key whose presses these are. */
+const KEY = "key-1";
 
 /** One US gallon in liters — the MX-5's fuel step. */
 const GALLON = 3.78541;
-/** iRacing's lag between a pit command and the telemetry reflecting it (one 60 Hz tick). */
+/** The lag between a request and the sim showing it (one 60 Hz tick). */
 const TICK_MS = 16;
 
 const MX5 = "mx5 mx52016";
 const PORSCHE = "porsche992cup";
 
 /**
- * A fake car in the sim. `pit.fuel(n)` truncates n to whole liters (the native
- * broadcast is an integer), ignores 0 ("keep existing"), rounds it to the car's
- * fuel grid, caps it at the tank, and shows the result in `PitSvFuel` one tick
- * later — the behaviour the issue's logs show.
+ * A fake car in the sim. It rounds a request to its fuel grid, caps it at the
+ * tank, and shows the result one tick later: the behaviour the logs of #1314
+ * show. A request of 0 empties it.
  */
 class FakeCar {
-  pitSvFuel: number | undefined;
-  carPath: string;
   capacityLtr = Number.POSITIVE_INFINITY;
-  /** True while the car is not in a pit-service state: nothing is banked. */
+  /** True while the car can't be asked: nothing is banked. */
   ignoring = false;
-  /** How long after a command `PitSvFuel` shows it. */
+  /** How long after a request the bank shows it. */
   lagMs = TICK_MS;
 
   constructor(
     private readonly grid: (wholeLiters: number) => number,
-    startLtr: number | undefined,
-    carPath: string,
-  ) {
-    this.pitSvFuel = startLtr;
-    this.carPath = carPath;
-  }
+    /** The litres now asked for, or null while the sim doesn't say. */
+    public bankLtr: number | null,
+    public id: string | null,
+  ) {}
 
   receive(liters: number): void {
-    const whole = Math.trunc(liters);
+    if (this.ignoring) return;
 
-    if (whole <= 0 || this.ignoring) return;
-
-    const banked = Math.min(this.grid(whole), this.capacityLtr);
+    const banked = Math.min(this.grid(liters), this.capacityLtr);
     setTimeout(() => {
-      this.pitSvFuel = banked;
+      this.bankLtr = banked;
     }, this.lagMs);
   }
 
-  telemetry(): TelemetryData | null {
-    return { PitSvFuel: this.pitSvFuel } as unknown as TelemetryData;
-  }
-
-  sessionInfo(): SessionInfo | null {
-    return {
-      DriverInfo: {
-        DriverCarIdx: 3,
-        Drivers: [
-          { CarIdx: 1, CarPath: "other" },
-          { CarIdx: 3, CarPath: this.carPath },
-        ],
-      },
-    } as unknown as SessionInfo;
+  state(): SimState {
+    return simState({ car: { id: this.id }, pit: { refuelAmount: this.bankLtr } });
   }
 }
 
@@ -89,33 +67,12 @@ const gallonGrid = (liters: number) => Math.round(liters / GALLON) * GALLON;
 const literGrid = (liters: number) => liters;
 
 describe("fuel-step helpers", () => {
-  it("readPitSvFuel reads a finite PitSvFuel and nothing else", () => {
-    expect(readPitSvFuel({ PitSvFuel: 12.5 } as unknown as TelemetryData)).toBe(12.5);
-    expect(readPitSvFuel({ PitSvFuel: Number.NaN } as unknown as TelemetryData)).toBeUndefined();
-    expect(readPitSvFuel({} as TelemetryData)).toBeUndefined();
-    expect(readPitSvFuel(null)).toBeUndefined();
-  });
-
-  it("readPlayerCarPath finds the player's own car by DriverCarIdx", () => {
-    const info = {
-      DriverInfo: {
-        DriverCarIdx: 2,
-        Drivers: [
-          { CarIdx: 0, CarPath: "safety pcsedan" },
-          { CarIdx: 2, CarPath: MX5 },
-        ],
-      },
-    } as unknown as SessionInfo;
-
-    expect(readPlayerCarPath(info)).toBe(MX5);
-  });
-
   it("floorFirstRequestLtr rounds a floor up to a whole liter while the step is unknown (#1483)", () => {
     expect(floorFirstRequestLtr(5, undefined)).toBe(5);
     expect(floorFirstRequestLtr(46.08, undefined)).toBe(47);
     // Float noise does not cost a whole liter.
     expect(floorFirstRequestLtr(5.000000001, undefined)).toBe(5);
-    // Never pit.fuel(0), which means "keep the existing amount".
+    // Never no litres at all.
     expect(floorFirstRequestLtr(0.004, undefined)).toBe(1);
   });
 
@@ -129,16 +86,6 @@ describe("fuel-step helpers", () => {
     // A whole-liter car: the floor rounded up.
     expect(floorFirstRequestLtr(46.08, 1)).toBe(47);
   });
-
-  it("readPlayerCarPath is null when session info does not name the car", () => {
-    expect(readPlayerCarPath(null)).toBeNull();
-    expect(readPlayerCarPath({ DriverInfo: { DriverCarIdx: 2 } } as unknown as SessionInfo)).toBeNull();
-    expect(
-      readPlayerCarPath({
-        DriverInfo: { DriverCarIdx: 2, Drivers: [{ CarIdx: 2, CarPath: "" }] },
-      } as unknown as SessionInfo),
-    ).toBeNull();
-  });
 });
 
 describe("FuelStepper", () => {
@@ -146,6 +93,7 @@ describe("FuelStepper", () => {
   let logger: ILogger & { info: Mock<(message: string) => void>; debug: Mock<(message: string) => void> };
   let pipeline: FuelPipeline;
   let stepper: FuelStepper;
+  let onIdle: Mock<() => void>;
 
   function useCar(next: FakeCar): void {
     car = next;
@@ -155,17 +103,15 @@ describe("FuelStepper", () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     useCar(new FakeCar(gallonGrid, 3 * GALLON, MX5));
-    mockPitFuel.mockImplementation((liters: number) => {
+    setAmount.mockImplementation((liters) => {
       car.receive(liters);
 
-      return true;
+      return Promise.resolve("sent");
     });
     logger = { ...silentLogger, info: vi.fn<(message: string) => void>(), debug: vi.fn<(message: string) => void>() };
-    pipeline = new FuelPipeline(logger);
-    stepper = new FuelStepper(
-      { logger, getTelemetry: () => car.telemetry(), getSessionInfo: () => car.sessionInfo() },
-      pipeline,
-    );
+    pipeline = new FuelPipeline(logger, { setAmount, arm: vi.fn(), cancel });
+    onIdle = vi.fn();
+    stepper = new FuelStepper({ logger, getState: () => car.state(), onIdle }, pipeline);
   });
 
   afterEach(() => {
@@ -175,6 +121,7 @@ describe("FuelStepper", () => {
   /** An Add / Reduce key press of `amountLtr`, as the keypad sends it. */
   function press(direction: FuelStepDirection, amountLtr: number, onEnd?: (result: FuelStepResult) => void) {
     return stepper.sendFuelStep(
+      KEY,
       (baselineLtr) => ({
         direction,
         firstLtr: Math.round(direction === "add" ? baselineLtr + amountLtr : baselineLtr - amountLtr),
@@ -183,7 +130,7 @@ describe("FuelStepper", () => {
     );
   }
 
-  const sent = () => mockPitFuel.mock.calls.map(([liters]) => liters);
+  const sent = () => setAmount.mock.calls.map(([liters]) => liters);
 
   describe("a car that banks whole liters (Porsche-like)", () => {
     beforeEach(() => {
@@ -214,7 +161,7 @@ describe("FuelStepper", () => {
       await expect(reduce).resolves.toMatchObject({ outcome: "landed" });
 
       expect(sent()).toEqual([6, 5]);
-      expect(car.pitSvFuel).toBe(5);
+      expect(car.bankLtr).toBe(5);
       // A car whose first sends always land learns nothing.
       expect(stepper.minimumMoveFor(PORSCHE, "add")).toBe(0);
       expect(stepper.minimumMoveFor(PORSCHE, "reduce")).toBe(0);
@@ -223,7 +170,7 @@ describe("FuelStepper", () => {
 
   describe("a car that banks whole gallons (MX-5)", () => {
     it("a 1 L Reduce moves exactly one gallon, sending the extra liter the issue's log predicts", async () => {
-      // 11.36 L (3 gal) - 1 → pit.fuel(10) rounds back to 3 gal; 9 lands on 2 gal.
+      // 11.36 L (3 gal) - 1 → 10 rounds back to 3 gal; 9 lands on 2 gal.
       const result = press("reduce", 1);
 
       await vi.advanceTimersByTimeAsync(FUEL_STEP_WATCH_MS - 1);
@@ -233,7 +180,7 @@ describe("FuelStepper", () => {
 
       await expect(result).resolves.toMatchObject({ outcome: "landed", extraLtr: 1, sentLtr: 9 });
       expect(sent()).toEqual([10, 9]);
-      expect(car.pitSvFuel).toBeCloseTo(2 * GALLON, 5);
+      expect(car.bankLtr).toBeCloseTo(2 * GALLON, 5);
     });
 
     it("a 1 L Add moves exactly one gallon, sending the two extra liters it needs", async () => {
@@ -244,7 +191,7 @@ describe("FuelStepper", () => {
 
       await expect(result).resolves.toMatchObject({ outcome: "landed", extraLtr: 2, sentLtr: 14 });
       expect(sent()).toEqual([12, 13, 14]);
-      expect(car.pitSvFuel).toBeCloseTo(4 * GALLON, 5);
+      expect(car.bankLtr).toBeCloseTo(4 * GALLON, 5);
     });
 
     it("remembers the minimum move per car and direction, so the next small press lands on its first send", async () => {
@@ -255,7 +202,7 @@ describe("FuelStepper", () => {
       expect(stepper.minimumMoveFor(MX5, "add")).toBeCloseTo(14 - 3 * GALLON, 5);
       // Learned for adding only.
       expect(stepper.minimumMoveFor(MX5, "reduce")).toBe(0);
-      mockPitFuel.mockClear();
+      setAmount.mockClear();
 
       // From 4 gal (15.14 L): round(16.14) = 16 moves 0.86 L; 2 more whole liters
       // reach the 2.64 L minimum, so 18 goes out → 5 gal at once.
@@ -264,10 +211,10 @@ describe("FuelStepper", () => {
 
       await expect(second).resolves.toMatchObject({ outcome: "landed", extraLtr: 2, sentLtr: 18 });
       expect(sent()).toEqual([18]);
-      expect(car.pitSvFuel).toBeCloseTo(5 * GALLON, 5);
+      expect(car.bankLtr).toBeCloseTo(5 * GALLON, 5);
 
       // The reduce direction learns its own minimum the first time…
-      mockPitFuel.mockClear();
+      setAmount.mockClear();
       const reduce = press("reduce", 1);
       await vi.advanceTimersByTimeAsync(1_000);
       await expect(reduce).resolves.toMatchObject({ outcome: "landed" });
@@ -275,12 +222,12 @@ describe("FuelStepper", () => {
       expect(stepper.minimumMoveFor(MX5, "reduce")).toBeCloseTo(5 * GALLON - 17, 5);
 
       // …and uses it from then on.
-      mockPitFuel.mockClear();
+      setAmount.mockClear();
       const reduceAgain = press("reduce", 1);
       await vi.advanceTimersByTimeAsync(TICK_MS + 4);
       await expect(reduceAgain).resolves.toMatchObject({ outcome: "landed", extraLtr: 1 });
       expect(sent()).toEqual([13]);
-      expect(car.pitSvFuel).toBeCloseTo(3 * GALLON, 5);
+      expect(car.bankLtr).toBeCloseTo(3 * GALLON, 5);
     });
 
     it("sends a press larger than the step as its own request after a small press taught the minimum", async () => {
@@ -293,8 +240,8 @@ describe("FuelStepper", () => {
       const back = press("reduce", 1);
       await vi.advanceTimersByTimeAsync(1_000);
       await expect(back).resolves.toMatchObject({ outcome: "landed" });
-      expect(car.pitSvFuel).toBeCloseTo(3 * GALLON, 5);
-      mockPitFuel.mockClear();
+      expect(car.bankLtr).toBeCloseTo(3 * GALLON, 5);
+      setAmount.mockClear();
 
       // …and a 5 L Add moves 4.64 L on its own, past the minimum: plain
       // round(11.36 + 5) = 16, which banks 4 gal — not 18, which would bank 5.
@@ -303,7 +250,7 @@ describe("FuelStepper", () => {
 
       await expect(large).resolves.toMatchObject({ outcome: "landed", extraLtr: 0, sentLtr: 16 });
       expect(sent()).toEqual([16]);
-      expect(car.pitSvFuel).toBeCloseTo(4 * GALLON, 5);
+      expect(car.bankLtr).toBeCloseTo(4 * GALLON, 5);
       // Landing on its first send with a larger move does not raise the minimum.
       expect(stepper.minimumMoveFor(MX5, "add")).toBeCloseTo(14 - 3 * GALLON, 5);
     });
@@ -321,7 +268,7 @@ describe("FuelStepper", () => {
       expect(stepper.minimumMoveFor(MX5, "add")).toBeCloseTo(14 - 3 * GALLON, 5);
     });
 
-    it("does not learn from a send that iRacing shows only after the watch expired", async () => {
+    it("does not learn from a send that the sim shows only after the watch expired", async () => {
       useCar(new FakeCar(literGrid, 10, PORSCHE));
       car.lagMs = FUEL_STEP_WATCH_MS + 50;
 
@@ -335,7 +282,7 @@ describe("FuelStepper", () => {
 
       // The late 12 has shown by now; the next 1 L press sends baseline + 1, unbumped.
       car.lagMs = TICK_MS;
-      mockPitFuel.mockClear();
+      setAmount.mockClear();
       const next = press("add", 1);
       await vi.advanceTimersByTimeAsync(100);
 
@@ -349,7 +296,7 @@ describe("FuelStepper", () => {
       await expect(mx5).resolves.toMatchObject({ extraLtr: 2 });
 
       useCar(new FakeCar(literGrid, 5, PORSCHE));
-      mockPitFuel.mockClear();
+      setAmount.mockClear();
 
       const porsche = press("add", 1);
       await vi.advanceTimersByTimeAsync(100);
@@ -360,13 +307,13 @@ describe("FuelStepper", () => {
       expect(stepper.minimumMoveFor(MX5, "add")).toBeCloseTo(14 - 3 * GALLON, 5);
     });
 
-    it("remembers nothing when session info does not name the car", async () => {
-      vi.spyOn(car, "sessionInfo").mockReturnValue(null);
+    it("remembers nothing when the sim does not say which car it is", async () => {
+      car.id = null;
 
       const first = press("add", 1);
       await vi.advanceTimersByTimeAsync(1_000);
       await expect(first).resolves.toMatchObject({ extraLtr: 2 });
-      mockPitFuel.mockClear();
+      setAmount.mockClear();
 
       const second = press("add", 1);
       await vi.advanceTimersByTimeAsync(1_000);
@@ -417,14 +364,14 @@ describe("FuelStepper", () => {
 
       // Not yet: the clear follows the landing, not the send.
       await vi.advanceTimersByTimeAsync(2 * FUEL_STEP_WATCH_MS + 1);
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
+      expect(cancel).not.toHaveBeenCalled();
 
       await vi.advanceTimersByTimeAsync(1_000);
 
       await expect(toZero).resolves.toMatchObject({ outcome: "emptied", sentLtr: 1, endLtr: 0 });
       expect(sent()).toEqual([3, 2, 1]);
-      expect(mockPitClearFuel).toHaveBeenCalledOnce();
-      expect(mockPitClearFuel.mock.invocationCallOrder[0]).toBeGreaterThan(mockPitFuel.mock.invocationCallOrder[2]!);
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(cancel.mock.invocationCallOrder[0]).toBeGreaterThan(setAmount.mock.invocationCallOrder[2]!);
       // The clear is the step's own command: it ended the step, it did not cancel it.
       expect(onEnd).toHaveBeenCalledWith(expect.objectContaining({ outcome: "emptied" }));
       expect(stepper.busy).toBe(false);
@@ -437,23 +384,21 @@ describe("FuelStepper", () => {
       await vi.advanceTimersByTimeAsync(100);
 
       await expect(add).resolves.toMatchObject({ outcome: "landed", sentLtr: 1 });
-      expect(mockPitClearFuel).not.toHaveBeenCalled();
+      expect(cancel).not.toHaveBeenCalled();
     });
 
-    it("empties the request through the no-fuel path instead of sending pit.fuel(0)", async () => {
+    it("empties the request instead of asking for less than nothing", async () => {
       useCar(new FakeCar(gallonGrid, 0, MX5));
 
-      // At 0: round(0 - 1) = -1 is at or below zero → 1 L then clear, and the step ends.
       const empty = press("reduce", 1);
 
       await expect(empty).resolves.toMatchObject({ outcome: "emptied" });
-      expect(sent()).toEqual([1]);
-      expect(mockPitClearFuel).toHaveBeenCalledOnce();
-      expect(mockPitFuel).not.toHaveBeenCalledWith(0);
+      expect(sent()).toEqual([0]);
+      expect(cancel).not.toHaveBeenCalled();
       expect(stepper.busy).toBe(false);
     });
 
-    it("ends an escalating reduce at the no-fuel path once its request would reach zero", async () => {
+    it("ends an escalating reduce by emptying the request once it would ask for nothing", async () => {
       useCar(new FakeCar(gallonGrid, GALLON, MX5));
       car.ignoring = true;
 
@@ -461,9 +406,49 @@ describe("FuelStepper", () => {
       await vi.advanceTimersByTimeAsync(10 * FUEL_STEP_WATCH_MS);
 
       await expect(result).resolves.toMatchObject({ outcome: "emptied" });
-      // 3, 2, 1, then 0 would mean "keep existing": no-fuel sends 1 L and clears.
-      expect(sent()).toEqual([3, 2, 1, 1]);
-      expect(mockPitClearFuel).toHaveBeenCalledOnce();
+      expect(sent()).toEqual([3, 2, 1, 0]);
+      expect(cancel).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("whose requests they are, and when they are over", () => {
+    it("asks in the name of the key that was pressed, a queued one in its own", async () => {
+      const first = press("add", 1);
+      const second = stepper.sendFuelStep("key-2", (bank) => ({ direction: "add", firstLtr: Math.round(bank + 1) }));
+
+      await vi.advanceTimersByTimeAsync(2_000);
+      await Promise.all([first, second]);
+
+      expect(setAmount.mock.calls).toEqual([
+        [12, KEY],
+        [13, KEY],
+        [14, KEY],
+        [18, "key-2"],
+      ]);
+    });
+
+    it("says once that the request is free, after the last queued press", async () => {
+      const first = press("add", 1);
+      const second = press("add", 1);
+
+      await vi.advanceTimersByTimeAsync(2 * FUEL_STEP_WATCH_MS + 20);
+      await first;
+      expect(onIdle).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(2_000);
+      await second;
+      expect(onIdle).toHaveBeenCalledOnce();
+    });
+
+    it("doesn't say so for a check another request ended, which owns the request now", async () => {
+      const running = press("add", 1);
+
+      await vi.advanceTimersByTimeAsync(50);
+      void pipeline.fuel(40, KEY);
+      await running;
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(onIdle).not.toHaveBeenCalled();
     });
   });
 
@@ -482,7 +467,7 @@ describe("FuelStepper", () => {
       // From 4 gal, bumped to the learned minimum move: 16 + 2 = 18 → 5 gal.
       await expect(second).resolves.toMatchObject({ outcome: "landed", baselineLtr: 4 * GALLON, sentLtr: 18 });
       expect(sent()).toEqual([12, 13, 14, 18]);
-      expect(car.pitSvFuel).toBeCloseTo(5 * GALLON, 5);
+      expect(car.bankLtr).toBeCloseTo(5 * GALLON, 5);
     });
 
     it("lets the newest queued press win", async () => {
@@ -499,13 +484,13 @@ describe("FuelStepper", () => {
       // The add ran (12, 13, 14), the superseded add never did, and the reduce ran
       // from 4 gal: round(15.14 - 1) = 14 banks 4 gal again, 13 lands on 3 gal.
       expect(sent()).toEqual([12, 13, 14, 14, 13]);
-      expect(car.pitSvFuel).toBeCloseTo(3 * GALLON, 5);
+      expect(car.bankLtr).toBeCloseTo(3 * GALLON, 5);
     });
 
     it("runs the end handler once, after the check and before the queued press, without cancelling it", async () => {
       // The keypad's preserve-off clear is sent from the end handler.
       const onEnd = vi.fn((_result: FuelStepResult) => {
-        pipeline.clearFuel();
+        pipeline.clearFuel(KEY);
       });
       const first = press("add", 1, onEnd);
       await vi.advanceTimersByTimeAsync(50);
@@ -517,10 +502,10 @@ describe("FuelStepper", () => {
 
       expect(onEnd).toHaveBeenCalledOnce();
       expect(onEnd).toHaveBeenCalledWith(expect.objectContaining({ outcome: "landed", sentLtr: 14 }));
-      expect(mockPitClearFuel).toHaveBeenCalledOnce();
+      expect(cancel).toHaveBeenCalledOnce();
 
-      const fuelOrder = mockPitFuel.mock.invocationCallOrder;
-      const clearOrder = mockPitClearFuel.mock.invocationCallOrder[0]!;
+      const fuelOrder = setAmount.mock.invocationCallOrder;
+      const clearOrder = cancel.mock.invocationCallOrder[0]!;
 
       // 12, 13, 14 before the clear; the queued press's 18 after it.
       expect(fuelOrder.slice(0, 3).every((order) => order < clearOrder)).toBe(true);
@@ -535,7 +520,7 @@ describe("FuelStepper", () => {
       const queued = press("add", 1);
 
       // A Clear Fuel press, say.
-      pipeline.forceClearFuel();
+      void pipeline.forceClearFuel(KEY);
 
       await expect(running).resolves.toMatchObject({ outcome: "cancelled", sentLtr: 12 });
       await expect(queued).resolves.toEqual({ outcome: "cancelled", extraLtr: 0 });
@@ -547,7 +532,7 @@ describe("FuelStepper", () => {
     });
 
     it("leaves an idle stepper alone", () => {
-      pipeline.fuel(30);
+      void pipeline.fuel(30, KEY);
 
       expect(stepper.busy).toBe(false);
       expect(sent()).toEqual([30]);
@@ -555,8 +540,8 @@ describe("FuelStepper", () => {
   });
 
   describe("requests that are not checked", () => {
-    it("sends once without a check when PitSvFuel is unreadable", async () => {
-      useCar(new FakeCar(gallonGrid, undefined, MX5));
+    it("sends once without a check while the sim does not tell the amount", async () => {
+      useCar(new FakeCar(gallonGrid, null, MX5));
 
       const result = press("add", 5);
 
@@ -566,7 +551,7 @@ describe("FuelStepper", () => {
     });
 
     it("sends once without a check when the request has no direction", async () => {
-      const result = stepper.sendFuelStep((baselineLtr) => ({ direction: null, firstLtr: baselineLtr }));
+      const result = stepper.sendFuelStep(KEY, (baselineLtr) => ({ direction: null, firstLtr: baselineLtr }));
 
       await expect(result).resolves.toMatchObject({ outcome: "unchecked" });
       // 11.36 L goes out as whole liters.
@@ -577,7 +562,7 @@ describe("FuelStepper", () => {
       useCar(new FakeCar(literGrid, 10, PORSCHE));
 
       // A dial detent of 0.5 L from 10 L: 10.5 goes out as 11 and lands at once.
-      const detent = stepper.sendFuelStep(() => ({ direction: "add", firstLtr: 10.5 }));
+      const detent = stepper.sendFuelStep(KEY, () => ({ direction: "add", firstLtr: 10.5 }));
       await vi.advanceTimersByTimeAsync(100);
 
       await expect(detent).resolves.toMatchObject({ outcome: "landed", firstLtr: 11, sentLtr: 11, extraLtr: 0 });
@@ -591,27 +576,27 @@ describe("FuelStepper", () => {
     });
 
     it("sends nothing when the resolver asks for nothing", async () => {
-      const result = stepper.sendFuelStep(() => null);
+      const result = stepper.sendFuelStep(KEY, () => null);
 
       await expect(result).resolves.toMatchObject({ outcome: "skipped" });
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(setAmount).not.toHaveBeenCalled();
     });
   });
 
   describe("the floor rule (#1483)", () => {
     /** A Target Amount send: bank at least `floorLtr`. */
     function floor(floorLtr: number, onEnd?: (result: FuelStepResult) => void) {
-      return stepper.sendFuelStep(() => ({ floorLtr }), onEnd);
+      return stepper.sendFuelStep(KEY, () => ({ floorLtr }), onEnd);
     }
 
-    /** Every value `PitSvFuel` shows while the timers run, so a test can say what was never banked. */
+    /** Every amount the sim shows while the timers run, so a test can say what was never banked. */
     function recordBanks(): number[] {
       const banks: number[] = [];
       const receive = car.receive.bind(car);
       vi.spyOn(car, "receive").mockImplementation((liters: number) => {
         receive(liters);
         // The fake banks one tick later; record what it will show.
-        setTimeout(() => banks.push(car.pitSvFuel ?? Number.NaN), car.lagMs);
+        setTimeout(() => banks.push(car.bankLtr ?? Number.NaN), car.lagMs);
       });
 
       return banks;
@@ -624,7 +609,7 @@ describe("FuelStepper", () => {
       await vi.advanceTimersByTimeAsync(1_000);
       await expect(teach).resolves.toMatchObject({ outcome: "landed", sentLtr: 6 });
       expect(stepper.fuelStepFor(MX5)).toBeCloseTo(GALLON, 5);
-      mockPitFuel.mockClear();
+      setAmount.mockClear();
     }
 
     it("a 5 L floor on a gallon car banks 2 gal, never stopping at 1 gal", async () => {
@@ -638,8 +623,8 @@ describe("FuelStepper", () => {
 
       await expect(result).resolves.toMatchObject({ outcome: "landed", floorLtr: 5, firstLtr: 5, sentLtr: 6 });
       expect(sent()).toEqual([5, 6]);
-      expect(car.pitSvFuel).toBeCloseTo(2 * GALLON, 5);
-      expect(car.pitSvFuel).toBeGreaterThanOrEqual(5);
+      expect(car.bankLtr).toBeCloseTo(2 * GALLON, 5);
+      expect(car.bankLtr).toBeGreaterThanOrEqual(5);
       // The 1 gal was only the probe on the way up, not where the step ended.
       expect(banks.map((bank) => Number(bank.toFixed(2)))).toEqual([3.79, 7.57]);
     });
@@ -653,7 +638,7 @@ describe("FuelStepper", () => {
 
       await expect(next).resolves.toMatchObject({ outcome: "landed", firstLtr: 11, sentLtr: 11, extraLtr: 0 });
       expect(sent()).toEqual([11]);
-      expect(car.pitSvFuel).toBeCloseTo(3 * GALLON, 5);
+      expect(car.bankLtr).toBeCloseTo(3 * GALLON, 5);
     });
 
     it("on a whole-liter car sends the floor rounded up once and never steps", async () => {
@@ -702,10 +687,10 @@ describe("FuelStepper", () => {
       const up = floor(10);
       await vi.advanceTimersByTimeAsync(1_000);
       await expect(up).resolves.toMatchObject({ outcome: "landed" });
-      expect(car.pitSvFuel).toBeCloseTo(3 * GALLON, 5);
-      mockPitFuel.mockClear();
+      expect(car.bankLtr).toBeCloseTo(3 * GALLON, 5);
+      setAmount.mockClear();
 
-      // The target lowered: a 3.5 L floor needs 1 gal. 4 goes out; PitSvFuel
+      // The target lowered: a 3.5 L floor needs 1 gal. 4 goes out; the bank
       // still reads 11.36 for a tick (at or above the floor, but the baseline),
       // then 3.79 shows and the step ends there.
       const down = floor(3.5);
@@ -713,7 +698,7 @@ describe("FuelStepper", () => {
 
       await expect(down).resolves.toMatchObject({ outcome: "landed", sentLtr: 4, extraLtr: 0 });
       expect(sent()).toEqual([4]);
-      expect(car.pitSvFuel).toBeCloseTo(GALLON, 5);
+      expect(car.bankLtr).toBeCloseTo(GALLON, 5);
     });
 
     it("ends a floor the baseline already covers only when the watch expires", async () => {
@@ -730,7 +715,7 @@ describe("FuelStepper", () => {
 
       await expect(covered).resolves.toMatchObject({ outcome: "landed", sentLtr: 8, extraLtr: 0 });
       expect(sent()).toEqual([8]);
-      expect(car.pitSvFuel).toBeCloseTo(2 * GALLON, 5);
+      expect(car.bankLtr).toBeCloseTo(2 * GALLON, 5);
     });
 
     it("ends unmoved, logging at info, when the bank cannot reach the floor within the bound", async () => {
@@ -766,7 +751,7 @@ describe("FuelStepper", () => {
       await expect(key).resolves.toMatchObject({ outcome: "landed", sentLtr: 10 });
       const minimum = stepper.minimumMoveFor(MX5, "add");
       expect(minimum).toBeCloseTo(10 - 2 * GALLON, 5);
-      mockPitFuel.mockClear();
+      setAmount.mockClear();
 
       // …and a floor send is not bumped by it, nor changes it: 12 L from 3 gal
       // needs 4 gal, and goes out as round(15.14) = 15, not 15 + a bump.
@@ -817,7 +802,7 @@ describe("FuelStepper", () => {
         const result = lateFirstSend(FUEL_STEP_WATCH_MS + 50, 80);
 
         await expect(result).resolves.toMatchObject({ outcome: "landed", sentLtr: 6 });
-        expect(car.pitSvFuel).toBeCloseTo(2 * GALLON, 5);
+        expect(car.bankLtr).toBeCloseTo(2 * GALLON, 5);
         expect(stepper.fuelStepFor(MX5)).toBeUndefined();
       });
 
@@ -826,7 +811,7 @@ describe("FuelStepper", () => {
         const result = lateFirstSend(FUEL_STEP_WATCH_MS + 50, 55);
 
         await expect(result).resolves.toMatchObject({ outcome: "landed", sentLtr: 6 });
-        expect(car.pitSvFuel).toBeCloseTo(2 * GALLON, 5);
+        expect(car.bankLtr).toBeCloseTo(2 * GALLON, 5);
         expect(stepper.fuelStepFor(MX5)).toBeUndefined();
       });
 
@@ -853,9 +838,9 @@ describe("FuelStepper", () => {
       expect(stepper.fuelStepFor(MX5)).toBeCloseTo(GALLON, 5);
     });
 
-    it("learns nothing when session info does not name the car", async () => {
+    it("learns nothing when the sim does not say which car it is", async () => {
       useCar(new FakeCar(gallonGrid, GALLON, MX5));
-      vi.spyOn(car, "sessionInfo").mockReturnValue(null);
+      car.id = null;
 
       const result = floor(5);
       await vi.advanceTimersByTimeAsync(1_000);
@@ -864,8 +849,8 @@ describe("FuelStepper", () => {
       expect(stepper.fuelStepFor(MX5)).toBeUndefined();
     });
 
-    it("sends once without a check when PitSvFuel is unreadable", async () => {
-      useCar(new FakeCar(gallonGrid, undefined, MX5));
+    it("sends once without a check while the sim does not tell the amount", async () => {
+      useCar(new FakeCar(gallonGrid, null, MX5));
 
       const result = floor(5);
 
@@ -878,7 +863,7 @@ describe("FuelStepper", () => {
       const result = floor(0);
 
       await expect(result).resolves.toMatchObject({ outcome: "skipped" });
-      expect(mockPitFuel).not.toHaveBeenCalled();
+      expect(setAmount).not.toHaveBeenCalled();
     });
 
     it("is cancelled by another fuel command like any step", async () => {
@@ -886,7 +871,7 @@ describe("FuelStepper", () => {
 
       const running = floor(5);
       await vi.advanceTimersByTimeAsync(50);
-      pipeline.forceClearFuel();
+      void pipeline.forceClearFuel(KEY);
 
       await expect(running).resolves.toMatchObject({ outcome: "cancelled", sentLtr: 5 });
       await vi.advanceTimersByTimeAsync(5_000);

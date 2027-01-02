@@ -147,6 +147,8 @@ export interface LiveDeckOptions {
   readonly bound?: readonly string[];
   /** Bindings with a key of their own, by setting, to tell which was tapped. */
   readonly boundTo?: Readonly<Record<string, string>>;
+  /** Global settings beside the bindings. */
+  readonly globalSettings?: Readonly<Record<string, unknown>>;
   /** Called once the SDK, the state and the commander are there, before any key appears. */
   readonly onInstalled?: (bundle: SDKBundle) => void;
   /** Called with every image a key or dial is sent. */
@@ -178,6 +180,7 @@ export class LiveDeck {
       ...Object.fromEntries(bound.map((key) => [key, BINDING])),
       ...Object.fromEntries(boundTo.map(([setting, key]) => [setting, bindingOf(key)])),
       showDisconnectedState: true,
+      ...this.options.globalSettings,
     };
 
     initPluginConfig({ version: "9.9.9", platform: "stream-deck" });
@@ -344,16 +347,18 @@ export class LiveDeck {
 
   /** @throws Error when something failed behind the images, which would otherwise pass for a change in them */
   async stop(): Promise<void> {
-    for (const slot of this.options.slots) await this.disappear(slot.id);
-
-    _resetSimCommander();
-    _resetSimState();
-    _resetSimEventsIracing();
-    _resetEventBus();
-    _resetSDK();
-    _resetGlobalSettings();
-    _resetBindingDispatcher();
-    _resetPluginConfig();
+    try {
+      for (const id of this.contexts.keys()) await this.disappear(id);
+    } finally {
+      _resetSimCommander();
+      _resetSimState();
+      _resetSimEventsIracing();
+      _resetEventBus();
+      _resetSDK();
+      _resetGlobalSettings();
+      _resetBindingDispatcher();
+      _resetPluginConfig();
+    }
 
     if (this.errors.length > 0) throw new Error(`Errors while the deck ran: ${this.errors.join("; ")}`);
   }

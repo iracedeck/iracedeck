@@ -63,6 +63,7 @@ import {
   YELLOW_CLEARED_HOLD_MS,
 } from "@iracedeck/sim-events-iracing";
 
+import type { CarAheadReading } from "./car-ahead-reading.js";
 import { TIRE_WEAR_REPORT_EXAMPLE } from "./event-names.js";
 import type { BitsPatch, TelemetryPatch } from "./mock-sdk-controller.js";
 import {
@@ -234,6 +235,12 @@ export type BusEventShortcut = ScenarioShortcutBase & {
    */
   sectorComparisonSnapshot?: SectorComparisonInput;
   /**
+   * Optional car ahead and its gap (issue #2239), for a line that reads them as
+   * it is spoken. Unlike the snapshots above the server sets it at the
+   * shortcut's start, and clears it at the start of any without one.
+   */
+  carAhead?: CarAheadReading;
+  /**
    * Optional telemetry patch applied BEFORE publishing `event` (issue #1051),
    * same push-before-fire ordering as the two snapshots above: the UI POSTs
    * `/api/telemetry` with `{ patch }` and awaits it.
@@ -345,6 +352,7 @@ export type TelemetrySequenceShortcut = ScenarioShortcutBase & {
   qualifyingInvalidationSnapshot?: QualifyingInvalidationSnapshot;
   raceStartSnapshot?: never;
   sectorComparisonSnapshot?: never;
+  carAhead?: never;
 };
 
 export type ScenarioShortcut = BusEventShortcut | TelemetrySequenceShortcut;
@@ -517,6 +525,57 @@ function raceOnlyAtRacingSpeed(shortcut: BusEventShortcut): BusEventShortcut {
   });
 }
 
+/** The eight penalty flag calls about a driver whose name the voices record (issue #2231): Chris, car 19. */
+function namedOpponentFlags(): BusEventShortcut[] {
+  const flags = [
+    ["black", OpponentPenaltyFlag.Black, "black flag"],
+    ["furled", OpponentPenaltyFlag.Furled, "slowdown"],
+    ["meatball", OpponentPenaltyFlag.Repair, "meatball"],
+    ["disqualify", OpponentPenaltyFlag.Disqualify, "DQ"],
+  ] as const;
+
+  return (["ahead", "behind"] as const).flatMap((relation) =>
+    flags.map(([id, flag, label]) => ({
+      id: `opponent-flag-${relation}-${id}-named`,
+      category: "Opponent Flags",
+      label: `Chris ${relation}: ${label}`,
+      description: `The same call as "Car 42 ${relation}: ${label}", about Chris in car 19. Apply the "race" session preset first, which names Chris; without it, and on Car number, it says "Car nineteen ${relation} …".`,
+      event: "opponentFlag.flagged" as const,
+      data: { relation, carIdx: 3, flag, trigger: "raised", position: 5, carNumber: "19", gapSeconds: 1.8 },
+    })),
+  );
+}
+
+/** A place gained with this car next ahead (issue #2239), on track at racing speed. */
+function gainedWithCarAhead(
+  carAhead: CarAheadReading,
+  shortcut: Pick<BusEventShortcut, "id" | "label" | "description">,
+): BusEventShortcut {
+  return atRacingSpeed({
+    ...shortcut,
+    description: `${shortcut.description} Apply the "race" session preset first, with the mock SDK CONNECTED.`,
+    category: "Overtakes",
+    carAhead,
+    event: "overtake.completed",
+    data: { carIdx: 0, sustained: 3000, position: 6, previousPosition: 7, gapBehindMeters: 15, isLeader: false },
+  });
+}
+
+/** A `classNeighbor.offered` for a car that has just become the one ahead. */
+function neighborAhead(carIdx: number, driverFirstName: string): Record<string, unknown> {
+  return {
+    side: "ahead",
+    carIdx,
+    reason: "new",
+    lapsCompleted: 5,
+    driver: { licenseClass: "b", safetyRatingHundredths: 320, irating: 1500 },
+    driverFirstName,
+    approachId: null,
+    gapSeconds: 1.8,
+    trend: null,
+  };
+}
+
 /**
  * The driver in the car on the racing surface (#1722): what every position
  * readout asks, in `where:` and again at speak time, before it says the
@@ -666,6 +725,28 @@ function pitStopRaceOrderStep(playerPosition: number): TelemetryStep {
   return { patch: { SessionState: SessionState.Racing, ...pitStopRaceOrder(playerPosition) }, tick: true };
 }
 
+/**
+ * A `position.pitVisitSettled` payload of a single-class race (issue #1756):
+ * the field behind the player on the race presets followed and compared, unless
+ * `behind` says otherwise (issue #2027).
+ */
+function pitVisit(
+  placesLost: number,
+  previousPosition: number,
+  position: number,
+  behind: { carsBehindCounted?: number; carsBehindUncounted?: number } = {},
+): Record<string, unknown> {
+  return {
+    placesLost,
+    carsBehindCounted: RACE_PRESET_FIELD_SIZE - 1 - previousPosition,
+    carsBehindUncounted: 0,
+    previousPosition,
+    position,
+    isMultiClass: false,
+    ...behind,
+  };
+}
+
 /** How far past a seeded-order line's queue wait its buttons listen: a few of the speak gate's checks. */
 const RACE_ORDER_LISTEN_MARGIN_MS = 1000;
 
@@ -698,6 +779,7 @@ export function pitStopListenMs(): number {
       getUnderFullCourseCaution: () => false,
       getLatestTelemetry: () => null,
       getPlayerInPitLane: () => null,
+      getLivePosition: () => null,
     }),
   );
 }
@@ -1639,11 +1721,44 @@ export const LIMITER_MISSING_LISTEN_MS = LIMITER_MISSING_DELAY_MS + DEFAULT_MAX_
  * readback would play over the next button's line. The rest of the car stays
  * as the button's own patch pinned it.
  */
-const LIMITER_MISSING_TEARDOWN: readonly TelemetryStep[] = [
-  { patch: {}, holdMs: LIMITER_MISSING_LISTEN_MS },
-  { patch: { IsReplayPlaying: true, OnPitRoad: false }, tick: true },
-  ...CLOSE_REPLAY_TEARDOWN,
-];
+const LIMITER_MISSING_TEARDOWN = offPitRoadAfter(LIMITER_MISSING_LISTEN_MS);
+
+/** The same for "Limiter dropped" (issue #2157), whose line plays at once but may wait behind a flag. */
+const LIMITER_DROPPED_TEARDOWN = offPitRoadAfter(DEFAULT_MAX_QUEUE_WAIT_MS + 1000);
+
+function offPitRoadAfter(listenMs: number): readonly TelemetryStep[] {
+  return [
+    { patch: {}, holdMs: listenMs },
+    { patch: { IsReplayPlaying: true, OnPitRoad: false }, tick: true },
+    ...CLOSE_REPLAY_TEARDOWN,
+  ];
+}
+
+/**
+ * The car "Limiter off on pit road" and "Limiter dropped" speak about. It must
+ * satisfy the warnings' speak gate (#1051, #2157): not engaged and on pit road
+ * when the line is spoken. Unengaged is the `EngineWarnings` bit clear (issue
+ * #1548), cleared alone so any other warning bit stays as it was; the toggle
+ * stays present, as the capability, and agrees.
+ *
+ * The car's on-track state is pinned too (#1349), at the garage values the
+ * harness boots with, because the translator's own limiter and pit-speeding
+ * diffs run only for a car on track: an overtake or gap button leaves the car
+ * on track at 144 km/h, where this patch's pit-road entry would make the
+ * translator announce its own `limiter.missing` and a speeding episode on top
+ * of the line the button auditions. Out of the stall too, since the gate
+ * refuses there (#1548): the "in-pit-stall" preset would otherwise leave the
+ * buttons silent.
+ */
+const LIMITER_OFF_ON_PIT_ROAD: Readonly<Record<string, unknown>> = {
+  EngineWarnings: LIMITER_BIT_OFF,
+  dcPitSpeedLimiterToggle: false,
+  OnPitRoad: true,
+  PlayerCarInPitStall: false,
+  IsOnTrack: false,
+  PlayerTrackSurface: TrkLoc.OffTrack,
+  Speed: 0,
+};
 
 /**
  * How long the two "Live View" buttons (issue #1759) listen after leaving the
@@ -1806,6 +1921,9 @@ function backFromThePits(line: PitExitLine): readonly TelemetryStep[] {
   ];
 }
 
+/** The limiter engaged, and no other warning light. */
+const LIMITER_ON = { EngineWarnings: EngineWarnings.PitSpeedLimiter, dcPitSpeedLimiterToggle: true };
+
 /**
  * The player's car over the pit-road line, the limiter on and under every
  * preset's pit speed limit, so no limiter or speeding warning joins the run
@@ -1814,8 +1932,7 @@ function backFromThePits(line: PitExitLine): readonly TelemetryStep[] {
 const OVER_THE_PIT_ROAD_LINE = {
   OnPitRoad: true,
   Speed: 16,
-  EngineWarnings: EngineWarnings.PitSpeedLimiter,
-  dcPitSpeedLimiterToggle: true,
+  ...LIMITER_ON,
 };
 
 /**
@@ -1988,6 +2105,10 @@ const AUTO_FUEL_TAKEOVER_SHORTCUT = {
     { patch: { PitSvFlags: PitSvFlags.FuelFill, dpFuelFill: 1 }, holdMs: 30 },
     { patch: { dpFuelAddKg: 1, PitSvFuel: 1 }, holdMs: 630 },
     { patch: { dpFuelAddKg: 6, PitSvFuel: 6 }, holdMs: AUTO_FUEL_PRESS_LISTEN_MS },
+    // The limiter on in time, so the readback comes first: off, its reminder
+    // would hold the radio when the switch settles, and the autofuel line would
+    // go ahead of the readback (#2157).
+    { patch: LIMITER_ON, holdMs: 30 },
     { patch: { PlayerTrackSurface: TrkLoc.AproachingPits }, holdMs: AUTO_FUEL_APPROACH_MS },
     {
       patch: { PitSvFlags: 0, dpFuelAutoFillActive: 1, dpFuelFill: 0, dpFuelAddKg: 0, PitSvFuel: 0 },
@@ -2033,11 +2154,9 @@ function everyServiceTakeover(
 
       if (patch.dpFuelAutoFillActive === 1) return { ...step, patch, holdMs: takeoverMs };
 
-      if (i === steps.length - 1) {
-        patch.EngineWarnings = EngineWarnings.PitSpeedLimiter | DAMAGE_REPAIR_MASK;
+      if (patch.EngineWarnings === LIMITER_ON.EngineWarnings) patch.EngineWarnings |= DAMAGE_REPAIR_MASK;
 
-        return { ...step, patch, holdMs: AUTO_FUEL_EVERY_SERVICE_LISTEN_MS };
-      }
+      if (i === steps.length - 1) return { ...step, patch, holdMs: AUTO_FUEL_EVERY_SERVICE_LISTEN_MS };
 
       return { ...step, patch };
     }),
@@ -2054,7 +2173,7 @@ const AUTO_FUEL_EVERY_SERVICE_SHORTCUT = everyServiceTakeover(
 const AUTO_FUEL_SHORT_APPROACH_SHORTCUT = everyServiceTakeover(
   "auto-fuel-takeover-short-approach",
   "Autofuel takeover, short approach (replay)",
-  'The every-service autofuel takeover on a pit road that starts right after the approach, about 25 s end to end. Expect your fuel press confirmed, then the limiter reminder cut short as the readback starts over, without its opening words, and names every service but the fuel (about 10 s in the default voice), then "Auto fuel is on. We\'re not refueling at the next pit stop." Silence after the readback means the line was dropped while it waited. No preset needed; needs the mock SDK CONNECTED.',
+  'The every-service autofuel takeover on a pit road that starts right after the approach, about 25 s end to end. Expect your fuel press confirmed, then the opening words of the readback, cut short as it starts over and names every service but the fuel (about 10 s in the default voice), then "Auto fuel is on. We\'re not refueling at the next pit stop." Silence after the readback means the line was dropped while it waited. No preset needed; needs the mock SDK CONNECTED.',
   AUTO_FUEL_SHORT_APPROACH_MS,
 );
 
@@ -2488,6 +2607,28 @@ const APPROACH_ZONE_MS = 1000;
 /** How long the #1728 buttons listen after the zone: the entry readback, or the silence where it would have been. */
 const APPROACH_LISTEN_MS = 8000;
 
+/** The car put on the circuit at speed with its limiter off, seeded inside a replay-mode bracket. */
+const ON_CIRCUIT_LIMITER_OFF: readonly TelemetryStep[] = [
+  {
+    patch: {
+      IsReplayPlaying: true,
+      IsOnTrack: true,
+      OnPitRoad: false,
+      PlayerCarInPitStall: false,
+      PitstopActive: false,
+      PlayerTrackSurface: TrkLoc.OnTrack,
+      EngineWarnings: 0,
+      dcPitSpeedLimiterToggle: false,
+      Speed: 60,
+      ...PAST_THE_FIRST_LAP,
+    },
+    holdMs: AUTO_FUEL_SEED_MS,
+    tick: true,
+  },
+  { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
+  SEEDED_TICK,
+];
+
 /**
  * The approach zone, driven through the TRANSLATOR (issue #1728). At some
  * tracks (Oran Park) the racing line clips the zone iRacing marks as the
@@ -2515,24 +2656,7 @@ function playerApproachShortcut(
     description,
     requires: ["sdk-connected"],
     telemetrySequence: [
-      {
-        patch: {
-          IsReplayPlaying: true,
-          IsOnTrack: true,
-          OnPitRoad: false,
-          PlayerCarInPitStall: false,
-          PitstopActive: false,
-          PlayerTrackSurface: TrkLoc.OnTrack,
-          EngineWarnings: 0,
-          dcPitSpeedLimiterToggle: false,
-          Speed: 60,
-          ...PAST_THE_FIRST_LAP,
-        },
-        holdMs: AUTO_FUEL_SEED_MS,
-        tick: true,
-      },
-      { patch: { IsReplayPlaying: false }, holdMs: REPLAY_EXIT_SETTLE_MS, tick: true },
-      SEEDED_TICK,
+      ...ON_CIRCUIT_LIMITER_OFF,
       ...rivalsFirst,
       { patch: { PlayerTrackSurface: TrkLoc.AproachingPits }, holdMs: APPROACH_ZONE_MS, tick: true },
       { patch: afterTheZone, holdMs: APPROACH_LISTEN_MS, tick: true },
@@ -2933,6 +3057,68 @@ const LEADER_ENTRY_SHORTCUT = leaderApproachShortcut(
   'Drives the TRANSLATOR: the race leader runs through the approach zone, then over the pit-road line. Expect silence in the zone for a second, then "The leader is pitting."',
   leaderOn(TrkLoc.AproachingPits, true),
 );
+
+/** How far into the other car's pit call the reminder comes: past the open click, inside a sentence of over a second. */
+const PIT_CALL_MID_LINE_MS = 1000;
+
+/** The pit call both reminder buttons set it against. */
+const CAR_AHEAD_PITS = { event: "opponentPit.entered", data: { relation: "ahead", carIdx: 11, position: 4 } } as const;
+
+/**
+ * The limiter reminder cutting another car's pit call (issue #2157). The call
+ * is published while the car is on the circuit, and the steps after it drive
+ * the TRANSLATOR into the approach zone, since a button's own events all go
+ * out at once. They stand in the teardown for that reason alone.
+ */
+const LIMITER_ENTRY_CUTS_PIT_CALL_SHORTCUT: BusEventShortcut = {
+  id: "limiter-entry-cuts-pit-call",
+  category: "Pit Limiter",
+  label: "Pit entry, limiter off, another car's pit call playing",
+  description:
+    "\"The car ahead is pitting.\" starts, and a second into it you head into the pits with the limiter off. Expect the call cut mid-sentence by the limiter reminder, then the pit readback, and the call not said again. After 'Racing line clips the pit entry (silent)' the entry waits for the pit-road line, which this run never reaches: reconnect the mock SDK first. Needs the mock SDK CONNECTED.",
+  requires: ["sdk-connected"],
+  telemetrySequence: ON_CIRCUIT_LIMITER_OFF,
+  ...CAR_AHEAD_PITS,
+  teardownSequence: [
+    { patch: {}, holdMs: PIT_CALL_MID_LINE_MS },
+    { patch: { PlayerTrackSurface: TrkLoc.AproachingPits }, holdMs: APPROACH_LISTEN_MS, tick: true },
+    ...limiterCutTeardownWith({ LapCompleted: null }),
+  ],
+};
+
+/**
+ * The limiter reminder going ahead of a pit call that waits (issue #2157): the
+ * logged stop, with a flag in place of the line that held the radio, as no
+ * limiter line cuts one. The readback is asked for last, as the translator
+ * asks for it.
+ */
+const LIMITER_ENTRY_PIT_CALL_WAITING_SHORTCUT: BusEventShortcut = {
+  id: "limiter-entry-pit-call-waiting",
+  category: "Pit Limiter",
+  label: "Pit entry, limiter off, another car's pit call waiting",
+  description:
+    'You head into the pits with the limiter off while a blue flag is being called and "The car ahead is pitting." waits behind it. Expect the blue flag, then the limiter reminder, then the car ahead, then the pit readback. Needs the mock SDK CONNECTED.',
+  requires: ["sdk-connected"],
+  precedingEvents: [
+    { event: "flag.blue.raised", data: {} },
+    CAR_AHEAD_PITS,
+    { event: "pitLane.approaching", data: {} },
+  ],
+  event: "pitService.readbackRequested",
+  data: { reason: "entry" },
+  // Seeded by a tick, so the reminder's gate sees this limiter and not the last
+  // button's, and in a replay-mode bracket: live, a car taken off pit road is a
+  // pit exit, whose readback would play into the run.
+  telemetrySequence: [
+    {
+      patch: { ...LIMITER_OFF_ON_PIT_ROAD, OnPitRoad: false, IsReplayPlaying: true },
+      holdMs: AUTO_FUEL_SEED_MS,
+      tick: true,
+    },
+    ...CLOSE_REPLAY_TEARDOWN,
+  ],
+  teardownSequence: CLOSE_REPLAY_TEARDOWN,
+};
 
 const LIMITER_DROPPED_EXIT_SHORTCUT = limiterDroppedExitShortcut(
   "limiter-dropped-exit",
@@ -4580,55 +4766,39 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   { id: "pit-entered", category: "Pit Lane", label: "Entered Pit Lane", event: "pitLane.entered", data: {} },
 
   // ── Pit Limiter (issue #1051) — cars that HAVE a limiter ──
-  // All four gate on `hasPitLimiter`, which reads whether
+  // All of them gate on whether the car HAS a limiter, which is whether
   // `dcPitSpeedLimiterToggle` EXISTS. Each carries a `telemetryPatch` that
   // makes it present, so a click is self-contained whatever the previous
   // shortcut left behind. To delete the field by hand the body shape is
   // `{"patch": {"dcPitSpeedLimiterToggle": null}}` — /api/telemetry reads
   // `body.patch` and 400s on a bare object.
+  LIMITER_ENTRY_CUTS_PIT_CALL_SHORTCUT,
+  LIMITER_ENTRY_PIT_CALL_WAITING_SHORTCUT,
   {
     id: "limiter-missing",
     category: "Pit Limiter",
     label: "Limiter off on pit road",
     description:
       "Entered pit road without the limiter. Plays ~2.5s AFTER the click, as an ESCALATION once the " +
-      'readback\'s earlier "Remember the pit limiter." has gone unheeded — engaging it inside that ' +
+      'pit entry\'s "Remember the pit limiter." has gone unheeded — engaging it inside that ' +
       "window is silence. The car is taken off pit road again once the line has had its time.",
     event: "limiter.missing",
     data: {},
-    // Must satisfy the DELAYED re-check (#1051): still unengaged and still on
-    // pit road at fire time, 2.5s after this event. Unengaged is the
-    // `EngineWarnings` bit clear (issue #1548), cleared alone so any other
-    // warning bit stays as it was; the toggle stays present, as the
-    // capability, and agrees.
-    //
-    // The car's on-track state is pinned too (#1349), at the garage values the
-    // harness boots with, because the translator's own limiter and pit-speeding
-    // diffs run only for a car on track: an overtake or gap button leaves the
-    // car on track at 144 km/h, where this patch's pit-road entry would make the
-    // translator announce its own `limiter.missing` and a speeding episode on
-    // top of the line this button auditions.
-    // Out of the stall too, since the delayed re-check refuses there (#1548):
-    // the "in-pit-stall" preset would otherwise leave this button silent.
-    telemetryPatch: {
-      EngineWarnings: LIMITER_BIT_OFF,
-      dcPitSpeedLimiterToggle: false,
-      OnPitRoad: true,
-      PlayerCarInPitStall: false,
-      IsOnTrack: false,
-      PlayerTrackSurface: TrkLoc.OffTrack,
-      Speed: 0,
-    },
+    telemetryPatch: LIMITER_OFF_ON_PIT_ROAD,
     teardownSequence: LIMITER_MISSING_TEARDOWN,
   },
   {
     id: "limiter-dropped",
     category: "Pit Limiter",
     label: "Limiter dropped",
-    description: "The limiter came off while still between the cones.",
+    description:
+      "The limiter came off while still between the cones. The car is taken off pit road again once the line has had its time.",
     event: "limiter.dropped",
     data: {},
-    telemetryPatch: { dcPitSpeedLimiterToggle: false },
+    // A step with a tick, not a patch: the line's gate reads the translator's
+    // telemetry as it is published.
+    telemetrySequence: [{ patch: LIMITER_OFF_ON_PIT_ROAD, tick: true }],
+    teardownSequence: LIMITER_DROPPED_TEARDOWN,
   },
   // The same warning ended by the car leaving pit road (issue #1407).
   LIMITER_DROPPED_EXIT_SHORTCUT,
@@ -5122,6 +5292,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapSeconds: 1.2,
     },
   },
+  ...namedOpponentFlags(),
   {
     id: "opponent-flag-ahead-black-unsayable-number",
     category: "Opponent Flags",
@@ -6550,9 +6721,9 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop lost one (5 → 6)",
     description:
-      'The race order settled after a pit stop that cost one place, P5 → P6 — engineer says "We lost a position during the pit. We\'re currently pee six." with the live position, which the button seeds as P6. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+      'The race order settled after a pit stop that cost one place, P5 → P6 — engineer says "We lost a position during the pit. We\'re currently pee six." with the live position, which the button seeds as P6. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
     event: "position.pitVisitSettled",
-    data: { placesLost: 1, previousPosition: 5, position: 6, isMultiClass: false },
+    data: pitVisit(1, 5, 6),
     requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(6)],
     teardownSequence: PIT_STOP_TEARDOWN,
@@ -6562,9 +6733,9 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop lost three (5 → 8)",
     description:
-      'The race order settled after a pit stop that cost three places, P5 → P8 — engineer says "We lost positions during the pit. We\'re currently pee eight." with the live position, which the button seeds as P8. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+      'The race order settled after a pit stop that cost three places, P5 → P8 — engineer says "We lost positions during the pit. We\'re currently pee eight." with the live position, which the button seeds as P8. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
     event: "position.pitVisitSettled",
-    data: { placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false },
+    data: pitVisit(3, 5, 8),
     requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(8)],
     teardownSequence: PIT_STOP_TEARDOWN,
@@ -6574,9 +6745,9 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop gained one (6 → 5)",
     description:
-      'The race order settled after a pit stop that gained one place, P6 → P5 — engineer says "We gained a position during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+      'The race order settled after a pit stop that gained one place, P6 → P5 — engineer says "We gained a position during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
     event: "position.pitVisitSettled",
-    data: { placesLost: -1, previousPosition: 6, position: 5, isMultiClass: false },
+    data: pitVisit(-1, 6, 5),
     requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
@@ -6586,21 +6757,45 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop gained two (7 → 5)",
     description:
-      'The race order settled after a pit stop that gained two places, P7 → P5 — engineer says "We gained positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+      'The race order settled after a pit stop that gained two places, P7 → P5 — engineer says "We gained positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
     event: "position.pitVisitSettled",
-    data: { placesLost: -2, previousPosition: 7, position: 5, isMultiClass: false },
+    data: pitVisit(-2, 7, 5),
     requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
   }),
   inCarOnTrack({
-    id: "position-pit-visit-level-silent",
+    id: "position-pit-visit-level",
     category: "Position",
-    label: "Pit stop changed nothing (silent)",
+    label: "Pit stop changed nothing (5 → 5)",
     description:
-      'The race order settled after a pit stop that changed no places, P5 → P5 — the pit-stop line speaks only a change, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+      'The race order settled after a pit stop that changed no places, P5 → P5, with every car behind followed — engineer says "We didn\'t lose any positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
     event: "position.pitVisitSettled",
-    data: { placesLost: 0, previousPosition: 5, position: 5, isMultiClass: false },
+    data: pitVisit(0, 5, 5),
+    requires: ["race-preset-roster", "sdk-connected"],
+    telemetrySequence: [pitStopRaceOrderStep(5)],
+    teardownSequence: PIT_STOP_TEARDOWN,
+  }),
+  inCarOnTrack({
+    id: "position-pit-visit-uncounted-silent",
+    category: "Position",
+    label: "Pit stop, one car not followed (silent)",
+    description:
+      'The race order settled after a pit stop that changed no places, P5 → P5, but one car behind could not be followed, as after a replay watched during the stop — he can\'t be sure, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
+    event: "position.pitVisitSettled",
+    data: pitVisit(0, 5, 5, { carsBehindUncounted: 1 }),
+    requires: ["race-preset-roster", "sdk-connected"],
+    telemetrySequence: [pitStopRaceOrderStep(5)],
+    teardownSequence: PIT_STOP_TEARDOWN,
+  }),
+  inCarOnTrack({
+    id: "position-pit-visit-nobody-behind-silent",
+    category: "Position",
+    label: "Pit stop from last place (silent)",
+    description:
+      'The race order settled after a pit stop from last place, P5 → P5 with nobody behind — there was no place to lose, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
+    event: "position.pitVisitSettled",
+    data: pitVisit(0, 5, 5, { carsBehindCounted: 0 }),
     requires: ["race-preset-roster", "sdk-connected"],
     telemetrySequence: [pitStopRaceOrderStep(5)],
     teardownSequence: PIT_STOP_TEARDOWN,
@@ -7019,6 +7214,44 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       gapBehindMeters: 15,
       isLeader: false,
     },
+  }),
+  // The next car ahead after a pass (issue #2239). Each button has a car of its
+  // own, which no other button names, so none of them silences another.
+  gainedWithCarAhead(
+    { carIdx: 1, gapSeconds: 1.6 },
+    {
+      id: "overtake-next-ahead-close",
+      label: "Gained, Adrian close ahead",
+      description:
+        '"Adrian ahead.", after "Nice pass." when that is said. On Car number: "Car ninety-nine ahead." Silent for two minutes after it.',
+    },
+  ),
+  gainedWithCarAhead(
+    { carIdx: 8, gapSeconds: 1.6 },
+    {
+      id: "overtake-next-ahead-numbered",
+      label: "Gained, Greta close ahead",
+      description:
+        '"Car twenty-three ahead.", since no voice records Greta. After "Nice pass." when that is said. Silent for two minutes after it.',
+    },
+  ),
+  gainedWithCarAhead(
+    { carIdx: 6, gapSeconds: 4.2 },
+    {
+      id: "overtake-next-ahead-distant",
+      label: "Gained, next car far ahead",
+      description: 'Felix is 4.2 seconds ahead, too far to be called. At most "Nice pass." is heard.',
+    },
+  ),
+  raceOnlyAtRacingSpeed({
+    id: "briefing-cars-ahead-swap",
+    category: "Overtakes",
+    label: "Two cars ahead swap places",
+    description:
+      'Jonas is one place ahead, then Felix passes Jonas. You passed nobody, so no call after a pass. The briefing speaks once, "Jonas is ahead of us. …", and not about Felix, who comes within its thirty seconds.',
+    precedingEvents: [{ event: "classNeighbor.offered", data: neighborAhead(11, "Jonas") }],
+    event: "classNeighbor.offered",
+    data: neighborAhead(6, "Felix"),
   }),
   gainedOnRetirement({
     id: "overtake-gained-retirement",

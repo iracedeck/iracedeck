@@ -102,6 +102,22 @@ describe("createNamedCarMemory", () => {
     expect(memory.admitChange(unnamedReference)).toBe(true);
   });
 
+  it("asks a call that was cut again, records the car it names then, and drops one heard to its end (#2157)", () => {
+    const admitted = namingGate(true);
+    const refused = namingGate(false);
+
+    expect(refused.readmit?.(CTX, false)).toBe(false);
+    expect(admitted.readmit?.(CTX, true)).toBe(false);
+    expect(memory.read()).toBeNull();
+    expect(admitted.readmit?.(CTX, false)).toBe(true);
+    expect(memory.read()).not.toBeNull();
+
+    // A gate with a claim of its own is not asked for it twice.
+    const claimed = memory.naming({ description: "A gate.", admit: () => false, readmit: () => true });
+
+    expect(claimed.readmit?.(CTX, false)).toBe(true);
+  });
+
   it("ignores a record from another episode", () => {
     followCarIdx = 12;
     expect(namingGate(true).admit(CTX)).toBe(true);

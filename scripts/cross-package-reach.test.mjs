@@ -2772,7 +2772,7 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
   describe("qa's reproducers, planted into the real pages they were found on", () => {
     const downloads = "packages/website/src/content/docs/downloads.mdx";
     const notFound = "packages/website/src/pages/404.astro";
-    const cameraGroups = "../../../iracing-actions/src/actions/camera-controls/camera-groups.ts";
+    const raceAdminCommands = "../../../iracing-actions/src/actions/race-admin/race-admin-commands.ts";
     const hidden = (opener) =>
       `\n\`\`\`md\nimport { ECOSYSTEMS } from "../../data/brands"; ${opener}\n\`\`\`\n\nimport X from "@iracedeck/iracing-actions";\n`;
     const indented = (indent) =>
@@ -2787,7 +2787,7 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
     const namesActions = (file) => new RegExp(`^${file} names @iracedeck/iracing-actions: packages/iracing-actions/`);
     const loadsSdk = (file) =>
       new RegExp(
-        `^${file} → packages/iracing-actions/src/actions/camera-controls/camera-groups\\.ts imports @iracedeck/iracing-sdk: `,
+        `^${file} → packages/iracing-actions/src/actions/race-admin/race-admin-commands\\.ts imports @iracedeck/iracing-sdk: `,
       );
 
     it.each([
@@ -2796,13 +2796,13 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
       [
         "F2, a regular expression after a )",
         notFound,
-        `\n{(() => { if (1) /\`/.test(""); return null })()}\n<script src="${cameraGroups}"></script>\n{"\`" + "})()}"}\n`,
+        `\n{(() => { if (1) /\`/.test(""); return null })()}\n<script src="${raceAdminCommands}"></script>\n{"\`" + "})()}"}\n`,
         loadsSdk,
       ],
       [
         "F2, a regular expression after a block's }",
         notFound,
-        `\n{(() => { { } /\`/.test(""); return null })()}\n<script src="${cameraGroups}"></script>\n{"\`" + "})()}"}\n`,
+        `\n{(() => { { } /\`/.test(""); return null })()}\n<script src="${raceAdminCommands}"></script>\n{"\`" + "})()}"}\n`,
         loadsSdk,
       ],
       ["a fenced comment opener hiding an import after it", downloads, hidden("/*"), namesActions],
@@ -2829,25 +2829,25 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
         namesActions,
       ],
       [
-        "an .mdx relative import of camera-groups",
+        "an .mdx relative import of race-admin-commands",
         downloads,
-        `\nimport Cam from "../${cameraGroups}";\n`,
+        `\nimport Cam from "../${raceAdminCommands}";\n`,
         (file) =>
           new RegExp(
-            `^${file} → packages/iracing-actions/src/actions/camera-controls/camera-groups\\.ts imports @iracedeck/iracing-sdk: `,
+            `^${file} → packages/iracing-actions/src/actions/race-admin/race-admin-commands\\.ts imports @iracedeck/iracing-sdk: `,
           ),
       ],
-      ["a processed <script src>", notFound, `\n<script src="${cameraGroups}"></script>\n`, loadsSdk],
+      ["a processed <script src>", notFound, `\n<script src="${raceAdminCommands}"></script>\n`, loadsSdk],
       [
         "an is:inline <script src>, the over-approximation",
         notFound,
-        `\n<script is:inline src="${cameraGroups}"></script>\n`,
+        `\n<script is:inline src="${raceAdminCommands}"></script>\n`,
         loadsSdk,
       ],
       [
         "a <script src> spelled with character references",
         notFound,
-        `\n<script src="${cameraGroups.replaceAll(".", "&#46;")}"></script>\n`,
+        `\n<script src="${raceAdminCommands.replaceAll(".", "&#46;")}"></script>\n`,
         loadsSdk,
       ],
       [
@@ -2881,7 +2881,7 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
         `^${file} makes a machine-specific path on line ${line} this check cannot follow; use a relative path ` +
           "inside the repository$",
       );
-    const outOfRepo = "../../../../../ir-1662/packages/iracing-actions/src/actions/camera-controls/camera-groups.ts";
+    const outOfRepo = "../../../../../ir-1662/packages/iracing-actions/src/actions/race-admin/race-admin-commands.ts";
 
     it.each([
       [
@@ -2907,7 +2907,7 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
         notFound,
         intoFrontmatter(
           notFound,
-          `import QaX from "../../../iracing-act\\\nions/src/actions/camera-controls/camera-groups.ts";`,
+          `import QaX from "../../../iracing-act\\\nions/src/actions/race-admin/race-admin-commands.ts";`,
         ),
         loadsSdk,
       ],
@@ -2916,7 +2916,7 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
         notFound,
         intoFrontmatter(
           notFound,
-          'import QaX from "C:/repo/ir-1662/packages/iracing-actions/src/actions/camera-controls/camera-groups.ts";',
+          'import QaX from "C:/repo/ir-1662/packages/iracing-actions/src/actions/race-admin/race-admin-commands.ts";',
         ),
         machinePath(2),
       ],
@@ -2925,7 +2925,7 @@ describe("the runtime-closure check itself (positive controls, #1662)", () => {
         notFound,
         intoFrontmatter(
           notFound,
-          'import QaX from "/@fs/C:/repo/ir-1662/packages/iracing-actions/src/actions/camera-controls/camera-groups.ts";',
+          'import QaX from "/@fs/C:/repo/ir-1662/packages/iracing-actions/src/actions/race-admin/race-admin-commands.ts";',
         ),
         machinePath(2),
       ],

@@ -18,19 +18,24 @@ import {
   _resetIntentHolds,
   _resetPluginConfig,
   _resetSimCommander,
+  _resetSimConnection,
+  _resetSimHub,
   _resetSimState,
   getBindingDispatcher,
   initializeBindingDispatcher,
   initializeSimCommander,
+  initializeSimConnection,
+  initializeSimHub,
   initializeSimState,
   initPluginConfig,
 } from "@iracedeck/deck-core";
+import { createFakeSimConnection } from "@iracedeck/deck-core/testing";
 import { createIracingCommander } from "@iracedeck/deck-iracing";
 import { silentLogger } from "@iracedeck/logger";
 import { _resetGlobalSettings, initGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
 import type { CarState, SimCommander } from "@iracedeck/sim-contract";
 import { createFakeStateSource, simState } from "@iracedeck/sim-contract/testing";
-import { type Mock, vi } from "vitest";
+import { type Mock, type MockInstance, vi } from "vitest";
 
 export interface NeutralDeckOptions {
   /** The plugin's version, which a new key is stamped with; no stamp without one. */
@@ -51,6 +56,7 @@ export class NeutralDeck {
   readonly hold: Mock<(contextId: string, binding: string) => Promise<boolean>> = vi.fn(async () => true);
   readonly release: Mock<(contextId: string) => Promise<void>> = vi.fn(async () => {});
   private readonly source = createFakeStateSource();
+  private fetch: MockInstance<typeof globalThis.fetch> | undefined;
 
   static async start(options: NeutralDeckOptions = {}): Promise<NeutralDeck> {
     const deck = new NeutralDeck();
@@ -80,10 +86,13 @@ export class NeutralDeck {
   stop(): void {
     _resetIntentHolds();
     _resetSimCommander();
+    _resetSimConnection();
     _resetSimState();
     _resetGlobalSettings();
     _resetBindingDispatcher();
     _resetPluginConfig();
+    _resetSimHub();
+    this.fetch?.mockRestore();
   }
 
   /** One update of the sim, in which the car reports `values` and nothing else; `null` is the sim gone. */
@@ -94,6 +103,13 @@ export class NeutralDeck {
   /** The same for any of the groups. */
   state(values: NonNullable<Parameters<typeof simState>[0]> | null): void {
     this.source.set(values && simState(values));
+  }
+
+  /** The sim closes for good, which ends every hold. For a test with fake timers. */
+  async closeSim(): Promise<void> {
+    this.state(null);
+    initializeSimConnection(createFakeSimConnection({ connected: false }).connection, { absentDelayMs: 1 });
+    await vi.advanceTimersByTimeAsync(1);
   }
 
   /** Changes plugin-wide settings. */
@@ -109,6 +125,12 @@ export class NeutralDeck {
   /** Gives each of these bindings a SimHub role instead of a key. */
   bindToSimHub(...bindings: readonly string[]): void {
     this.set(Object.fromEntries(bindings.map((binding) => [binding, SIMHUB_ROLE])));
+  }
+
+  /** SimHub answers from here on, which it doesn't in a test that never says so. */
+  startSimHub(): void {
+    this.fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("[]"));
+    vi.spyOn(initializeSimHub(), "isReachable").mockReturnValue(true);
   }
 
   /** How many keys and dials are waiting for the sim's next update, as one listener per action. */

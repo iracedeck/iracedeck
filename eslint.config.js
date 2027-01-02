@@ -60,6 +60,8 @@ export const SIM_NEUTRAL_PACKAGES = Object.freeze([
   'callout-settings',
   'audio-native',
   'audio-service',
+  // The deck's own sounds: press sounds, volume ticks, the device hold (#2293).
+  'audio-feedback',
   'audio-assets',
   'track-data',
   // The race around the player: gaps and which way they move (#2108).

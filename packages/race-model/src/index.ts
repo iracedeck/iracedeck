@@ -99,6 +99,12 @@ export {
   readRoadGap,
   type RoadGapCar,
 } from "./pair-gap.js";
+export {
+  comparePitVisitPlaces,
+  type PitVisitPlaces,
+  type PitVisitPlacesInput,
+  type PitVisitRival,
+} from "./pit-visit-places.js";
 export { computeRacePositionTarget } from "./position-walk.js";
 export { isRacingSpreadOut, type RaceMoment } from "./race-moment.js";
 export { type ClosingCarSide, type ClosingCarState, createClosingCarState } from "./closing-car-state.js";

@@ -20,6 +20,7 @@ import { fastify, type FastifyInstance } from "fastify";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { setCarAheadReading } from "./car-ahead-reading.js";
 import { ALL_EVENT_NAMES, EVENT_TEMPLATES } from "./event-names.js";
 import type { MockPlatformAdapter } from "./mock-platform-adapter.js";
 import type { MockSDKController, TelemetryPatch } from "./mock-sdk-controller.js";
@@ -271,6 +272,7 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
 
     if (typeof body.connected !== "boolean") return reply.code(400).send({ error: "connected must be a boolean" });
 
+    setCarAheadReading(null);
     ctx.controller.setConnected(body.connected);
 
     return ctx.controller.getState();
@@ -384,6 +386,7 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
       return reply.code(400).send({ error: "snapshot must be an object or null" });
     }
 
+    setCarAheadReading(null);
     ctx.controller.setSessionInfo((body.snapshot ?? null) as SessionInfo | null);
 
     return ctx.controller.getState();
@@ -398,6 +401,7 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
 
     if (!preset) return reply.code(404).send({ error: `unknown preset: ${body.name}` });
 
+    setCarAheadReading(null);
     ctx.controller.setSessionInfo(preset.data as unknown as SessionInfo);
 
     return ctx.controller.getState();
@@ -559,7 +563,7 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
   // validated before any is published, so a bad second entry never leaves a
   // first one half-fired.
   app.post("/api/bus/publish", async (req, reply) => {
-    const body = req.body as { event?: unknown; data?: unknown; events?: unknown };
+    const body = req.body as { event?: unknown; data?: unknown; events?: unknown; clearCarAhead?: unknown };
     const entries = Array.isArray(body.events) ? body.events : [body];
 
     if (entries.length === 0) return reply.code(400).send({ error: "events must not be empty" });
@@ -577,6 +581,8 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
         return reply.code(400).send({ error: "data must be an object" });
       }
     }
+
+    if (body.clearCarAhead === true) setCarAheadReading(null);
 
     const telemetry = ctx.controller.getState().telemetry;
     const timestamp = Date.now();
@@ -613,9 +619,10 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
    *
    * A refusal is a 409 carrying the rule's reason, which the UI shows. The
    * failure it replaces is a run that half-plays and leaves nothing on screen,
-   * so it must never degrade into a silent no-op. Nothing is set up for the
-   * tester either: the session state is theirs, and overwriting it would be a
-   * worse surprise than being told what is missing.
+   * so it must never degrade into a silent no-op. No session state is set up
+   * for the tester either: it is theirs, and overwriting it would be a worse
+   * surprise than being told what is missing. Only the shortcut's own car ahead
+   * (#2239) is set here, or cleared for a shortcut without one.
    */
   app.post("/api/shortcut/start", async (req, reply) => {
     const body = req.body as { id?: unknown };
@@ -638,6 +645,8 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
     });
 
     if (refusal !== null) return reply.code(409).send({ error: refusal });
+
+    setCarAheadReading(shortcut.carAhead ?? null);
 
     return reply.code(204).send();
   });

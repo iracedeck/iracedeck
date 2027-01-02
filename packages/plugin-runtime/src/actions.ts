@@ -93,11 +93,9 @@ export {
   isRadarEnabled,
   MEDIA_CAPTURE_UNREADABLE_BINDING_DEFAULTS,
   migrateLfeIntensityBindingKeys,
-  playPressSound,
   runAudioPreview,
   SETUP_CHASSIS_BINDING_KEY_RENAMES,
   setReplayBusyIndicatorLogger,
-  startAudioSessionHold,
   stopRaceEngineerPlayback,
   syncFeatureGates,
 } from "@iracedeck/iracing-actions";

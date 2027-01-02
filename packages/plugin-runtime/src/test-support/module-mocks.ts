@@ -18,6 +18,7 @@
  * vi.mock("@iracedeck/deck-iracing", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
  * vi.mock("@iracedeck/event-bus", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
  * vi.mock("@iracedeck/sim-events-iracing", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
+ * vi.mock("@iracedeck/audio-feedback", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
  * vi.mock("@iracedeck/audio-service", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
  * vi.mock("@iracedeck/audio-scenarios", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
  * vi.mock("@iracedeck/iracing-native", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
@@ -94,10 +95,8 @@ export const ACTION_HOOKS = [
   "isRaceEngineerEnabled",
   "isRadarEnabled",
   "migrateLfeIntensityBindingKeys",
-  "playPressSound",
   "runAudioPreview",
   "setReplayBusyIndicatorLogger",
-  "startAudioSessionHold",
   "stopRaceEngineerPlayback",
   "syncFeatureGates",
 ] as const;

@@ -15,13 +15,14 @@ import {
   getGlobalGraphicSettings,
   getGlobalTitleSettings,
   getKeyboard,
-  IconUpdateThrottle,
+  getSimCommander,
   type IDeckActionContext,
   type IDeckDialDownEvent,
   type IDeckDidReceiveSettingsEvent,
   type IDeckKeyDownEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
+  type KeyLook,
   migrationUpdate,
   requestProfileSwitch,
   resolveBorderSettings,
@@ -29,10 +30,10 @@ import {
   resolveIconColors,
   resolveProfileNameForDevice,
   resolveTitleSettings,
+  type SimKeyView,
   waitForQueuedKeys,
 } from "@iracedeck/deck-core";
 import { getCommands, SimIRacingAction } from "@iracedeck/deck-iracing";
-import { sendCarNumber } from "@iracedeck/deck-iracing/car-picks";
 import advanceSessionIconSvg from "@iracedeck/icons/race-admin/advance-session.svg";
 import blackFlagIconSvg from "@iracedeck/icons/race-admin/black-flag.svg";
 import clearAllIconSvg from "@iracedeck/icons/race-admin/clear-all.svg";
@@ -60,53 +61,37 @@ import singleFileRestartIconSvg from "@iracedeck/icons/race-admin/single-file-re
 import trackStateIconSvg from "@iracedeck/icons/race-admin/track-state.svg";
 import waveAroundIconSvg from "@iracedeck/icons/race-admin/wave-around.svg";
 import yellowIconSvg from "@iracedeck/icons/race-admin/yellow.svg";
-import {
-  classifyCarNumberTarget,
-  getCarNumberFromSessionInfo,
-  getCarNumberRawFromSessionInfo,
-  getPlayerCarNumberFromSessionInfo,
-  type TelemetryData,
-} from "@iracedeck/iracing-sdk";
-import { requestCameraSwitch } from "@iracedeck/replay-engine";
+import { classifyCarNumberTarget, getPlayerCarNumberFromSessionInfo } from "@iracedeck/iracing-sdk";
 import { getGlobalColors, getGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
+import type { SessionEntry, SimState } from "@iracedeck/sim-contract";
 import z from "zod";
 
-import { confirmSelectIntent, getSelectIntent } from "../../shared/car-select-intent.js";
+import { confirmSelectIntent, getSelectIntent, onSelectIntentChange } from "../../shared/car-select-intent.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { availableProfilesForDevice, deviceProfilesUpdate } from "../../shared/profile-entries.js";
-import {
-  isUnstampedLegacyKey,
-  migrateUnstampedLegacyKey,
-  migrateUseViewedCarToDriverTarget,
-  unstampedLegacyDriverTargetFields,
-} from "./migrate-use-viewed-car.js";
+import { migrateUseViewedCarToDriverTarget, unstampedLegacyDriverTargetFields } from "./migrate-use-viewed-car.js";
 import { buildAdminCommand, buildAdminCommandPrefix, resolveDriverTarget } from "./race-admin-commands.js";
 import { RACE_ADMIN_MODE_META, RACE_ADMIN_MODES, type RaceAdminMode } from "./race-admin-modes.js";
 import {
   DEFAULT_SELECTOR_TARGET_PROFILE,
   generateSelectorSvg,
   LEGACY_SELECTED_CAR_KEY,
-  pageStartSlot,
   parseSelectorPage,
   resolveSelectedCar,
   resolveSlotCar,
   SELECTED_CAR_KEY,
   type SelectorDisplayCar,
-  type SelectorKeyPosition,
-  selectorOrdinal,
-  type SlotCar,
 } from "./race-admin-selector.js";
+import { type SelectorKey, SelectorSlots } from "./selector-slots.js";
 
 /**
- * How long after a select-car key disappears before its page's key count is
- * re-recorded. A page switch tears every key down in a burst — recounting
- * immediately would record a half-torn-down page and corrupt the learned
- * count; after the settle, an emptied page is a page switch (skip) while a
- * remaining shrunken set is a real layout edit (record).
+ * How long the select-car keys wait before they are looked at again after one
+ * came or went. A page's keys come and go in a burst, each moving the slots of
+ * those after it.
  *
  * @internal Exported for testing
  */
-export const SELECTOR_COUNT_SETTLE_MS = 500;
+export const SELECTOR_REFRESH_MS = 100;
 
 // ── Settings Schema ─────────────────────────────────────────────
 
@@ -212,11 +197,12 @@ export function generateRaceAdminSvg(
   settings: RaceAdminSettings,
   resolvedCar: SelectorDisplayCar | null = null,
   highlighted = false,
+  look: Pick<KeyLook, "borderOverrides" | "colorOverrides" | "graphicOverrides" | "titleOverrides"> = settings,
 ): string {
   // The select-car mode renders a dynamic selector icon; the resolved car is
   // the one occupying this button's slot (null → blank black key).
   if (mode === "select-car") {
-    return generateSelectorSvg(resolvedCar, settings, highlighted);
+    return generateSelectorSvg(resolvedCar, look, highlighted);
   }
 
   const meta = RACE_ADMIN_MODE_META[mode];
@@ -238,12 +224,12 @@ export function generateRaceAdminSvg(
   const mainLabel = mode === "black-flag" ? blackFlagMainLabel(settings) : meta.mainLabel;
   const defaultTitle = subLabel ? `${subLabel}\n${mainLabel}` : mainLabel;
 
-  const colors = resolveIconColors(iconSvg, getGlobalColors(), settings.colorOverrides);
-  const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, defaultTitle);
+  const colors = resolveIconColors(iconSvg, getGlobalColors(), look.colorOverrides);
+  const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), look.titleOverrides, defaultTitle);
 
-  const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
+  const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), look.borderOverrides);
 
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
+  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), look.graphicOverrides);
 
   return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic });
 }
@@ -252,41 +238,79 @@ export function generateRaceAdminSvg(
 
 export const RACE_ADMIN_UUID = "com.iracedeck.sd.core.race-admin" as const;
 
-export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
-  private activeContexts = new Map<string, RaceAdminSettings>();
-  private viewedCarNumbers = new Map<string, string | null>();
-  /** CamCarIdx from the latest tick per context (−1 = unknown), for the focus highlight (#790). */
-  private camCarIdxByContext = new Map<string, number>();
-  private typeInChatInFlight = new Set<string>();
-  /** Per-context grid position, device, and selector page for the select-car slot math (#754). */
-  private selectorContexts = new Map<
-    string,
-    { column: number; row: number; deviceId: string; page: number; isSelector: boolean }
-  >();
-  /**
-   * Learned select-car key count per device per page (#754). Filled as pages
-   * are visited (entry always lands on page 0, page nav is ±1, so page N's
-   * earlier counts are known by the time it shows). In-memory only: a plugin
-   * restart mid-browse renders later pages blank until page 0 is revisited.
-   */
-  private selectorPageCounts = new Map<string, Map<number, number>>();
-  /** Pending settle-recount timers per `device|page` (see SELECTOR_COUNT_SETTLE_MS). */
-  private selectorRecountTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  /**
-   * Display key (car number + driver name) last successfully rendered per
-   * dynamic-icon context (`null` = empty slot / no selection). The telemetry
-   * refresh dedupes on this BEFORE assembling the SVG, and only records it
-   * AFTER `setImage` succeeds — so a transient failure retries on the next
-   * tick instead of poisoning the cache.
-   */
-  private lastDynamicCar = new Map<string, string | null>();
+/** What the action itself knows about a select-car key. */
+interface SelectorLocal {
+  /** The key's place in the field, `null` while that isn't known. */
+  readonly slot: number | null;
+  /** Whether a press puts the camera on the car. */
+  readonly isFocusing: boolean;
+}
 
-  /** Stable dedupe key for a resolved display car + highlight state. */
-  private static displayCarKey(car: SelectorDisplayCar | null, highlighted = false): string | null {
-    return car ? `${car.carNumber} ${car.lastName ?? ""}|${highlighted ? 1 : 0}` : null;
-  }
-  /** Caps live icon re-renders (select-car / selected-car) at ~10 Hz. */
-  private readonly imageThrottle = new IconUpdateThrottle();
+/** What a key shows of the sim. */
+interface Shown {
+  /** The car in a select-car key's slot. */
+  readonly car: SelectorDisplayCar | null;
+  /** Whether the camera is on that car while a press would put it there (#790). */
+  readonly isHighlighted: boolean;
+  /** The cars the Selected Car target can name; `null` for every other key. */
+  readonly entries: readonly Pick<SessionEntry, "id" | "number">[] | null;
+}
+
+const NOTHING_LIVE: Shown = { car: null, isHighlighted: false, entries: null };
+
+/** Whether the key's command goes to the car picked last. */
+function targetsSelectedCar({ mode, driverTarget }: RaceAdminSettings): boolean {
+  return driverTarget === "selected-car" && RACE_ADMIN_MODE_META[mode].needsDriver;
+}
+
+/** The number of the car picked last, or `null` with none picked or once the session has another car there. */
+function selectedCarNumber(entries: Parameters<typeof resolveSelectedCar>[1]): string | null {
+  const settings = getGlobalSettings();
+
+  return resolveSelectedCar(settings[SELECTED_CAR_KEY] ?? settings[LEGACY_SELECTED_CAR_KEY], entries);
+}
+
+export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
+  private readonly typeInChatInFlight = new Set<string>();
+  private readonly slots = new SelectorSlots(() => this.refreshSelectorSoon());
+  private selectorRefresh: ReturnType<typeof setTimeout> | undefined;
+  private endIntentUpdates: (() => void) | undefined;
+  /** The keys whose camera switch waits for a jump to land, to say so on the key if it fails then. */
+  private readonly waitingFocus = new Map<string, IDeckActionContext>();
+  private endProgress: (() => void) | undefined;
+
+  protected override readonly keyView: SimKeyView = {
+    readSettings: (stored: unknown) => this.parseSettings(stored),
+    startingLocal: (contextId: string) => this.selectorLocal(contextId),
+    view: (ird: SimState | null, settings: RaceAdminSettings, local: SelectorLocal | undefined): Shown => {
+      if (settings.mode === "select-car") {
+        const entry = resolveSlotCar(ird?.session.entries, local?.slot ?? null);
+
+        return entry
+          ? {
+              car: { carNumber: entry.number, lastName: entry.lastName },
+              isHighlighted: local?.isFocusing === true && ird?.camera.carNumber === entry.number,
+              entries: null,
+            }
+          : NOTHING_LIVE;
+      }
+
+      if (!targetsSelectedCar(settings)) return NOTHING_LIVE;
+
+      return { ...NOTHING_LIVE, entries: ird?.session.entries?.map(({ id, number }) => ({ id, number })) ?? [] };
+    },
+    draw: ({ car, isHighlighted, entries }: Shown, settings: RaceAdminSettings, look: KeyLook) => {
+      const selected = entries && selectedCarNumber(entries);
+
+      return generateRaceAdminSvg(
+        settings.mode,
+        settings,
+        selected ? { carNumber: selected } : car,
+        isHighlighted,
+        look,
+      );
+    },
+  } satisfies SimKeyView<RaceAdminSettings, Shown, SelectorLocal>;
 
   private parseSettings(raw: unknown): RaceAdminSettings {
     const { migrated } = migrateUseViewedCarToDriverTarget(raw);
@@ -346,65 +370,29 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
       confirmSelectIntent(ev.action.deviceId);
     }
 
-    // Judged on the payload before the base stamps the key (#1817).
-    const unstampedLegacy = isUnstampedLegacyKey(ev.payload.settings);
+    // Before the view opens: the first image needs the key's slot.
+    this.placeKey(ev);
 
     // The base's stamp write carries the unstamped-legacy backfill
     // (firstAppearanceUpdate); the rename is the only migration.
     await super.onWillAppear(ev);
     await this.migrateSettings(ev);
-    // The record, read through the backfill too: while the stamp's write is
-    // parked behind newer settings the record lacks it, and `parseSettings`
-    // cannot tell an unstamped legacy key from a new one. Read before the
-    // profile-list write below: it changes only `_deviceProfiles`, which this
-    // handler never reads (#1794).
-    const record = this.getContextSettings(ev.action.id) ?? ev.payload.settings;
-    const settings = this.parseSettings(unstampedLegacy ? migrateUnstampedLegacyKey(record).migrated : record);
-    this.activeContexts.set(ev.action.id, settings);
-    this.rememberContext(ev, settings);
     await this.pushDeviceProfiles(ev);
-
-    await this.updateDisplay(ev, settings);
-
-    // Subscribe to telemetry: track the viewed car (viewed-car target) and keep
-    // the dynamic select-car / selected-car icon in sync with the live field.
-    this.sdkController.subscribe(ev.action.id, (telemetry: TelemetryData | null) => {
-      this.updateViewedCar(ev.action.id, telemetry);
-      this.refreshDynamicIcon(ev.action.id);
-    });
   }
 
   override async onWillDisappear(ev: IDeckWillDisappearEvent<RaceAdminSettings>): Promise<void> {
-    // Clear the pending throttle BEFORE awaiting super so a trailing flush can't
-    // fire against a context that's mid-teardown.
-    this.imageThrottle.clear(ev.action.id);
-    await super.onWillDisappear(ev);
-    this.sdkController.unsubscribe(ev.action.id);
-    this.activeContexts.delete(ev.action.id);
-    this.viewedCarNumbers.delete(ev.action.id);
-    this.camCarIdxByContext.delete(ev.action.id);
+    this.slots.remove(ev.action.id);
+    this.listenForIntents();
     this.typeInChatInFlight.delete(ev.action.id);
-    const ctx = this.selectorContexts.get(ev.action.id);
-    this.selectorContexts.delete(ev.action.id);
-    this.lastDynamicCar.delete(ev.action.id);
-
-    // Re-record the page's key count after the teardown settles (#754): a page
-    // switch empties the page (skip), a live layout edit leaves a smaller set.
-    if (ctx?.isSelector) {
-      this.scheduleSelectorRecount(ctx.deviceId, ctx.page);
-    }
+    this.stopWaiting(ev.action.id);
+    await super.onWillDisappear(ev);
   }
 
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<RaceAdminSettings>): Promise<void> {
+    this.placeKey(ev);
     await super.onDidReceiveSettings(ev);
     await this.migrateSettings(ev);
-    // Read before the profile-list write below: it changes only
-    // `_deviceProfiles`, which this handler never reads (#1794).
-    const settings = this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
-    this.activeContexts.set(ev.action.id, settings);
-    this.rememberContext(ev, settings);
     await this.pushDeviceProfiles(ev);
-    await this.updateDisplay(ev, settings);
   }
 
   // ── Key/Dial Handlers ───────────────────────────────────────
@@ -451,8 +439,9 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
       return;
     }
 
-    const viewedCarNumber = this.viewedCarNumbers.get(contextId) ?? null;
-    const selectedCarNumber = this.resolveSelectedCarNumber();
+    const ird = this.simState();
+    const viewed = ird?.camera.carNumber ?? null;
+    const selected = selectedCarNumber(ird?.session.entries);
 
     // User-management commands (grant/revoke admin, per-driver chat, remove)
     // act on USERS; iRacing has been observed to apply them to the SENDER when
@@ -461,7 +450,7 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
     // and refuse the sender's own car for modes that must never self-target
     // (revoke-admin — an easy slip with the viewed-car / selected-car targets).
     if (meta.needsDriver && (meta.targetsUser || meta.refusesSelfTarget)) {
-      const target = resolveDriverTarget(settings, viewedCarNumber, meta, selectedCarNumber);
+      const target = resolveDriverTarget(settings, viewed, meta, selected);
 
       if (target) {
         const sessionInfo = this.sdkController.getSessionInfo();
@@ -491,7 +480,7 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
       }
     }
 
-    const command = buildAdminCommand(mode, settings, viewedCarNumber, this.sdkController, selectedCarNumber);
+    const command = buildAdminCommand(mode, settings, viewed, this.sdkController, selected);
 
     if (!command) {
       this.logger.warn(`Could not build command for mode: ${mode}`);
@@ -575,145 +564,53 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
     }
   }
 
-  // ── Display ─────────────────────────────────────────────────
-
-  private async updateDisplay(
-    ev: IDeckWillAppearEvent<RaceAdminSettings> | IDeckDidReceiveSettingsEvent<RaceAdminSettings>,
-    settings: RaceAdminSettings,
-  ): Promise<void> {
-    // Drop the dedupe entry first: if the render below fails, the next
-    // telemetry tick re-renders instead of matching a stale cache entry.
-    this.lastDynamicCar.delete(ev.action.id);
-    const car = this.resolveIconCar(ev.action.id, settings);
-    const highlighted = this.selectorHighlighted(ev.action.id, settings, car);
-    const svg = generateRaceAdminSvg(settings.mode, settings, car, highlighted);
-    await this.setKeyImage(ev, svg);
-    this.lastDynamicCar.set(ev.action.id, RaceAdmin.displayCarKey(car, highlighted));
-    this.setRegenerateCallback(ev.action.id, () => {
-      const currentCar = this.resolveIconCar(ev.action.id, settings);
-
-      return generateRaceAdminSvg(
-        settings.mode,
-        settings,
-        currentCar,
-        this.selectorHighlighted(ev.action.id, settings, currentCar),
-      );
-    });
-  }
-
   // ── Car Selector (issue #732) ───────────────────────────────
 
-  /**
-   * Remember this button's grid position, device, and selector page for the
-   * slot math (#754), and — for a select-car key — record its page's live key
-   * count. Recording on appear is safe: during a page-appear burst the count
-   * only grows, so the last write is the full page.
-   */
-  private rememberContext(
+  /** Notes where the key is, or that it is no select-car key. */
+  private placeKey(
     ev: IDeckWillAppearEvent<RaceAdminSettings> | IDeckDidReceiveSettingsEvent<RaceAdminSettings>,
-    settings: RaceAdminSettings,
   ): void {
-    const previous = this.selectorContexts.get(ev.action.id);
-    const ctx = {
+    const { mode, selectorPage } = this.parseSettings(ev.payload.settings);
+    const key: SelectorKey = {
       column: ev.payload.coordinates?.column ?? 0,
       row: ev.payload.coordinates?.row ?? 0,
-      // Single-device hosts may not report a device id — group under "".
       deviceId: ev.action.deviceId ?? "",
-      page: parseSelectorPage(settings.selectorPage),
-      isSelector: settings.mode === "select-car",
+      page: parseSelectorPage(selectorPage),
     };
-    this.selectorContexts.set(ev.action.id, ctx);
 
-    if (ctx.isSelector) {
-      this.recordPageCount(ctx.deviceId, ctx.page);
+    this.slots.place(ev.action.id, mode === "select-car" ? key : null);
+    this.listenForIntents();
+  }
+
+  /** What a press on a select-car key means can change while its keys are on screen, and with it their highlight. */
+  private listenForIntents(): void {
+    if (this.slots.onScreen().length > 0) {
+      this.endIntentUpdates ??= onSelectIntentChange(() => this.refreshSelectorSoon());
+
+      return;
     }
 
-    // A settings edit can move a select-car key off its previous page
-    // (selectorPage change) or out of the selector entirely (mode change).
-    // Re-record the page it left — or forget that page's count when this was
-    // its last key (unknown → blank until revisited) — so pageStartSlot
-    // doesn't stay offset by the departed key.
-    if (previous?.isSelector && (previous.page !== ctx.page || !ctx.isSelector)) {
-      const remaining = this.visibleSelectorKeys(previous.deviceId, previous.page).length;
+    this.endIntentUpdates?.();
+    this.endIntentUpdates = undefined;
+  }
 
-      if (remaining > 0) {
-        this.recordPageCount(previous.deviceId, previous.page);
-      } else {
-        this.selectorPageCounts.get(previous.deviceId)?.delete(previous.page);
+  private selectorLocal(contextId: string): SelectorLocal | undefined {
+    const key = this.slots.onScreen().find(([id]) => id === contextId)?.[1];
+
+    return (
+      key && {
+        slot: this.slots.slotOf(contextId),
+        isFocusing: getSelectIntent(key.deviceId)?.action === "focus-camera",
       }
-    }
-  }
-
-  /** Visible select-car keys on `deviceId` whose settings claim `page`. */
-  private visibleSelectorKeys(deviceId: string, page: number): SelectorKeyPosition[] {
-    const keys: SelectorKeyPosition[] = [];
-
-    for (const ctx of this.selectorContexts.values()) {
-      if (ctx.isSelector && ctx.deviceId === deviceId && ctx.page === page) {
-        keys.push({ column: ctx.column, row: ctx.row });
-      }
-    }
-
-    return keys;
-  }
-
-  /**
-   * Record the live select-car key count for a device page. A count of 0 is
-   * never recorded — page-switch teardown must not erase what was learned.
-   */
-  private recordPageCount(deviceId: string, page: number): void {
-    const count = this.visibleSelectorKeys(deviceId, page).length;
-
-    if (count <= 0) return;
-
-    let device = this.selectorPageCounts.get(deviceId);
-
-    if (!device) {
-      device = new Map();
-      this.selectorPageCounts.set(deviceId, device);
-    }
-
-    device.set(page, count);
-  }
-
-  /**
-   * After a select-car key disappears, re-record its page's count once the
-   * teardown settles (see SELECTOR_COUNT_SETTLE_MS): an emptied page was a
-   * page switch (recordPageCount skips 0), a remaining shrunken set was a real
-   * layout edit.
-   */
-  private scheduleSelectorRecount(deviceId: string, page: number): void {
-    const key = `${deviceId}|${page}`;
-    const pending = this.selectorRecountTimers.get(key);
-
-    if (pending) clearTimeout(pending);
-
-    this.selectorRecountTimers.set(
-      key,
-      setTimeout(() => {
-        this.selectorRecountTimers.delete(key);
-        this.recordPageCount(deviceId, page);
-      }, SELECTOR_COUNT_SETTLE_MS),
     );
   }
 
-  /**
-   * Field slot of a visible select-car key (#754): the sum of the learned key
-   * counts of all earlier pages plus this key's row-major ordinal among its
-   * page's visible keys. `null` when an earlier page hasn't been visited yet
-   * this run (unknown prefix — render blank rather than guess) or the context
-   * isn't a select-car key.
-   */
-  private selectorSlot(contextId: string): number | null {
-    const ctx = this.selectorContexts.get(contextId);
+  private refreshSelectorSoon(): void {
+    this.selectorRefresh ??= setTimeout(() => {
+      this.selectorRefresh = undefined;
 
-    if (!ctx?.isSelector) return null;
-
-    const start = pageStartSlot(ctx.page, this.selectorPageCounts.get(ctx.deviceId) ?? new Map());
-
-    if (start === null) return null;
-
-    return start + selectorOrdinal(ctx, this.visibleSelectorKeys(ctx.deviceId, ctx.page));
+      for (const [contextId] of this.slots.onScreen()) this.setViewLocal(contextId, this.selectorLocal(contextId));
+    }, SELECTOR_REFRESH_MS);
   }
 
   /**
@@ -742,7 +639,7 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
    * the grid (see executeFocusSelect, #790).
    */
   private async executeSelect(ev: IDeckKeyDownEvent<RaceAdminSettings>, settings: RaceAdminSettings): Promise<void> {
-    const car = resolveSlotCar(this.sdkController.getSessionInfo(), this.selectorSlot(ev.action.id));
+    const car = resolveSlotCar(this.simState()?.session.entries, this.slots.slotOf(ev.action.id));
 
     if (!car) {
       this.logger.info("Select car pressed on an empty slot");
@@ -774,8 +671,8 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
       resolveProfileNameForDevice(DEFAULT_SELECTOR_TARGET_PROFILE, ev.action.deviceType, available);
 
     this.logger.info("Admin target car selected");
-    this.logger.debug(`Selected CarIdx ${car.carIdx} (#${car.carNumber}); switching to "${targetProfile}"`);
-    updateGlobalSettings({ [SELECTED_CAR_KEY]: { carIdx: car.carIdx, carNumber: car.carNumber } });
+    this.logger.debug(`Selected car ${car.id} (#${car.number}); switching to "${targetProfile}"`);
+    updateGlobalSettings({ [SELECTED_CAR_KEY]: { carIdx: car.id, carNumber: car.number } });
 
     // The selection is stored either way, but with no per-car profile bundled
     // for this device a switch to a guessed name could only fail in the app —
@@ -794,167 +691,51 @@ export class RaceAdmin extends SimIRacingAction<RaceAdminSettings> {
   }
 
   /**
-   * Focus the replay/live camera on a picked car (#790): resolve the car's raw
-   * number and switch the camera to it, keeping the current camera group
-   * (group 0 / camera 0 — the Replay Control driver-walk precedent). Failures
-   * alert on the key and change nothing.
-   *
-   * The switch goes through the replay engine's camera-switch waiter (#1428 /
-   * #1435), as every camera key's does: at once live and on a quiet replay,
-   * and behind a replay jump once it has landed, interrupting a Jump to
-   * Fastest Lap or Jump to Race Start walk first. It is dropped if by then the
-   * key has left the screen or the sim has gone (no telemetry); a replay left
-   * meanwhile does not drop it, since iRacing takes the switch live too
-   * (#1840). A failed switch
-   * alerts when it goes out, not at the press. The waiter's promise may stay
-   * pending for as long as a jump takes, so it is not awaited.
+   * Puts the camera on a picked car (#790), live or in a replay, with the
+   * camera group it has. Behind a replay jump the switch waits for the landing
+   * and is dropped if the key has left the screen by then. A switch that fails
+   * alerts on the key when it goes out, not at the press, so nothing waits for
+   * one that waits.
    */
-  private async executeFocusSelect(ev: IDeckKeyDownEvent<RaceAdminSettings>, car: SlotCar): Promise<void> {
-    const sessionInfo = this.sdkController.getSessionInfo();
-    const carNumberRaw = sessionInfo ? getCarNumberRawFromSessionInfo(sessionInfo, car.carIdx) : null;
-
-    if (carNumberRaw === null) {
-      this.logger.warn("Focus select: car number not found in session info");
-      await ev.action.showAlert?.();
-
-      return;
-    }
-
+  private async executeFocusSelect(ev: IDeckKeyDownEvent<RaceAdminSettings>, car: SessionEntry): Promise<void> {
     const contextId = ev.action.id;
 
-    // The waiter logs a send that fails and never rejects for one.
-    void requestCameraSwitch(
-      async () => {
-        const success = sendCarNumber(carNumberRaw);
+    this.stopWaiting(contextId);
 
-        if (!success) {
-          this.logger.warn("Focus select: camera switch failed");
-          await ev.action.showAlert?.();
+    const outcome = await this.sendIntent("camera.carNumber", {
+      value: car.number,
+      origin: { contextId },
+      isStillWanted: () => this.slots.has(contextId),
+    });
 
-          return;
-        }
-
-        this.logger.info("Camera focused on selected car");
-        this.logger.debug(`Focused CarIdx ${car.carIdx} (#${car.carNumber})`);
-      },
-      {
-        by: "race-admin select-car",
-        label: "Race admin",
-        name: `car #${car.carNumber}`,
-        asked: "select-car pressed",
-        surface: "the key",
-        stillValid: () => this.activeContexts.has(contextId) && this.sdkController.getCurrentTelemetry() !== null,
-        logger: this.logger,
-      },
-    );
+    if (outcome === "sent") this.logger.info("Camera focused on selected car");
+    else if (outcome === "waiting") this.alertIfItFails(ev.action);
+    else await this.alertFocusFailed(ev.action);
   }
 
-  /**
-   * Car number of the shared admin target, or null when nothing is selected or
-   * the stored CarIdx no longer resolves to the number it was selected as
-   * (session changed — CarIdx assignments are session-scoped).
-   */
-  private resolveSelectedCarNumber(): string | null {
-    const settings = getGlobalSettings();
-    const raw = settings[SELECTED_CAR_KEY] ?? settings[LEGACY_SELECTED_CAR_KEY];
-
-    return resolveSelectedCar(raw, (carIdx) =>
-      getCarNumberFromSessionInfo(this.sdkController.getSessionInfo(), carIdx),
-    );
+  private async alertFocusFailed(action: IDeckActionContext): Promise<void> {
+    this.logger.warn("Focus select: camera switch failed");
+    await action.showAlert?.();
   }
 
-  /**
-   * The car this button's icon should show: the slot car (number + driver last
-   * name) for select-car, or the shared admin target for a selected-car command
-   * mode. `null` for every other (static) mode.
-   */
-  private resolveIconCar(contextId: string, settings: RaceAdminSettings): SelectorDisplayCar | null {
-    if (settings.mode === "select-car") {
-      return resolveSlotCar(this.sdkController.getSessionInfo(), this.selectorSlot(contextId));
-    }
+  private alertIfItFails(action: IDeckActionContext): void {
+    this.waitingFocus.set(action.id, action);
+    this.endProgress ??= getSimCommander().onProgress(({ contextId, hasFailed }) => {
+      const waiting = hasFailed ? this.waitingFocus.get(contextId) : undefined;
 
-    if (RACE_ADMIN_MODE_META[settings.mode].needsDriver && settings.driverTarget === "selected-car") {
-      const carNumber = this.resolveSelectedCarNumber();
+      if (!waiting) return;
 
-      return carNumber ? { carNumber } : null;
-    }
-
-    return null;
-  }
-
-  /**
-   * Whether this select-car key should render the focused-car highlight
-   * (#790): a focus intent is pending for the key's device AND the camera is
-   * currently on this key's car. Always false for non-selector modes, empty
-   * slots, and cars without a known CarIdx.
-   */
-  private selectorHighlighted(contextId: string, settings: RaceAdminSettings, car: SelectorDisplayCar | null): boolean {
-    if (settings.mode !== "select-car" || !car) return false;
-
-    const carIdx = (car as Partial<SlotCar>).carIdx;
-
-    if (typeof carIdx !== "number") return false;
-
-    const deviceId = this.selectorContexts.get(contextId)?.deviceId;
-
-    if (getSelectIntent(deviceId)?.action !== "focus-camera") return false;
-
-    const camCarIdx = this.camCarIdxByContext.get(contextId) ?? -1;
-
-    return camCarIdx >= 0 && camCarIdx === carIdx;
-  }
-
-  /**
-   * Re-render the icon for dynamic modes (select-car and the selected-car
-   * target) as the live field changes. No-op for static modes; throttled, and
-   * deduped on the RESOLVED car number before any SVG assembly — a selector
-   * page full of keys would otherwise do ~10 full renders/second per key just
-   * to conclude nothing changed.
-   */
-  private refreshDynamicIcon(contextId: string): void {
-    const settings = this.activeContexts.get(contextId);
-
-    if (!settings) return;
-
-    const isSelector = settings.mode === "select-car";
-    const isSelectedTarget =
-      RACE_ADMIN_MODE_META[settings.mode].needsDriver && settings.driverTarget === "selected-car";
-
-    if (!isSelector && !isSelectedTarget) return;
-
-    this.imageThrottle.schedule(contextId, async () => {
-      const current = this.activeContexts.get(contextId);
-
-      if (!current) return;
-
-      const car = this.resolveIconCar(contextId, current);
-      const highlighted = this.selectorHighlighted(contextId, current, car);
-      const key = RaceAdmin.displayCarKey(car, highlighted);
-
-      if (this.lastDynamicCar.has(contextId) && this.lastDynamicCar.get(contextId) === key) return;
-
-      const svg = generateRaceAdminSvg(current.mode, current, car, highlighted);
-      await this.updateKeyImage(contextId, svg);
-      // Record only after the image update succeeded — a rejection above
-      // leaves the cache unset so the next tick retries.
-      this.lastDynamicCar.set(contextId, key);
+      this.stopWaiting(contextId);
+      this.alertFocusFailed(waiting).catch((error: unknown) => this.logger.debug(`Alert failed: ${String(error)}`));
     });
   }
 
-  // ── Telemetry ───────────────────────────────────────────────
+  private stopWaiting(contextId: string): void {
+    this.waitingFocus.delete(contextId);
 
-  private updateViewedCar(contextId: string, telemetry: TelemetryData | null): void {
-    const camCarIdx = (telemetry?.CamCarIdx as number) ?? -1;
-    this.camCarIdxByContext.set(contextId, camCarIdx);
+    if (this.waitingFocus.size > 0) return;
 
-    if (camCarIdx < 0) {
-      this.viewedCarNumbers.set(contextId, null);
-
-      return;
-    }
-
-    const sessionInfo = this.sdkController.getSessionInfo();
-    const carNum = getCarNumberFromSessionInfo(sessionInfo, camCarIdx);
-    this.viewedCarNumbers.set(contextId, carNum);
+    this.endProgress?.();
+    this.endProgress = undefined;
   }
 }

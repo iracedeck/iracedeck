@@ -39,32 +39,36 @@ const CLIP_MS: ClipDurations = [
 
 /** What each button's press is heard to say, whole and in order, by pool. */
 const LINES: Readonly<Record<string, readonly string[]>> = {
-  "start-review-gained-many": ["start-review/gained-many", "position-intro-worse/currently", "position-number/6"],
-  "start-review-gained-several": ["start-review/gained-several", "position-intro-worse/currently", "position-number/7"],
-  "start-review-gained-some": ["start-review/gained-some", "position-intro-worse/currently", "position-number/8"],
-  "start-review-held": ["start-review/held", "position-intro-worse/currently", "position-number/8"],
+  "start-review-gained-many": ["start-review/gained-many", "position-intro-worse/currently-after", "position-number/6"],
+  "start-review-gained-several": [
+    "start-review/gained-several",
+    "position-intro-worse/currently-after",
+    "position-number/7",
+  ],
+  "start-review-gained-some": ["start-review/gained-some", "position-intro-worse/currently-after", "position-number/8"],
+  "start-review-held": ["start-review/held", "position-intro-worse/currently-after", "position-number/8"],
   "start-review-held-pole": ["start-review/held-lead"],
   "start-review-lost-some": [
     "start-review/lost-some",
-    "position-intro-worse/currently",
+    "position-intro-worse/currently-after",
     "position-number/8",
     "start-review/laps-to-fix-14",
   ],
   "start-review-lost-many": [
     "start-review/lost-many",
-    "position-intro-worse/currently",
+    "position-intro-worse/currently-after",
     "position-number/10",
     "start-review/plenty-left",
   ],
   "start-review-lost-counted": [
     "start-review/lost-some",
-    "position-intro-worse/currently",
+    "position-intro-worse/currently-after",
     "position-number/7",
     "start-review/laps-to-fix-19",
   ],
   "start-review-lost-timed": [
     "start-review/lost-many",
-    "position-intro-worse/currently",
+    "position-intro-worse/currently-after",
     "position-number/7",
     "start-review/plenty-left",
   ],

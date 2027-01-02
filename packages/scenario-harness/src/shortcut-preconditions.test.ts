@@ -238,7 +238,7 @@ describe("checkShortcutPreconditions", () => {
     // telemetry, which a disconnected translator never receives: the line
     // would be refused by its own gate while the button looked as if it ran.
     // A session preset does not help, so this holds with one applied.
-    expect(GATED_SHORTCUT_IDS).toHaveLength(26);
+    expect(GATED_SHORTCUT_IDS).toHaveLength(30);
 
     for (const id of GATED_SHORTCUT_IDS) {
       const refusal = checkShortcutPreconditions(requiresOf(id), {
@@ -269,7 +269,7 @@ describe("checkShortcutPreconditions", () => {
   it("refuses a closing-car or briefing shortcut outside a race, where its line is silent (#2064, #1117)", () => {
     const raceOnly = GATED_SHORTCUT_IDS.filter(isRaceOnly);
 
-    expect(raceOnly).toHaveLength(12);
+    expect(raceOnly).toHaveLength(13);
 
     for (const id of raceOnly) {
       for (const preset of ["practice", "qualifying"]) {
@@ -532,8 +532,8 @@ describe("the race-preset-roster precondition (issue #1925)", () => {
         (s.telemetrySequence ?? []).some(({ patch }) => Array.isArray(patch.CarIdxLapCompleted)),
     );
 
-    // The nine start reviews, five pit stops, two pitted-cars, three race-lap and two retirement buttons.
-    expect(seeding.length).toBe(21);
+    // The nine start reviews, seven pit stops, two pitted-cars, three race-lap and two retirement buttons.
+    expect(seeding.length).toBe(23);
 
     // An order that carries the cars' classes is indexed for the multi-class roster (#1874).
     for (const s of seeding) {

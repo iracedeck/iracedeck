@@ -1,0 +1,35 @@
+{
+  "name": "@iracedeck/audio-feedback",
+  "version": "3.14.0-dev.0",
+  "description": "The sounds the deck makes for itself, whatever the sim: press sounds, the volume step tick, the volume levels they follow, and when the audio device is kept open",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "clean": "rimraf dist",
+    "test": "node ../../scripts/test-package.mjs",
+    "test:watch": "node ../../scripts/test-package.mjs --watch"
+  },
+  "dependencies": {
+    "@iracedeck/audio-service": "workspace:*",
+    "@iracedeck/deck-core": "workspace:*",
+    "@iracedeck/logger": "workspace:*",
+    "@iracedeck/settings": "workspace:*"
+  },
+  "devDependencies": {
+    "@iracedeck/audio-assets": "workspace:*",
+    "@tsconfig/node22": "22.0.7",
+    "@types/node": "26.6.11",
+    "rimraf": "6.1.4",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

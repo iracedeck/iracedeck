@@ -10,32 +10,15 @@
  * tests cannot live there. The audio layer is mocked: these tests are about
  * the image, not the buses.
  */
-import {
-  _resetBindingDispatcher,
-  _resetSimConnection,
-  initializeBindingDispatcher,
-  initializeSimConnection,
-  isSimAbsent,
-} from "@iracedeck/deck-core";
+import { _resetSimConnection, initializeSimConnection, isSimAbsent } from "@iracedeck/deck-core";
 import { createFakeSimConnection, type FakeSimConnection } from "@iracedeck/deck-core/testing";
 import { applyDisconnectedLook } from "@iracedeck/icon-composer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { PitCrew } from "./pit-crew.js";
 
 const ABSENT_DELAY_MS = 1000;
-
-const { mockGetGlobalSettings } = vi.hoisted(() => ({
-  mockGetGlobalSettings: vi.fn((): Record<string, unknown> => ({ showDisconnectedState: true })),
-}));
-
-vi.mock("@iracedeck/settings", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/settings")>()),
-  getGlobalSettings: mockGetGlobalSettings,
-  getGlobalColors: () => ({}),
-  isCalloutEnabled: () => true,
-  onGlobalSettingsChange: vi.fn(() => () => {}),
-}));
 
 vi.mock("@iracedeck/audio-scenarios/pit-crew", () => ({
   driverNameClipPath: vi.fn(() => "voice/x/names/x.mp3"),
@@ -84,19 +67,8 @@ function keyAction(id: string) {
 
 type KeyAction = ReturnType<typeof keyAction>;
 
-/**
- * The action with the SDK controller it reads for its radio check replaced:
- * the real one needs an initialised SDK, and only the subscribe calls run here.
- */
+/** Lets the action's protected hook be called from the test. */
 class TestPitCrew extends PitCrew {
-  protected override get sdkController() {
-    return {
-      subscribe: vi.fn(),
-      unsubscribe: vi.fn(),
-      getConnectionStatus: () => false,
-    } as unknown as PitCrew["sdkController"];
-  }
-
   needsSimFor(settings: unknown): boolean {
     return this.needsSim(settings);
   }
@@ -130,20 +102,20 @@ const MODES = [
 
 describe("Pit Crew and the disconnected look (#1599)", () => {
   let sim: FakeSimConnection;
+  let deck: NeutralDeck;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers();
-    mockGetGlobalSettings.mockReturnValue({ showDisconnectedState: true });
     _resetSimConnection();
-    _resetBindingDispatcher();
-    initializeBindingDispatcher();
+    deck = await NeutralDeck.start();
+    deck.set({ showDisconnectedState: true });
     sim = createFakeSimConnection({ connected: false });
     initializeSimConnection(sim.connection, { absentDelayMs: ABSENT_DELAY_MS });
   });
 
   afterEach(() => {
     _resetSimConnection();
-    _resetBindingDispatcher();
+    deck.stop();
     vi.useRealTimers();
   });
 

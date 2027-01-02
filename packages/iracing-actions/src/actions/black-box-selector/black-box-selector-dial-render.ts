@@ -2,7 +2,7 @@
  * Black Box Selector — the dial screen's drawing (#1662).
  *
  * The pure renderers of the Black Box Selector dial surface
- * (`black-box-selector-dial-surface.ts`, #808): the static Stream Deck+ strip
+ * (`black-box-selector-dial.ts`, #808): the static Stream Deck+ strip
  * and Stream Dock knob drawings for each rotation (#1013, #1585), the two
  * Switch Select / Adjust hold-preview strips (#1120), and the dispatch between
  * them. They take the resolved colours and the #612 warning flag and read

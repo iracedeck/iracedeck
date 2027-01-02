@@ -20,8 +20,9 @@ import {
   type CameraCatalogView,
   type CameraCatalogViewCurrent,
   isCameraGroupUnseenSince,
+  isNameWithLostLetters,
+  normalizeCameraGroupName,
 } from "@iracedeck/app-constants";
-import { normalizeCameraGroupName } from "@iracedeck/iracing-sdk";
 
 /** The file format's version. A file with any other is not read (see {@link parseCameraCatalog}). */
 export const CAMERA_CATALOG_VERSION = 1;
@@ -181,7 +182,8 @@ function isLastSeenStale(lastSeen: string, now: Date): boolean {
  * Record one observation. Never mutates `catalog`.
  *
  * The track's list is REPLACED by the observation's, so a group dropped from a
- * camera file stops counting as on that track; `groups` only grows. An
+ * camera file stops counting as on that track; `groups` only grows, except that
+ * a name remembered with its accented letters lost (#1916) gives way to the real one. An
  * observation with an unusable track id or no recordable group name changes
  * nothing (the recorder only observes sessions that carry both).
  *
@@ -231,9 +233,25 @@ export function recordCameraGroups(
   tracks[key] = { name: trackName, config: trackConfig, groups: names, lastSeen: iso };
 
   for (const name of names) {
-    const previous = own(catalog.groups, name);
+    groups[name] = { firstSeen: own(catalog.groups, name)?.firstSeen || iso, lastSeen: iso };
+  }
 
-    groups[name] = { firstSeen: previous?.firstSeen || iso, lastSeen: iso };
+  const damaged = Object.keys(groups).filter(
+    (remembered) => remembered.includes("\ufffd") && !names.includes(remembered),
+  );
+
+  const intact = Object.keys(groups).filter((name) => !damaged.includes(name));
+
+  for (const remembered of damaged) {
+    const matches = intact.filter((name) => isNameWithLostLetters(remembered, name));
+
+    // One that fits two known groups says nothing about either, so it stays
+    if (matches.length !== 1 || !names.includes(matches[0])) continue;
+
+    const [name] = matches;
+
+    groups[name] = { firstSeen: earlier(groups[name].firstSeen, groups[remembered].firstSeen), lastSeen: iso };
+    delete groups[remembered];
   }
 
   return { catalog: { version: CAMERA_CATALOG_VERSION, tracks, groups }, changed: true };

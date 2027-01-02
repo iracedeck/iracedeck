@@ -7,23 +7,16 @@
  * icons and names, and adds only what is its own through the hooks at the end.
  */
 import {
-  ConnectionStateAwareAction,
   DualPressTracker,
   type FirstAppearanceFields,
   getDualPressDirections,
   getDualPressThresholdMs,
-  type IDeckDialDownEvent,
-  type IDeckDialRotateEvent,
-  type IDeckDialUpEvent,
   type IDeckDidReceiveSettingsEvent,
   type IDeckKeyDownEvent,
   type IDeckKeyUpEvent,
-  type IDeckTouchTapEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
-  migrationUpdate,
   type PressShape,
-  type SettingsMigration,
   type SimDialView,
   type SimKeyView,
 } from "@iracedeck/deck-core";
@@ -36,11 +29,10 @@ import {
   freshKeyStyleFields,
   hasPairedValueSource,
 } from "./adjust-styles.js";
-import { debugDroppedFields } from "./keep-valid-settings.js";
-import { legacyDialSettingSeed } from "./legacy-dial-seed.js";
+import { DualSurfaceAction, type StoredSettings } from "./dual-surface-action.js";
+import { seedDialFromLegacySetting } from "./legacy-dial-seed.js";
 import { RepeatController } from "./repeat-controller.js";
 import {
-  seedDialFromLegacySetting,
   type SetupDialDefinition,
   type SetupDialHost,
   type SetupDialPreview,
@@ -59,18 +51,14 @@ export interface SetupActionSettings extends SetupKeySettings {
 }
 
 /** What sets one setup action apart. */
-export interface SetupActionDefinition<S extends SetupActionSettings> {
-  /** Parses stored settings, keeping every valid field when one is invalid (#1863). */
-  readonly parse: (raw: unknown, onDropped?: (paths: readonly string[]) => void) => S;
+export interface SetupActionDefinition<S extends SetupActionSettings> extends Omit<StoredSettings<S>, "seedDial"> {
   readonly key: SetupKeyDefinition;
   readonly dial: SetupDialDefinition;
   /** The modes that last for as long as the key is held. */
   readonly holds?: readonly string[];
-  /** Rewrites settings an older version stored, once per appearance. */
-  readonly migrate?: SettingsMigration;
 }
 
-export abstract class SetupAction<S extends SetupActionSettings> extends ConnectionStateAwareAction<S> {
+export abstract class SetupAction<S extends SetupActionSettings> extends DualSurfaceAction<S, SetupDialPreview> {
   protected override readonly keyView: SimKeyView;
   protected override readonly dialView: SimDialView;
 
@@ -80,14 +68,19 @@ export abstract class SetupAction<S extends SetupActionSettings> extends Connect
   /** Hold-to-repeat for paired-style directional keys (always on, spec 2026-07-07). */
   private readonly repeat: RepeatController;
 
-  /** The dial half of the action; every event of a dial goes to it. */
-  private readonly dialSurface: SetupDialSurface<S["dial"]>;
+  protected override readonly dialSurface: SetupDialSurface<S["dial"]>;
 
   protected constructor(
     private readonly its: SetupActionDefinition<S>,
     logger?: ILogger,
   ) {
-    super(logger);
+    super(
+      {
+        ...its,
+        seedDial: (delivered) => seedDialFromLegacySetting(delivered, Object.keys(its.dial.modes)),
+      },
+      logger,
+    );
 
     this.keyView = {
       readSettings: (stored: unknown) => this.parseSettings(stored),
@@ -98,13 +91,7 @@ export abstract class SetupAction<S extends SetupActionSettings> extends Connect
       ...setupDialView<S["dial"]>(its.dial),
     } satisfies SimDialView<S["dial"], SetupDialShown, SetupDialPreview | null>;
     this.repeat = new RepeatController(this.logger);
-    this.dialSurface = this.createDialSurface(its.dial, {
-      logger: this.logger,
-      setDialNameCard: (action, image) => this.setDialNameCard(action, image),
-      getState: () => this.simState(),
-      send: (intent, contextId) => this.send(intent, contextId),
-      setPreview: (contextId, preview) => this.setViewLocal(contextId, preview),
-    });
+    this.dialSurface = this.createDialSurface(its.dial, { ...this.dialHost(), getState: () => this.simState() });
   }
 
   /**
@@ -117,27 +104,7 @@ export abstract class SetupAction<S extends SetupActionSettings> extends Connect
     return ev.action.isDial() ? undefined : freshKeyStyleFields(ev.payload.settings);
   }
 
-  override async onWillAppear(ev: IDeckWillAppearEvent<S>): Promise<void> {
-    await super.onWillAppear(ev);
-
-    const { migrate } = this.its;
-    const migration = migrate && migrationUpdate(ev.payload.settings, migrate);
-
-    if (migration) await this.updateSettings(ev, migration);
-
-    if (!ev.action.isDial()) return;
-
-    // Decided on what the host delivered, migrated, so that it seeds a current mode.
-    const delivered = migrate ? migrate(ev.payload.settings).migrated : ev.payload.settings;
-    const seed = legacyDialSettingSeed(seedDialFromLegacySetting(delivered, Object.keys(this.its.dial.modes)));
-
-    if (seed) await this.seedSettings(ev, seed);
-
-    await this.dialSurface.willAppear(ev.action, this.recordSettings(ev).dial);
-  }
-
   override async onWillDisappear(ev: IDeckWillDisappearEvent<S>): Promise<void> {
-    this.dialSurface.willDisappear(ev.action.id);
     this.dualPress.clear(ev.action.id);
     this.repeat.clear(ev.action.id);
     await super.onWillDisappear(ev);
@@ -146,12 +113,7 @@ export abstract class SetupAction<S extends SetupActionSettings> extends Connect
   override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<S>): Promise<void> {
     await super.onDidReceiveSettings(ev);
 
-    if (ev.action.isDial()) {
-      // The record, after `super` re-ran any parked write and re-offered the held seeds (#1794, #1929).
-      await this.dialSurface.didReceiveSettings(ev.action, this.recordSettings(ev).dial);
-    } else {
-      this.repeat.clear(ev.action.id);
-    }
+    this.repeat.clear(ev.action.id);
   }
 
   override async onKeyDown(ev: IDeckKeyDownEvent<S>): Promise<void> {
@@ -228,51 +190,13 @@ export abstract class SetupAction<S extends SetupActionSettings> extends Connect
     await this.send(this.intentOf(setting, direction), id);
   }
 
-  override async onDialRotate(ev: IDeckDialRotateEvent<S>): Promise<void> {
-    const { dial } = this.parseSettings(ev.payload.settings);
-
-    await this.dialSurface.rotate(ev.action, dial, ev.payload.ticks, ev.payload.pressed === true);
-  }
-
-  override async onDialDown(ev: IDeckDialDownEvent<S>): Promise<void> {
-    this.dialSurface.down(ev.action, this.parseSettings(ev.payload.settings).dial);
-  }
-
-  override async onDialUp(ev: IDeckDialUpEvent<S>): Promise<void> {
-    await this.dialSurface.up(ev.action.id, (update) => this.updateSettings(ev, update));
-  }
-
-  override async onTouchTap(ev: IDeckTouchTapEvent<S>): Promise<void> {
-    const { dial } = this.parseSettings(ev.payload.settings);
-
-    await this.dialSurface.touchTap(ev.action, dial, ev.payload.hold === true, (update) =>
-      this.updateSettings(ev, update),
-    );
-  }
-
   /**
-   * The press shape of a key press (#269): one that lasts while the key is held
-   * is a hold, a View key's comes from its dual-press state
-   * (`setupKeyPressShape`), and every other key is a tap.
+   * The press shape of a key press (#269): a View key's comes from its
+   * dual-press state (`setupKeyPressShape`), and every other key is a tap, one
+   * that lasts while the key is held too (#2267).
    */
   keyPressShape(ev: IDeckKeyDownEvent<S>): PressShape {
-    const settings = this.parseSettings(ev.payload.settings);
-
-    return this.isHeld(settings.setting)
-      ? { kind: "hold", thresholdMs: getDualPressThresholdMs() }
-      : setupKeyPressShape(settings);
-  }
-
-  /** The press shape of a dial press (#269), from the dial surface, which classifies the release. */
-  dialPressShape(ev: IDeckDialDownEvent<S>): PressShape {
-    return this.dialSurface.pressShape(ev.action, this.parseSettings(ev.payload.settings).dial);
-  }
-
-  /** The press shape of a touch on the strip (#269), from the dial surface. */
-  touchPressShape(ev: IDeckTouchTapEvent<S>): PressShape {
-    const { dial } = this.parseSettings(ev.payload.settings);
-
-    return this.dialSurface.touchShape(ev.action, dial, ev.payload.hold === true);
+    return setupKeyPressShape(this.parseSettings(ev.payload.settings));
   }
 
   /** Runs before a press or a View key's step, not before the repeats of a held key. */
@@ -299,20 +223,6 @@ export abstract class SetupAction<S extends SetupActionSettings> extends Connect
     if (command.kind !== "one") throw new Error(`Setup mode "${setting}" asks for no single thing`);
 
     return command.intent as PlainIntent;
-  }
-
-  /**
-   * The context's settings after the lifecycle writes (#1794): the newest
-   * settings the plugin holds, the delivered ones with the stamp, a migration
-   * and the seeds written onto them, never the event's own payload, which lacks
-   * those writes; the payload only for a context with no record.
-   */
-  private recordSettings(ev: IDeckWillAppearEvent<S> | IDeckDidReceiveSettingsEvent<S>): S {
-    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
-  }
-
-  private parseSettings(settings: unknown): S {
-    return this.its.parse(settings, debugDroppedFields(this.logger));
   }
 
   /** Asks the sim for one press's worth of `intent`. */
