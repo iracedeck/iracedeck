@@ -16,7 +16,7 @@ Select the mode from the **Mode** dropdown in the Property Inspector. Every adju
 These keys work like iRacing's own shortcuts: press one briefly for a small step, or hold it to keep the camera moving until you let go. You can hold two at once, such as Yaw and Pitch, to move diagonally. Auto Set Mic Gain acts once per press.
 
 :::note
-While you hold a key whose binding has `Ctrl`, `Alt` or `Shift`, iRacing sees any other key you press together with it, just as on a keyboard. That goes for chat messages too, so let go before you send one. With Yaw (`Ctrl+D`) held, for example, pressing Longitude (`W`) tilts the camera, because iRacing sees `Ctrl+W`.
+While you hold a key whose binding has `Ctrl`, `Alt` or `Shift`, iRacing sees any other key you press together with it, just as on a keyboard. That goes for chat messages too, so let go before you send one. A key that would then close or leave iRacing, such as `F4` while `Alt` is held, is not sent. With Yaw (`Ctrl+D`) held, for example, pressing Longitude (`W`) tilts the camera, because iRacing sees `Ctrl+W`.
 :::
 
 ### Latitude
