@@ -307,6 +307,8 @@ describe.each([60, 5])("at %i readings a second", (perSecond) => {
       const race = settled();
 
       expect(race.run(30, 30.2, even, away(PLAYER)).ahead.live).toBeNull();
+      race.read(30.2, even, away(PLAYER));
+      expect(race.gaps.ahead.live).toBeNull();
       expect(race.run(30.2, 31, even).ahead.live?.trend).toBe("steady");
       expect(stepRaceGaps(race.gaps, null)).toBeNull();
       expect(race.gaps.behind.live).toBeNull();
@@ -337,6 +339,13 @@ describe.each([60, 5])("at %i readings a second", (perSecond) => {
         expect(ahead.live).toEqual({ carIdx: 1, gapSeconds: expect.closeTo(2, 1), lapDelta: 0, trend: "steady" });
         expect(behind.live).toEqual({ carIdx: 2, gapSeconds: expect.closeTo(3, 1), lapDelta: 0, trend: "steady" });
       }
+    });
+
+    it("counts no lap to a car a hair short of one away", () => {
+      const road = new Race(perSecond, "road");
+      const { behind } = road.run(0, 130, (t) => [0.5 + PACE * t, 0.5 + 5e-10 + PACE * t]);
+
+      expect(behind.live).toMatchObject({ carIdx: 1, gapSeconds: expect.closeTo(100, 1), lapDelta: 0 });
     });
 
     it("doesn't see a car in the pits, nor its way through them", () => {

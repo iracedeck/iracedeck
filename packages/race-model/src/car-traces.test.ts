@@ -134,6 +134,17 @@ describe("recordRoadTraces", () => {
     expect(state.cars[1]).toBeUndefined();
   });
 
+  it.each([Number.NaN, Infinity])("keeps every car when the time is %d", (time) => {
+    const state = createCarTracesState();
+
+    recordRoadTraces(state, 10, [0.5]);
+
+    const before = structuredClone(state);
+
+    recordRoadTraces(state, time, [0.6]);
+    expect(state).toEqual(before);
+  });
+
   it("counts on after a short hole", () => {
     const state = createCarTracesState();
 

@@ -65,7 +65,7 @@ export function presentCar(state: Readonly<CarTracesState>, carIdx: number): Tra
 
 /** Whether nothing of the road was read for so long ({@link ROAD_HOLE_S}) that every car is forgotten. */
 export function isRoadForgotten(lastReadAt: number | null, readAt: number): boolean {
-  return lastReadAt !== null && readAt - lastReadAt > ROAD_HOLE_S;
+  return lastReadAt !== null && Number.isFinite(readAt) && readAt - lastReadAt > ROAD_HOLE_S;
 }
 
 /**

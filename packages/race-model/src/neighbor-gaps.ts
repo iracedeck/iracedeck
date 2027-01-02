@@ -162,16 +162,20 @@ export type RoadGapsInput = {
 export function stepRaceGaps(state: NeighborGapsState, input: RaceGapsInput | null): NeighborGapsStep | null {
   const begun = beginStep(state, "race", input?.readAt ?? null);
 
-  if (!begun || input === null) return null;
+  if (input === null) return null;
 
   const { cars, playerIdx, readAt, trackLengthMeters } = input;
   const player = cars[playerIdx];
+
+  // Before asking for news: the same reading again must not bring the gaps back.
 
   if (!player || !isReading(player.progress)) {
     clearLive(state);
 
     return null;
   }
+
+  if (!begun) return null;
 
   const neighbors = resolveClassNeighbors(
     cars.map((car) => car?.place ?? 0),
@@ -189,6 +193,7 @@ export function stepRaceGaps(state: NeighborGapsState, input: RaceGapsInput | nu
 
     const neighbor = isReading(car.progress) ? { trace: car.trace, progress: car.progress } : null;
     const aheadBy = neighbor ? neighbor.progress - playerNow.progress : 0;
+    const separationLaps = which === "ahead" ? aheadBy : -aheadBy;
 
     return {
       hasNewNeighbor,
@@ -197,7 +202,8 @@ export function stepRaceGaps(state: NeighborGapsState, input: RaceGapsInput | nu
         trackLengthMeters,
         player: playerNow,
         neighbor,
-        separationLaps: which === "ahead" ? aheadBy : -aheadBy,
+        separationLaps,
+        lapDelta: lapDeltaBetween(separationLaps, 0),
         isMeasured: !player.isInPits && !car.isInPits,
         isDue: checkpoint.isDue,
       }),
@@ -262,6 +268,8 @@ export function stepRoadGaps(state: NeighborGapsState, input: RoadGapsInput | nu
         player,
         neighbor,
         separationLaps: roadBetween(player, neighbor, which),
+        // A place on the road counts no laps, however near a whole one it is.
+        lapDelta: 0,
         isMeasured: true,
         isDue: checkpoint.isDue,
       }),
@@ -384,6 +392,8 @@ type SideReading = {
   neighbor: RoadGapCar | null;
   /** How far the one behind has to go to be where the one ahead is, in laps. */
   separationLaps: number;
+  /** The whole laps in that; any but 0 and there are no seconds. */
+  lapDelta: number;
   /** Whether the gap says anything about the pace of the two: not while either is in the pits. */
   isMeasured: boolean;
   /** Whether a sample falls due now. */
@@ -394,9 +404,8 @@ type SideReading = {
 function measure(
   side: NeighborGapSide,
   which: "ahead" | "behind",
-  { readAt, trackLengthMeters, player, neighbor, separationLaps, isMeasured, isDue }: SideReading,
+  { readAt, trackLengthMeters, player, neighbor, separationLaps, lapDelta, isMeasured, isDue }: SideReading,
 ): Omit<GapSideStep, "hasNewNeighbor"> {
-  const lapDelta = neighbor ? lapDeltaBetween(separationLaps, 0) : 0;
   const [leader, chaser] = which === "ahead" ? [neighbor, player] : [player, neighbor];
   const { gapSeconds, etaReading: isArrival } =
     leader && chaser && lapDelta === 0
