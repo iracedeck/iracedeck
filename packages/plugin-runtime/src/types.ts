@@ -39,7 +39,7 @@ export interface ActionRegistration {
   readonly create: (logger: ILogger) => BaseAction;
   /**
    * What usage data reads of the action (#1814, spec §5.3): its settings
-   * schema and mode paths, from `iracing-actions`' usage catalog. Required, so
+   * schema and mode paths, from the product's own usage catalog. Required, so
    * an action cannot register without one: the compiler is the coverage
    * check. Carries no key: `registerActions` reports the action under
    * `usageKeyOf(uuid)`, which cannot drift from the UUID.

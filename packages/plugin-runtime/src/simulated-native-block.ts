@@ -9,7 +9,7 @@
  *   version it is ignored completely: nothing is simulated and nothing is
  *   logged, so no released build reacts to an environment variable a user may
  *   have left set (the rule #1814 applied to its own dev switch).
- * - **The value** is a comma-separated list of the sim's own key (`iracing`),
+ * - **The value** is a comma-separated list of the sim's own name (`SimNativeAddon.key`),
  *   `audio` and `rasterizer`; case and whitespace are ignored, and so are unknown tokens.
  * - **What it does.** Each named component's status is replaced, after the real
  *   one was read, by a `load-failed` whose error is the 4551 sentence marked

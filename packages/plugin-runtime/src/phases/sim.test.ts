@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PluginProduct, SimFinishDeps, SimStateDeps } from "../product.js";
-import { createFakeCore } from "../test-support/fake-host.js";
+import { cleanupTempBinDirs, createFakeCore } from "../test-support/fake-host.js";
 import { createFakeProduct, createFakeRunningSim, createFakeSim } from "../test-support/fake-product.js";
 import { callLog, implement, resetRecorder, stub } from "../test-support/recorder.js";
 import type { TrackData } from "../types.js";
@@ -14,6 +14,7 @@ const TRACK_DATA: TrackData = { store: stub("trackStore"), directory: "C:/data/T
 
 describe("initSim (#2293)", () => {
   beforeEach(() => resetRecorder());
+  afterAll(() => cleanupTempBinDirs());
 
   it("installs the state before the commander is made and the commander before the sim starts the rest, and makes the engineer's runtime last", () => {
     const { core } = createFakeCore();
