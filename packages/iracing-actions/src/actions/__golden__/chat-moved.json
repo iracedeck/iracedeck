@@ -1,0 +1,204 @@
+{
+  "keys 0": {
+    "shown in the race": {
+      "{\"mode\":\"send-message\"}": " #25f794654537",
+      "{\"mode\":\"macro\"}": "Macro | 1 #aeadb6c7fe25",
+      "{\"mode\":\"reply\"}": "CHAT | REPLY #0e3a58da4226",
+      "{\"mode\":\"whisper\"}": "CHAT | WHISPER #9e796a4b019d",
+      "{\"mode\":\"toggle\"}": "CHAT | ON/OFF #b924bd7bee86",
+      "{\"mode\":\"open-chat\"}": "CHAT | OPEN #24eefa521f43",
+      "{\"mode\":\"cancel\"}": "CHAT | CANCEL #f9cf7f599062",
+      "{\"mode\":\"send-message\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": " #dcda47ed39e3",
+      "{\"mode\":\"send-message\",\"message\":\"Hello {{telemetry.Lap}}\",\"keyText\":\"HI\"}": "HI #f7679d5af581",
+      "{\"mode\":\"macro\",\"macroNumber\":7}": "Macro | 7 #84204b0e5230"
+    },
+    "{\"mode\":\"send-message\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": " #25f794654537",
+        "atRest": " #25f794654537"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": " #25f794654537",
+        "atRest": " #25f794654537"
+      }
+    },
+    "{\"mode\":\"macro\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap",
+          "chat.macro 1"
+        ],
+        "soon": "Macro | 1 #aeadb6c7fe25",
+        "atRest": "Macro | 1 #aeadb6c7fe25"
+      },
+      "held": {
+        "sent": [
+          "press sound tap",
+          "chat.macro 1"
+        ],
+        "soon": "Macro | 1 #aeadb6c7fe25",
+        "atRest": "Macro | 1 #aeadb6c7fe25"
+      }
+    },
+    "{\"mode\":\"reply\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap",
+          "chat.reply"
+        ],
+        "soon": "CHAT | REPLY #0e3a58da4226",
+        "atRest": "CHAT | REPLY #0e3a58da4226"
+      },
+      "held": {
+        "sent": [
+          "press sound tap",
+          "chat.reply"
+        ],
+        "soon": "CHAT | REPLY #0e3a58da4226",
+        "atRest": "CHAT | REPLY #0e3a58da4226"
+      }
+    },
+    "{\"mode\":\"whisper\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap chatWhisper",
+          "press sound tap"
+        ],
+        "soon": "CHAT | WHISPER #9e796a4b019d",
+        "atRest": "CHAT | WHISPER #9e796a4b019d"
+      },
+      "held": {
+        "sent": [
+          "tap chatWhisper",
+          "press sound tap"
+        ],
+        "soon": "CHAT | WHISPER #9e796a4b019d",
+        "atRest": "CHAT | WHISPER #9e796a4b019d"
+      }
+    },
+    "{\"mode\":\"toggle\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap chatToggle",
+          "press sound tap"
+        ],
+        "soon": "CHAT | ON/OFF #b924bd7bee86",
+        "atRest": "CHAT | ON/OFF #b924bd7bee86"
+      },
+      "held": {
+        "sent": [
+          "tap chatToggle",
+          "press sound tap"
+        ],
+        "soon": "CHAT | ON/OFF #b924bd7bee86",
+        "atRest": "CHAT | ON/OFF #b924bd7bee86"
+      }
+    },
+    "{\"mode\":\"open-chat\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap",
+          "chat.beginChat"
+        ],
+        "soon": "CHAT | OPEN #24eefa521f43",
+        "atRest": "CHAT | OPEN #24eefa521f43"
+      },
+      "held": {
+        "sent": [
+          "press sound tap",
+          "chat.beginChat"
+        ],
+        "soon": "CHAT | OPEN #24eefa521f43",
+        "atRest": "CHAT | OPEN #24eefa521f43"
+      }
+    },
+    "{\"mode\":\"cancel\"} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap",
+          "chat.cancel"
+        ],
+        "soon": "CHAT | CANCEL #f9cf7f599062",
+        "atRest": "CHAT | CANCEL #f9cf7f599062"
+      },
+      "held": {
+        "sent": [
+          "press sound tap",
+          "chat.cancel"
+        ],
+        "soon": "CHAT | CANCEL #f9cf7f599062",
+        "atRest": "CHAT | CANCEL #f9cf7f599062"
+      }
+    },
+    "{\"mode\":\"send-message\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": " #dcda47ed39e3",
+        "atRest": " #dcda47ed39e3"
+      },
+      "held": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": " #dcda47ed39e3",
+        "atRest": " #dcda47ed39e3"
+      }
+    },
+    "{\"mode\":\"send-message\",\"message\":\"Hello {{telemetry.Lap}}\",\"keyText\":\"HI\"} in the race": {
+      "tapped": {
+        "sent": [
+          "chat.sendMessage \"Hello 2\" {\"openToPasteDelayMs\":200,\"pasteToEnterDelayMs\":200,\"enterToCloseDelayMs\":200}",
+          "press sound tap"
+        ],
+        "soon": "HI #f7679d5af581",
+        "atRest": "HI #f7679d5af581"
+      },
+      "held": {
+        "sent": [
+          "chat.sendMessage \"Hello 2\" {\"openToPasteDelayMs\":200,\"pasteToEnterDelayMs\":200,\"enterToCloseDelayMs\":200}",
+          "press sound tap"
+        ],
+        "soon": "HI #f7679d5af581",
+        "atRest": "HI #f7679d5af581"
+      }
+    },
+    "{\"mode\":\"macro\",\"macroNumber\":7} in the race": {
+      "tapped": {
+        "sent": [
+          "press sound tap",
+          "chat.macro 7"
+        ],
+        "soon": "Macro | 7 #84204b0e5230",
+        "atRest": "Macro | 7 #84204b0e5230"
+      },
+      "held": {
+        "sent": [
+          "press sound tap",
+          "chat.macro 7"
+        ],
+        "soon": "Macro | 7 #84204b0e5230",
+        "atRest": "Macro | 7 #84204b0e5230"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"send-message\"}": " #c6b88e80677d",
+      "{\"mode\":\"macro\"}": "Macro | 1 #56375ec0bdf4",
+      "{\"mode\":\"reply\"}": "CHAT | REPLY #566748427a9c",
+      "{\"mode\":\"whisper\"}": "CHAT | WHISPER #10cec79e4d08",
+      "{\"mode\":\"toggle\"}": "CHAT | ON/OFF #009cd9ec27bc",
+      "{\"mode\":\"open-chat\"}": "CHAT | OPEN #4999cedac112",
+      "{\"mode\":\"cancel\"}": "CHAT | CANCEL #b2fa8a02ea22",
+      "{\"mode\":\"send-message\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": " #7d7e17bdf094",
+      "{\"mode\":\"send-message\",\"message\":\"Hello {{telemetry.Lap}}\",\"keyText\":\"HI\"}": "HI #9e6fd158fcab",
+      "{\"mode\":\"macro\",\"macroNumber\":7}": "Macro | 7 #6cee3c9aa357"
+    }
+  }
+}

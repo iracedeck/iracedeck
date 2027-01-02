@@ -1,0 +1,188 @@
+{
+  "keys 0": {
+    "shown in a replay": {
+      "{\"transport\":\"play\"}": "PLAY #bb958909c6b7",
+      "{\"transport\":\"pause\"}": "PAUSE #fa368f22c566",
+      "{\"transport\":\"stop\"}": "STOP #0e8f79744e34",
+      "{\"transport\":\"fast-forward\"}": "FAST | FORWARD #c417ecb30e54",
+      "{\"transport\":\"rewind\"}": "REWIND #5ddd1e7f80ba",
+      "{\"transport\":\"slow-motion\"}": "½ | SLOW | MOTION #26fc895d4aea",
+      "{\"transport\":\"frame-forward\"}": "FRAME FWD #1eed5840d617",
+      "{\"transport\":\"frame-backward\"}": "FRAME BACK #b54378ae8542",
+      "{\"transport\":\"play\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 #350dcdc9f5c2"
+    },
+    "{\"transport\":\"play\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.play",
+          "press sound tap"
+        ],
+        "soon": "PLAY #bb958909c6b7",
+        "atRest": "PLAY #bb958909c6b7"
+      },
+      "held": {
+        "sent": [
+          "replay.play",
+          "press sound tap"
+        ],
+        "soon": "PLAY #bb958909c6b7",
+        "atRest": "PLAY #bb958909c6b7"
+      }
+    },
+    "{\"transport\":\"pause\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.pause",
+          "press sound tap"
+        ],
+        "soon": "PAUSE #fa368f22c566",
+        "atRest": "PAUSE #fa368f22c566"
+      },
+      "held": {
+        "sent": [
+          "replay.pause",
+          "press sound tap"
+        ],
+        "soon": "PAUSE #fa368f22c566",
+        "atRest": "PAUSE #fa368f22c566"
+      }
+    },
+    "{\"transport\":\"stop\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.pause",
+          "press sound tap"
+        ],
+        "soon": "STOP #0e8f79744e34",
+        "atRest": "STOP #0e8f79744e34"
+      },
+      "held": {
+        "sent": [
+          "replay.pause",
+          "press sound tap"
+        ],
+        "soon": "STOP #0e8f79744e34",
+        "atRest": "STOP #0e8f79744e34"
+      }
+    },
+    "{\"transport\":\"fast-forward\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.fastForward",
+          "press sound tap"
+        ],
+        "soon": "FAST | FORWARD #c417ecb30e54",
+        "atRest": "FAST | FORWARD #c417ecb30e54"
+      },
+      "held": {
+        "sent": [
+          "replay.fastForward",
+          "press sound tap"
+        ],
+        "soon": "FAST | FORWARD #c417ecb30e54",
+        "atRest": "FAST | FORWARD #c417ecb30e54"
+      }
+    },
+    "{\"transport\":\"rewind\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.rewind",
+          "press sound tap"
+        ],
+        "soon": "REWIND #5ddd1e7f80ba",
+        "atRest": "REWIND #5ddd1e7f80ba"
+      },
+      "held": {
+        "sent": [
+          "replay.rewind",
+          "press sound tap"
+        ],
+        "soon": "REWIND #5ddd1e7f80ba",
+        "atRest": "REWIND #5ddd1e7f80ba"
+      }
+    },
+    "{\"transport\":\"slow-motion\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.slowMotion",
+          "press sound tap"
+        ],
+        "soon": "½ | SLOW | MOTION #26fc895d4aea",
+        "atRest": "½ | SLOW | MOTION #26fc895d4aea"
+      },
+      "held": {
+        "sent": [
+          "replay.slowMotion",
+          "press sound tap"
+        ],
+        "soon": "½ | SLOW | MOTION #26fc895d4aea",
+        "atRest": "½ | SLOW | MOTION #26fc895d4aea"
+      }
+    },
+    "{\"transport\":\"frame-forward\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.nextFrame",
+          "press sound tap"
+        ],
+        "soon": "FRAME FWD #1eed5840d617",
+        "atRest": "FRAME FWD #1eed5840d617"
+      },
+      "held": {
+        "sent": [
+          "replay.nextFrame",
+          "press sound tap"
+        ],
+        "soon": "FRAME FWD #1eed5840d617",
+        "atRest": "FRAME FWD #1eed5840d617"
+      }
+    },
+    "{\"transport\":\"frame-backward\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.prevFrame",
+          "press sound tap"
+        ],
+        "soon": "FRAME BACK #b54378ae8542",
+        "atRest": "FRAME BACK #b54378ae8542"
+      },
+      "held": {
+        "sent": [
+          "replay.prevFrame",
+          "press sound tap"
+        ],
+        "soon": "FRAME BACK #b54378ae8542",
+        "atRest": "FRAME BACK #b54378ae8542"
+      }
+    },
+    "{\"transport\":\"play\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.play",
+          "press sound tap"
+        ],
+        "soon": "LAP 2 #350dcdc9f5c2",
+        "atRest": "LAP 2 #350dcdc9f5c2"
+      },
+      "held": {
+        "sent": [
+          "replay.play",
+          "press sound tap"
+        ],
+        "soon": "LAP 2 #350dcdc9f5c2",
+        "atRest": "LAP 2 #350dcdc9f5c2"
+      }
+    },
+    "shown without the sim": {
+      "{\"transport\":\"play\"}": "PLAY #373669240bd8",
+      "{\"transport\":\"pause\"}": "PAUSE #0056324f5ae3",
+      "{\"transport\":\"stop\"}": "STOP #cb458d5cf083",
+      "{\"transport\":\"fast-forward\"}": "FAST | FORWARD #04a46fc666ff",
+      "{\"transport\":\"rewind\"}": "REWIND #940ab45283ea",
+      "{\"transport\":\"slow-motion\"}": "½ | SLOW | MOTION #08ef1e025051",
+      "{\"transport\":\"frame-forward\"}": "FRAME FWD #11eab067008a",
+      "{\"transport\":\"frame-backward\"}": "FRAME BACK #715bb7263ea4",
+      "{\"transport\":\"play\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP  #e62b9a291dca"
+    }
+  }
+}

@@ -1,0 +1,1187 @@
+{
+  "keys 0": {
+    "shown in the race": {
+      "{\"mode\":\"cycle\"}": "SPLITS DELTA | NEXT #7c65018ced94",
+      "{\"mode\":\"toggle-ref-car\"}": "REF | CAR | REFERENCE #6f50046c462d",
+      "{\"mode\":\"custom-sector-start\"}": "SECTOR | START #d2f060048547",
+      "{\"mode\":\"custom-sector-end\"}": "SECTOR | END #8afb22b85b1e",
+      "{\"mode\":\"active-reset-set\"}": "RESET POINT | SET #984b69f49a36",
+      "{\"mode\":\"active-reset-run\"}": "TO START | RESET #e78bf69ee6ef",
+      "{\"mode\":\"cycle\",\"direction\":\"next\"}": "SPLITS DELTA | NEXT #7c65018ced94",
+      "{\"mode\":\"cycle\",\"direction\":\"previous\"}": "SPLITS DELTA | PREVIOUS #518068332a20",
+      "{\"mode\":\"toggle-ref-car\",\"direction\":\"next\"}": "REF | CAR | REFERENCE #6f50046c462d",
+      "{\"mode\":\"toggle-ref-car\",\"direction\":\"previous\"}": "REF | CAR | REFERENCE #6f50046c462d",
+      "{\"mode\":\"custom-sector-start\",\"direction\":\"next\"}": "SECTOR | START #d2f060048547",
+      "{\"mode\":\"custom-sector-start\",\"direction\":\"previous\"}": "SECTOR | START #d2f060048547",
+      "{\"mode\":\"custom-sector-end\",\"direction\":\"next\"}": "SECTOR | END #8afb22b85b1e",
+      "{\"mode\":\"custom-sector-end\",\"direction\":\"previous\"}": "SECTOR | END #8afb22b85b1e",
+      "{\"mode\":\"active-reset-set\",\"direction\":\"next\"}": "RESET POINT | SET #984b69f49a36",
+      "{\"mode\":\"active-reset-set\",\"direction\":\"previous\"}": "RESET POINT | SET #984b69f49a36",
+      "{\"mode\":\"active-reset-run\",\"direction\":\"next\"}": "TO START | RESET #e78bf69ee6ef",
+      "{\"mode\":\"active-reset-run\",\"direction\":\"previous\"}": "TO START | RESET #e78bf69ee6ef",
+      "{\"mode\":\"cycle\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 #63ffbd839089"
+    },
+    "{\"mode\":\"cycle\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap splitsDeltaNext",
+          "press sound tap"
+        ],
+        "soon": "SPLITS DELTA | NEXT #7c65018ced94",
+        "atRest": "SPLITS DELTA | NEXT #7c65018ced94"
+      },
+      "held": {
+        "sent": [
+          "tap splitsDeltaNext",
+          "press sound tap"
+        ],
+        "soon": "SPLITS DELTA | NEXT #7c65018ced94",
+        "atRest": "SPLITS DELTA | NEXT #7c65018ced94"
+      }
+    },
+    "{\"mode\":\"toggle-ref-car\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "REF | CAR | REFERENCE #6f50046c462d",
+        "atRest": "REF | CAR | REFERENCE #6f50046c462d"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "REF | CAR | REFERENCE #6f50046c462d",
+        "atRest": "REF | CAR | REFERENCE #6f50046c462d"
+      }
+    },
+    "{\"mode\":\"custom-sector-start\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap splitsDeltaCustomSectorStart",
+          "press sound tap"
+        ],
+        "soon": "SECTOR | START #d2f060048547",
+        "atRest": "SECTOR | START #d2f060048547"
+      },
+      "held": {
+        "sent": [
+          "tap splitsDeltaCustomSectorStart",
+          "press sound tap"
+        ],
+        "soon": "SECTOR | START #d2f060048547",
+        "atRest": "SECTOR | START #d2f060048547"
+      }
+    },
+    "{\"mode\":\"custom-sector-end\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for splitsDeltaCustomSectorEnd",
+          "press sound tap"
+        ],
+        "soon": "SECTOR | END #8afb22b85b1e",
+        "atRest": "SECTOR | END #8afb22b85b1e"
+      },
+      "held": {
+        "sent": [
+          "no key for splitsDeltaCustomSectorEnd",
+          "press sound tap"
+        ],
+        "soon": "SECTOR | END #8afb22b85b1e",
+        "atRest": "SECTOR | END #8afb22b85b1e"
+      }
+    },
+    "{\"mode\":\"active-reset-set\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap splitsDeltaActiveResetSet",
+          "press sound tap"
+        ],
+        "soon": "RESET POINT | SET #984b69f49a36",
+        "atRest": "RESET POINT | SET #984b69f49a36"
+      },
+      "held": {
+        "sent": [
+          "tap splitsDeltaActiveResetSet",
+          "press sound tap"
+        ],
+        "soon": "RESET POINT | SET #984b69f49a36",
+        "atRest": "RESET POINT | SET #984b69f49a36"
+      }
+    },
+    "{\"mode\":\"active-reset-run\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold splitsDeltaActiveResetRun",
+          "press sound tap",
+          "release splitsDeltaActiveResetRun"
+        ],
+        "soon": "TO START | RESET #e78bf69ee6ef",
+        "atRest": "TO START | RESET #e78bf69ee6ef"
+      },
+      "held": {
+        "sent": [
+          "hold splitsDeltaActiveResetRun",
+          "press sound tap",
+          "press sound long",
+          "release splitsDeltaActiveResetRun"
+        ],
+        "soon": "TO START | RESET #e78bf69ee6ef",
+        "atRest": "TO START | RESET #e78bf69ee6ef"
+      }
+    },
+    "{\"mode\":\"cycle\",\"direction\":\"next\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap splitsDeltaNext",
+          "press sound tap"
+        ],
+        "soon": "SPLITS DELTA | NEXT #7c65018ced94",
+        "atRest": "SPLITS DELTA | NEXT #7c65018ced94"
+      },
+      "held": {
+        "sent": [
+          "tap splitsDeltaNext",
+          "press sound tap"
+        ],
+        "soon": "SPLITS DELTA | NEXT #7c65018ced94",
+        "atRest": "SPLITS DELTA | NEXT #7c65018ced94"
+      }
+    },
+    "{\"mode\":\"cycle\",\"direction\":\"previous\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "press sound tap"
+        ],
+        "soon": "SPLITS DELTA | PREVIOUS #518068332a20",
+        "atRest": "SPLITS DELTA | PREVIOUS #518068332a20"
+      },
+      "held": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "press sound tap"
+        ],
+        "soon": "SPLITS DELTA | PREVIOUS #518068332a20",
+        "atRest": "SPLITS DELTA | PREVIOUS #518068332a20"
+      }
+    },
+    "{\"mode\":\"toggle-ref-car\",\"direction\":\"next\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "REF | CAR | REFERENCE #6f50046c462d",
+        "atRest": "REF | CAR | REFERENCE #6f50046c462d"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "REF | CAR | REFERENCE #6f50046c462d",
+        "atRest": "REF | CAR | REFERENCE #6f50046c462d"
+      }
+    },
+    "{\"mode\":\"toggle-ref-car\",\"direction\":\"previous\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "REF | CAR | REFERENCE #6f50046c462d",
+        "atRest": "REF | CAR | REFERENCE #6f50046c462d"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "REF | CAR | REFERENCE #6f50046c462d",
+        "atRest": "REF | CAR | REFERENCE #6f50046c462d"
+      }
+    },
+    "{\"mode\":\"custom-sector-start\",\"direction\":\"next\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap splitsDeltaCustomSectorStart",
+          "press sound tap"
+        ],
+        "soon": "SECTOR | START #d2f060048547",
+        "atRest": "SECTOR | START #d2f060048547"
+      },
+      "held": {
+        "sent": [
+          "tap splitsDeltaCustomSectorStart",
+          "press sound tap"
+        ],
+        "soon": "SECTOR | START #d2f060048547",
+        "atRest": "SECTOR | START #d2f060048547"
+      }
+    },
+    "{\"mode\":\"custom-sector-start\",\"direction\":\"previous\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap splitsDeltaCustomSectorStart",
+          "press sound tap"
+        ],
+        "soon": "SECTOR | START #d2f060048547",
+        "atRest": "SECTOR | START #d2f060048547"
+      },
+      "held": {
+        "sent": [
+          "tap splitsDeltaCustomSectorStart",
+          "press sound tap"
+        ],
+        "soon": "SECTOR | START #d2f060048547",
+        "atRest": "SECTOR | START #d2f060048547"
+      }
+    },
+    "{\"mode\":\"custom-sector-end\",\"direction\":\"next\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for splitsDeltaCustomSectorEnd",
+          "press sound tap"
+        ],
+        "soon": "SECTOR | END #8afb22b85b1e",
+        "atRest": "SECTOR | END #8afb22b85b1e"
+      },
+      "held": {
+        "sent": [
+          "no key for splitsDeltaCustomSectorEnd",
+          "press sound tap"
+        ],
+        "soon": "SECTOR | END #8afb22b85b1e",
+        "atRest": "SECTOR | END #8afb22b85b1e"
+      }
+    },
+    "{\"mode\":\"custom-sector-end\",\"direction\":\"previous\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for splitsDeltaCustomSectorEnd",
+          "press sound tap"
+        ],
+        "soon": "SECTOR | END #8afb22b85b1e",
+        "atRest": "SECTOR | END #8afb22b85b1e"
+      },
+      "held": {
+        "sent": [
+          "no key for splitsDeltaCustomSectorEnd",
+          "press sound tap"
+        ],
+        "soon": "SECTOR | END #8afb22b85b1e",
+        "atRest": "SECTOR | END #8afb22b85b1e"
+      }
+    },
+    "{\"mode\":\"active-reset-set\",\"direction\":\"next\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap splitsDeltaActiveResetSet",
+          "press sound tap"
+        ],
+        "soon": "RESET POINT | SET #984b69f49a36",
+        "atRest": "RESET POINT | SET #984b69f49a36"
+      },
+      "held": {
+        "sent": [
+          "tap splitsDeltaActiveResetSet",
+          "press sound tap"
+        ],
+        "soon": "RESET POINT | SET #984b69f49a36",
+        "atRest": "RESET POINT | SET #984b69f49a36"
+      }
+    },
+    "{\"mode\":\"active-reset-set\",\"direction\":\"previous\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap splitsDeltaActiveResetSet",
+          "press sound tap"
+        ],
+        "soon": "RESET POINT | SET #984b69f49a36",
+        "atRest": "RESET POINT | SET #984b69f49a36"
+      },
+      "held": {
+        "sent": [
+          "tap splitsDeltaActiveResetSet",
+          "press sound tap"
+        ],
+        "soon": "RESET POINT | SET #984b69f49a36",
+        "atRest": "RESET POINT | SET #984b69f49a36"
+      }
+    },
+    "{\"mode\":\"active-reset-run\",\"direction\":\"next\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold splitsDeltaActiveResetRun",
+          "press sound tap",
+          "release splitsDeltaActiveResetRun"
+        ],
+        "soon": "TO START | RESET #e78bf69ee6ef",
+        "atRest": "TO START | RESET #e78bf69ee6ef"
+      },
+      "held": {
+        "sent": [
+          "hold splitsDeltaActiveResetRun",
+          "press sound tap",
+          "press sound long",
+          "release splitsDeltaActiveResetRun"
+        ],
+        "soon": "TO START | RESET #e78bf69ee6ef",
+        "atRest": "TO START | RESET #e78bf69ee6ef"
+      }
+    },
+    "{\"mode\":\"active-reset-run\",\"direction\":\"previous\"} in the race": {
+      "tapped": {
+        "sent": [
+          "hold splitsDeltaActiveResetRun",
+          "press sound tap",
+          "release splitsDeltaActiveResetRun"
+        ],
+        "soon": "TO START | RESET #e78bf69ee6ef",
+        "atRest": "TO START | RESET #e78bf69ee6ef"
+      },
+      "held": {
+        "sent": [
+          "hold splitsDeltaActiveResetRun",
+          "press sound tap",
+          "press sound long",
+          "release splitsDeltaActiveResetRun"
+        ],
+        "soon": "TO START | RESET #e78bf69ee6ef",
+        "atRest": "TO START | RESET #e78bf69ee6ef"
+      }
+    },
+    "{\"mode\":\"cycle\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
+      "tapped": {
+        "sent": [
+          "tap splitsDeltaNext",
+          "press sound tap"
+        ],
+        "soon": "LAP 2 #63ffbd839089",
+        "atRest": "LAP 2 #63ffbd839089"
+      },
+      "held": {
+        "sent": [
+          "tap splitsDeltaNext",
+          "press sound tap"
+        ],
+        "soon": "LAP 2 #63ffbd839089",
+        "atRest": "LAP 2 #63ffbd839089"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"cycle\"}": "SPLITS DELTA | NEXT #2d40000327da",
+      "{\"mode\":\"toggle-ref-car\"}": "REF | CAR | REFERENCE #67a6589865b1",
+      "{\"mode\":\"custom-sector-start\"}": "SECTOR | START #605cb9a4bfd6",
+      "{\"mode\":\"custom-sector-end\"}": "SECTOR | END #1a732ea904f8",
+      "{\"mode\":\"active-reset-set\"}": "RESET POINT | SET #ff291fcfc287",
+      "{\"mode\":\"active-reset-run\"}": "TO START | RESET #39321b99f7e1",
+      "{\"mode\":\"cycle\",\"direction\":\"next\"}": "SPLITS DELTA | NEXT #2d40000327da",
+      "{\"mode\":\"cycle\",\"direction\":\"previous\"}": "SPLITS DELTA | PREVIOUS #14b7ad4c1671",
+      "{\"mode\":\"toggle-ref-car\",\"direction\":\"next\"}": "REF | CAR | REFERENCE #67a6589865b1",
+      "{\"mode\":\"toggle-ref-car\",\"direction\":\"previous\"}": "REF | CAR | REFERENCE #67a6589865b1",
+      "{\"mode\":\"custom-sector-start\",\"direction\":\"next\"}": "SECTOR | START #605cb9a4bfd6",
+      "{\"mode\":\"custom-sector-start\",\"direction\":\"previous\"}": "SECTOR | START #605cb9a4bfd6",
+      "{\"mode\":\"custom-sector-end\",\"direction\":\"next\"}": "SECTOR | END #1a732ea904f8",
+      "{\"mode\":\"custom-sector-end\",\"direction\":\"previous\"}": "SECTOR | END #1a732ea904f8",
+      "{\"mode\":\"active-reset-set\",\"direction\":\"next\"}": "RESET POINT | SET #ff291fcfc287",
+      "{\"mode\":\"active-reset-set\",\"direction\":\"previous\"}": "RESET POINT | SET #ff291fcfc287",
+      "{\"mode\":\"active-reset-run\",\"direction\":\"next\"}": "TO START | RESET #39321b99f7e1",
+      "{\"mode\":\"active-reset-run\",\"direction\":\"previous\"}": "TO START | RESET #39321b99f7e1",
+      "{\"mode\":\"cycle\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP  #abffc0c72e07"
+    }
+  },
+  "dials 0": {
+    "shown in the race": {
+      "{\"dial\":{}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"toggle-ref-car\",\"longPressAction\":\"toggle-ref-car\",\"tapAction\":\"toggle-ref-car\",\"longTouchAction\":\"toggle-ref-car\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"custom-sector-start\",\"longPressAction\":\"custom-sector-start\",\"tapAction\":\"custom-sector-start\",\"longTouchAction\":\"custom-sector-start\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"custom-sector-end\",\"longPressAction\":\"custom-sector-end\",\"tapAction\":\"custom-sector-end\",\"longTouchAction\":\"custom-sector-end\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"active-reset-set\",\"longPressAction\":\"active-reset-set\",\"tapAction\":\"active-reset-set\",\"longTouchAction\":\"active-reset-set\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"active-reset-run\",\"longPressAction\":\"active-reset-run\",\"tapAction\":\"active-reset-run\",\"longTouchAction\":\"active-reset-run\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"toggle-ref-car\",\"longPressAction\":\"custom-sector-start\",\"tapAction\":\"custom-sector-end\",\"longTouchAction\":\"active-reset-set\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"custom-sector-start\",\"longPressAction\":\"custom-sector-end\",\"tapAction\":\"active-reset-set\",\"longTouchAction\":\"active-reset-run\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"custom-sector-end\",\"longPressAction\":\"active-reset-set\",\"tapAction\":\"active-reset-run\",\"longTouchAction\":\"none\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"active-reset-set\",\"longPressAction\":\"active-reset-run\",\"tapAction\":\"none\",\"longTouchAction\":\"toggle-ref-car\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"active-reset-run\",\"longPressAction\":\"none\",\"tapAction\":\"toggle-ref-car\",\"longTouchAction\":\"custom-sector-start\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"toggle-ref-car\",\"tapAction\":\"custom-sector-start\",\"longTouchAction\":\"custom-sector-end\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "DELTA #50fc94781c2f"
+    },
+    "{\"dial\":{}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"toggle-ref-car\",\"longPressAction\":\"toggle-ref-car\",\"tapAction\":\"toggle-ref-car\",\"longTouchAction\":\"toggle-ref-car\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap toggleUiDisplayRefCar"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched long": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound long"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"custom-sector-start\",\"longPressAction\":\"custom-sector-start\",\"tapAction\":\"custom-sector-start\",\"longTouchAction\":\"custom-sector-start\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed": {
+        "sent": [
+          "tap splitsDeltaCustomSectorStart",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap splitsDeltaCustomSectorStart"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched": {
+        "sent": [
+          "tap splitsDeltaCustomSectorStart",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched long": {
+        "sent": [
+          "tap splitsDeltaCustomSectorStart",
+          "press sound long"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"custom-sector-end\",\"longPressAction\":\"custom-sector-end\",\"tapAction\":\"custom-sector-end\",\"longTouchAction\":\"custom-sector-end\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed": {
+        "sent": [
+          "no key for splitsDeltaCustomSectorEnd",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "no key for splitsDeltaCustomSectorEnd"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched": {
+        "sent": [
+          "no key for splitsDeltaCustomSectorEnd",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched long": {
+        "sent": [
+          "no key for splitsDeltaCustomSectorEnd",
+          "press sound long"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"active-reset-set\",\"longPressAction\":\"active-reset-set\",\"tapAction\":\"active-reset-set\",\"longTouchAction\":\"active-reset-set\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed": {
+        "sent": [
+          "tap splitsDeltaActiveResetSet",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap splitsDeltaActiveResetSet"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched": {
+        "sent": [
+          "tap splitsDeltaActiveResetSet",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched long": {
+        "sent": [
+          "tap splitsDeltaActiveResetSet",
+          "press sound long"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"active-reset-run\",\"longPressAction\":\"active-reset-run\",\"tapAction\":\"active-reset-run\",\"longTouchAction\":\"active-reset-run\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed": {
+        "sent": [
+          "tap splitsDeltaActiveResetRun",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap splitsDeltaActiveResetRun"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched": {
+        "sent": [
+          "tap splitsDeltaActiveResetRun",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched long": {
+        "sent": [
+          "tap splitsDeltaActiveResetRun",
+          "press sound long"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"toggle-ref-car\",\"longPressAction\":\"custom-sector-start\",\"tapAction\":\"custom-sector-end\",\"longTouchAction\":\"active-reset-set\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap splitsDeltaCustomSectorStart"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched": {
+        "sent": [
+          "no key for splitsDeltaCustomSectorEnd",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched long": {
+        "sent": [
+          "tap splitsDeltaActiveResetSet",
+          "press sound long"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"custom-sector-start\",\"longPressAction\":\"custom-sector-end\",\"tapAction\":\"active-reset-set\",\"longTouchAction\":\"active-reset-run\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed": {
+        "sent": [
+          "tap splitsDeltaCustomSectorStart",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "no key for splitsDeltaCustomSectorEnd"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched": {
+        "sent": [
+          "tap splitsDeltaActiveResetSet",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched long": {
+        "sent": [
+          "tap splitsDeltaActiveResetRun",
+          "press sound long"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"custom-sector-end\",\"longPressAction\":\"active-reset-set\",\"tapAction\":\"active-reset-run\",\"longTouchAction\":\"none\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed": {
+        "sent": [
+          "no key for splitsDeltaCustomSectorEnd",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap splitsDeltaActiveResetSet"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched": {
+        "sent": [
+          "tap splitsDeltaActiveResetRun",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"active-reset-set\",\"longPressAction\":\"active-reset-run\",\"tapAction\":\"none\",\"longTouchAction\":\"toggle-ref-car\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed": {
+        "sent": [
+          "tap splitsDeltaActiveResetSet",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap splitsDeltaActiveResetRun"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched long": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound long"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"active-reset-run\",\"longPressAction\":\"none\",\"tapAction\":\"toggle-ref-car\",\"longTouchAction\":\"custom-sector-start\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed": {
+        "sent": [
+          "tap splitsDeltaActiveResetRun",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched long": {
+        "sent": [
+          "tap splitsDeltaCustomSectorStart",
+          "press sound long"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"toggle-ref-car\",\"tapAction\":\"custom-sector-start\",\"longTouchAction\":\"custom-sector-end\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap toggleUiDisplayRefCar"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched": {
+        "sent": [
+          "tap splitsDeltaCustomSectorStart",
+          "press sound tap"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      },
+      "touched long": {
+        "sent": [
+          "no key for splitsDeltaCustomSectorEnd",
+          "press sound long"
+        ],
+        "soon": "DELTA #bc37d182b84c",
+        "atRest": "DELTA #bc37d182b84c"
+      }
+    },
+    "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #50fc94781c2f",
+        "atRest": "DELTA #50fc94781c2f"
+      },
+      "turned -3": {
+        "sent": [
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious",
+          "tap splitsDeltaPrevious"
+        ],
+        "soon": "DELTA #50fc94781c2f",
+        "atRest": "DELTA #50fc94781c2f"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap splitsDeltaNext"
+        ],
+        "soon": "DELTA #50fc94781c2f",
+        "atRest": "DELTA #50fc94781c2f"
+      },
+      "pressed": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "DELTA #50fc94781c2f",
+        "atRest": "DELTA #50fc94781c2f"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "DELTA #50fc94781c2f",
+        "atRest": "DELTA #50fc94781c2f"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "DELTA #50fc94781c2f",
+        "atRest": "DELTA #50fc94781c2f"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "DELTA #50fc94781c2f",
+        "atRest": "DELTA #50fc94781c2f"
+      }
+    },
+    "shown without the sim": {
+      "{\"dial\":{}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"toggle-ref-car\",\"longPressAction\":\"toggle-ref-car\",\"tapAction\":\"toggle-ref-car\",\"longTouchAction\":\"toggle-ref-car\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"custom-sector-start\",\"longPressAction\":\"custom-sector-start\",\"tapAction\":\"custom-sector-start\",\"longTouchAction\":\"custom-sector-start\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"custom-sector-end\",\"longPressAction\":\"custom-sector-end\",\"tapAction\":\"custom-sector-end\",\"longTouchAction\":\"custom-sector-end\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"active-reset-set\",\"longPressAction\":\"active-reset-set\",\"tapAction\":\"active-reset-set\",\"longTouchAction\":\"active-reset-set\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"active-reset-run\",\"longPressAction\":\"active-reset-run\",\"tapAction\":\"active-reset-run\",\"longTouchAction\":\"active-reset-run\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"toggle-ref-car\",\"longPressAction\":\"custom-sector-start\",\"tapAction\":\"custom-sector-end\",\"longTouchAction\":\"active-reset-set\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"custom-sector-start\",\"longPressAction\":\"custom-sector-end\",\"tapAction\":\"active-reset-set\",\"longTouchAction\":\"active-reset-run\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"custom-sector-end\",\"longPressAction\":\"active-reset-set\",\"tapAction\":\"active-reset-run\",\"longTouchAction\":\"none\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"active-reset-set\",\"longPressAction\":\"active-reset-run\",\"tapAction\":\"none\",\"longTouchAction\":\"toggle-ref-car\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"active-reset-run\",\"longPressAction\":\"none\",\"tapAction\":\"toggle-ref-car\",\"longTouchAction\":\"custom-sector-start\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"toggle-ref-car\",\"tapAction\":\"custom-sector-start\",\"longTouchAction\":\"custom-sector-end\"}}": "DELTA #bc37d182b84c",
+      "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "DELTA #50fc94781c2f"
+    }
+  }
+}
