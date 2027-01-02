@@ -45,6 +45,24 @@ describe("a step", () => {
     expect(seeks(deck)).toEqual([frame]);
   });
 
+  it("to one added at an incident lands 59 frames on from where it is stored, and the next press goes on from there (#1641)", async () => {
+    const incident = { origin: MARKER_ORIGIN_INCIDENT };
+    const deck = startMarkersSim(
+      { frame: 12_000, speed: PAUSED },
+      { frame: 15_000, ...incident },
+      { frame: 25_000, ...incident },
+    );
+
+    await pressMarkerStep("next", KEY);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await pressMarkerStep("next", KEY);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await pressMarkerStep("previous", KEY);
+
+    expect(seeks(deck)).toEqual([15_059, 25_059, 15_059]);
+    expect(deck.frames()).toEqual([15_000, 25_000]);
+  });
+
   it("returns with the jump under way, its marker the target every other press steps on from", async () => {
     const deck = start({ speed: AT_1X });
 

@@ -22,6 +22,8 @@ import {
   followMarkerJump,
   jumpToMarkerFrame,
   markerIndexAt,
+  type PlacedMarker,
+  placeMarkers,
   readReplayContext,
   type ReplayContext,
   type ReplayContextResult,
@@ -58,8 +60,10 @@ function markers(...frames: number[]): ReplayMarker[] {
   return frames.map((frame) => ({ frame, sessionNum: 0, sessionTimeMs: 0 }));
 }
 
+const placed = (...frames: number[]): readonly PlacedMarker[] => placeMarkers(markers(...frames), true);
+
 describe("walkMarkers", () => {
-  const list = markers(1_000, 2_000, 3_000, 4_000);
+  const list = placed(1_000, 2_000, 3_000, 4_000);
   const at = (frame: number) => list.find((m) => m.frame === frame)!;
 
   it("one step is the first target itself", () => {
@@ -77,14 +81,14 @@ describe("walkMarkers", () => {
   });
 
   it("a first target missing from the list is returned as is", () => {
-    const stray = { frame: 9_999, sessionNum: 0, sessionTimeMs: 0 };
+    const [stray] = placed(9_999);
 
     expect(walkMarkers(list, stray, "next", 3)).toBe(stray);
   });
 });
 
 describe("markerIndexAt", () => {
-  const list = markers(1_000, 2_000);
+  const list = placed(1_000, 2_000);
 
   it("names the marker at the frame or up to 120 frames past it", () => {
     expect(markerIndexAt(list, 2_000)).toBe(1);
@@ -994,17 +998,18 @@ describe("reviewedMarkerOrigin (#1854)", () => {
     ...extra,
   });
 
-  const originAt = (frame: number, list: ReplayMarker[]) => reviewedMarkerOrigin(list, frame);
+  const originAt = (frame: number, list: ReplayMarker[]) => reviewedMarkerOrigin(placeMarkers(list, true), frame);
 
   it("is the last marker at or before the frame, for ten seconds", () => {
     const markers = [at(1_000), at(1_300, { origin: "incident", incidentCount: 4 })];
 
     expect(originAt(999, markers)).toBeNull();
     expect(originAt(1_000, markers)).toEqual({ kind: "manual" });
-    expect(originAt(1_299, markers)).toEqual({ kind: "manual" });
-    expect(originAt(1_300, markers)).toEqual({ kind: "incident", count: 4 });
-    expect(originAt(1_900, markers)).toEqual({ kind: "incident", count: 4 });
-    expect(originAt(1_901, markers)).toBeNull();
+    // The one at an incident from where a jump to it lands, 59 frames on (#1641).
+    expect(originAt(1_358, markers)).toEqual({ kind: "manual" });
+    expect(originAt(1_359, markers)).toEqual({ kind: "incident", count: 4 });
+    expect(originAt(1_959, markers)).toEqual({ kind: "incident", count: 4 });
+    expect(originAt(1_960, markers)).toBeNull();
   });
 
   it("an origin only a newer build knows is neither manual nor an incident", () => {
@@ -1012,7 +1017,7 @@ describe("reviewedMarkerOrigin (#1854)", () => {
   });
 
   it("an incident marker without a readable count is still an incident", () => {
-    expect(originAt(1_000, [at(1_000, { origin: "incident", incidentCount: "2" })])).toEqual({
+    expect(originAt(1_059, [at(1_000, { origin: "incident", incidentCount: "2" })])).toEqual({
       kind: "incident",
       count: null,
     });

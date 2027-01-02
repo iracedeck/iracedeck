@@ -18,7 +18,6 @@ export {
   MARKER_DEDUPE_FRAMES,
   MARKER_DELETE_WINDOW_FRAMES,
   MARKER_NEXT_MIN_AHEAD_FRAMES,
-  MARKER_ORIGIN_INCIDENT,
   MARKER_PREVIOUS_MIN_BEHIND_FRAMES,
   nextMarker,
   partitionMarkers,
@@ -26,6 +25,12 @@ export {
   type PartitionedMarkers,
   type ReplayMarker,
 } from "./replay-markers.js";
+export {
+  INCIDENT_LEAD_IN_FRAMES,
+  incidentLandingFrame,
+  MARKER_ORIGIN_INCIDENT,
+  markerLandingFrame,
+} from "./replay-landing.js";
 export {
   emptyLapsSection,
   findLapStartInSection,

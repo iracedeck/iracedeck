@@ -18,6 +18,7 @@ import {
   isReplaySessionStoreInitialized,
   MARKER_DELETE_WINDOW_FRAMES,
   MARKER_ORIGIN_INCIDENT,
+  markerLandingFrame,
   type ReplayMarker,
   type ReplaySessionStore,
   type SubSessionScoped,
@@ -70,6 +71,26 @@ export function buildMarker(
   };
 }
 
+/** A marker at the frame it is at on what is on screen. */
+export interface PlacedMarker {
+  readonly frame: number;
+  readonly marker: ReplayMarker;
+}
+
+/**
+ * Each marker with its place on what is on screen (#1641): in a replay where a
+ * jump to it lands, from the car the frame it is stored at, since the live
+ * frame is numbered as the record is. The order stays the list's.
+ */
+export function placeMarkers(markers: readonly ReplayMarker[], inReplay: boolean): readonly PlacedMarker[] {
+  return markers.map((marker) => ({ frame: inReplay ? markerLandingFrame(marker) : marker.frame, marker }));
+}
+
+/** The context's markers, each in its place. */
+function placedMarkersOf({ store, scope, inReplay }: ReplayContext): readonly PlacedMarker[] {
+  return placeMarkers(store.markers.list(scope), inReplay);
+}
+
 /** A marker, and how many frames from it the replay is. */
 export interface NearestMarker {
   readonly marker: ReplayMarker;
@@ -77,18 +98,18 @@ export interface NearestMarker {
 }
 
 /**
- * The marker nearest `current`, measured to the marker's frame or to the frame
+ * The marker nearest `current`, measured to the marker's place or to the frame
  * its Add was pressed at (`pressFrame`), whichever is closer. The second
  * distance is what lets Delete from the car reach a marker set with a long
  * Seconds back: the car sits at the live edge, the marker well behind it.
- * Markers without a numeric `pressFrame` (older files) use the frame alone. On
+ * Markers without a numeric `pressFrame` (older files) use the place alone. On
  * a tie the earlier one is it.
  */
-export function nearestMarker(markers: readonly ReplayMarker[], current: number): NearestMarker | null {
+export function nearestMarker(markers: readonly PlacedMarker[], current: number): NearestMarker | null {
   let nearest: NearestMarker | null = null;
 
-  for (const marker of markers) {
-    const toFrame = Math.abs(current - marker.frame);
+  for (const { frame, marker } of markers) {
+    const toFrame = Math.abs(current - frame);
     const { pressFrame } = marker;
     const distance =
       typeof pressFrame === "number" && Number.isFinite(pressFrame)
@@ -102,8 +123,8 @@ export function nearestMarker(markers: readonly ReplayMarker[], current: number)
 }
 
 /** The markers that weren't added at an incident (#1854). */
-export function ownMarkers(markers: readonly ReplayMarker[]): readonly ReplayMarker[] {
-  return markers.filter(({ origin }) => origin !== MARKER_ORIGIN_INCIDENT);
+export function ownMarkers(markers: readonly PlacedMarker[]): readonly PlacedMarker[] {
+  return markers.filter(({ marker }) => marker.origin !== MARKER_ORIGIN_INCIDENT);
 }
 
 /** Everything a press reads before it acts: telemetry and its frame, the store, and the SubSessionID scope. */
@@ -222,8 +243,8 @@ export function readReplayContext(
  *   the first marker more than 1 s ahead, Previous the media-player rule, its
  *   2 s window measured from the anchor marker. The windows live in that one
  *   walk for every surface — Replay Markers and Replay Control's lap and
- *   session steps — and a marker lands on itself, so no offset is added and
- *   no span rule applies.
+ *   session steps. Each marker is walked at the frame a jump to it lands on
+ *   ({@link placeMarkers}), so no offset is added and no span rule applies.
  *
  * `fromFrame` defaults to where a view measures a step from
  * ({@link resolveMarkerViewStart}); a press passes the start it settled
@@ -234,12 +255,24 @@ export function resolveJumpTarget(
   direction: MarkerDirection,
   context: ReplayContext,
   fromFrame: number | null = resolveMarkerViewStart(context),
-): ReplayMarker | null {
+): PlacedMarker | null {
   if (!context.inReplay || fromFrame === null) return null;
 
-  const walked = walkRecordedEntries(context.store.markers.list(context.scope), fromFrame, direction, 1);
+  const walked = walkRecordedEntries(placedMarkersOf(context), fromFrame, direction, 1);
 
   return walked.hit ? walked.entry : null;
+}
+
+/** {@link resolveJumpTarget}, `steps` markers on, stopping at the end of the list ({@link walkMarkers}). */
+export function resolveStepTarget(
+  direction: MarkerDirection,
+  context: ReplayContext,
+  fromFrame: number,
+  steps: number,
+): PlacedMarker | null {
+  const first = resolveJumpTarget(direction, context, fromFrame);
+
+  return first && walkMarkers(placedMarkersOf(context), first, direction, steps);
 }
 
 /**
@@ -251,11 +284,11 @@ export function resolveJumpTarget(
  * (`replay-record-walk.ts`, #1426).
  */
 export function walkMarkers(
-  markers: readonly ReplayMarker[],
-  first: ReplayMarker,
+  markers: readonly PlacedMarker[],
+  first: PlacedMarker,
   direction: MarkerDirection,
   steps: number,
-): ReplayMarker {
+): PlacedMarker {
   const start = markers.findIndex((m) => m.frame === first.frame);
 
   if (start === -1 || steps <= 1) return first;
@@ -271,7 +304,7 @@ export function walkMarkers(
  * `markers` is ordered by frame. The shared walk's rule
  * (`recordedIndexAt`, #1426).
  */
-export function markerIndexAt(markers: readonly ReplayMarker[], frame: number): number {
+export function markerIndexAt(markers: readonly PlacedMarker[], frame: number): number {
   return recordedIndexAt(
     markers.map((m) => m.frame),
     frame,
@@ -321,12 +354,12 @@ export function markerOriginOf(marker: ReplayMarker): MarkerOrigin | null {
  * {@link markerIndexAt}'s two seconds would end before the incident is on
  * screen.
  */
-export function reviewedMarkerOrigin(markers: readonly ReplayMarker[], frame: number): MarkerOrigin | null {
+export function reviewedMarkerOrigin(markers: readonly PlacedMarker[], frame: number): MarkerOrigin | null {
   const reviewed = markers.findLast((m) => m.frame <= frame);
 
   if (reviewed === undefined || frame - reviewed.frame > MARKER_DELETE_WINDOW_FRAMES) return null;
 
-  return markerOriginOf(reviewed);
+  return markerOriginOf(reviewed.marker);
 }
 
 /**
@@ -389,13 +422,13 @@ export function deleteMarkerAt(
   context: ReplayContext,
   { within, sparesIncidents }: { readonly within: number; readonly sparesIncidents: boolean },
 ): ReplayMarker | null {
-  const listed = context.store.markers.list(context.scope);
+  const listed = placedMarkersOf(context);
   const nearest = nearestMarker(sparesIncidents ? ownMarkers(listed) : listed, context.frame);
 
   if (nearest === null || nearest.distance > within * FRAMES_PER_SECOND) return null;
 
-  // Deleting at the chosen marker's own frame removes exactly that one: it is
-  // at distance 0, and Add keeps any other more than 1 s away.
+  // Deleting at the frame the chosen marker is stored at removes exactly that
+  // one: it is at distance 0, and Add keeps any other off that frame.
   return context.store.markers.deleteNearest(nearest.marker.frame, context.scope);
 }
 
