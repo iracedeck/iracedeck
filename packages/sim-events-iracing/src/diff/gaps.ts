@@ -204,7 +204,7 @@ export function diffGaps(
   underFullCourseCaution: boolean = false,
   /**
    * Runs each car's reading as a unit: the translator's step runner, so a car
-   * whose read throws is missing this tick and the others keep their gaps.
+   * whose read throws has no seconds this tick and the others keep their gaps.
    */
   runUnit: UnitRunner = runUnitsDirectly,
 ): StandingsNeighbors | null {
@@ -267,14 +267,22 @@ export function diffGaps(
   for (const [carIdx, progress] of progressTick.progress.entries()) {
     if (paceCars.has(carIdx) && carIdx !== playerCarIdx) continue;
 
+    // Its place stands whatever its reading does: a car whose unit throws has no
+    // seconds this tick, and the next one along never takes its place.
+    const car: RaceGapCar = {
+      progress: null,
+      trace: undefined,
+      place: frozenPositions[carIdx] || null,
+      classId: carClasses?.[carIdx] ?? null,
+      isInPits: false,
+    };
+
+    cars[carIdx] = car;
+
     runUnit(emit, () => {
-      cars[carIdx] = {
-        progress,
-        trace: progressTick.traces[carIdx],
-        place: frozenPositions[carIdx] || null,
-        classId: carClasses?.[carIdx] ?? null,
-        isInPits: carIdx === playerCarIdx ? playerPaused : neighborSuppressed(telemetry, carIdx),
-      };
+      car.isInPits = carIdx === playerCarIdx ? playerPaused : neighborSuppressed(telemetry, carIdx);
+      car.trace = progressTick.traces[carIdx];
+      car.progress = progress;
     });
   }
 

@@ -177,7 +177,7 @@ function thresholdEvents(events: PendingEvent[]): PendingEvent[] {
 }
 
 describe("diffGaps — live gaps", () => {
-  it("keeps the other gap when one car's reading throws", () => {
+  it("keeps the other gap, and the neighbour, when one car's reading throws", () => {
     const state = createInitialState();
     const { emit } = collect();
 
@@ -187,11 +187,11 @@ describe("diffGaps — live gaps", () => {
 
     diffGaps(
       state,
-      tick(136, [136 / 90, 138 / 90, 132.5 / 90]),
+      tick(136, [136 / 90, 138 / 90, 132.5 / 90, 130 / 90]),
       true,
       PLAYER,
       new Set<number>(),
-      [2, 1, 3],
+      [2, 1, 3, 4],
       () => GAP_DEFAULT_ALERT_THRESHOLD_S,
       emit,
       null,
@@ -208,7 +208,7 @@ describe("diffGaps — live gaps", () => {
     );
 
     expect(state.raceGaps.ahead.live?.gapSeconds).toBeCloseTo(2, 1);
-    expect(state.raceGaps.behind.live).toBeNull();
+    expect(state.raceGaps.behind.live).toMatchObject({ carIdx: BEHIND, gapSeconds: null });
   });
 
   it("computes crossing-time gaps to both class neighbors after warm-up", () => {
