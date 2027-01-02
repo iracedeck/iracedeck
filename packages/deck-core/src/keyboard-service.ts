@@ -544,10 +544,16 @@ class KeyboardService implements IKeyboardService {
   private async releaseChord(scanCodes: number[]): Promise<boolean> {
     if (!isPrintScreenChord(scanCodes)) return this.tryRelease(scanCodes);
 
-    const isKeyReleased = this.tryRelease(scanCodes.slice(-1));
-    await delay(PRINT_SCREEN_MODIFIER_MS);
+    const key = scanCodes.slice(-1);
 
-    return this.tryRelease(scanCodes.slice(0, -1)) && isKeyReleased;
+    // A retry after the modifiers' release failed: the key is up, and a second release would act again.
+    if (this.downCounts.has(key[0])) {
+      if (!this.tryRelease(key)) return false;
+
+      await delay(PRINT_SCREEN_MODIFIER_MS);
+    }
+
+    return this.tryRelease(scanCodes.slice(0, -1));
   }
 
   /** Press scan codes and count them as down. Throws, counting nothing, when the presser does. */

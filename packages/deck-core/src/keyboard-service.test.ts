@@ -516,6 +516,25 @@ describe("Keyboard Service", () => {
       expect(log.slice(3)).toEqual(["up 137", "up 1d+2a"]);
     });
 
+    it.each([
+      ["the key", 1, ["up 137", "up 1d+2a"]],
+      ["the modifiers", 2, ["up 137", "up 1d+2a"]],
+    ])("releases each part once when the release of %s fails and is retried", async (_name, failing, released) => {
+      const { keyboard, log, releaser } = recordingKeyboard();
+      await finished(keyboard.pressKeyCombination(SHOT));
+      const release = releaser.getMockImplementation()!;
+      let call = 0;
+      releaser.mockImplementation((scanCodes) => {
+        if (++call === failing) throw new Error("refused");
+
+        release(scanCodes);
+      });
+
+      expect(await finished(keyboard.releaseKeyCombination(SHOT))).toBe(false);
+      expect(await finished(keyboard.releaseKeyCombination(SHOT))).toBe(true);
+      expect(log.slice(3)).toEqual(released);
+    });
+
     it("finishes as a tap a hold let go while its modifiers were ahead, before the next key", async () => {
       const { keyboard, log } = recordingKeyboard();
       let isLetGo = false;
