@@ -334,6 +334,7 @@ describe("hold preview centre (#1120)", () => {
       pending: null,
     });
 
+    expect(svg).toContain("binding-warning");
     expect(svg).not.toContain("data-pending-bar");
     expect(svg).not.toContain(">#99<");
   });
