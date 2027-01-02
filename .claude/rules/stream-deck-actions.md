@@ -239,13 +239,13 @@ Always include both scripts in PI HTML files:
 - Keyboard mode stores: `{"type":"keyboard","key":"f1","modifiers":[]}`
 - SimHub mode stores: `{"type":"simhub","role":"My Role Name"}`
 
-**`ird-audio-test`** - Preview-playback trigger button. Sends `sendToPlugin { event: "audioPreview", kind }`; the plugin runs the preview itself (`runAudioPreview` in `iracing-actions/src/audio/audio-previews.ts`). Settings-window only since #1003 — the Race Engineer audio controls it serves live there, and a PI's `sendToPlugin` goes to its action instead of the window command handler.
+**`ird-audio-test`** - Preview-playback trigger button. Sends `sendToPlugin { event: "audioPreview", kind }`; the plugin runs the preview itself (`runPressSoundPreview` in `audio-feedback`, `runAudioPreview` in `iracing-actions/src/audio/audio-previews.ts`). Settings-window only since #1003 — the Race Engineer audio controls it serves live there, and a PI's `sendToPlugin` goes to its action instead of the window command handler.
 
 ```html
 <ird-audio-test preview="radar" label="Test"></ird-audio-test>
 ```
 
-- `preview` - `"radar" | "voice" | "background"`, the preview to play. Without it the button is inert.
+- `preview` - `"radar" | "voice" | "background" | "press-tap" | "press-long"`, the preview to play. Without it the button is inert.
 - `label` - Button text (default "Test")
 
 **`ird-audio-device-select`** - Plugin-global audio output device dropdown. Binds to a global setting storing the selected device as a stable `ma_device_id` string (hex-encoded), and populates its options from a second global setting holding the device-list JSON (maintained by the plugin at runtime).

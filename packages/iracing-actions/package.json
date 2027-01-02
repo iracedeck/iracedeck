@@ -22,6 +22,7 @@
   },
   "dependencies": {
     "@iracedeck/app-constants": "workspace:*",
+    "@iracedeck/audio-feedback": "workspace:*",
     "@iracedeck/audio-scenarios": "workspace:*",
     "@iracedeck/audio-service": "workspace:*",
     "@iracedeck/deck-core": "workspace:*",

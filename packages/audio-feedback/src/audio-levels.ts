@@ -4,11 +4,8 @@ import { getGlobalSettings } from "@iracedeck/settings";
  * The 0–100 volume globals of iRaceDeck's own audio, read and clamped, and the
  * step they move by.
  *
- * A leaf of its own, re-exported by `audio-volume.ts` (which every caller
- * imports them from), so that `volume-tick.ts` can read the Radar Volume an
- * iRacing step ticks at without importing `audio-volume.ts`, which imports the
- * tick module to tick its own steps (#1455). The plugins' Rollup config fails
- * the build on a cycle among our own sources.
+ * Only read here. What steps them and applies them to the audio buses is the
+ * actions' `audio-volume.ts`, which re-exports these for its own callers.
  */
 
 /** Volume step per key press, in 0–100 units. */

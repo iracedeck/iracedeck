@@ -26,6 +26,7 @@ Audio and the Race Engineer
 
 - `audio-native` — native miniaudio 6-channel mixer
 - `audio-service` — the mixer singleton: buses, volumes, the device lifecycle
+- `audio-feedback` — sim-neutral: press sounds, the volume step tick, the volume levels and the audio session hold
 - `audio-assets` — voice clips, `sfx/`, the ElevenLabs generator, the packer and the catalog
 - `callout-script` — the `callouts.json` grammar and its coverage rules
 - `voice-packs` — installs and updates the voice packs

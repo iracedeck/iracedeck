@@ -27,6 +27,7 @@ vi.mock("@iracedeck/event-bus", async (io) => (await import("./test-support/modu
 vi.mock("@iracedeck/sim-events-iracing", async (io) =>
   (await import("./test-support/module-mocks.js")).recordedModule(io),
 );
+vi.mock("@iracedeck/audio-feedback", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/audio-service", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/audio-scenarios", async (io) =>
   (await import("./test-support/module-mocks.js")).recordedModule(io),
@@ -478,14 +479,14 @@ describe("startPlugin (#1349)", () => {
     expect(holds).toHaveLength(1);
     expect(Object.keys(holds[0]).sort()).toEqual([
       "audio",
-      "isIRacingActive",
       "isPressSoundEnabled",
       "isRaceEngineerEnabled",
       "isRadarEnabled",
+      "isSimRunning",
       "logger",
       "onGlobalSettingsChange",
-      "onIRacingStarted",
-      "onIRacingTerminated",
+      "onSimExited",
+      "onSimStarted",
     ]);
     // The fake adapter hands every scope this one logger; the scope itself is
     // pinned by the scopes test above.
@@ -495,9 +496,9 @@ describe("startPlugin (#1349)", () => {
     const call = (name: string): unknown => (holds[0][name] as () => unknown)();
     const audio = holds[0].audio as { hold: (reason: string) => void; release: (reason: string) => void };
 
-    call("onIRacingStarted");
-    call("onIRacingTerminated");
-    call("isIRacingActive");
+    call("onSimStarted");
+    call("onSimExited");
+    call("isSimRunning");
     call("isRaceEngineerEnabled");
     call("isRadarEnabled");
     call("isPressSoundEnabled");

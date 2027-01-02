@@ -1,8 +1,8 @@
+import { _resetVolumeTicks } from "@iracedeck/audio-feedback";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
 
 import { _resetFeatureGateSync } from "../../audio/feature-gates.js";
-import { _resetVolumeTicks } from "../../audio/volume-tick.js";
 import { borderColorForState, statusBarSplit } from "../../icons/status-bar.js";
 // Imports appear above the `vi.mock(...)` blocks because the repo-wide
 // prettier config (@elgato/prettier-config + @trivago/prettier-plugin-sort-imports)

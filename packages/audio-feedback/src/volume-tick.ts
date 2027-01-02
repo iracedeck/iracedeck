@@ -10,10 +10,10 @@
  * callout, a radar tick or a pit-lane cue.
  *
  * Two kinds of caller:
- *   - iRaceDeck's own levels tick inside the step helpers in
+ *   - iRaceDeck's own levels tick where they are stepped, in the actions'
  *     `audio-volume.ts`, once per step actually applied, at the new level.
- *   - iRacing's (Spotter, Master, Voice Chat) tick through
- *     {@link tickIRacingVolumeStep} after a binding tap that was sent, at the
+ *   - The sim's (its master volume, voice chat or spotter) tick through
+ *     {@link tickSimVolumeStep} after a binding tap that was sent, at the
  *     Radar Volume level, only while the sim is connected.
  *
  * Spec: docs/superpowers/specs/2026-10-18-issue-1455-volume-step-tick.md
@@ -101,16 +101,15 @@ export function playVolumeTick(direction: VolumeTickDirection, level: number): v
 }
 
 /**
- * The tick for one iRacing volume binding tap (Spotter Louder / Quieter,
- * Master or Voice Chat volume up / down). Call it only for a tap that was
- * sent (`tapBinding` returned true). It ticks at the Radar Volume level, the
- * slider every iRaceDeck tone follows, since iRacing exposes none of its own
- * levels — and only while the sim is connected, because the keystroke goes
- * out whether iRacing runs or not, and a tick for a key that reached no
- * simulator would be a false confirmation. iRacing's own limit cannot be
- * seen, so a press there still ticks.
+ * The tick for one step of a volume in the sim (master, voice chat, spotter).
+ * Call it only for a step that was sent. It ticks at the Radar Volume level,
+ * the slider every iRaceDeck tone follows, since the sim's own level is not
+ * known, and only while the sim is connected, because the keystroke goes out
+ * whether the sim runs or not, and a tick for a key that reached no simulator
+ * would be a false confirmation. The sim's own limit cannot be seen, so a
+ * press there still ticks.
  */
-export function tickIRacingVolumeStep(direction: VolumeTickDirection): void {
+export function tickSimVolumeStep(direction: VolumeTickDirection): void {
   if (!getSimConnection().isConnected()) return;
 
   playVolumeTick(direction, readRadarVolume());

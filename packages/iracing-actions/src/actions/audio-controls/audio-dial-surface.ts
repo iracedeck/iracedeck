@@ -6,6 +6,7 @@
  * own sounds is a plugin-wide setting, so every change of it, made anywhere,
  * draws the dial again; iRacing reports neither its volumes nor its mutes.
  */
+import { tickSimVolumeStep } from "@iracedeck/audio-feedback";
 import {
   type DeckTriggerDescription,
   type DialLook,
@@ -16,7 +17,6 @@ import {
 import type { ILogger } from "@iracedeck/logger";
 import type { PlainIntent, SendOutcome } from "@iracedeck/sim-contract";
 
-import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
 import { DialSurfaceBase, type DialSurfaceHost } from "../../shared/dial-surface-base.js";
 import { tapTimes } from "../../shared/tap-times.js";
 import { INTERNAL_AUDIO_BUSES } from "./audio-buses.js";
@@ -176,7 +176,7 @@ export class AudioDialSurface extends DialSurfaceBase<AudioDialContext, AudioDia
       const isSent = (await this.host.send(intent, action.id, "tap")) === "sent";
 
       // One for each step that went out, so that they can be counted by ear (#1455).
-      if (isSent) tickIRacingVolumeStep(ticks > 0 ? "up" : "down");
+      if (isSent) tickSimVolumeStep(ticks > 0 ? "up" : "down");
 
       return isSent;
     });

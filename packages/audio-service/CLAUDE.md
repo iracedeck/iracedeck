@@ -8,7 +8,7 @@ The TypeScript mixer singleton over `@iracedeck/audio-native` (`AudioChannel`, `
 
 ## Device lifecycle
 
-The device opens on demand and the stream stops after an idle window, so an open stream never blocks PC sleep (#849). `hold(reason)` / `release(reason)` keep it open instead; `iracing-actions`' audio session hold takes one while iRacing runs (#1347).
+The device opens on demand and the stream stops after an idle window, so an open stream never blocks PC sleep (#849). `hold(reason)` / `release(reason)` keep it open instead; `audio-feedback`'s audio session hold takes one while iRacing runs (#1347).
 
 ## Clip resolution
 

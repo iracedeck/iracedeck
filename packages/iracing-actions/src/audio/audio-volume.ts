@@ -1,21 +1,19 @@
-import type { FrameOptions } from "@iracedeck/audio-scenarios";
-import { isBackgroundTestInFlight, stopRaceEngineerScenarios } from "@iracedeck/audio-scenarios/pit-crew";
-import { AudioBus, AudioChannel, getAudio } from "@iracedeck/audio-service";
-import { frameOptionsFromSettings, getGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
-
 import {
+  playVolumeTick,
   readBackgroundVolume,
   readRaceEngineerVolume,
   readRadarVolume,
   VOLUME_MAX,
   VOLUME_MIN,
   VOLUME_STEP,
-} from "./audio-levels.js";
-import { playVolumeTick } from "./volume-tick.js";
+} from "@iracedeck/audio-feedback";
+import type { FrameOptions } from "@iracedeck/audio-scenarios";
+import { isBackgroundTestInFlight, stopRaceEngineerScenarios } from "@iracedeck/audio-scenarios/pit-crew";
+import { AudioBus, AudioChannel, getAudio } from "@iracedeck/audio-service";
+import { frameOptionsFromSettings, getGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
 
-// The readers and the step constants live in the `audio-levels.ts` leaf (so the
-// tick module can read Radar Volume without a cycle); every caller keeps
-// importing them from here.
+// The readers and the step constants are `@iracedeck/audio-feedback`'s, which
+// any sim's plugin has; every caller here keeps importing them from this module.
 export { readBackgroundVolume, readRaceEngineerVolume, readRadarVolume, VOLUME_MAX, VOLUME_MIN, VOLUME_STEP };
 
 /**
