@@ -67,6 +67,7 @@ export type KeyboardKey =
   | "end"
   | "pageup"
   | "pagedown"
+  | "printscreen"
   | "="
   | "-"
   | "["
@@ -150,6 +151,7 @@ export const KEYBOARD_KEYS: KeyboardKey[] = [
   "end",
   "pageup",
   "pagedown",
+  "printscreen",
   "=",
   "-",
   "[",
