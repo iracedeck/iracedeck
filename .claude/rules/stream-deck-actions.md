@@ -238,6 +238,7 @@ Always include both scripts in PI HTML files:
 - A dropdown lets users switch between Keyboard and SimHub modes
 - Keyboard mode stores: `{"type":"keyboard","key":"f1","modifiers":[]}`
 - SimHub mode stores: `{"type":"simhub","role":"My Role Name"}`
+- The Default and Clear buttons restore the default and store `""`, which stays empty (`keyboard-shortcuts.md`, #967)
 
 **`ird-audio-test`** - Preview-playback trigger button. Sends `sendToPlugin { event: "audioPreview", kind }`; the plugin runs the preview itself (`runPressSoundPreview` in `audio-feedback`, `runAudioPreview` in `iracing-actions/src/audio/audio-previews.ts`). Settings-window only since #1003 — the Race Engineer audio controls it serves live there, and a PI's `sendToPlugin` goes to its action instead of the window command handler.
 

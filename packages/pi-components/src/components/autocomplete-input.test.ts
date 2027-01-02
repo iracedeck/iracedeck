@@ -409,6 +409,16 @@ describe("ird-autocomplete, free text", () => {
     expect(texts()).toEqual(["Wipers"]);
   });
 
+  it("leaves its own × out when told to", () => {
+    field.value = "Pit Limiter";
+    expect(field.querySelector<HTMLButtonElement>(".ird-ac-clear")!.hidden).toBe(false);
+
+    field.ownClearButton = false;
+    field.value = "Wipers";
+
+    expect(field.querySelector<HTMLButtonElement>(".ird-ac-clear")!.hidden).toBe(true);
+  });
+
   it("clears the value", () => {
     field.value = "Wipers";
     field.querySelector<HTMLButtonElement>(".ird-ac-clear")!.click();
