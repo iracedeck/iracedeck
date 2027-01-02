@@ -33,25 +33,21 @@ import type { SimEventName } from "@iracedeck/event-bus";
 import { type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import {
   classifyGapTrend,
-  classifyTrendRate,
-  createTrendChain,
-  GAP_CHECKPOINT_STEP,
+  type GapSideStep,
   type GapTrendDirection,
-  lapDeltaBetween,
   type LapRateChain,
+  type RaceGapCar,
   readLapRate,
-  type ReadonlyProgressTrace,
-  readPairGap,
   resetGapStability,
   resolveClassNeighbors,
   type StandingsNeighbors,
   stepGapStability,
-  type TrendChain,
+  stepRaceGaps,
   updateLapRateChain,
-  updateTrendChain,
 } from "@iracedeck/race-model";
 
-import type { GapNeighborState, TranslatorState } from "../state.js";
+import type { TranslatorState } from "../state.js";
+import { runUnitsDirectly, type UnitRunner } from "../tick-steps.js";
 import type { CarProgressTick } from "./car-progress.js";
 import { coerceSettingNumber } from "./setting-number.js";
 import type { EmitFn } from "./types.js";
@@ -137,6 +133,8 @@ export function sanitizeGapMinChangeSeconds(value: unknown): number {
 
 type Side = "ahead" | "behind";
 
+const SIDES = ["ahead", "behind"] as const satisfies readonly Side[];
+
 /** The events {@link diffGaps} emits (issue #1499): its emitter's type, and its row in `TICK_ORDER`. */
 export const GAPS_EVENTS = ["gap.thresholdCrossed", "gap.trendChanged"] as const satisfies readonly SimEventName[];
 
@@ -204,6 +202,11 @@ export function diffGaps(
    * and the display trend are not affected.
    */
   underFullCourseCaution: boolean = false,
+  /**
+   * Runs each car's reading as a unit: the translator's step runner, so a car
+   * whose read throws has no seconds this tick and the others keep their gaps.
+   */
+  runUnit: UnitRunner = runUnitsDirectly,
 ): StandingsNeighbors | null {
   // Under a full-course caution the gap model is not racing (issue #1171).
   // Every piece of callout bookkeeping means "since the last announcement, in
@@ -230,12 +233,10 @@ export function diffGaps(
   // holds it once, and a tick with a canonical order is one of its
   // conditions, so the `frozenPositions` test here only narrows the type).
   // The step keeps the traces on a failed gate — a brief flicker must not
-  // wipe a lap of history — so only the live snapshots go blank.
+  // wipe a lap of history — so only the live gaps go blank, and come back
+  // as they were if the session time has not moved.
   if (progressTick === null || frozenPositions === null) {
-    state.gapLiveAhead = null;
-    state.gapLiveBehind = null;
-    state.gapEtaReadingAhead = false;
-    state.gapEtaReadingBehind = false;
+    stepRaceGaps(state.raceGaps, null);
 
     return null;
   }
@@ -246,60 +247,61 @@ export function diffGaps(
   const playerProgress = progressTick.progress[playerCarIdx] ?? null;
 
   if (playerProgress === null) {
-    state.gapLiveAhead = null;
-    state.gapLiveBehind = null;
-    state.gapEtaReadingAhead = false;
-    state.gapEtaReadingBehind = false;
+    stepRaceGaps(state.raceGaps, null);
 
     return null;
   }
 
-  // 2) Resolve neighbors from the canonical order; identity change resets a side.
-  const neighbors = resolveClassNeighbors(
-    frozenPositions,
-    telemetry.CarIdxClass as number[] | undefined,
-    playerCarIdx,
-    paceCars,
-  );
-
-  if (neighbors.aheadIdx !== state.gapAheadIdx) {
-    resetSideState(state, "ahead");
-    state.gapAheadIdx = neighbors.aheadIdx;
-  }
-
-  if (neighbors.behindIdx !== state.gapBehindIdx) {
-    resetSideState(state, "behind");
-    state.gapBehindIdx = neighbors.behindIdx;
-  }
-
-  // 3) Compute the live gap per side (forward-only crossing-time model).
+  // 2) The class neighbours and the gaps to them. The neighbours are handed on
+  // as well, with the class leader, whom the gaps have no use for.
+  const carClasses = telemetry.CarIdxClass as number[] | undefined;
+  const neighbors = resolveClassNeighbors(frozenPositions, carClasses, playerCarIdx, paceCars);
   const playerPaused = telemetry.OnPitRoad === true || telemetry.IsOnTrack === false;
-
-  // A backwards jump (tow, teleport to pits, session restart) leaves the
-  // checkpoint anchor AHEAD of the player: `checkpointDue` would then stay
-  // false until they re-passed it — up to a full lap — so the chain would
-  // never be sampled NOR reset, and the pre-tow EMA would keep coloring the
-  // rows and dating the callouts' ratePerLap. Break the chain here, the way
-  // the per-car traces already do in `appendProgressSample`.
-  //
-  // Reset the WHOLE side state, not just the rate chain: every piece of
-  // callout bookkeeping means "since the last announcement, in this racing
-  // situation", and a discontinuity voids that situation. An armed threshold
-  // carried across it would let the first stable gap afterwards fire a
-  // crossing that belongs to a race that no longer exists, and the
-  // consistency extremes would be measured against a vanished story.
-  if (state.gapLastCheckpointProgress >= 0 && playerProgress < state.gapLastCheckpointProgress - GAP_CHECKPOINT_STEP) {
-    resetSideState(state, "ahead");
-    resetSideState(state, "behind");
-    state.gapLastCheckpointProgress = -1;
-  }
-
-  const checkpointDue =
-    state.gapLastCheckpointProgress < 0 || playerProgress - state.gapLastCheckpointProgress >= GAP_CHECKPOINT_STEP;
   const trackLength =
     typeof trackLengthMeters === "number" && Number.isFinite(trackLengthMeters) && trackLengthMeters > 0
       ? trackLengthMeters
       : null;
+
+  const cars: (RaceGapCar | undefined)[] = progressTick.progress.map(() => undefined);
+
+  for (const [carIdx, progress] of progressTick.progress.entries()) {
+    if (paceCars.has(carIdx) && carIdx !== playerCarIdx) continue;
+
+    // Its place stands whatever its reading does: a car whose unit throws has no
+    // seconds this tick, and the next one along never takes its place.
+    const car: RaceGapCar = {
+      progress: null,
+      trace: undefined,
+      place: frozenPositions[carIdx] || null,
+      classId: carClasses?.[carIdx] ?? null,
+      isInPits: false,
+    };
+
+    cars[carIdx] = car;
+
+    runUnit(emit, () => {
+      car.isInPits = carIdx === playerCarIdx ? playerPaused : neighborSuppressed(telemetry, carIdx);
+      car.trace = progressTick.traces[carIdx];
+      car.progress = progress;
+    });
+  }
+
+  const gaps = stepRaceGaps(state.raceGaps, {
+    readAt: sessionTime,
+    trackLengthMeters: trackLength,
+    playerIdx: playerCarIdx,
+    cars,
+  });
+
+  // Everything the calls remember about a side means "since the last
+  // announcement, in this racing situation". Another neighbour voids that, and
+  // so does a jump back along the track (a tow, a teleport to the pits, a
+  // session restart): an armed threshold carried across it would let the first
+  // stable gap afterwards fire a crossing of a race that no longer exists, and
+  // the consistency extremes would be measured against a vanished story.
+  for (const side of SIDES) {
+    if (gaps?.[side].hasNewNeighbor || gaps?.hasPlayerJumpedBack) resetSideState(state, side);
+  }
 
   // The restart mark (issue #1171): on every caution tick, the player's
   // progress plus one lap. After the green it stops moving, so "below the
@@ -352,38 +354,11 @@ export function diffGaps(
     resetLapHistory(state, "behind");
   }
 
-  state.gapLiveAhead = computeSide(
-    state,
-    telemetry,
-    "ahead",
-    progressTick.progress,
-    progressTick.traces,
-    playerCarIdx,
-    playerProgress,
-    sessionTime,
-    playerPaused,
-    checkpointDue,
-    trackLength,
-    lapHistoryOpen,
-  );
-  state.gapLiveBehind = computeSide(
-    state,
-    telemetry,
-    "behind",
-    progressTick.progress,
-    progressTick.traces,
-    playerCarIdx,
-    playerProgress,
-    sessionTime,
-    playerPaused,
-    checkpointDue,
-    trackLength,
-    lapHistoryOpen,
-  );
+  if (gaps) {
+    for (const side of SIDES) followCalls(state, side, gaps[side], playerProgress, lapHistoryOpen);
+  }
 
-  if (checkpointDue) state.gapLastCheckpointProgress = playerProgress;
-
-  // 4) Relevance-driven callout events + threshold episodes. Not under a
+  // 3) Relevance-driven callout events + threshold episodes. Not under a
   // full-course caution (issue #1171): nothing is evaluated, so nothing is
   // emitted and the bookkeeping held above stays at rest.
   if (underFullCourseCaution) return neighbors;
@@ -404,117 +379,24 @@ export function diffGaps(
   return neighbors;
 }
 
-/** Compute one side's live snapshot, maintaining its checkpoint ring. */
-function computeSide(
+/**
+ * What the calls remember of a side's measuring: whether its gap is an arrival,
+ * and the lap history, which takes the samples the display trend takes and is
+ * broken by what breaks that one.
+ */
+function followCalls(
   state: TranslatorState,
-  telemetry: TelemetryData,
   side: Side,
-  /** The progress tick's readings (`CarProgressTick.progress`): every car's progress this tick, null = none. */
-  progress: readonly (number | null)[],
-  /** The progress tick's traces (`CarProgressTick.traces`): every car's crossing-time trace after this tick's samples. */
-  traces: readonly (ReadonlyProgressTrace | undefined)[],
-  playerCarIdx: number,
+  step: GapSideStep,
   playerProgress: number,
-  sessionTime: number,
-  playerPaused: boolean,
-  checkpointDue: boolean,
-  trackLengthMeters: number | null,
   lapHistoryOpen: boolean,
-): GapNeighborState | null {
-  const idx = side === "ahead" ? state.gapAheadIdx : state.gapBehindIdx;
+): void {
+  setEtaReading(state, side, step.isArrival);
 
-  setEtaReading(state, side, false);
-
-  if (idx < 0) return null;
-
-  // The progress step's reading, as the player's is: the same scale as the
-  // traces, start/finish correction included (issue #1572), so a neighbour
-  // whose lap counter and lap fraction disagree for a tick at the line is not
-  // read a lap away. Null (not finite, or negative) and undefined (past the
-  // arrays) are both "no reading".
-  const neighborProgress = progress[idx] ?? null;
-
-  if (neighborProgress === null) {
-    // Neighbor has no live progress this tick (blink / not in world) — hold
-    // identity but show no numbers. A due checkpoint here is one the side
-    // cannot sample, so it breaks both rate chains like any other.
-    if (checkpointDue) {
-      resetTrendRate(state, side);
-      resetLapHistory(state, side);
-    }
-
-    return { carIdx: idx, gapSeconds: null, lapDelta: 0, trend: null };
+  if (step.isArrival || step.sample === "missed") resetLapHistory(state, side);
+  else if (step.sample === "taken" && lapHistoryOpen) {
+    updateLapRate(state, side, playerProgress, state.raceGaps[side].live!.gapSeconds!);
   }
-
-  const lapDelta =
-    side === "ahead"
-      ? lapDeltaBetween(neighborProgress, playerProgress)
-      : lapDeltaBetween(playerProgress, neighborProgress);
-
-  let gapSeconds: number | null = null;
-  let etaRegime = false;
-
-  if (lapDelta === 0) {
-    // Ahead: how long ago did the neighbor cross MY position (their trace).
-    // Behind: how long ago did I cross the neighbor's position (my trace).
-    // Either way it is the LEADING car's trace read at the CHASER's
-    // progress — or the chaser's ETA when the leader is crawling (see
-    // `readPairGap`, shared with the opponent-flag race gap).
-    const reading =
-      side === "ahead"
-        ? readPairGap(traces, idx, neighborProgress, playerCarIdx, playerProgress, sessionTime, trackLengthMeters)
-        : readPairGap(traces, playerCarIdx, playerProgress, idx, neighborProgress, sessionTime, trackLengthMeters);
-
-    gapSeconds = reading.gapSeconds;
-    etaRegime = reading.etaReading;
-  }
-
-  const suppressed = playerPaused || neighborSuppressed(telemetry, idx);
-  let trend: GapTrendDirection | null = null;
-
-  if (etaRegime) {
-    // The chaser is closing on a slow/stopped leader by construction — the
-    // trend IS "closing". The EMA chain restarts clean when the regime ends
-    // so a cross-regime delta can never poison the smoothed rate, and the
-    // lap history goes too: a lap-later comparison against an ETA reading
-    // would compare two different measurements.
-    setEtaReading(state, side, true);
-    resetTrendRate(state, side);
-    resetLapHistory(state, side);
-
-    if (!suppressed) trend = "closing";
-  } else if (!suppressed && lapDelta === 0 && gapSeconds !== null) {
-    // Continuous display trend: smoothed gap rate from adjacent checkpoint
-    // deltas (~2 s apart, where track-position noise is negligible),
-    // projected to seconds-per-lap. Live within ~0.1 lap of any reset. The
-    // same checkpoint feeds the callouts' lap history.
-    if (checkpointDue) {
-      updateTrendRate(state, side, playerProgress, gapSeconds);
-
-      if (lapHistoryOpen) updateLapRate(state, side, playerProgress, gapSeconds);
-    }
-
-    trend =
-      side === "ahead"
-        ? classifyTrendRate(state.gapRateEmaAhead, state.gapRateSamplesAhead)
-        : classifyTrendRate(state.gapRateEmaBehind, state.gapRateSamplesBehind);
-  } else if (checkpointDue) {
-    // A due checkpoint the side can't sample breaks the rate chain — a pit
-    // visit or data gap must not leak a stale rate into the next stint —
-    // and the lap history with it: the next lap is compared with nothing.
-    resetTrendRate(state, side);
-    resetLapHistory(state, side);
-  }
-
-  return { carIdx: idx, gapSeconds, lapDelta, trend };
-}
-
-/** Fold one checkpoint into a side's smoothed gap rate (s/lap EMA). */
-function updateTrendRate(state: TranslatorState, side: Side, progress: number, gapSeconds: number): void {
-  const chain = raceTrendChain(state, side);
-
-  updateTrendChain(chain, progress, gapSeconds);
-  storeRaceTrendChain(state, side, chain);
 }
 
 /** Fold one checkpoint into a side's lap rate, which its flat `TranslatorState` fields hold. */
@@ -537,41 +419,6 @@ function lapRateChain(state: TranslatorState, side: Side): LapRateChain {
   return side === "ahead"
     ? { history: state.gapLapHistoryAhead, changes: state.gapLapRateWindowAhead }
     : { history: state.gapLapHistoryBehind, changes: state.gapLapRateWindowBehind };
-}
-
-/** Clear one side's display-trend rate chain. */
-function resetTrendRate(state: TranslatorState, side: Side): void {
-  storeRaceTrendChain(state, side, createTrendChain());
-}
-
-/** A side's race display-trend chain, read out of its flat `TranslatorState` fields. */
-function raceTrendChain(state: TranslatorState, side: Side): TrendChain {
-  if (side === "ahead") {
-    return {
-      lastCheckpoint: state.gapLastCheckpointAhead,
-      ema: state.gapRateEmaAhead,
-      samples: state.gapRateSamplesAhead,
-    };
-  }
-
-  return {
-    lastCheckpoint: state.gapLastCheckpointBehind,
-    ema: state.gapRateEmaBehind,
-    samples: state.gapRateSamplesBehind,
-  };
-}
-
-/** Write a side's race display-trend chain back into its flat `TranslatorState` fields. */
-function storeRaceTrendChain(state: TranslatorState, side: Side, chain: TrendChain): void {
-  if (side === "ahead") {
-    state.gapLastCheckpointAhead = chain.lastCheckpoint;
-    state.gapRateEmaAhead = chain.ema;
-    state.gapRateSamplesAhead = chain.samples;
-  } else {
-    state.gapLastCheckpointBehind = chain.lastCheckpoint;
-    state.gapRateEmaBehind = chain.ema;
-    state.gapRateSamplesBehind = chain.samples;
-  }
 }
 
 /**
@@ -631,7 +478,7 @@ export function readNeighborGap(
   state: TranslatorState,
   side: Side,
 ): { gapSeconds: number | null; trend: GapTrendDirection | null } {
-  const live = side === "ahead" ? state.gapLiveAhead : state.gapLiveBehind;
+  const live = state.raceGaps[side].live;
   const rate = readLapRate(lapRateChain(state, side));
 
   return {
@@ -655,19 +502,13 @@ function neighborSuppressed(telemetry: TelemetryData, idx: number): boolean {
 }
 
 /**
- * Reset one side's whole state — its rate chains and its callout bookkeeping
+ * Reset one side's whole state — its lap history and its callout bookkeeping
  * (neighbor identity changed, or the player jumped backwards).
  */
 function resetSideState(state: TranslatorState, side: Side): void {
-  resetRateChains(state, side);
-  resetCalloutBookkeeping(state, side);
-}
-
-/** The measuring half of a side's state: the display rate chain, the lap history and the ETA marker. */
-function resetRateChains(state: TranslatorState, side: Side): void {
-  resetTrendRate(state, side);
   resetLapHistory(state, side);
   setEtaReading(state, side, false);
+  resetCalloutBookkeeping(state, side);
 }
 
 /**
@@ -774,7 +615,7 @@ function maybeEmitCalloutEvents(
   // 0.7 s trough would hand the first pulling-away call its movement for
   // free. Hence the two booleans: the seed takes `raceStartLap`, the
   // threshold gate `startOrRestartLap`.
-  for (const side of ["ahead", "behind"] as const) {
+  for (const side of SIDES) {
     // Stability guard: skip a side entirely while its gap hasn't evolved
     // plausibly for a short while — a glitched frame must not arm, fire,
     // or update any episode bookkeeping.
@@ -829,8 +670,8 @@ function foldSideExtremes(
   playerPaused: boolean,
   seedAtGridSpacing: boolean,
 ): GapExtremes | null {
-  const live = side === "ahead" ? state.gapLiveAhead : state.gapLiveBehind;
-  const idx = side === "ahead" ? state.gapAheadIdx : state.gapBehindIdx;
+  const live = state.raceGaps[side].live;
+  const idx = state.raceGaps[side].carIdx;
   const suppressed = playerPaused || (idx >= 0 && neighborSuppressed(telemetry, idx));
 
   if (!live || idx < 0 || suppressed || live.lapDelta !== 0 || live.gapSeconds === null) return null;
@@ -856,7 +697,7 @@ function currentExtremes(state: TranslatorState, side: Side): GapExtremes | null
  * first readings after a hole in the data are exactly where glitches live.
  */
 function isGapStable(state: TranslatorState, side: Side, sessionTime: number): boolean {
-  const live = side === "ahead" ? state.gapLiveAhead : state.gapLiveBehind;
+  const live = state.raceGaps[side].live;
 
   return stepGapStability(state.gapStability[side], live?.lapDelta === 0 ? live.gapSeconds : null, sessionTime);
 }
@@ -878,8 +719,8 @@ function processRelevance(
   getMinChangeSeconds: () => number,
   emit: EmitFn<(typeof GAPS_EVENTS)[number]>,
 ): void {
-  const live = side === "ahead" ? state.gapLiveAhead : state.gapLiveBehind;
-  const idx = side === "ahead" ? state.gapAheadIdx : state.gapBehindIdx;
+  const live = state.raceGaps[side].live;
+  const idx = state.raceGaps[side].carIdx;
   const suppressed = playerPaused || (idx >= 0 && neighborSuppressed(telemetry, idx));
 
   if (!live || idx < 0 || suppressed || live.lapDelta !== 0 || live.gapSeconds === null || !extremes) return;
@@ -1025,8 +866,8 @@ function processThresholdEpisode(
   getMinChangeSeconds: () => number,
   emit: EmitFn<(typeof GAPS_EVENTS)[number]>,
 ): void {
-  const live = side === "ahead" ? state.gapLiveAhead : state.gapLiveBehind;
-  const idx = side === "ahead" ? state.gapAheadIdx : state.gapBehindIdx;
+  const live = state.raceGaps[side].live;
+  const idx = state.raceGaps[side].carIdx;
 
   if (!live || idx < 0 || live.lapDelta !== 0 || live.gapSeconds === null) return;
 

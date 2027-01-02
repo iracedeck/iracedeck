@@ -57,7 +57,6 @@ import {
   type QualifyResultEntry,
   readSubSessionId,
   type ReplayState,
-  resolveBindingLimit,
   resolveDriverRatings,
   resolveLapsRemaining,
   resolveTimeRemainingS,
@@ -67,12 +66,16 @@ import {
 } from "@iracedeck/iracing-sdk";
 import { type ErrorPolicy, type ILogger, silentLogger } from "@iracedeck/logger";
 import {
+  crossingAfter,
   isRacingSpreadOut,
+  type NeighborGap,
+  raceEndsOn,
   type RacingClassNeighbors,
   readPairGap,
   resetOpponentPitForReplay,
   resetRoadCarsForReplay,
   type RoadCars,
+  type SessionEndInput,
   type StandingsNeighbors,
 } from "@iracedeck/race-model";
 import {
@@ -232,7 +235,6 @@ import {
   LAP_LINE_GUARD_PCT,
   lapCountCrossings,
   type LeaderFinish,
-  leaderWhiteCrossingIndex,
   readLapProgress,
   readLeaderGapAt,
   resolveLeaderFinish,
@@ -261,7 +263,6 @@ import {
   createInitialState,
   createTrafficPitExitState,
   createTrafficRejoinState,
-  type GapNeighborState,
   type LastStopTireTemps,
   type RaceFinishResult,
   resetFastestLapBaselines,
@@ -2249,7 +2250,7 @@ export function getRacingClassNeighbors(): RacingClassNeighbors | null {
     if (carIdx === null) return null;
 
     // On a tick the neighbors were not read, the gap may be another car's already.
-    const gap = side === "ahead" ? state.gapLiveAhead : state.gapLiveBehind;
+    const gap = state.raceGaps[side].live;
 
     return { carIdx, trend: gap?.carIdx === carIdx ? readNeighborGap(state, side).trend : null };
   };
@@ -2262,7 +2263,7 @@ export function getRacingClassNeighbors(): RacingClassNeighbors | null {
  * name for the state's own snapshot shape — an alias, not a copy, so the two
  * can't drift.
  */
-export type GapNeighbor = GapNeighborState;
+export type GapNeighbor = NeighborGap;
 
 /** Live gaps to the class-standings neighbors (issue #933). */
 export type LiveGaps = { ahead: GapNeighbor | null; behind: GapNeighbor | null };
@@ -2278,9 +2279,11 @@ export type LiveGaps = { ahead: GapNeighbor | null; behind: GapNeighbor | null }
 export function getLiveGaps(): LiveGaps | null {
   if (!instance || !instance.latestTelemetry) return null;
 
-  if (!instance.state.gapLiveAhead && !instance.state.gapLiveBehind) return null;
+  const { ahead, behind } = instance.state.raceGaps;
 
-  return { ahead: instance.state.gapLiveAhead, behind: instance.state.gapLiveBehind };
+  if (!ahead.live && !behind.live) return null;
+
+  return { ahead: ahead.live, behind: behind.live };
 }
 
 /**
@@ -3000,19 +3003,14 @@ function leaderCrossingsToGo(
 
 /**
  * Which limit ends the race (issue #1974), or `null` when that cannot be told
- * yet. `session-limit.ts`' rule over the gap horizon's two sides
- * ({@link leaderCrossingsToGo}), with a pace of its own, because the horizon's
- * safe direction is not this one's: a count too low only withholds a gap call,
- * but here it names the wrong limit.
+ * yet: `raceEndsOn` in `race-model`, over iRacing's readings. Its pace is not
+ * the gap horizon's ({@link leaderCrossingsToGo}), whose safe direction is
+ * another: a count too low only withholds a gap call, but here it names the
+ * wrong limit.
  *
- * - **A race with one limit** ends on it, whatever is known of the leader.
- * - **With both**, the clock is converted by the leader's faster known lap
- *   ({@link leaderConversionLapS}), so a caution or pit lap never moves the
- *   verdict to the clock. Once the clock wins at that pace, slower laps cannot
- *   change it back.
- * - **With both and no racing lap of the leader's**, the answer is `null`: on
- *   the first lap their last lap is unset or the parade lap, and it stays so
- *   for up to a second after the line ({@link LEADER_FIRST_LAP_SETTLED_PCT}).
+ * It can't be told with both limits and no racing lap of the leader's: on the
+ * first lap their last lap is unset or the parade lap, and it stays so for up
+ * to a second after the line ({@link LEADER_FIRST_LAP_SETTLED_PCT}).
  *
  * It answers for a running clock: `diffRaceDistance` leaves out a tick whose
  * clock reads zero or less, so whether the leader has crossed since the expiry
@@ -3023,17 +3021,30 @@ function leaderCrossingsToGo(
  * @internal Exported for testing
  */
 export function raceBindingLimit(telemetry: TelemetryData, positions: readonly number[]): BindingLimit | null {
-  const lapsSide = resolveLapsRemaining(telemetry);
-  const clockKnown = resolveTimeRemainingS(telemetry) !== null;
+  const end = raceEndsOn({
+    lapsLeft: resolveLapsRemaining(telemetry),
+    secondsLeft: resolveTimeRemainingS(telemetry),
+    leader: readLeaderPace(telemetry, positions),
+    hasLapAfterClock: true,
+  });
 
-  // One limit or none: the clock counts as unbounded laps, which is enough for the rule to name it.
-  if (lapsSide === null || !clockKnown) return resolveBindingLimit(lapsSide, clockKnown ? Infinity : null);
+  return end === "unknown" ? null : (end ?? "none");
+}
 
-  const leaderIdx = positions.findIndex((position) => position === 1);
-  const leaderLapS = hasRacingLap(telemetry, leaderIdx) ? leaderConversionLapS(telemetry, leaderIdx) : null;
-  const timeSide = timeSideCrossings(telemetry, leaderIdx, false, leaderLapS);
+/** The race leader as `race-model` compares the clock by; null = nobody leads, or they have no racing lap yet. */
+export function readLeaderPace(
+  telemetry: TelemetryData,
+  positions: readonly number[],
+): NonNullable<SessionEndInput["leader"]> | null {
+  const leaderIdx = positions.indexOf(1);
 
-  return timeSide === null ? null : resolveBindingLimit(lapsSide, timeSide);
+  if (isPreGreen(telemetry) || !hasRacingLap(telemetry, leaderIdx)) return null;
+
+  return {
+    lapFraction: readLapProgress(telemetry, leaderIdx),
+    lastLap: positiveLapS(telemetry.CarIdxLastLapTime?.[leaderIdx]),
+    bestLap: positiveLapS(telemetry.CarIdxBestLapTime?.[leaderIdx]),
+  };
 }
 
 /**
@@ -3045,7 +3056,7 @@ export function raceBindingLimit(telemetry: TelemetryData, positions: readonly n
 const LEADER_FIRST_LAP_SETTLED_PCT = 0.1;
 
 /** Whether the leader has completed a racing lap and its time has had time to arrive. */
-export function hasRacingLap(telemetry: TelemetryData, leaderIdx: number): boolean {
+function hasRacingLap(telemetry: TelemetryData, leaderIdx: number): boolean {
   const completed = telemetry.CarIdxLapCompleted?.[leaderIdx] ?? -1;
 
   if (completed !== 1) return completed > 1;
@@ -3216,7 +3227,7 @@ function timeSideCrossings(
 
   if (leaderLapTimeS === null) return null;
 
-  return leaderWhiteCrossingIndex(timeRemainS, leaderLapTimeS, readLapProgress(telemetry, leaderIdx) ?? 0, 0) + 1;
+  return crossingAfter(timeRemainS, leaderLapTimeS, readLapProgress(telemetry, leaderIdx) ?? 0) + 1;
 }
 
 /**
@@ -4842,6 +4853,7 @@ function handleLiveSteps(
   // tracker's view (#2079); without one it records nothing. Publishes no event.
   steps.run("diffTrackGaps", () =>
     diffTrackGaps(
+      self.state.roadTraces,
       self.state.trackGaps,
       telemetry,
       sessionType,
@@ -4917,7 +4929,7 @@ function handleLiveSteps(
   steps.run("stepRoadCars", () =>
     stepRoadCars(
       self.state.roadCars,
-      carProgressTick ?? (carPitPlaces === null ? null : readTrackGapTraces(self.state.trackGaps, telemetry)),
+      carProgressTick ?? (carPitPlaces === null ? null : readTrackGapTraces(self.state.roadTraces, telemetry)),
       telemetry,
       {
         playerCarIdx,
@@ -5680,6 +5692,7 @@ function handleOrderSteps(
       // which is what keeps a gap call off the very tick a caution is thrown
       // and lets the restart mark stop on the green's own tick (issue #1171).
       self.state.cautionPhase !== "none",
+      steps.runUnit,
     );
   });
 

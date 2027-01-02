@@ -8,14 +8,14 @@ import {
   resolveLapsRemaining,
   resolveShownTimeRemainingS,
   splitDriverName,
-  type TelemetryData,
 } from "@iracedeck/iracing-sdk";
+import { sessionEndsOn } from "@iracedeck/race-model";
 import type { SessionEntry, SessionKind, SessionState, TrackWetnessLevel } from "@iracedeck/sim-contract";
 
 import { resolveReportedTrackWetness } from "./diff/track-wetness.js";
 import { numberOrNull } from "./number-or-null.js";
 import { classifySession, resolveSessionType } from "./session-type.js";
-import { hasRacingLap, raceBindingLimit, type RaceReadings } from "./translator.js";
+import { type RaceReadings, readLeaderPace } from "./translator.js";
 
 const WETNESS_LEVELS: Readonly<Record<Exclude<TrackWetness, TrackWetness.Unknown>, TrackWetnessLevel>> = {
   [TrackWetness.Dry]: "dry",
@@ -107,36 +107,6 @@ function sessionEntries(sessionInfo: unknown): readonly SessionEntry[] | null {
   return entries;
 }
 
-/**
- * Which limit ends the session first. A race answers as its distance calls do
- * (`raceBindingLimit`), and by its laps until the leader has a racing lap to
- * tell the clock by. Outside a race the laps stand: nobody leads there, and the
- * car furthest along may well be on a slow lap that says nothing of the clock.
- *
- * A lap count at 0 ends a race. It doesn't end a qualifying that still has a
- * clock: iRacing lets a driver go on after the counted laps (#776). A clock at
- * 0 has run out once the leader has a racing lap, and they are running to the
- * flag it brought out. Before that it has not started: iRacing says -1 until
- * the leader first crosses the line.
- */
-function endsOn(
-  telemetry: TelemetryData,
-  isRace: boolean,
-  order: readonly number[],
-  lapsRemaining: number | null,
-  timeRemaining: number | null,
-): SessionState["endsOn"] {
-  if (timeRemaining === null) return lapsRemaining === null ? null : "laps";
-
-  if (lapsRemaining === null) return "time";
-
-  if (lapsRemaining === 0) return isRace ? "laps" : "time";
-
-  if (!isRace || !hasRacingLap(telemetry, order.indexOf(1))) return "laps";
-
-  return timeRemaining === 0 || raceBindingLimit(telemetry, order) === "time" ? "time" : "laps";
-}
-
 export function readSessionState(readings: RaceReadings | null): SessionState {
   if (!readings) return NONE;
 
@@ -158,7 +128,15 @@ export function readSessionState(readings: RaceReadings | null): SessionState {
     lapsTotal: lapCountOrNull(telemetry.SessionLapsTotal),
     lapsRemaining,
     timeRemaining,
-    endsOn: endsOn(telemetry, isRace, order, lapsRemaining, timeRemaining),
+    // The shown clock reads 0 before it starts too, until the leader's first
+    // crossing: no leader's pace is known then, so it doesn't count as run out.
+    endsOn: sessionEndsOn({
+      isRace,
+      lapsLeft: lapsRemaining,
+      secondsLeft: timeRemaining,
+      leader: readLeaderPace(telemetry, order),
+      hasLapAfterClock: true,
+    }),
     flag: resolveActiveFlag(telemetry.SessionFlags),
     // A replay on screen makes iRacing report -1, not the driver's count.
     incidentCount: isInReplay ? null : lapCountOrNull(telemetry.PlayerCarMyIncidentCount),

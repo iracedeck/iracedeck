@@ -9,7 +9,7 @@
  * the crossing after that (the #880 model `leader-white.ts` detects live).
  * With `t` seconds on the clock, the leader's lap time `L` and their lap
  * fraction `f`, the leader's k-th crossing from now is at `(k − f) · L`, so the
- * white is crossing `k = ceil(t / L + f)` — {@link leaderWhiteCrossingIndex}.
+ * white is crossing `k = ceil(t / L + f)` — `crossingAfter` in `race-model`.
  *
  * The consumers keep their own fallbacks, because their safe directions are
  * opposite. The gap horizon takes an unknown leader fraction as `0`, the
@@ -37,6 +37,7 @@
  * Spec: `docs/superpowers/specs/2026-10-10-issue-1405-fuel-race-end-coverage.md`.
  */
 import { readLapFraction, resolveTimeRemainingS, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { crossingAfter } from "@iracedeck/race-model";
 
 import { isPitLaneSurface } from "./diff/track-surface.js";
 
@@ -195,26 +196,6 @@ export type LeaderClockExpiry = {
 };
 
 /**
- * Which of the leader's line crossings from now is the white flag: the first
- * at or after the clock expires, `ceil(t / L + f + toleranceLaps)`. The
- * crossing at `(k − f) · L` is at or after `t` exactly when `k ≥ t / L + f`;
- * the tolerance moves a near-tie to the later crossing.
- *
- * @param timeRemainS - seconds on the clock (`t ≥ 0`)
- * @param leaderLapS - the leader's lap time (s), positive
- * @param leaderPct - the leader's lap fraction (0 ≤ f < 1)
- * @param toleranceLaps - laps added before the ceiling; `0` for the exact model
- */
-export function leaderWhiteCrossingIndex(
-  timeRemainS: number,
-  leaderLapS: number,
-  leaderPct: number,
-  toleranceLaps: number,
-): number {
-  return Math.ceil(timeRemainS / leaderLapS + leaderPct + toleranceLaps);
-}
-
-/**
  * The fuel estimate's near-tie tolerance (laps) for a clock with
  * `timeRemainS` seconds left, measured in laps of `lapTimeS`:
  * `FUEL_FINISH_TOLERANCE_LAPS + FUEL_FINISH_PACE_DRIFT × (t / L)`. Pass `0`
@@ -233,7 +214,7 @@ export function fuelFinishToleranceLaps(timeRemainS: number, lapTimeS: number): 
  * `(crossings − f) · L` — or `null` when that cannot be predicted.
  *
  * - **Clock running** (`SessionTimeRemain > 0`): the white is crossing
- *   `k = ceil(t / L + f + ε)` ({@link leaderWhiteCrossingIndex}, with `ε` from
+ *   `k = ceil(t / L + f + ε)` (`crossingAfter` in `race-model`, with `ε` from
  *   {@link fuelFinishToleranceLaps}) and the chequered the one after it:
  *   `k + 1` crossings.
  * - **Clock expired** (`SessionTimeRemain ≤ 0` for
@@ -335,7 +316,7 @@ export function predictLeaderChequered(
 
     crossings = expiry.leaderCrossed && leaderCrossedSinceExpiry(telemetry, leaderPct, checkLapS) ? 1 : 2;
   } else {
-    const white = leaderWhiteCrossingIndex(
+    const white = crossingAfter(
       timeRemainS,
       leaderLapTimeS,
       leaderPct,

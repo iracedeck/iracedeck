@@ -853,18 +853,18 @@ describe("decision 3: a value that throws takes its last value this session", ()
       },
     );
     runTick(field(1)); // the tracker's seed tick: no view
-    expect(argsOf("diffTrackGaps")?.[7]).toBeNull();
+    expect(argsOf("diffTrackGaps")?.[8]).toBeNull();
 
     runTick(field(2));
-    expect(argsOf("diffTrackGaps")?.[7]).toMatchObject({ current: ["circuit", "circuit"] });
-    expect(argsOf("diffTrackGaps")?.[7]).toBe(argsOf("diffOpponentPit")?.[1]);
+    expect(argsOf("diffTrackGaps")?.[8]).toMatchObject({ current: ["circuit", "circuit"] });
+    expect(argsOf("diffTrackGaps")?.[8]).toBe(argsOf("diffOpponentPit")?.[1]);
     expect(argsOf("stepRoadCars")?.[1]).toMatchObject({ sessionTime: 2 });
 
     // The store stands still on this tick, so its traces are no reading of it.
     harness.control.throwing.set("stepCarPitPlaces", TRANSLATOR_ID);
     runTick(field(3));
 
-    expect(argsOf("diffTrackGaps")?.[7]).toBeNull();
+    expect(argsOf("diffTrackGaps")?.[8]).toBeNull();
     expect(argsOf("stepRoadCars")?.[1]).toBeNull();
   });
 
