@@ -92,8 +92,8 @@ An action declares nothing about the bindings it uses; one on the neutral contra
 A hold ends by itself (`intent-holds.ts`): when the key or dial is let go, when it leaves the screen and when the sim is gone. An action only starts it, with `sendIntent(…, { press: "hold" })`, or `holdBinding` for a binding only one sim has; an action on `CommandAction` names its held modes in `key.isHeld`.
 
 - **What the sim keeps doing while its key is down is held, not tapped** (#2097): a camera move, a look direction. One key down is enough; no repeats.
-- **A hold lasts at least `minHoldMs`** where its route or its `holdBinding` call says so, counted from when the press went out, so a quick press does what a tap does. The wait never occupies the keyboard's queue.
-- **Two held keys can share a modifier**: a key goes up with the last press that holds it. Any other key pressed meanwhile still arrives with that modifier, as on a keyboard.
+- **A hold lasts at least `minHoldMs`** where its route or its `holdBinding` call says so, counted from when the press went out, so a quick press does what a tap does. The rest of that time passes in the keyboard's queue, as a tap's does, so the next key never goes out with its modifier.
+- **Two held keys can share a modifier**: a key goes up with the last press that holds it. Any other key pressed meanwhile still arrives with that modifier, as on a keyboard, but for one that would then close or leave the sim (`SYSTEM_KEYS`, such as Alt+F4): it is not sent.
 
 ### Reference implementations
 - Tap action with global key bindings: `packages/iracing-actions/src/actions/black-box-selector/black-box-selector.ts`

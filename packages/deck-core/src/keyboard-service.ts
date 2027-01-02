@@ -149,9 +149,11 @@ export interface IKeyboardService {
    * Release a previously held key combination.
    * Should be called after {@link pressKeyCombination} to release held keys.
    * @param combination - The key combination to release
+   * @param notBefore - When its press has lasted as long as it must, on the clock of `performance.now`. The
+   *   rest of that time passes in the queue, as a tap's does, so no key goes out with its modifiers meanwhile.
    * @returns true if released, false if nothing could be released or an error occurred
    */
-  releaseKeyCombination(combination: KeyCombination): Promise<boolean>;
+  releaseKeyCombination(combination: KeyCombination, notBefore?: number): Promise<boolean>;
 
   /**
    * Send a sequence of distinct key combinations as one unit, in one native call by default.
@@ -202,6 +204,15 @@ function isCtrlAltChord(combination: KeyCombination): boolean {
 
   return modifiers.includes("ctrl") && modifiers.includes("alt");
 }
+
+/**
+ * Keys that Windows or the sim's window answers to when Alt or Ctrl is down
+ * with them: Alt+F4 closes it, the others leave it or change its size.
+ */
+const SYSTEM_KEYS: readonly (readonly [modifier: number, keys: readonly number[]])[] = [
+  [ALT_SCAN_CODE, ["F4", "Tab", "Escape", "Enter", "NumpadEnter", "Space"].map((code) => getScanCode(code)!)],
+  [CTRL_SCAN_CODE, [getScanCode("Escape")!]],
+];
 
 /** Render scan codes for a debug line, e.g. `[0x1d, 0x26]`. */
 function formatScanCodes(scanCodes: number[]): string {
@@ -274,7 +285,7 @@ class KeyboardService implements IKeyboardService {
         return false;
       }
 
-      return this.tapNow(combination, scanCodes);
+      return this.isSafeNow(scanCodes) && this.tapNow(combination, scanCodes);
     });
   }
 
@@ -329,6 +340,8 @@ class KeyboardService implements IKeyboardService {
         return false;
       }
 
+      if (!this.isSafeNow(scanCodes)) return false;
+
       if (isReleaseOwed?.()) return this.tapNow(combination, scanCodes);
 
       try {
@@ -354,7 +367,7 @@ class KeyboardService implements IKeyboardService {
    * combination. A held Ctrl+Alt chord is complete only once it is released,
    * so the Alt+F24 follow-up (#1508) goes out here, not on the press.
    */
-  async releaseKeyCombination(combination: KeyCombination): Promise<boolean> {
+  async releaseKeyCombination(combination: KeyCombination, notBefore = 0): Promise<boolean> {
     if (!this.scanKeyReleaser) {
       this.logger.debug("No scan key releaser configured, skipping key release");
 
@@ -368,6 +381,10 @@ class KeyboardService implements IKeyboardService {
     }
 
     return this.inOrder(async () => {
+      const leftMs = notBefore - performance.now();
+
+      if (leftMs > 0) await delay(leftMs);
+
       this.logger.debug(
         `Releasing scan codes: ${formatScanCodes(scanCodes)} (code="${combination.code}", key="${combination.key}")`,
       );
@@ -412,6 +429,8 @@ class KeyboardService implements IKeyboardService {
     }
 
     return this.inOrder(async () => {
+      if (!chords.every((chord) => this.isSafeNow(chord))) return false;
+
       let isSent = true;
       let hasPressed = false;
 
@@ -427,7 +446,7 @@ class KeyboardService implements IKeyboardService {
           this.scanKeySequenceSender?.(
             chords.map((chord) => chord.filter((code, at) => at === chord.length - 1 || !this.downCounts.has(code))),
           );
-          this.isLockReleaseOwed ||= combinations.some(isCtrlAltChord);
+          this.isLockReleaseOwed ||= chords.some((chord) => this.isCtrlAltDownWith(chord));
         } else {
           await this.sendHeldChords(chords, hold, () => (hasPressed = true));
         }
@@ -508,8 +527,30 @@ class KeyboardService implements IKeyboardService {
       this.downCounts.set(scanCode, (this.downCounts.get(scanCode) ?? 0) + 1);
     }
 
-    // Alt+W held beside Ctrl+D is one too (#2097).
-    this.isLockReleaseOwed ||= this.downCounts.has(CTRL_SCAN_CODE) && this.downCounts.has(ALT_SCAN_CODE);
+    this.isLockReleaseOwed ||= this.isCtrlAltDownWith(scanCodes);
+  }
+
+  /** Whether these keys and those held down make a Ctrl+Alt chord: Alt+W beside a held Ctrl+D does (#2097). */
+  private isCtrlAltDownWith(scanCodes: number[]): boolean {
+    return [CTRL_SCAN_CODE, ALT_SCAN_CODE].every((code) => scanCodes.includes(code) || this.downCounts.has(code));
+  }
+
+  /**
+   * Whether these keys still mean what the user bound, as far as it matters: F4
+   * with the Alt of a held key would close the sim (#2097). Any other key goes
+   * out with that modifier, as on a keyboard.
+   */
+  private isSafeNow(scanCodes: number[]): boolean {
+    const isUnsafe = SYSTEM_KEYS.some(
+      ([modifier, keys]) =>
+        this.downCounts.has(modifier) &&
+        !scanCodes.includes(modifier) &&
+        keys.includes(scanCodes[scanCodes.length - 1]),
+    );
+
+    if (isUnsafe) this.logger.warn("Key not sent: with the modifier of a held key it would close or leave the sim");
+
+    return !isUnsafe;
   }
 
   /**
@@ -620,7 +661,8 @@ class KeyboardService implements IKeyboardService {
 
     scanCodes.push(mainSc);
 
-    return scanCodes;
+    // A modifier named twice, in a settings file edited by hand, is one key to count.
+    return [...new Set(scanCodes)];
   }
 }
 

@@ -88,8 +88,8 @@ export interface IBindingDispatcher {
   /**
    * Press and hold a binding from global settings. `isStillWanted` as for
    * {@link tap}; answers whether the press went out. A release that comes
-   * before the press has lasted `minHoldMs` waits for the rest of it, unless the
-   * context holds something else by then.
+   * before the press has lasted `minHoldMs` waits for the rest of it, and so does
+   * whatever is pressed next, as behind a tap.
    */
   hold(actionId: string, settingKey: string, isStillWanted?: () => boolean, minHoldMs?: number): Promise<boolean>;
 
@@ -254,7 +254,7 @@ class BindingDispatcher implements IBindingDispatcher {
 
       if (pending.released) {
         this.logger.debug("Hold was released while it was pressing; releasing it now");
-        await this.releaseWhenDue(actionId);
+        await this.releaseHeld(actionId);
       }
 
       return isSent;
@@ -361,25 +361,10 @@ class BindingDispatcher implements IBindingDispatcher {
 
     if (pending) pending.released = true;
 
-    await this.releaseWhenDue(actionId);
-  }
-
-  /** Release what the context holds now, once it has lasted as long as it must. */
-  private async releaseWhenDue(actionId: string): Promise<void> {
-    const held = this.heldBindings.get(actionId);
-    const leftMs = held ? held.mayEndAt - performance.now() : 0;
-
-    if (leftMs > 0) {
-      await delay(leftMs);
-
-      // A press made meanwhile has ended this one, and is its own key-up's to let go.
-      if (this.heldBindings.get(actionId) !== held) return;
-    }
-
     await this.releaseHeld(actionId);
   }
 
-  /** Release what the context holds now, at once, leaving any pending hold alone. */
+  /** Release what the context holds now, once it has lasted as long as it must, leaving any pending hold alone. */
   private async releaseHeld(actionId: string): Promise<void> {
     const held = this.heldBindings.get(actionId);
 
@@ -399,7 +384,13 @@ class BindingDispatcher implements IBindingDispatcher {
       case "simhub": {
         if (isSimHubInitialized()) {
           const role = held.role;
-          const stopped = await this.inRoleOrder(role, () => getSimHub().stopRole(role));
+          const stopped = await this.inRoleOrder(role, async () => {
+            const leftMs = held.mayEndAt - performance.now();
+
+            if (leftMs > 0) await delay(leftMs);
+
+            return getSimHub().stopRole(role);
+          });
 
           if (stopped) {
             this.heldBindings.delete(actionId);
@@ -417,7 +408,7 @@ class BindingDispatcher implements IBindingDispatcher {
       }
 
       case "keyboard": {
-        const success = await getKeyboard().releaseKeyCombination(held.combination);
+        const success = await getKeyboard().releaseKeyCombination(held.combination, held.mayEndAt);
 
         if (success) {
           this.heldBindings.delete(actionId);
