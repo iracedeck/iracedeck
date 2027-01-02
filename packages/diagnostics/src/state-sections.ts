@@ -34,7 +34,7 @@ import type { ILogger } from "@iracedeck/logger";
 import { type JsonValue, toJsonSafe } from "./json-safe.js";
 
 /** Version of the curated sections' shape. Bumped on a rename or removal, never for an addition. */
-export const PLUGIN_STATE_SCHEMA = 1;
+export const PLUGIN_STATE_SCHEMA = 2;
 
 /** One line of the snapshot's Markdown report. */
 export type HeadlineRow = readonly [label: string, value: string];
