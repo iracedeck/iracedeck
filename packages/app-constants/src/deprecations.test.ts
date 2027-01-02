@@ -347,7 +347,7 @@ describe("matchDeprecations (#1813)", () => {
 describe("DEPRECATIONS (#1813)", () => {
   it("is not empty", () => {
     // The schema, template and manifest checks over the entries live in
-    // iracing-actions and plugin-runtime, which can see the actions; an empty
+    // iracing-actions and iracing-runtime, which can see the actions; an empty
     // registry would pass every one of them vacuously.
     expect(DEPRECATIONS.length).toBeGreaterThan(0);
   });

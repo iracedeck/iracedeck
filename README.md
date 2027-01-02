@@ -125,6 +125,7 @@ packages/
   # Audio and the Race Engineer
   audio-native/                C++ N-API addon: the miniaudio six-channel mixer
   audio-service/               The mixer singleton: buses, volumes, the output device
+  audio-feedback/              The deck's own sounds: press sounds, volume ticks, when the output device stays open
   audio-assets/                Voice clips, sound effects, the clip generator, voice configs, packer and catalog
   callout-script/              The voice-pack contract: callout-script grammar and voice-pack.json rules
   voice-packs/                 Voice packs: scanner, catalog, installer, launch step, voice labels
@@ -157,7 +158,8 @@ packages/
   deck-adapter-mirabox/        Mirabox VSD Craft adapter (WebSocket protocol to deck-core)
   deck-adapter-ulanzi/         Ulanzi Deck adapter (UlanziStudio WebSocket protocol to deck-core)
   iracing-actions/             Platform-agnostic iRacing action implementations
-  plugin-runtime/              Shared plugin bootstrap: startup phases, shared action list
+  plugin-runtime/              Shared plugin bootstrap: the startup phases, for whatever sim a plugin passes in
+  iracing-runtime/             iRacing as what the plugins start: its sim, the shared action list, Race Engineer, replay
   plugin-build/                Shared Rollup config factory for the three plugins (build-only)
   pi-components/               Property Inspector components, EJS partials, Rollup plugins, bridges
   iracing-plugin-stream-deck/  Elgato Stream Deck plugin
@@ -187,6 +189,7 @@ packages/
 | **Audio and the Race Engineer** | |
 | `@iracedeck/audio-native` | C++ Node.js addon around miniaudio: a six-channel mixer with device selection; mocked off Windows |
 | `@iracedeck/audio-service` | The mixer singleton over `audio-native`: buses, volumes and the device lifecycle |
+| `@iracedeck/audio-feedback` | The sounds the deck makes for itself, for any sim: press sounds and their Test buttons, the volume step tick, the volume levels, and keeping the audio device open while the sim runs |
 | `@iracedeck/audio-assets` | The voice clips, `sfx/`, the ElevenLabs generator, per-voice configs, the voice-pack packer and the catalog |
 | `@iracedeck/callout-script` | The shared contract of a voice pack: the `callouts.json` grammar and parser and the `voice-pack.json` rules |
 | `@iracedeck/voice-packs` | The voice-pack stack: scanner, catalog, download and installer, the launch step that keeps the `default` pack installed |
@@ -217,7 +220,8 @@ packages/
 | `@iracedeck/deck-adapter-mirabox` | Bridges the Mirabox VSD Craft WebSocket protocol to deck-core |
 | `@iracedeck/deck-adapter-ulanzi` | Bridges the UlanziStudio WebSocket protocol to deck-core |
 | `@iracedeck/iracing-actions` | Every action implementation, platform-agnostic |
-| `@iracedeck/plugin-runtime` | The composition root all three plugins share: startup phases and the shared action list |
+| `@iracedeck/plugin-runtime` | The composition root all three plugins share: the startup phases, given a deck host and a product; names no sim |
+| `@iracedeck/iracing-runtime` | iRacing as the product the plugins start: its sim, the shared action list, its Race Engineer and its replay |
 | `@iracedeck/plugin-build` | Build-only: `createPluginRollupConfig`, the one Rollup config the three plugins share |
 | `@iracedeck/pi-components` | Shared PI web components, EJS partials, Rollup EJS plugin, and the Ulanzi + settings-window bridges |
 | `@iracedeck/iracing-plugin-stream-deck` | Elgato Stream Deck plugin: shell over `plugin-runtime`, manifest, bundled profiles |
@@ -233,11 +237,12 @@ packages/
 ### How it fits together
 
 ```text
-Plugin start (each plugin's plugin.ts is a shell: build the adapter, call startPlugin)
+Plugin start (each plugin's plugin.ts is a shell: build the adapter, pass it and
+iRacing's product from iracing-runtime to startPlugin)
   -> plugin-runtime (thirteen startup phases: core, track store, sim, input, audio,
      voice packs, Race Engineer, usage data, settings, replay, actions, services, connect)
-    -> initSim starts the sim translator (sim-events-iracing) and returns its query side
-      -> race-engineer-wiring builds the Race Engineer's dependencies from it
+    -> initSim starts the product's sim (iracing-runtime: the sim-events-iracing translator)
+      -> race-engineer-wiring builds the Race Engineer's dependencies from its query side
 
 Button press (Stream Deck, Mirabox, or Ulanzi Deck)
   -> adapter (deck-adapter-elgato / deck-adapter-mirabox / deck-adapter-ulanzi)

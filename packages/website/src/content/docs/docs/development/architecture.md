@@ -211,7 +211,7 @@ The two halves are installed once, at startup, by `plugin-runtime`'s `initSim`. 
 
 ## Adding a sim or a device
 
-A **second sim** brings its own packages and leaves the sim-neutral ones as they are. `plugin-runtime`, which picks the sim, has to change, and so does the part of an action that works directly on iRacing ([What has moved](#what-has-moved)). It brings:
+A **second sim** brings its own packages and leaves the sim-neutral ones as they are. `plugin-runtime`, which starts whatever sim it is handed, stays as it is too. What has to change is the part of an action that works directly on iRacing ([What has moved](#what-has-moved)). A sim brings:
 
 | Piece | Implements | iRacing's own |
 | --- | --- | --- |
@@ -219,14 +219,15 @@ A **second sim** brings its own packages and leaves the sim-neutral ones as they
 | A state source | A provider for every `SimState` group, given to `createSimStateSource` | `state-groups.ts` and `state-source.ts` in `sim-events-iracing`, `replay-state-group.ts` in `replay-engine`, and `camera-state-group.ts` in `deck-iracing` |
 | A commander | A `SimRouteTable`, and a sender for each command of its own | `intent-routes.ts` and `iracing-commander.ts` in `deck-iracing` |
 | A connection | `SimConnection` | `SimIRacingConnection` in `deck-iracing` |
+| A product | `PluginProduct`: the pieces above and the actions, put together for the startup. A Race Engineer and a replay are optional | `iracingProduct` in `iracing-runtime` |
 
-`plugin-runtime` is where a sim is chosen. `initSim` builds iRacing's translator, state source and commander, but it is not the only phase that names iRacing yet (see *Startup* below). Logic that two sims would share, such as the race around the player or what is learned about a track, is already in sim-neutral packages (`race-model`, `track-data`) that a translator calls.
+A plugin chooses its sim by the product it passes to `startPlugin` (see [Startup](#startup-one-composition-root) below). Logic that two sims would share, such as the race around the player or what is learned about a track, is already in sim-neutral packages (`race-model`, `track-data`) that a translator calls.
 
 A **new deck device** is an adapter package that implements `IDeckPlatformAdapter`, plus a plugin of its own around it. The actions, the bootstrap and the Race Engineer stay as they are. Besides the adapter it needs:
 
 - a client for the host's protocol, and a log file if the host keeps none;
 - a plugin shell over `plugin-runtime`, with its manifest and its `platform-features.json` ([feature flags](/docs/development/feature-flags/));
-- an entry in `plugin-build`'s `PLATFORMS`, and one in the `HOST_EXTRAS` of `plugin-runtime`'s action-registration test;
+- an entry in `plugin-build`'s `PLATFORMS`, and one in the `HOST_EXTRAS` of `iracing-runtime`'s action-registration test;
 - a bridge script in `pi-components`, if the host's Property Inspector does not speak the Elgato protocol.
 
 ## Which package to open
@@ -245,6 +246,7 @@ A **new deck device** is an adapter package that implements `IDeckPlatformAdapte
 | Global settings | `settings`, and `settings-window` for the window |
 | How one deck host talks to us | Its `deck-adapter-*` package |
 | What starts when | `plugin-runtime` |
+| What iRacing starts at each step, and which actions are registered | `iracing-runtime` |
 
 The full list with every import is under [Package dependency map](#package-dependency-map).
 
@@ -407,7 +409,7 @@ If the user turns it on, the plugin sends a small report once a day: how it was 
 %%{init: {"flowchart": {"wrappingWidth": 280}}}%%
 flowchart TB
   press["presses, warnings,<br/>callouts heard"]:::ext
-  sim["UsageSim<br/>the session, built by initSim"]:::sim
+  sim["UsageSim<br/>the session, built by<br/>iracing-runtime"]:::sim
   client["usage-data<br/>counts, seals the day, sends"]:::core
   file["usage-data.json"]:::ext
   fn["usage-endpoint<br/>Cloud Run function"]:::core
@@ -424,7 +426,7 @@ flowchart TB
   classDef core fill:#2468ad,color:#fff,stroke:#194a7c;
 ```
 
-Three packages carry it. `usage-report` is the format both ends check against, `usage-data` is the client in the plugin, and `usage-endpoint` is the server, which is in no plugin. The client imports no sim package: it reads the sim through `UsageSim` and everything else through `UsageSources`, two interfaces it declares and `plugin-runtime` fills.
+Three packages carry it. `usage-report` is the format both ends check against, `usage-data` is the client in the plugin, and `usage-endpoint` is the server, which is in no plugin. The client imports no sim package: it reads the sim through `UsageSim`, which `iracing-runtime` fills, and everything else through `UsageSources`, which `plugin-runtime` fills. It declares both.
 
 The install report and the session reports are kept apart at every step, because together they could be matched against public race results. The install report names no track or car, and a session report carries no ID and no usage count. The full design is in the [usage data spec](https://github.com/iracedeck/iracedeck/blob/master/docs/superpowers/specs/2026-11-28-issue-1814-usage-data.md).
 
@@ -460,7 +462,7 @@ flowchart TB
 
 - **Recording.** The replay recorder in `sim-events-iracing` runs beside the translator with a state of its own. It publishes `replay.*` events, and `plugin-runtime` hands each to `replay-store`. A subscriber in `deck-iracing` opens and closes the file as the session changes.
 - **Storing.** `replay-store` knows nothing about iRacing. The folder is per deck host, because each plugin process writes the whole file back.
-- **Driving the replay.** iRacing has one replay, and a command sent during a jump ends that jump in the wrong place. So every replay command goes through one gate in `replay-engine`, which also holds the replay's speed and the jumps under way. An action reaches it through the neutral contract; the three old replay actions still do directly. It imports no deck package and no settings; `plugin-runtime` hands it what it needs.
+- **Driving the replay.** iRacing has one replay, and a command sent during a jump ends that jump in the wrong place. So every replay command goes through one gate in `replay-engine`, which also holds the replay's speed and the jumps under way. An action reaches it through the neutral contract; the three old replay actions still do directly. It imports no deck package and no settings; `iracing-runtime` hands it what it needs.
 
 ## The track data
 
@@ -534,26 +536,28 @@ A pack author's view is in the [Voice Packs](/docs/voice-packs/) pages. Everythi
 
 ## Startup: one composition root
 
-Every plugin starts the same way. Its `plugin.ts` builds the host's adapter and calls `startPlugin` in `plugin-runtime`, which runs thirteen phases in a fixed order. A phase takes what it needs from earlier ones as arguments, so it can't run too early.
+Every plugin starts the same way. Its `plugin.ts` builds the host's adapter and calls `startPlugin` in `plugin-runtime` with two things: the **host**, which is the deck software it runs in, and the **product**, which is what it is for. All three plugins pass the same product, `iracingProduct` from `iracing-runtime`. `startPlugin` then runs thirteen phases in a fixed order. A phase takes what it needs from earlier ones as arguments, so it can't run too early.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 280}}}%%
 flowchart TB
-  shell["plugin.ts<br/>calls startPlugin(host)"]:::plugin
-  p1["1. initCore<br/>config, log, SDK, event bus"]:::core
+  product["iracing-runtime<br/>iRacing's product"]:::sim
+  shell["plugin.ts<br/>calls startPlugin(host, product)"]:::plugin
+  p1["1. initCore<br/>config, log, the sim's<br/>connection, event bus"]:::core
   p2["2. initTrackStore"]:::core
-  p3["3. initSim<br/>translator, state source, commander"]:::sim
+  p3["3. initSim<br/>the sim's state and commander"]:::core
   p4["4. initInput<br/>keyboard, clipboard, rasterizer"]:::core
   p5["5. initAudio"]:::audio
-  p6["6. initVoicePacks"]:::audio
-  p7["7. initRaceEngineer"]:::audio
+  p6["6. initVoicePacks<br/>with a Race Engineer"]:::audio
+  p7["7. initRaceEngineer<br/>with a Race Engineer"]:::audio
   p8["8. initUsageData"]:::core
   p9["9. initSettings<br/>store and settings window"]:::core
-  p10["10. initReplay"]:::core
+  p10["10. initReplay<br/>with a replay"]:::core
   p11["11. registerActions"]:::core
   p12["12. startServices"]:::core
   p13(["13. adapter.connect()"]):::seam
 
+  product --> shell
   shell --> p1 --> p2 --> p3 --> p4 --> p5 --> p6 --> p7 --> p8 --> p9 --> p10 --> p11 --> p12 --> p13
 
   classDef sim fill:#b5651d,color:#fff,stroke:#7d4513;
@@ -563,7 +567,9 @@ flowchart TB
   classDef plugin fill:#33404d,color:#fff,stroke:#1d262e;
 ```
 
-`initSim` installs the state source and the commander in `deck-core`, right after it starts the translator. It also returns `Sim`, which gives each other reader an interface of its own:
+A product has four parts: the sim, its actions, and, if it has them, a Race Engineer and a replay. Without one of the last two, its phases don't run.
+
+The sim is started in steps, each in the phase where the order needs it: it connects in `initCore`, makes its state and commander in `initSim`, builds its keyboard, clipboard and pointer in `initInput`, and starts following its process in `startServices`. `initSim` installs the state source and the commander in `deck-core`, right after the sim starts reading. It also returns the running sim, which gives each other reader an interface of its own:
 
 | Interface | Declared by | Read by |
 | --- | --- | --- |
@@ -573,7 +579,7 @@ flowchart TB
 
 These interfaces keep the readers off iRacing's packages by name, though many of the values in `SimRuntime` still have iRacing's types.
 
-`initSim` is not the only phase that knows the sim is iRacing. `initCore` starts the SDK, `initInput` builds the keyboard over `iracing-native`, `initReplay` hands over iRacing's replay commands, and `registerActions`, `initSettings` and `startServices` take iRacing's running and exit signals. A second sim replaces those calls too.
+No phase knows that the sim is iRacing. What a phase needs of it, such as whether it is running, the words for a banner or the actions to register, comes from the product. `iracing-runtime` only puts iRacing's packages together; what happens in a phase stays in `plugin-runtime`.
 
 A plugin never tests for the name of its host. What differs comes through the adapter, or through the optional `PluginExtension`, which only Stream Deck has today. The orderings inside each phase are in [`plugin-structure.md`](https://github.com/iracedeck/iracedeck/blob/master/.claude/rules/plugin-structure.md).
 
@@ -585,8 +591,10 @@ The drawings above show what flows at runtime. This one shows **imports**: an ar
 %%{init: {"flowchart": {"wrappingWidth": 280}}}%%
 flowchart TB
   plugins["The three plugins"]:::plugin
+  product["iracing-runtime"]:::sim
   root["plugin-runtime"]:::core
   actions["iracing-actions"]:::core
+  feedback["audio-feedback"]:::audio
   adapters["deck-adapter-elgato,<br/>-mirabox, -ulanzi"]:::adp
   ire["race-engineer-wiring<br/>audio-scenarios"]:::audio
   usage["usage-data"]:::core
@@ -599,11 +607,18 @@ flowchart TB
   reg["callout-settings<br/>callout-script"]:::audio
   leaf["app-constants, fetch-utils<br/>persisted-file, usage-report<br/>icon-composer, icons<br/>rasterizer, template-engine"]:::core
 
-  plugins --> root
+  plugins --> product
   plugins --> adapters
-  root --> actions
+  product --> root
+  product --> actions
+  root --> ire
+  root --> usage
+  root --> feedback
   actions --> ire
   actions --> usage
+  actions --> feedback
+  feedback --> dc
+  feedback --> voice
   ire --> ir
   ire --> voice
   adapters --> dc
@@ -641,18 +656,19 @@ What the shape tells you:
 | Package | Imports |
 | --- | --- |
 | **Plugins** | |
-| `iracing-plugin-stream-deck` | `app-constants`, `deck-adapter-elgato`, `deck-core`, `iracing-actions`, `plugin-runtime`, `settings` |
-| `iracing-plugin-mirabox` | `deck-adapter-mirabox`, `plugin-runtime` |
-| `iracing-plugin-ulanzi` | `deck-adapter-ulanzi`, `plugin-runtime` |
+| `iracing-plugin-stream-deck` | `app-constants`, `deck-adapter-elgato`, `deck-core`, `iracing-actions`, `iracing-runtime`, `plugin-runtime`, `settings` |
+| `iracing-plugin-mirabox` | `deck-adapter-mirabox`, `iracing-runtime`, `plugin-runtime` |
+| `iracing-plugin-ulanzi` | `deck-adapter-ulanzi`, `iracing-runtime`, `plugin-runtime` |
 | **Startup and wiring** | |
-| `plugin-runtime` | `app-constants`, `app-updates`, `audio-assets`, `audio-native`, `audio-scenarios`, `audio-service`, `callout-script`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `iracing-actions`, `iracing-native`, `iracing-sdk`, `race-engineer-wiring`, `rasterizer`, `replay-engine`, `replay-store`, `settings`, `settings-window`, `sim-contract`, `sim-events-iracing`, `track-store`, `usage-data`, `usage-report`, `voice-packs` |
+| `plugin-runtime` | `app-constants`, `app-updates`, `audio-assets`, `audio-feedback`, `audio-native`, `audio-scenarios`, `audio-service`, `callout-script`, `deck-core`, `diagnostics`, `event-bus`, `rasterizer`, `replay-store`, `settings`, `settings-window`, `sim-contract`, `track-store`, `usage-data`, `usage-report`, `voice-packs` |
+| `iracing-runtime` | `app-constants`, `audio-scenarios`, `deck-iracing`, `event-bus`, `iracing-actions`, `iracing-native`, `iracing-sdk`, `plugin-runtime`, `race-engineer-wiring`, `replay-engine`, `settings`, `sim-events-iracing`, `usage-data` |
 | `race-engineer-wiring` | `audio-scenarios`, `callout-settings`, `event-bus`, `race-model`, `settings`, `sim-contract`, `sim-events-iracing` |
 | **Device adapters** | |
 | `deck-adapter-elgato` | `app-constants`, `deck-core` |
 | `deck-adapter-mirabox` | `app-constants`, `deck-core` |
 | `deck-adapter-ulanzi` | `app-constants`, `deck-core` |
 | **Actions and the deck layer** | |
-| `iracing-actions` | `app-constants`, `audio-scenarios`, `audio-service`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `icon-composer`, `icons`, `iracing-sdk`, `replay-engine`, `settings`, `sim-contract`, `sim-events-iracing`, `template-engine`, `track-data`, `usage-data` |
+| `iracing-actions` | `app-constants`, `audio-feedback`, `audio-scenarios`, `audio-service`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `icon-composer`, `icons`, `iracing-sdk`, `replay-engine`, `settings`, `sim-contract`, `sim-events-iracing`, `template-engine`, `track-data`, `usage-data` |
 | `deck-core` | `app-constants`, `icon-composer`, `settings`, `sim-contract`, `template-engine` |
 | **iRacing** | |
 | `deck-iracing` | `app-constants`, `deck-core`, `iracing-sdk`, `race-model`, `replay-engine`, `replay-store`, `settings`, `sim-contract`, `template-engine` |
@@ -668,6 +684,7 @@ What the shape tells you:
 | `track-data` | nothing |
 | **Audio** | |
 | `audio-scenarios` | `app-constants`, `audio-service`, `callout-script`, `callout-settings`, `event-bus`, `iracing-sdk`, `race-model`, `sim-events-iracing` |
+| `audio-feedback` | `audio-service`, `deck-core`, `settings` |
 | `voice-packs` | `app-constants`, `callout-script`, `fetch-utils`, `persisted-file` |
 | `audio-assets` | `callout-script` |
 | `audio-service` | `audio-native` |
@@ -702,7 +719,7 @@ What the shape tells you:
 
 `pi-components` runs in the browser. Its bundle takes in `app-constants` and `fetch-utils`, and its build refuses any other package of ours, so that no Node code can slip in. The list of callouts comes from `callout-settings` while the templates are built. `usage-endpoint` is deployed on its own and is in no plugin.
 
-Lint rules hold these boundaries. A package on the sim-neutral list in `eslint.config.js` may import only others on that list, a plugin shell may import no sim package, and `scripts/cross-package-reach.test.mjs` finds the paths that lint can't see. The website is on the list as well: it draws its icon samples with the actions' own code, so a dial's drawing lives in a `*-dial-render.ts` file that imports no sim package.
+Lint rules hold these boundaries. A package on the sim-neutral list in `eslint.config.js` may import only others on that list, a plugin shell takes its sim only as the product from `iracing-runtime`, `plugin-runtime` may import neither a sim package nor anything written for iRacing, and `scripts/cross-package-reach.test.mjs` finds the paths that lint can't see. The website is on the list as well: it draws its icon samples with the actions' own code, so a dial's drawing lives in a `*-dial-render.ts` file that imports no sim package.
 
 ## Seams & where the abstraction leaks
 

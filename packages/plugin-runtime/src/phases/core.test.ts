@@ -7,30 +7,20 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { formatBuildLine } from "../build-info.js";
 import type { SmartAppControlState } from "../smart-app-control.js";
 import { cleanupTempBinDirs, createFakeAdapter, createHost, FAKE_HOST_APPLICATION } from "../test-support/fake-host.js";
+import { createFakeProduct } from "../test-support/fake-product.js";
 import { callLog, implement, resetRecorder } from "../test-support/recorder.js";
 import { initCore } from "./core.js";
 
 vi.mock("@iracedeck/deck-core", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/diagnostics", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/settings", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/deck-iracing", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/event-bus", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/sim-events-iracing", async (io) =>
-  (await import("../test-support/module-mocks.js")).recordedModule(io),
-);
 vi.mock("@iracedeck/audio-service", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/audio-scenarios", async (io) =>
   (await import("../test-support/module-mocks.js")).recordedModule(io),
 );
-vi.mock("@iracedeck/iracing-native", async (io) =>
-  (await import("../test-support/module-mocks.js")).recordedModule(io),
-);
 vi.mock("@iracedeck/audio-native", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/rasterizer", async () => (await import("../test-support/module-mocks.js")).rasterizerMock());
-vi.mock("@iracedeck/race-engineer-wiring", async () =>
-  (await import("../test-support/module-mocks.js")).raceEngineerWiringMock(),
-);
-vi.mock("../actions.js", async () => (await import("../test-support/module-mocks.js")).actionsMock());
 
 vi.mock("../smart-app-control.js", async () => (await import("../test-support/module-mocks.js")).smartAppControlMock());
 
@@ -56,8 +46,8 @@ describe("initCore", () => {
   });
   afterAll(() => cleanupTempBinDirs());
 
-  it("runs config → log level → watchdog → resource monitor → Build line repeat → setup-warning check → SDK → bus, in that order", () => {
-    initCore(createHost());
+  it("runs config → log level → watchdog → resource monitor → Build line repeat → setup-warning check → the sim's connection → bus, in that order", () => {
+    initCore(createHost(), createFakeProduct());
 
     expect(
       callLog.filter((name) =>
@@ -67,9 +57,9 @@ describe("initCore", () => {
           "adapter.setLogLevel",
           "startMainThreadWatchdog",
           "startResourceMonitor",
-          "onIRacingStarted",
+          "sim.process.onStarted",
           "validateSetupWarningPatterns",
-          "initializeSDK",
+          "sim.connect",
           "initializeEventBus",
         ].includes(name),
       ),
@@ -79,10 +69,10 @@ describe("initCore", () => {
       "adapter.setLogLevel",
       "startMainThreadWatchdog",
       "startResourceMonitor",
-      "onIRacingStarted", // the Build line's session-start repeat (#1678)
+      "sim.process.onStarted", // the Build line's session-start repeat (#1678)
       "onGlobalSettingsChange",
       "validateSetupWarningPatterns",
-      "initializeSDK",
+      "sim.connect",
       "initializeEventBus",
     ]);
   });
@@ -90,15 +80,15 @@ describe("initCore", () => {
   it("creates its loggers under the scopes the host logs always used", () => {
     const host = createHost();
 
-    initCore(host);
+    initCore(host, createFakeProduct());
 
-    expect(host.adapter.scopes).toEqual(["Build", "MainThreadWatchdog", "ResourceMonitor", "iRacingSDK", "EventBus"]);
+    expect(host.adapter.scopes).toEqual(["Build", "MainThreadWatchdog", "ResourceMonitor", "EventBus"]);
   });
 
   it("refuses an adapter that writes no log file, before the watchdog starts (#1330)", () => {
     const host = { ...createHost(), adapter: { ...createFakeAdapter(), logLocation: undefined } };
 
-    expect(() => initCore(host)).toThrow(/log directory/);
+    expect(() => initCore(host, createFakeProduct())).toThrow(/log directory/);
     // Positive control: the phase ran up to the check, so the watchdog's absence is the refusal.
     expect(callLog).toContain("adapter.setLogLevel");
     expect(callLog).not.toContain("startMainThreadWatchdog");
@@ -109,7 +99,7 @@ describe("initCore", () => {
     implement("initPluginConfig", (config) => configs.push(config));
     const host = createHost();
 
-    initCore(host);
+    initCore(host, createFakeProduct());
 
     expect(configs).toEqual([JSON.parse(readFileSync(join(host.binDir, "config.json"), "utf-8"))]);
   });
@@ -122,8 +112,8 @@ describe("initCore", () => {
       JSON.stringify({ version: "0.0.0-test", platform: "stream-deck", featureFlags: { features } }),
     );
 
-    expect(initCore(flagged).features).toEqual(features);
-    expect(initCore(createHost()).features).toEqual({});
+    expect(initCore(flagged, createFakeProduct()).features).toEqual(features);
+    expect(initCore(createHost(), createFakeProduct()).features).toEqual({});
   });
 
   it("maps debugLogging to the adapter's level, live (#609)", () => {
@@ -134,7 +124,7 @@ describe("initCore", () => {
     const levels: LogLevel[] = [];
     host.adapter.setLogLevel = (level) => levels.push(level);
 
-    initCore(host);
+    initCore(host, createFakeProduct());
     listeners[0]({ debugLogging: true });
     listeners[0]({ debugLogging: false });
 
@@ -145,7 +135,7 @@ describe("initCore", () => {
     const targets: unknown[] = [];
     implement("startMainThreadWatchdog", (options) => targets.push((options as { target: unknown }).target));
 
-    initCore(createHost(undefined, { kind: "file", path: "C:/sd/logs/x.0.log" }));
+    initCore(createHost(undefined, { kind: "file", path: "C:/sd/logs/x.0.log" }), createFakeProduct());
 
     expect(targets).toEqual([{ kind: "file", path: "C:/sd/logs/x.0.log" }]);
   });
@@ -154,7 +144,7 @@ describe("initCore", () => {
     const names: unknown[] = [];
     implement("registerStateSection", (name) => names.push(name));
 
-    initCore(createHost());
+    initCore(createHost(), createFakeProduct());
 
     expect(names).toEqual(["environment", "settings", "sim", "raceEngineer"]);
     expect(callLog.slice(-4)).toEqual([
@@ -173,24 +163,24 @@ describe("initCore", () => {
     expect(registering).not.toContain("getPluginPlatform");
     expect(registering).not.toContain("isSettingsStoreReady");
     expect(registering).not.toContain("readSettingsForSnapshot");
-    expect(registering).not.toContain("readSimState");
+    expect(registering).not.toContain("sim.stateSection.read");
   });
 
-  it("hands the environment section the controller it returns, read at the press (#1387)", () => {
+  it("reads the environment section's sim answers at the press (#1387)", () => {
     const readers = new Map<unknown, () => unknown>();
     implement("registerStateSection", (name, section) => readers.set(name, (section as { read: () => unknown }).read));
 
-    initCore(createHost());
+    initCore(createHost(), createFakeProduct());
     callLog.length = 0;
     readers.get("environment")?.();
 
-    // `getController().…`: the handle `initCore` took, not a second `getController` call.
     expect(callLog).toEqual([
       "getPluginVersion",
       "getPluginPlatform",
-      "getController().getConnectionStatus",
-      "isIRacingActive",
-      "hasElevationMismatch",
+      "getSimConnection",
+      "getSimConnection().isConnected",
+      "sim.process.isRunning",
+      "sim.process.hasElevationMismatch",
       "isSettingsStoreReady",
       "getSettingsStoreSource",
     ]);
@@ -257,7 +247,7 @@ describe("initCore", () => {
       implementPluginConfig();
       const { host, lines } = hostRecordingBuildLines();
 
-      initCore(host);
+      initCore(host, createFakeProduct());
 
       expect(lines).toEqual([{ level: "info", message: expectedLine() }]);
       // Positive control: the fake host is in the line, so the host part was not dropped.
@@ -270,7 +260,7 @@ describe("initCore", () => {
       const levels: LogLevel[] = [];
       host.adapter.setLogLevel = (level) => levels.push(level);
 
-      initCore(host);
+      initCore(host, createFakeProduct());
 
       expect(levels).toEqual([LogLevel.Info]);
       expect(lines.map(({ level }) => level)).toEqual(["info"]);
@@ -282,7 +272,7 @@ describe("initCore", () => {
       const linesWhenWatchdogStarted: number[] = [];
       implement("startMainThreadWatchdog", () => linesWhenWatchdogStarted.push(lines.length));
 
-      initCore(host);
+      initCore(host, createFakeProduct());
 
       // The spied watchdog start saw the line already written.
       expect(linesWhenWatchdogStarted).toEqual([1]);
@@ -306,18 +296,18 @@ describe("initCore", () => {
         error: () => order.push(`${scope}.error`),
       });
 
-      await settled(initCore(host));
+      await settled(initCore(host, createFakeProduct()));
 
       expect(order).toEqual(["Build.info", "NativeAddons.error"]);
     });
 
-    it("writes it again on each iRacing session start, through one subscription", () => {
+    it("writes it again on each session start of the sim, through one subscription", () => {
       implementPluginConfig();
       const listeners: (() => void)[] = [];
-      implement("onIRacingStarted", (listener) => listeners.push(listener as () => void));
+      implement("sim.process.onStarted", (listener) => listeners.push(listener as () => void));
       const { host, lines } = hostRecordingBuildLines();
 
-      initCore(host);
+      initCore(host, createFakeProduct());
 
       expect(listeners).toHaveLength(1);
       expect(lines).toHaveLength(1);
@@ -339,7 +329,7 @@ describe("initCore", () => {
       const { host, lines } = hostRecordingBuildLines();
       const noHost = { ...host, adapter: { ...host.adapter, hostApplication: undefined } };
 
-      initCore(noHost);
+      initCore(noHost, createFakeProduct());
 
       expect(lines).toEqual([
         {
@@ -351,10 +341,9 @@ describe("initCore", () => {
   });
 
   describe("the native components' load report (#1373, #1694)", () => {
-    /** Each package's `getNativeLoadStatus` is recorded under the same name; initCore reads iRacing's first. */
-    function implementLoadStatuses(...statuses: unknown[]): void {
-      const queue = [...statuses];
-      implement("getNativeLoadStatus", () => queue.shift());
+    function implementLoadStatuses(sim: unknown, audio: unknown): void {
+      implement("sim.native.loadStatus", () => sim);
+      implement("getNativeLoadStatus", () => audio);
     }
 
     /** A host whose logger records every error and warn line, with its scope and level. */
@@ -382,14 +371,14 @@ describe("initCore", () => {
       );
       const { host, lines } = hostRecordingLines();
 
-      await settled(initCore(host));
+      await settled(initCore(host, createFakeProduct()));
 
       // #1373's lines byte for byte: neither error names application control, and the registry knows nothing.
       expect(lines).toEqual([
         [
           "NativeAddons",
           "error",
-          "iRacing native addon (iracing_native.node) failed to load; iRacing will read as not running: iracing_native.node is not a valid Win32 application.",
+          "Fake Sim native addon (fakesim_native.node) failed to load; Fake Sim will read as not running: iracing_native.node is not a valid Win32 application.",
         ],
         [
           "NativeAddons",
@@ -403,7 +392,7 @@ describe("initCore", () => {
       implementLoadStatuses({ kind: "native" }, { kind: "load-failed", error: "quarantined" });
       const { host, lines } = hostRecordingLines();
 
-      await settled(initCore(host));
+      await settled(initCore(host, createFakeProduct()));
 
       expect(lines.map(([, , message]) => message)).toEqual([
         expect.stringMatching(/^Audio native addon .*: quarantined$/),
@@ -414,17 +403,17 @@ describe("initCore", () => {
       implementLoadStatuses({ kind: "load-failed", error: BLOCKED }, { kind: "native" });
       const { host, lines } = hostRecordingLines();
 
-      const core = initCore(host);
+      const core = initCore(host, createFakeProduct());
       await settled(core);
 
       expect(lines).toEqual([
         [
           "NativeAddons",
           "error",
-          `iRacing native addon (iracing_native.node) failed to load (blocked by Windows application control); iRacing will read as not running: ${BLOCKED}`,
+          `Fake Sim native addon (fakesim_native.node) failed to load (blocked by Windows application control); Fake Sim will read as not running: ${BLOCKED}`,
         ],
       ]);
-      expect(core.nativeLoadDiagnosis.causes).toEqual({ iracing: "application-control" });
+      expect(core.nativeLoadDiagnosis.causes).toEqual({ sim: "application-control" });
       expect(smartAppControl.reads).toBe(0);
     });
 
@@ -435,7 +424,7 @@ describe("initCore", () => {
       );
       const { host, lines } = hostRecordingLines();
 
-      initCore(host);
+      initCore(host, createFakeProduct());
 
       // No await: both texts decided their causes, so nothing waited on a microtask.
       expect(lines.map(([, level]) => level)).toEqual(["error", "error"]);
@@ -447,7 +436,7 @@ describe("initCore", () => {
       implementLoadStatuses({ kind: "native" }, { kind: "load-failed", error: "Zugriff verweigert" });
       const { host, lines } = hostRecordingLines();
 
-      const core = initCore(host);
+      const core = initCore(host, createFakeProduct());
 
       // Before any microtask: the line is there, worded as #1373's, while the read is still out.
       expect(core.nativeLoadDiagnosis.causes).toBeUndefined();
@@ -479,7 +468,7 @@ describe("initCore", () => {
       implementLoadStatuses({ kind: "native" }, { kind: "load-failed", error: "Zugriff verweigert" });
       const { host, lines } = hostRecordingLines();
 
-      await settled(initCore(host));
+      await settled(initCore(host, createFakeProduct()));
 
       expect(smartAppControl.reads).toBe(1);
       expect(lines).toHaveLength(1);
@@ -490,14 +479,14 @@ describe("initCore", () => {
       implementLoadStatuses({ kind: "load-failed", error: BLOCKED }, { kind: "load-failed", error: "quarantined" });
       const { host, lines } = hostRecordingLines();
 
-      const core = initCore(host);
+      const core = initCore(host, createFakeProduct());
 
       // The phase ran to its end with the read still out, and both lines are already written.
       expect(callLog.at(-1)).toBe("registerStateSection");
       expect(core.nativeLoadDiagnosis.causes).toBeUndefined();
-      expect(core.nativeLoadDiagnosis.textCauses).toEqual({ iracing: "application-control" });
+      expect(core.nativeLoadDiagnosis.textCauses).toEqual({ sim: "application-control" });
       expect(lines.map(([, , message]) => message)).toEqual([
-        `iRacing native addon (iracing_native.node) failed to load (blocked by Windows application control); iRacing will read as not running: ${BLOCKED}`,
+        `Fake Sim native addon (fakesim_native.node) failed to load (blocked by Windows application control); Fake Sim will read as not running: ${BLOCKED}`,
         "Audio native addon (audio_native.node) failed to load; the Race Engineer and the radar will be silent: quarantined",
       ]);
     });
@@ -508,7 +497,7 @@ describe("initCore", () => {
       implement("getResvgLoadStatus", () => ({ kind: "load-failed", error: "Zugriff verweigert" }));
       const { host, lines } = hostRecordingLines();
 
-      await settled(initCore(host));
+      await settled(initCore(host, createFakeProduct()));
 
       expect(lines.map(([scope, level]) => [scope, level])).toEqual([
         ["NativeAddons", "warn"],
@@ -525,7 +514,7 @@ describe("initCore", () => {
       implement("getResvgLoadStatus", () => ({ kind: "load-failed", error: BLOCKED }));
       const { host, lines } = hostRecordingLines();
 
-      await settled(initCore(host));
+      await settled(initCore(host, createFakeProduct()));
 
       expect(lines).toEqual([
         [
@@ -542,7 +531,7 @@ describe("initCore", () => {
       try {
         implementLoadStatuses({ kind: "native" }, { kind: "native" });
 
-        expect(initCore(createHost()).nativeAddons.rasterizer).toEqual({ kind: "disabled" });
+        expect(initCore(createHost(), createFakeProduct()).nativeAddons.rasterizer).toEqual({ kind: "disabled" });
         expect(callLog).not.toContain("getResvgLoadStatus");
       } finally {
         vi.unstubAllGlobals();
@@ -550,7 +539,7 @@ describe("initCore", () => {
 
       // Positive control: with the flag on, the same phase asks.
       resetRecorder();
-      initCore(createHost());
+      initCore(createHost(), createFakeProduct());
       expect(callLog).toContain("getResvgLoadStatus");
     });
 
@@ -559,7 +548,7 @@ describe("initCore", () => {
       implement("getResvgLoadStatus", () => ({ kind: "native" }));
       const { host, lines } = hostRecordingLines();
 
-      const core = initCore(host);
+      const core = initCore(host, createFakeProduct());
       await settled(core);
 
       expect(lines).toEqual([]);
@@ -569,13 +558,13 @@ describe("initCore", () => {
     });
 
     it("hands the statuses on in Core, for the banners and the snapshot", () => {
-      const iracing = { kind: "load-failed", error: "x" };
+      const sim = { kind: "load-failed", error: "x" };
       const audio = { kind: "mock", reason: "platform" };
       const rasterizer = { kind: "native" };
-      implementLoadStatuses(iracing, audio);
+      implementLoadStatuses(sim, audio);
       implement("getResvgLoadStatus", () => rasterizer);
 
-      expect(initCore(createHost()).nativeAddons).toEqual({ iracing, audio, rasterizer });
+      expect(initCore(createHost(), createFakeProduct()).nativeAddons).toEqual({ sim, audio, rasterizer });
     });
 
     describe("IRACEDECK_SIMULATE_NATIVE_BLOCK (#1694)", () => {
@@ -589,30 +578,30 @@ describe("initCore", () => {
         vi.stubEnv("IRACEDECK_SIMULATE_NATIVE_BLOCK", value);
         const { host, lines } = hostRecordingLines();
 
-        return { core: initCore(host), lines };
+        return { core: initCore(host, createFakeProduct()), lines };
       }
 
       it("marks the run with a warn, then logs the application-control line, without a registry read", async () => {
-        const { core, lines } = bootWithSwitch("3.11.0-dev.0", "iracing");
+        const { core, lines } = bootWithSwitch("3.11.0-dev.0", "fakesim");
 
         // Before any microtask: both lines are written, the mark first.
         expect(lines).toEqual([
           [
             "NativeAddons",
             "warn",
-            "IRACEDECK_SIMULATE_NATIVE_BLOCK is set in this pre-release build: simulating a Windows application control block of iracing; only the lines below marked [simulated] are not real",
+            "IRACEDECK_SIMULATE_NATIVE_BLOCK is set in this pre-release build: simulating a Windows application control block of fakesim; only the lines below marked [simulated] are not real",
           ],
           [
             "NativeAddons",
             "error",
-            "iRacing native addon (iracing_native.node) failed to load (blocked by Windows application control); iRacing will read as not running: [simulated] An Application Control policy has blocked this file.",
+            "Fake Sim native addon (fakesim_native.node) failed to load (blocked by Windows application control); Fake Sim will read as not running: [simulated] An Application Control policy has blocked this file.",
           ],
         ]);
-        expect(core.nativeAddons.iracing).toEqual({
+        expect(core.nativeAddons.sim).toEqual({
           kind: "load-failed",
           error: "[simulated] An Application Control policy has blocked this file.",
         });
-        expect(core.nativeLoadDiagnosis.causes).toEqual({ iracing: "application-control" });
+        expect(core.nativeLoadDiagnosis.causes).toEqual({ sim: "application-control" });
 
         await settled(core);
         expect(smartAppControl.reads).toBe(0);
@@ -627,13 +616,13 @@ describe("initCore", () => {
       });
 
       it("does nothing and logs nothing in a release version", async () => {
-        const { core, lines } = bootWithSwitch("3.11.0", "iracing,audio,rasterizer");
+        const { core, lines } = bootWithSwitch("3.11.0", "fakesim,audio,rasterizer");
 
         await settled(core);
 
         expect(lines).toEqual([]);
         expect(core.nativeAddons).toEqual({
-          iracing: { kind: "native" },
+          sim: { kind: "native" },
           audio: { kind: "native" },
           rasterizer: { kind: "native" },
         });
@@ -646,6 +635,6 @@ describe("initCore", () => {
     const bus = { subscribe: () => undefined };
     implement("initializeEventBus", () => bus);
 
-    expect(initCore(createHost()).bus).toBe(bus);
+    expect(initCore(createHost(), createFakeProduct()).bus).toBe(bus);
   });
 });

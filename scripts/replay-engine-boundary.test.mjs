@@ -1,6 +1,6 @@
 // The replay engine may not reach the deck layer, the settings or its own
-// consumers (#1467): what it needs from them is injected by plugin-runtime's
-// initReplay phase. The ESLint rule is the guard, and this test proves it
+// consumers (#1467): what it needs from them is injected by iracing-runtime's
+// replay module. The ESLint rule is the guard, and this test proves it
 // fires, in an .mts, .mjs or .astro file as well as a .ts one (#1616), so
 // deleting or narrowing the rule goes red.
 import { ESLint } from "eslint";

@@ -98,12 +98,13 @@ describePressShapes({
   gesture: "toggle-ref-car",
   setThresholdMs: (ms) => deck.set({ dualPressThresholdMs: ms }),
   readsStoredSettings: false,
+  // The wrapper's own default, a tap.
   keyCases: [
-    { name: "a mode that sends one thing acts on key down", settings: { mode: "cycle" }, shape: { kind: "tap" } },
+    { name: "a mode that sends one thing declares no shape", settings: { mode: "cycle" }, shape: undefined },
     {
-      name: "a mode that lasts for as long as the key is pressed is a hold",
+      name: "nor does one that lasts for as long as the key is pressed, so it never double-bleeps (#2267)",
       settings: { mode: "active-reset-run" },
-      shape: { kind: "hold", thresholdMs: 500 },
+      shape: undefined,
     },
   ],
 });

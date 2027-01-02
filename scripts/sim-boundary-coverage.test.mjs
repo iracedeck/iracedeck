@@ -53,6 +53,8 @@ const OWN_BLOCK = {
   ),
   "audio-scenarios":
     "The Race Engineer catalog: its own block allows the translator's types and refuses the deck layer and the native addon (#1378); scripts/audio-scenarios-sim-boundary.test.mjs.",
+  "plugin-runtime":
+    "The composition root, which takes its sim as an argument: its own block refuses every sim package and what is built on one for iRacing (#2293); scripts/plugin-runtime-sim-boundary.test.mjs.",
 };
 
 /** Packages that are iRacing's and import a sim package by design, each with its reason. */
@@ -66,7 +68,8 @@ const SIM_SIDE = {
     "iRacing's replay engine over the SDK's replay commands; its own block refuses the deck side (#1467).",
   "race-engineer-wiring": "Wires the iRacing translator and SDK into registerPitCrew's dependencies.",
   "iracing-actions": "Every action; reads iRacing through deck-iracing's SimIRacingAction and getCommands().",
-  "plugin-runtime": "The composition root: builds the iRacing sim connection and hands HostSim to the shells (#1500).",
+  "iracing-runtime":
+    "iRacing as the product plugin-runtime starts: its sim, actions, Race Engineer and replay (#2293).",
   "scenario-harness": "The QA harness: drives the iRacing translator from recorded sessions.",
 };
 
@@ -152,12 +155,13 @@ describe("sim boundary coverage", () => {
     expect(stale).toEqual([]);
   });
 
-  it("finds the shells and the catalog it expects", () => {
+  it("finds the shells, the catalog and the composition root it expects", () => {
     expect(Object.keys(OWN_BLOCK).sort()).toEqual([
       "audio-scenarios",
       "iracing-plugin-mirabox",
       "iracing-plugin-stream-deck",
       "iracing-plugin-ulanzi",
+      "plugin-runtime",
     ]);
   });
 
@@ -197,8 +201,9 @@ describe("sim boundary coverage", () => {
 
     it("finds the package-scoped blocks", () => {
       // The global-settings cast block, the sim-neutral block, and the
-      // audio-scenarios, replay-engine, iracing-actions and plugin-shell blocks.
-      expect(scoped).toHaveLength(6);
+      // audio-scenarios, replay-engine, iracing-actions, plugin-shell and
+      // plugin-runtime blocks.
+      expect(scoped).toHaveLength(7);
     });
 
     it("names .ts, .mts, .mjs and .astro in each, and the test twins of each exemption", () => {
@@ -229,9 +234,9 @@ describe("sim boundary coverage", () => {
     }));
 
     it("finds the blocks that set the rules", () => {
-      // The sim-neutral, replay-engine, iracing-actions and plugin-shell blocks
-      // set the base rule; the audio-scenarios catalog block the typed one.
-      expect(blocks.map(({ engines }) => engines.length)).toEqual([4, 1]);
+      // The sim-neutral, replay-engine, iracing-actions, plugin-shell and
+      // plugin-runtime blocks set the base rule; the audio-scenarios catalog block the typed one.
+      expect(blocks.map(({ engines }) => engines.length)).toEqual([5, 1]);
     });
 
     // Every extension a block can hold: the .mts and .astro files are linted since #1616.

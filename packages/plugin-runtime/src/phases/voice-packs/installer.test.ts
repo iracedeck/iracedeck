@@ -10,7 +10,6 @@ import type {
 } from "@iracedeck/voice-packs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { stopRaceEngineerPlayback } from "../../actions.js";
 import { createFakeAdapter } from "../../test-support/fake-host.js";
 import { callLog, implement, resetRecorder, stub } from "../../test-support/recorder.js";
 import type { VoicePackState } from "../../types.js";
@@ -21,9 +20,10 @@ vi.mock("@iracedeck/settings", async (io) => (await import("../../test-support/m
 vi.mock("@iracedeck/voice-packs", async (io) =>
   (await import("../../test-support/module-mocks.js")).recordedModule(io),
 );
-vi.mock("../../actions.js", async () => (await import("../../test-support/module-mocks.js")).actionsMock());
 
 const ROOT = "C:/Users/test/AppData/Roaming/iRaceDeck/Voices";
+
+const stopPlayback = (): void => undefined;
 
 /**
  * Build the installer over a fake scan, capturing the deps each voice-packs
@@ -69,7 +69,7 @@ function setup(bundled: readonly BundledVoicePack[] = []) {
     fs: stub("packFs"),
     service: { refresh, isProvidedByDevRoot: (id: string) => providedByDev.has(id) },
   };
-  const installer = buildVoicePackInstaller({ adapter }, scan, bundled);
+  const installer = buildVoicePackInstaller({ adapter }, scan, bundled, stopPlayback);
   const { storage: storageDeps, catalog: catalogDeps, installer: installerDeps } = captured;
 
   if (!storageDeps || !catalogDeps || !installerDeps) throw new Error("a voice-packs factory was not called");
@@ -118,7 +118,7 @@ describe("buildVoicePackInstaller (#1377)", () => {
     expect(installerDeps.bundled).toBe(bundled);
     expect(installerDeps.logger).toBe(scan.logger);
     expect(installerDeps.getPluginVersion).toBe(getPluginVersion);
-    expect(installerDeps.stopPlayback).toBe(stopRaceEngineerPlayback);
+    expect(installerDeps.stopPlayback).toBe(stopPlayback);
     expect(installerDeps.warnings).toEqual({ set: setWarning, clear: clearWarning });
   });
 

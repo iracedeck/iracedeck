@@ -17,12 +17,25 @@ Each action that uses keyboard shortcuts has a **Related Key Bindings** section 
 
 The defaults match iRacing's default key configuration. If you've changed your iRacing key bindings, update the matching iRaceDeck bindings to keep them in sync.
 
+## Default and Clear
+
+Every key binding has two buttons at its right end:
+
+- **Default** (the circular arrow) restores the default key. Hover over it to see which key that is. It also replaces a SimHub role with the default key
+- **Clear** (the ×) leaves the binding empty, and it stays empty until you set it again
+
+A button that would do nothing is disabled. About half of the bindings have no default, so their Default button is always disabled.
+
+A cleared binding shows *Not set*. A key that needs it shows a ⚠ warning and does nothing when pressed, see [Communication Methods](/docs/features/communication-methods/).
+
 ## Binding Modes: Keyboard vs SimHub
 
 Each key binding has a small icon dropdown on the left side that lets you switch between two modes:
 
 - **Keyboard** (default) — sends a keyboard shortcut to iRacing
 - **SimHub** — triggers a SimHub Control Mapper role instead
+
+Nothing changes until you pick a role, so you can switch to SimHub and back and keep your key. Once a role is saved, switching back to Keyboard restores the default key.
 
 ### When to use SimHub mode
 

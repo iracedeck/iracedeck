@@ -11,7 +11,7 @@ import { startReplaySpeedFeed, stopReplaySpeedFeed } from "./replay-speed-feed.j
 
 /**
  * Inject what the engine reads and sends through. Called once, by
- * plugin-runtime's `initReplay` phase. A second call replaces the watch and
+ * iracing-runtime's replay module, in the `initReplay` phase. A second call replaces the watch and
  * the feed over the controller rather than adding to them, so each departure
  * is emitted once and each tick fed once.
  */

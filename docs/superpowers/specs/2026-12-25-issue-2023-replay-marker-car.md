@@ -6,6 +6,20 @@
 
 Builds on Replay Markers (#1162), automatic incident markers (#1854), the car picks that carry Auto Group's camera group (#1989) and the Replay card on the General tab (#2021). All of them merge first.
 
+## Amended 2027-01-02, after #714
+
+Where this section and the text below differ, this one holds. What a user sees is unchanged; Replay Markers has moved to the neutral contract, so the parts below sit elsewhere.
+
+1. **Storing and jumping are the engine's.** Decision 8's one place is `replay-markers.ts` and `replay-marker-presses.ts` in `packages/replay-engine`. The keys and the dial ask for `replay.addMarker`, `replay.nextMarker` and `replay.previousMarker`, which don't change, so the action needs no change of its own.
+2. **The engine is handed what it can't reach.** It may not import `deck-iracing`, so its environment gets the session's camera groups and the send of a car with or without a group, both from `deck-iracing`, and the setting, as it gets Replay jump playback. `plugin-runtime` wires them.
+3. **A group is matched with `matchCameraGroup`** from `sim-contract`, which replaced `matchSessionGroup`, and by the engine, not by the action.
+4. **Whether the jump will switch is asked twice** with the same rule, `resolveMarkerView`: at the press, to drop a waiting switch (decision 6), and at the landing, to send. The press counts as a camera move of the user's, as a lap press does, so an older Track Order turn still stepping ends.
+5. **A switch goes out although the landing shows the marker's car** while the plugin's last camera choice was Focus on Leader, Incident or Most Exciting. iRacing's director would move on from that car otherwise. Decision 4 doesn't mention it.
+6. **The garage counts as live,** as decision 3's table has it, although iRacing reports a replay there: it sits at the live end of the recording, and a marker added there stores no camera.
+7. **The scan's exception** names the function in `deck-iracing` that the engine is handed, not a step in `iracing-actions`.
+
+**Sim boundary, replacing the section below.** Neutral: what a marker stores, the setting and the rule for what a jump shows (`replay-store`, `settings`, `app-constants`). iRacing only: reading the car and the camera, the engine's jump, and the send.
+
 ## Amended 2026-12-31, before the work starts
 
 Where this section and the text below differ, this one holds.

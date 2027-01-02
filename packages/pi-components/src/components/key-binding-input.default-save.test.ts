@@ -9,7 +9,7 @@ vi.mock("./simhub-probe.js", () => ({
   SETTINGS_WINDOW_FLAG: "__irdSettingsWindow",
 }));
 
-type Deliver = (value: string) => void;
+type Deliver = (value: string | undefined) => void;
 
 /**
  * The plugin seeds a binding default at startup (#1277, `@iracedeck/settings`'
@@ -49,7 +49,7 @@ describe("ird-key-binding — the default it saves on mount is the seeded value,
     vi.restoreAllMocks();
   });
 
-  /** Mount a global binding field for `setting` with `defaultText`, then deliver an empty stored value. */
+  /** Mount a global binding field for `setting` with `defaultText`, then deliver what sdpi does for a key that was never stored. */
   function mountOverNothing(setting: string, defaultText: string): void {
     const field = document.createElement("ird-key-binding");
     field.setAttribute("setting", setting);
@@ -60,7 +60,7 @@ describe("ird-key-binding — the default it saves on mount is the seeded value,
     const deliver = deliveries.get(setting);
 
     expect(deliver, "the field subscribed to its setting").toBeDefined();
-    deliver?.("");
+    deliver?.(undefined);
   }
 
   it.each([
@@ -76,12 +76,12 @@ describe("ird-key-binding — the default it saves on mount is the seeded value,
     expect(save).toHaveBeenCalledWith(expected);
   });
 
-  it("saves an empty string for a default that names no key — which the seed deliberately never stores", () => {
+  it("saves nothing for a default that names no key, as the seed stores nothing: an empty string is a cleared binding (#967)", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
 
     mountOverNothing("someBinding", "Hyper+Q1");
 
     expect(defaultBindingStoredValue("Hyper+Q1")).toBeUndefined();
-    expect(save).toHaveBeenCalledWith("");
+    expect(save).not.toHaveBeenCalled();
   });
 });

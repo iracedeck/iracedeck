@@ -1,45 +1,25 @@
-import type { ReplayEngineEnv } from "@iracedeck/replay-engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createFakeReplay } from "../test-support/fake-product.js";
 import { callLog, implement, resetRecorder } from "../test-support/recorder.js";
 import type { Core } from "../types.js";
 import { initReplay } from "./replay.js";
 
-const { configureReplayEngine, getCommands, getGlobalSettings, sendMarkerView, sessionCameraGroups } = vi.hoisted(
-  () => ({
-    configureReplayEngine: vi.fn<(env: ReplayEngineEnv) => void>(),
-    getCommands: vi.fn(),
-    sendMarkerView: vi.fn(() => true),
-    sessionCameraGroups: vi.fn(() => null),
-    getGlobalSettings: vi.fn((): Record<string, unknown> => ({})),
-  }),
-);
-
-vi.mock("@iracedeck/replay-engine", () => ({ configureReplayEngine }));
-vi.mock("@iracedeck/deck-iracing", () => ({ getCommands, sessionCameraGroups }));
-vi.mock("@iracedeck/deck-iracing/car-picks", () => ({ sendMarkerView }));
-vi.mock("@iracedeck/settings", () => ({ getGlobalSettings }));
 vi.mock("@iracedeck/deck-core", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/replay-store", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
+
+vi.mock("@iracedeck/settings", () => ({ getGlobalSettings: () => ({}) }));
 
 function fakeCore() {
   const logger = { name: "replay engine logger" };
   const createLogger = vi.fn(() => logger);
-  const controller = { name: "controller" };
   const handlers = new Map<string, (ev: { data: unknown }) => void>();
   const bus = {
     subscribe: (name: string, handler: (ev: { data: unknown }) => void) => handlers.set(name, handler),
   };
-  const core = { controller, bus, adapter: { createLogger } } as unknown as Core;
+  const core = { bus, adapter: { createLogger } } as unknown as Core;
 
-  return { core, controller, createLogger, logger, handlers };
-}
-
-/** The env `initReplay` handed the engine. */
-function configuredEnv(): ReplayEngineEnv {
-  expect(configureReplayEngine).toHaveBeenCalledTimes(1);
-
-  return configureReplayEngine.mock.calls[0][0];
+  return { core, createLogger, logger, handlers };
 }
 
 describe("initReplay (#1467)", () => {
@@ -57,64 +37,19 @@ describe("initReplay (#1467)", () => {
     }
   });
 
-  it("configures the replay engine with the controller, a logger and live settings closures", () => {
-    const { core, controller, createLogger, logger } = fakeCore();
+  it("lets the product configure its replay engine before the store is built, with loggers of the adapter's (#2293)", () => {
+    const { core, createLogger, logger } = fakeCore();
+    const scoped: unknown[] = [];
+    implement("replay.configure", (create) => scoped.push((create as (scope: string) => unknown)("ReplayEngine")));
 
-    initReplay(core);
+    initReplay(core, createFakeReplay());
 
-    const env = configuredEnv();
-    expect(env.controller).toBe(controller);
+    expect(callLog.filter((n) => ["replay.configure", "initializeReplaySessionStore"].includes(n))).toEqual([
+      "replay.configure",
+      "initializeReplaySessionStore",
+    ]);
     expect(createLogger).toHaveBeenCalledWith("ReplayEngine");
-    expect(env.logger).toBe(logger);
-    expect(env.now()).toBeTypeOf("number");
-
-    getGlobalSettings.mockReturnValue({ fastestLapSearchDelayMs: 250, replayJumpPlayback: "play" });
-    expect(env.settings.fastestLapSearchDelayMs()).toBe(250);
-    expect(env.settings.replayJumpPlayback()).toBe("play");
-
-    // The same closures read the settings of the moment, not those at configure time.
-    getGlobalSettings.mockReturnValue({ fastestLapSearchDelayMs: 1000, replayJumpPlayback: "stopped" });
-    expect(env.settings.fastestLapSearchDelayMs()).toBe(1000);
-    expect(env.settings.replayJumpPlayback()).toBe("stopped");
-  });
-
-  it("hands the engine the marker's camera: the live setting, the session's groups and the car pick (#2023)", () => {
-    initReplay(fakeCore().core);
-
-    const { markerCamera } = configuredEnv();
-
-    getGlobalSettings.mockReturnValue({ replayMarkerView: "car" });
-    expect(markerCamera.setting()).toBe("car");
-    getGlobalSettings.mockReturnValue({ replayMarkerView: "car-camera" });
-    expect(markerCamera.setting()).toBe("car-camera");
-
-    markerCamera.groups("a session");
-    expect(sessionCameraGroups).toHaveBeenCalledWith("a session");
-    expect(markerCamera.showView(42, 11)).toBe(true);
-    expect(sendMarkerView).toHaveBeenCalledWith(42, 11);
-
-    const focusModeInEffect = vi.fn((): number | null => null);
-
-    getCommands.mockReturnValue({ camera: { focusModeInEffect } });
-    expect(markerCamera.isDirectorChoosing()).toBe(false);
-    focusModeInEffect.mockReturnValue(-2);
-    expect(markerCamera.isDirectorChoosing()).toBe(true);
-  });
-
-  it("reaches the SDK commands only when the engine asks", () => {
-    const replay = { name: "replay surface" };
-    const camera = { name: "camera surface" };
-    getCommands.mockReturnValue({ replay, camera });
-
-    initReplay(fakeCore().core);
-
-    expect(getCommands).not.toHaveBeenCalled();
-    const env = configuredEnv();
-
-    expect(env.replay()).toBe(replay);
-    expect(getCommands).toHaveBeenCalledTimes(1);
-    expect(env.camera()).toBe(camera);
-    expect(getCommands).toHaveBeenCalledTimes(2);
+    expect(scoped).toEqual([logger]);
   });
 
   it("creates the replay store, flushes it on exit and hands each replay record event to its section (#1203, #1354, #1426)", () => {
@@ -137,7 +72,7 @@ describe("initReplay (#1467)", () => {
     implement("initializeReplaySessionStore", () => store);
     const { core, handlers } = fakeCore();
 
-    const replay = initReplay(core);
+    const replay = initReplay(core, createFakeReplay());
 
     expect(replay).toEqual({ replayStore: store });
 

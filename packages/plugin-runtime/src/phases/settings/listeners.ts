@@ -22,7 +22,8 @@ export function pushVoicePackLists(voicePacks: VoicePacks): void {
 export interface SettingsListenerDeps {
   readonly audioDevices: AudioDeviceSync;
   readonly storeReady: StoreReadyStep;
-  readonly voicePacks: VoicePacks;
+  /** Absent without a Race Engineer: then no voice is pushed or checked. */
+  readonly voicePacks: VoicePacks | undefined;
   /**
    * The failed native components' banners (#1373), read at each arrival: none
    * until the diagnosis of their causes settles (#1694), then fixed for the run.
@@ -41,12 +42,14 @@ export function createSettingsListener({
     audioDevices.seedOnFirstArrival();
     storeReady.runIfReady();
 
-    pushVoicePackLists(voicePacks);
-    // A stored bare voice id is qualified with its pack (#1144) — here once the
-    // store is ready, and again after any scan that brings its pack.
-    migrateRaceEngineerVoiceId(voicePacks.state.raceEngineerVoices, voicePacks.logger);
-    // The active voice is a setting, so its banner is re-evaluated here (#1064).
-    voicePacks.reassertVoiceScriptWarning();
+    if (voicePacks) {
+      pushVoicePackLists(voicePacks);
+      // A stored bare voice id is qualified with its pack (#1144) — here once the
+      // store is ready, and again after any scan that brings its pack.
+      migrateRaceEngineerVoiceId(voicePacks.state.raceEngineerVoices, voicePacks.logger);
+      // The active voice is a setting, so its banner is re-evaluated here (#1064).
+      voicePacks.reassertVoiceScriptWarning();
+    }
 
     // A failed native load is fixed for the run, but `_warnings` is run-scoped and
     // every producer re-asserts within it (#1373). They go in one write, skipped when
@@ -61,7 +64,8 @@ export function createSettingsListener({
 
 export interface PropertyInspectorAppearDeps {
   readonly audioDevices: AudioDeviceSync;
-  readonly voicePacks: VoicePacks;
+  /** Absent without a Race Engineer: then no voice is pushed or checked. */
+  readonly voicePacks: VoicePacks | undefined;
 }
 
 /** The handler the phase registers with `adapter.onPropertyInspectorDidAppear`. */
@@ -75,6 +79,9 @@ export function createPropertyInspectorAppearHandler({
     // `pushIfChanged` guard short-circuits the common case (PI reopened, no
     // hardware changed) so the sdpi-components data source doesn't churn.
     audioDevices.pushIfChanged();
+
+    if (!voicePacks) return;
+
     pushVoicePackLists(voicePacks);
     // `_voicePackStatus` is run-scoped too, and owes the same re-assertion
     // (#1100). Deduped in publishStatus, so this is free when nothing moved.

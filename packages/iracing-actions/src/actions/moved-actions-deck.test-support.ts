@@ -3,6 +3,7 @@
  * binding and command its keys and dials ask for (#2146). Everything between
  * the telemetry, the image and the command is real.
  */
+import { _resetVolumeTicks } from "@iracedeck/audio-feedback";
 import { _resetAudio, initializeAudio } from "@iracedeck/audio-service";
 import {
   _resetClipboard,
@@ -23,7 +24,6 @@ import { raceSessionInfo, raceTicks } from "@iracedeck/sim-events-iracing/testin
 import path from "node:path";
 import { vi } from "vitest";
 
-import { _resetVolumeTicks } from "../audio/volume-tick.js";
 import { type DeckSlot, LiveDeck, type SimMemory } from "../shared/live-deck.test-support.js";
 import { soundless } from "../shared/silent-audio.test-support.js";
 import { hash, wait } from "./pit-service-deck.test-support.js";

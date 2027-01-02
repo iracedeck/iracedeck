@@ -1,6 +1,6 @@
 /**
  * Press sounds (issue #269): a single bleep when a press acts as a tap, and a
- * double bleep when a hold passes the long-press threshold.
+ * double bleep when letting go has come to mean a long press.
  *
  * One wrapper, {@link withPressSounds}, sits around every registered action
  * handler (applied once in `plugin-runtime`'s `registerActions`) and owns the
@@ -40,7 +40,7 @@ export type PressSound = "tap" | "long";
 
 /**
  * Plays one press sound. Injected at startup; the player itself (the clips,
- * the channel, the level) lives with the audio code in `iracing-actions`. It
+ * the channel, the level) lives in `@iracedeck/audio-feedback`. It
  * must not block: it is called on the press's own synchronous path.
  */
 export type PressSoundPlayer = (sound: PressSound) => void;
@@ -156,8 +156,8 @@ type EveryHandlerMember<H> = { [K in keyof Required<H>]: H[K] | undefined };
  *   that surface's default when the handler lacks it, the handler's own down
  *   member is called, and the down sound plays right after its synchronous
  *   part returns, before its promise is awaited.
- * - A `hold`, or a `release` with a long outcome, arms one timer at
- *   `thresholdMs` that plays the long sound once if the press is still held.
+ * - A `release` with a long outcome arms one timer at `thresholdMs` that plays
+ *   the long sound once if the press is still held.
  * - A pressed rotation disarms it and marks the press push+turn: silent at
  *   release.
  * - At up a `release` press is classified by {@link classifyDialRelease}, the
@@ -199,10 +199,8 @@ export function withPressSounds<T>(handler: IDeckActionHandler<T>): IDeckActionH
     const shape = resolveShape(declared, surface === "key" ? DEFAULT_KEY_PRESS_SHAPE : DEFAULT_DIAL_PRESS_SHAPE);
     const press: ActivePress = { surface, shape, mode, startMs: Date.now(), timer: null, rotated: false };
 
-    const bleepAtThreshold = playsLong(mode) && (shape.kind === "hold" || (shape.kind === "release" && shape.long));
-
-    if (shape.kind === "hold" || shape.kind === "release") {
-      if (bleepAtThreshold && isArmableDelay(shape.thresholdMs)) {
+    if (shape.kind === "release") {
+      if (shape.long && playsLong(mode) && isArmableDelay(shape.thresholdMs)) {
         press.timer = setTimeout(
           () => {
             // A throw here would escape the timer callback uncaught and end the
@@ -232,7 +230,7 @@ export function withPressSounds<T>(handler: IDeckActionHandler<T>): IDeckActionH
 
     const { shape, mode } = press;
 
-    if ((shape.kind === "tap" || shape.kind === "hold") && playsTaps(mode)) safePlay("tap");
+    if (shape.kind === "tap" && playsTaps(mode)) safePlay("tap");
     else if (shape.kind === "long" && playsLong(mode)) safePlay("long");
   };
 
@@ -430,9 +428,9 @@ function resolveShape(declared: (() => PressShape) | undefined, fallback: PressS
 /**
  * The sound a touch makes, from the handler's `touchPressShape` (a `tap` when
  * it has none). A touch is complete when it arrives (the host reports a long
- * touch as `hold`), so there is no timer and no up: `tap` and `hold` play the
- * tap sound, `long` the long one, and `release` reads the event's own `hold`
- * flag as the release classification.
+ * touch as `hold`), so there is no timer and no up: `tap` plays the tap sound,
+ * `long` the long one, and `release` reads the event's own `hold` flag as the
+ * release classification.
  */
 function touchSound<T>(handler: IDeckActionHandler<T>, ev: IDeckTouchTapEvent<T>): PressSound | null {
   const mode = readGate();
@@ -446,7 +444,6 @@ function touchSound<T>(handler: IDeckActionHandler<T>, ev: IDeckTouchTapEvent<T>
 
   switch (shape.kind) {
     case "tap":
-    case "hold":
       return playsTaps(mode) ? "tap" : null;
     case "long":
       return playsLong(mode) ? "long" : null;

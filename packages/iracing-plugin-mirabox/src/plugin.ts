@@ -1,11 +1,12 @@
 /**
  * iRaceDeck Mirabox plugin — the VSD Craft entry point (#1349).
  *
- * Startup is `@iracedeck/plugin-runtime`'s `startPlugin`; this file builds
- * the host's adapter. The phases and their order:
+ * Startup is `@iracedeck/plugin-runtime`'s `startPlugin`, which is handed
+ * iRacing as its product (#2293); this file builds the host's adapter. The phases and their order:
  * `.claude/rules/plugin-structure.md`.
  */
 import { VSDPlatformAdapter } from "@iracedeck/deck-adapter-mirabox";
+import { iracingProduct } from "@iracedeck/iracing-runtime";
 import { startPlugin } from "@iracedeck/plugin-runtime";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,4 +21,4 @@ const binDir = dirname(fileURLToPath(import.meta.url));
 // plugins use.
 const adapter = new VSDPlatformAdapter(undefined, join(binDir, "..", "log"));
 
-startPlugin({ adapter, binDir });
+startPlugin({ adapter, binDir }, iracingProduct);

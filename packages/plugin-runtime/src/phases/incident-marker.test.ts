@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createFakeReplay } from "../test-support/fake-product.js";
 import { implement, resetRecorder } from "../test-support/recorder.js";
 import type { Core } from "../types.js";
 import { initReplay } from "./replay.js";
@@ -15,8 +16,6 @@ import { initReplay } from "./replay.js";
  * fake store would only test the fake. Every other collaborator is recorded.
  */
 vi.mock("@iracedeck/deck-core", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/deck-iracing", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/replay-engine", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/replay-store", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/settings", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 
@@ -42,13 +41,15 @@ describe("incident markers (#1854)", () => {
     resetRecorder();
     implement("initializeReplaySessionStore", () => store);
     implement("getGlobalSettings", () => ({ replayIncidentMarkers: currentLevel }));
-    initReplay({
-      bus: {
-        subscribe: (name: string, handler: (ev: { data: unknown }) => void) => handlers.set(name, handler),
-      },
-      controller: {},
-      adapter: { createLogger: () => silentLogger },
-    } as unknown as Core);
+    initReplay(
+      {
+        bus: {
+          subscribe: (name: string, handler: (ev: { data: unknown }) => void) => handlers.set(name, handler),
+        },
+        adapter: { createLogger: () => silentLogger },
+      } as unknown as Core,
+      createFakeReplay(),
+    );
   });
 
   afterEach(() => {

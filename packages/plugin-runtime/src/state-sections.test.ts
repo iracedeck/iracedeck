@@ -1,4 +1,3 @@
-import { readRaceEngineerState } from "@iracedeck/audio-scenarios/pit-crew";
 import { _resetStateSections, collectStateSections, PLUGIN_STATE_SCHEMA } from "@iracedeck/diagnostics";
 import { silentLogger } from "@iracedeck/logger";
 import {
@@ -11,36 +10,39 @@ import {
   type SettingsHost,
   updateGlobalSettings,
 } from "@iracedeck/settings";
-import { _resetSimEventsIracing, readSimState } from "@iracedeck/sim-events-iracing";
 import { arch, release } from "node:os";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readBuildInfo } from "./build-info.js";
 import type { NativeAddonStatuses, NativeLoadCauses } from "./native-addons.js";
+import type { SimModule } from "./product.js";
 import { registerStateSections } from "./state-sections.js";
+import { createFakeSim } from "./test-support/fake-product.js";
 import type { Core } from "./types.js";
 
 // Everything the sections read is REAL here except the deck host's side and the
-// SDK's: the registry and its encoder (`@iracedeck/diagnostics`), the settings
-// cache and its snapshot filter (`@iracedeck/settings`), the translator's reader
-// and the Race Engineer's. What this file proves is a property of the four wired
-// together — what the collected output holds — so a recorded stub in any of
-// those seats would prove nothing. The two packages below are stubbed because
-// their answers come from the deck host (`config.json`) and from iRacing.
-const deck = vi.hoisted(() => ({
-  pluginVersion: "9.8.7-test",
-  platform: "stream-deck",
-  iRacingActive: false,
-  elevationMismatch: false,
-}));
+// sim's: the registry and its encoder (`@iracedeck/diagnostics`), the settings
+// cache and its snapshot filter (`@iracedeck/settings`) and the Race Engineer's
+// reader. What this file proves is a property of them wired together — what the
+// collected output holds — so a recorded stub in any of those seats would prove
+// nothing. deck-core is stubbed because its answers come from the deck host
+// (`config.json`) and from the sim it is connected to.
+const { deck, isConnected } = vi.hoisted(() => {
+  const deck = {
+    pluginVersion: "9.8.7-test",
+    platform: "stream-deck",
+    simConnected: false,
+    simRunning: false,
+    elevationMismatch: false,
+  };
+
+  return { deck, isConnected: vi.fn(() => deck.simConnected) };
+});
 
 vi.mock("@iracedeck/deck-core", () => ({
   getPluginVersion: () => deck.pluginVersion,
   getPluginPlatform: () => deck.platform,
-}));
-vi.mock("@iracedeck/deck-iracing", () => ({
-  isIRacingActive: () => deck.iRacingActive,
-  hasElevationMismatch: () => deck.elevationMismatch,
+  getSimConnection: () => ({ isConnected }),
 }));
 
 const TOKEN = "tok-SECRET-1387";
@@ -50,6 +52,26 @@ const PORT = 49152;
 const BIN_DIR =
   "C:\\Users\\someone\\AppData\\Roaming\\Elgato\\StreamDeck\\Plugins\\com.iracedeck.sd.core.sdPlugin\\bin";
 const LOG_PATH = "C:\\Users\\someone\\AppData\\Roaming\\Elgato\\StreamDeck\\logs\\com.iracedeck.sd.core.0.log";
+
+/** A sim that has not started, with a state section of its own, as `SimModule.stateSection` asks. */
+const SIM: SimModule = {
+  ...createFakeSim(),
+  process: {
+    onStarted: () => () => undefined,
+    onExited: () => () => undefined,
+    isRunning: () => deck.simRunning,
+    hasElevationMismatch: () => deck.elevationMismatch,
+  },
+  stateSection: { read: () => ({ initialized: false }), headline: () => [["Sim state", "not initialized"]] },
+};
+
+/** A Race Engineer that has not started, with a state section of its own, as `RaceEngineerModule.stateSection` asks. */
+const RACE_ENGINEER = {
+  stateSection: {
+    read: () => ({ initialized: false }),
+    headline: () => [["Race Engineer", "not initialized"]] as const,
+  },
+};
 
 /** A fixed clock, so no assertion on the output's text can meet a digit run of `Date.now()`. */
 const NOW = 1_700_000_000_000;
@@ -70,28 +92,26 @@ async function startSettingsWith(stored: Record<string, unknown>): Promise<void>
   expect(isSettingsStoreReady()).toBe(true);
 }
 
-let sdkConnected = false;
-
 /** Both addons and the rasterizer loaded natively: the healthy install. */
 const NATIVE_ADDONS: NativeAddonStatuses = {
-  iracing: { kind: "native" },
+  sim: { kind: "native" },
   audio: { kind: "native" },
   rasterizer: { kind: "native" },
 };
 
 /** The healthy install's snapshot view. */
-const NATIVE_ADDONS_VIEW = { iracing: { kind: "native" }, audio: { kind: "native" }, rasterizer: { kind: "native" } };
+const NATIVE_ADDONS_VIEW = { fakesim: { kind: "native" }, audio: { kind: "native" }, rasterizer: { kind: "native" } };
 
 /** The deck host the adapter reports (#1678); the `environment` section carries it. */
 const ADAPTER = { hostApplication: { name: "Stream Deck", version: "7.1.0" } };
 
-/** A `Core` whose controller answers `sdkConnected`, and whose paths are real-looking Windows ones. */
+/** A `Core` with the fake sim, and whose paths are real-looking Windows ones. */
 function createCore(nativeAddons: NativeAddonStatuses = NATIVE_ADDONS, causes: NativeLoadCauses = {}): Core {
   return {
     adapter: ADAPTER,
     binDir: BIN_DIR,
     logLocation: { kind: "file", path: LOG_PATH },
-    controller: { getConnectionStatus: () => sdkConnected },
+    sim: SIM,
     nativeAddons,
     nativeLoadDiagnosis: { textCauses: causes, causes, settled: new Promise(() => undefined) },
   } as unknown as Core;
@@ -101,14 +121,14 @@ const collect = () => collectStateSections(silentLogger, () => NOW);
 
 describe("registerStateSections (#1387)", () => {
   beforeEach(() => {
+    isConnected.mockClear();
     _resetStateSections();
     _resetGlobalSettings();
-    _resetSimEventsIracing();
     deck.pluginVersion = "9.8.7-test";
     deck.platform = "stream-deck";
-    deck.iRacingActive = false;
+    deck.simRunning = false;
     deck.elevationMismatch = false;
-    sdkConnected = false;
+    deck.simConnected = false;
   });
 
   afterEach(() => {
@@ -118,7 +138,7 @@ describe("registerStateSections (#1387)", () => {
 
   describe("the sections", () => {
     it("registers environment, settings, sim and raceEngineer, in the order the file lists them", () => {
-      registerStateSections(createCore());
+      registerStateSections(createCore(), RACE_ENGINEER);
 
       const { state, failed } = collect();
 
@@ -129,32 +149,31 @@ describe("registerStateSections (#1387)", () => {
     });
 
     it("throws when called a second time: the registry's one-owner rule reaches the caller", () => {
-      registerStateSections(createCore());
+      registerStateSections(createCore(), RACE_ENGINEER);
 
-      expect(() => registerStateSections(createCore())).toThrow(/"environment" is already registered/);
+      expect(() => registerStateSections(createCore(), RACE_ENGINEER)).toThrow(/"environment" is already registered/);
     });
 
     it("reads nothing at registration", () => {
-      const getConnectionStatus = vi.fn(() => false);
+      registerStateSections(createCore(), RACE_ENGINEER);
 
-      registerStateSections({
-        adapter: ADAPTER,
-        controller: { getConnectionStatus },
-        nativeAddons: NATIVE_ADDONS,
-        nativeLoadDiagnosis: { textCauses: {}, causes: {}, settled: Promise.resolve({}) },
-      } as unknown as Core);
-
-      expect(getConnectionStatus).not.toHaveBeenCalled();
+      expect(isConnected).not.toHaveBeenCalled();
 
       // Positive control: the same spy is what a collection calls.
       collect();
-      expect(getConnectionStatus).toHaveBeenCalledTimes(1);
+      expect(isConnected).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("leaves the raceEngineer section out for a product without a Race Engineer (#2293)", () => {
+    registerStateSections(createCore(), undefined);
+
+    expect(Object.keys(collect().state)).toEqual(["schema", "collectedAt", "environment", "settings", "sim"]);
   });
 
   describe("environment", () => {
     it("reports the plugin version, the deck host, Node, the three sim-side answers and the settings store", () => {
-      registerStateSections(createCore());
+      registerStateSections(createCore(), RACE_ENGINEER);
 
       expect(collect().state.environment).toEqual({
         pluginVersion: "9.8.7-test",
@@ -163,8 +182,8 @@ describe("registerStateSections (#1387)", () => {
         hostApplication: { name: "Stream Deck", version: "7.1.0" },
         windows: release(),
         arch: arch(),
-        sdkConnected: false,
-        iRacingActive: false,
+        simConnected: false,
+        simRunning: false,
         elevationMismatch: false,
         settingsStoreReady: false,
         settingsStoreSource: null,
@@ -175,7 +194,7 @@ describe("registerStateSections (#1387)", () => {
     // #1678: the snapshot and the log's `Build:` line read one function, so a
     // log and a snapshot from the same run can never name different builds.
     it("carries the same build facts readBuildInfo returns", () => {
-      registerStateSections(createCore());
+      registerStateSections(createCore(), RACE_ENGINEER);
 
       const build = readBuildInfo(ADAPTER);
 
@@ -190,7 +209,10 @@ describe("registerStateSections (#1387)", () => {
     });
 
     it("reports a null host application for an adapter that names no host, keeping the key", () => {
-      registerStateSections({ ...createCore(), adapter: { hostApplication: undefined } } as unknown as Core);
+      registerStateSections(
+        { ...createCore(), adapter: { hostApplication: undefined } } as unknown as Core,
+        RACE_ENGINEER,
+      );
 
       const environment = collect().state.environment as Record<string, unknown>;
 
@@ -200,10 +222,13 @@ describe("registerStateSections (#1387)", () => {
     });
 
     it("keeps a host application whose version is null", () => {
-      registerStateSections({
-        ...createCore(),
-        adapter: { hostApplication: { name: "UlanziStudio", version: null } },
-      } as unknown as Core);
+      registerStateSections(
+        {
+          ...createCore(),
+          adapter: { hostApplication: { name: "UlanziStudio", version: null } },
+        } as unknown as Core,
+        RACE_ENGINEER,
+      );
 
       expect(collect().state.environment).toMatchObject({ hostApplication: { name: "UlanziStudio", version: null } });
     });
@@ -212,15 +237,16 @@ describe("registerStateSections (#1387)", () => {
     it("records each native addon's load kind, and a mock's reason", () => {
       registerStateSections(
         createCore({
-          iracing: { kind: "mock", reason: "forced" },
+          sim: { kind: "mock", reason: "forced" },
           audio: { kind: "mock", reason: "platform" },
           rasterizer: { kind: "disabled" },
         }),
+        RACE_ENGINEER,
       );
 
       expect(collect().state.environment).toMatchObject({
         nativeAddons: {
-          iracing: { kind: "mock", reason: "forced" },
+          fakesim: { kind: "mock", reason: "forced" },
           audio: { kind: "mock", reason: "platform" },
           rasterizer: { kind: "disabled" },
         },
@@ -228,23 +254,24 @@ describe("registerStateSections (#1387)", () => {
     });
 
     it("records a failed load by its kind and cause alone: the load error names the .node path (#1694)", () => {
-      const error = `${BIN_DIR}\\iracing_native.node is not a valid Win32 application.`;
+      const error = `${BIN_DIR}\\fakesim_native.node is not a valid Win32 application.`;
       registerStateSections(
         createCore(
           {
-            iracing: { kind: "load-failed", error },
+            sim: { kind: "load-failed", error },
             audio: { kind: "native" },
             rasterizer: { kind: "load-failed", error },
           },
-          { iracing: "application-control", rasterizer: "other" },
+          { sim: "application-control", rasterizer: "other" },
         ),
+        RACE_ENGINEER,
       );
 
       const collected = collect();
 
       // toEqual, not toMatchObject: the failed entry holds its kind and cause and nothing else.
       expect((collected.state.environment as Record<string, unknown>).nativeAddons).toEqual({
-        iracing: { kind: "load-failed", cause: "application-control" },
+        fakesim: { kind: "load-failed", cause: "application-control" },
         audio: { kind: "native" },
         rasterizer: { kind: "load-failed", cause: "other" },
       });
@@ -255,10 +282,13 @@ describe("registerStateSections (#1387)", () => {
     });
 
     it("records a failed load's cause as pending while the diagnosis is out (#1694)", () => {
-      registerStateSections({
-        ...createCore({ ...NATIVE_ADDONS, audio: { kind: "load-failed", error: "quarantined" } }),
-        nativeLoadDiagnosis: { textCauses: {}, causes: undefined, settled: new Promise(() => undefined) },
-      });
+      registerStateSections(
+        {
+          ...createCore({ ...NATIVE_ADDONS, audio: { kind: "load-failed", error: "quarantined" } }),
+          nativeLoadDiagnosis: { textCauses: {}, causes: undefined, settled: new Promise(() => undefined) },
+        },
+        RACE_ENGINEER,
+      );
 
       expect((collect().state.environment as Record<string, unknown>).nativeAddons).toEqual({
         ...NATIVE_ADDONS_VIEW,
@@ -267,7 +297,7 @@ describe("registerStateSections (#1387)", () => {
     });
 
     it("leads the Markdown report with the plugin version and the deck host", () => {
-      registerStateSections(createCore());
+      registerStateSections(createCore(), RACE_ENGINEER);
 
       expect(collect().headline.slice(0, 2)).toEqual([
         ["Plugin version", "9.8.7-test"],
@@ -275,21 +305,21 @@ describe("registerStateSections (#1387)", () => {
       ]);
     });
 
-    // The SDK connects, iRacing starts and the settings load long after
+    // The sim starts and connects and the settings load long after
     // `initCore` registered the reader, so a value captured at registration
     // would describe startup rather than the press.
     it("is read at the press, not at registration", async () => {
-      registerStateSections(createCore());
+      registerStateSections(createCore(), RACE_ENGINEER);
       const before = collect().state.environment;
 
       deck.pluginVersion = "9.9.0-later";
       deck.platform = "mirabox";
-      deck.iRacingActive = true;
+      deck.simRunning = true;
       deck.elevationMismatch = true;
-      sdkConnected = true;
+      deck.simConnected = true;
       await startSettingsWith({ driverName: "nick" });
 
-      expect(before).toMatchObject({ sdkConnected: false, iRacingActive: false, settingsStoreReady: false });
+      expect(before).toMatchObject({ simConnected: false, simRunning: false, settingsStoreReady: false });
       expect(collect().state.environment).toEqual({
         pluginVersion: "9.9.0-later",
         host: "mirabox",
@@ -297,8 +327,8 @@ describe("registerStateSections (#1387)", () => {
         hostApplication: { name: "Stream Deck", version: "7.1.0" },
         windows: release(),
         arch: arch(),
-        sdkConnected: true,
-        iRacingActive: true,
+        simConnected: true,
+        simRunning: true,
         elevationMismatch: true,
         settingsStoreReady: true,
         settingsStoreSource: "file",
@@ -309,7 +339,7 @@ describe("registerStateSections (#1387)", () => {
     // The settings section alone cannot tell a user on the defaults from a
     // press before the store loaded: both read as the schema defaults.
     it("tells a store that has not loaded yet from one that has", async () => {
-      registerStateSections(createCore());
+      registerStateSections(createCore(), RACE_ENGINEER);
       initGlobalSettings(settingsHost, silentLogger, createMemorySettingsStore({ driverName: "nick" }));
 
       expect(collect().state.environment).toMatchObject({ settingsStoreReady: false, settingsStoreSource: null });
@@ -321,9 +351,9 @@ describe("registerStateSections (#1387)", () => {
 
     it("holds no file path: no backslash and no drive letter in any value, and neither of the core's paths", async () => {
       await startSettingsWith({});
-      deck.iRacingActive = true;
-      sdkConnected = true;
-      registerStateSections(createCore());
+      deck.simRunning = true;
+      deck.simConnected = true;
+      registerStateSections(createCore(), RACE_ENGINEER);
 
       const collected = collect();
       const environment = collected.state.environment as Record<string, unknown>;
@@ -355,7 +385,7 @@ describe("registerStateSections (#1387)", () => {
       await startSettingsWith({ [SETTINGS_CHANNEL_KEY]: { port: PORT, token: TOKEN }, driverName: "nick" });
       // Not vacuous: the cache the sections read really holds the secret.
       expect(JSON.stringify(getGlobalSettings())).toContain(TOKEN);
-      registerStateSections(createCore());
+      registerStateSections(createCore(), RACE_ENGINEER);
 
       const collected = collect();
       const json = JSON.stringify(collected);
@@ -370,7 +400,7 @@ describe("registerStateSections (#1387)", () => {
 
     it("is nowhere in the collected output when the channel was published during the run", async () => {
       await startSettingsWith({ driverName: "nick" });
-      registerStateSections(createCore());
+      registerStateSections(createCore(), RACE_ENGINEER);
       updateGlobalSettings({ [SETTINGS_CHANNEL_KEY]: { port: PORT, token: TOKEN } });
       expect(JSON.stringify(getGlobalSettings())).toContain(TOKEN);
 
@@ -388,10 +418,7 @@ describe("registerStateSections (#1387)", () => {
   // Review Focus 2: a press before the later phases have started anything.
   describe("before the subsystems are up", () => {
     it("reports sim and raceEngineer as uninitialised, and fails no section", () => {
-      // The precondition, on the real readers: no translator, no scenario engine.
-      expect(readSimState()).toEqual({ initialized: false });
-      expect(readRaceEngineerState()).toEqual({ initialized: false });
-      registerStateSections(createCore());
+      registerStateSections(createCore(), RACE_ENGINEER);
 
       const { state, failed, headline } = collect();
 
@@ -406,7 +433,7 @@ describe("registerStateSections (#1387)", () => {
     });
 
     it("reports the schema defaults as the settings when the settings were never initialised", () => {
-      registerStateSections(createCore());
+      registerStateSections(createCore(), RACE_ENGINEER);
 
       const { state, failed } = collect();
 
