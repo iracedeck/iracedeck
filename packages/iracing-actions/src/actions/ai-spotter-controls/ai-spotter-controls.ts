@@ -48,6 +48,7 @@ const FACES: Readonly<Record<SpotterControl, KeyFace>> = {
 /** The controls that step the volume, and which way: a pair of keys can be drawn as one (#1453). */
 const VOLUME_STEPS: Readonly<Partial<Record<SpotterControl, "up" | "down">>> = { louder: "up", quieter: "down" };
 
+/** @internal Exported for testing */
 export const AiSpotterControlsSettings = CommonSettings.extend({
   // A control this version doesn't know leaves the key's other settings as they are (#1453).
   control: z.enum(CONTROLS).default("damage-report").catch("damage-report"),

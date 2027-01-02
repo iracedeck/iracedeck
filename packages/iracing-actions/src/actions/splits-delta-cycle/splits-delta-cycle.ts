@@ -25,6 +25,7 @@ const MODES = [
   "active-reset-run",
 ] as const satisfies readonly (keyof typeof SPLITS_COMMANDS)[];
 
+/** @internal Exported for testing */
 export const SplitsDeltaCycleSettings = CommonSettings.extend({
   mode: z.enum(MODES).default("cycle"),
   direction: z.enum(["next", "previous"]).default("next"),

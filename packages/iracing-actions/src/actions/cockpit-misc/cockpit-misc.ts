@@ -20,6 +20,7 @@ import type { KeyFace } from "../../shared/static-key.js";
 import { COCKPIT_MISC_COMMANDS } from "./cockpit-misc-commands.js";
 import { COCKPIT_MISC_BOX, COCKPIT_MISC_DIAL, DialSettings, TURNED } from "./cockpit-misc-dial.js";
 
+/** @internal Exported for testing */
 export const CockpitMiscSettings = CommonSettings.extend({
   control: z
     .enum([

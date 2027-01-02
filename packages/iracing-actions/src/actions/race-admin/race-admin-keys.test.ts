@@ -187,6 +187,20 @@ describe("the Car Selector's keys", () => {
     expect(shows(next)).toEqual(["24", "DOE"]);
   });
 
+  it("keep the page's count when a key gets settings while the others leave", async () => {
+    const [first, second] = [await appear("a", [0, 0]), await appear("b", [1, 0])];
+
+    await leave(first);
+    await action.onDidReceiveSettings(eventOf(second, SELECTOR, [1, 0]));
+    await leave(second);
+
+    const next = await appear("p1", [0, 0], { ...SELECTOR, selectorPage: "1" });
+
+    await settle();
+
+    expect(shows(next)).toEqual(["24", "DOE"]);
+  });
+
   it("move up when one of them is taken off the page", async () => {
     const [first, , third] = [await appear("a", [0, 0]), await appear("b", [1, 0]), await appear("c", [2, 0])];
     const later = await appear("p1", [0, 0], { ...SELECTOR, selectorPage: "1" });

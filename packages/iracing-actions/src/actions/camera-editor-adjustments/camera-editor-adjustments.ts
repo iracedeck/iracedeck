@@ -44,6 +44,7 @@ import {
 } from "./camera-editor-adjustments-commands.js";
 import { CAMERA_EDITOR_BOX, CAMERA_EDITOR_DIAL, DialSettings } from "./camera-editor-adjustments-dial.js";
 
+/** @internal Exported for testing */
 export const CameraEditorAdjustmentsSettings = CommonSettings.extend({
   adjustment: z
     .enum(Object.keys(CAMERA_EDITOR_ADJUSTMENT_COMMANDS) as [CameraEditorAdjustment, ...CameraEditorAdjustment[]])

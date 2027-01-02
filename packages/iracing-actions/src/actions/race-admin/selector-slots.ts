@@ -59,14 +59,16 @@ export class SelectorSlots {
   /**
    * A key has appeared or has new settings; `null` for one that is no
    * select-car key (any more). While a page appears its count only grows, so
-   * the last one is the whole page.
+   * the last one is the whole page. New settings that leave a key on its page
+   * count nothing: the other keys may be on their way off the screen.
    */
   place(contextId: string, key: SelectorKey | null): void {
     const previous = this.keys.get(contextId);
 
     if (key) {
       this.keys.set(contextId, key);
-      this.count(key.deviceId, key.page);
+
+      if (previous?.page !== key.page || previous.deviceId !== key.deviceId) this.count(key.deviceId, key.page);
     } else {
       this.keys.delete(contextId);
     }

@@ -46,6 +46,7 @@ import {
   PRESS_BOXES,
 } from "./black-box-selector-dial.js";
 
+/** @internal Exported for testing */
 export const BlackBoxSelectorSettings = CommonSettings.extend({
   mode: z.enum(["direct", "next", "previous", "toggle-size", "selected-control"]).default("direct"),
   blackBox: z.enum(PRESS_BOXES).default("lap-timing"),
