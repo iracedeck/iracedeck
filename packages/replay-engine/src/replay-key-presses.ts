@@ -23,10 +23,10 @@ import { observeIncidentSearch } from "./replay-incident-observer.js";
 import { beginReplayJump, describeReplayJump, type ReplayJump } from "./replay-jump-playback.js";
 import { PAUSED, type ReplaySpeed, speedFromMultiplier } from "./replay-jump-speed.js";
 import { findRecordStep, RECORD_STEPS, type RecordStepMode, type RecordStepSource } from "./replay-record-step.js";
-import { awaitReplayWalkStart, type SettledReplayWalkStart } from "./replay-record-walk.js";
 import { formatSpeedDisplay } from "./replay-speed-format.js";
 import { keepDialPendingSpeed, reverseRememberedSpeed } from "./replay-speed-state.js";
 import { currentReplaySpeed } from "./replay-speed-view.js";
+import { awaitReplayWalkStart, type SettledReplayWalkStart } from "./replay-walk-start.js";
 
 /** Who pressed, and how. */
 export interface ReplayKeyPress {
@@ -276,7 +276,7 @@ export function recordStepSource(telemetry: TelemetryData | null): RecordStepSou
 /**
  * One lap or session press (#1426): a step through the record
  * (`replay-record-step.ts`), measured from where the replay is headed, else
- * the cursor (`replay-record-walk.ts`).
+ * the cursor (`replay-walk-start.ts`).
  *
  * The start is `awaitReplayWalkStart`'s (#1660): the pending target while one
  * stands; while a search of the plugin's is still on its way, its landing,

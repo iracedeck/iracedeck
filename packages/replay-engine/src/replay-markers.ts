@@ -29,14 +29,12 @@ import { readSessionInfo } from "./lap-press.js";
 import { engineEnv, engineReads } from "./replay-engine-env.js";
 import { beginReplayJump, describeReplayJump, type ReplayJumpOutcome, runReplayJump } from "./replay-jump-playback.js";
 import {
-  awaitReplayWalkStart,
   recordedIndexAt,
   type ReplayWalkDirection,
-  resolveReplayWalkStart,
-  type SettledReplayWalkStart,
   walkRecordedEntries,
   walkRecordedIndex,
 } from "./replay-record-walk.js";
+import { awaitReplayWalkStart, resolveReplayWalkStart, type SettledReplayWalkStart } from "./replay-walk-start.js";
 
 /** Replay frames per second — the recording's fixed rate. */
 export const FRAMES_PER_SECOND = 60;

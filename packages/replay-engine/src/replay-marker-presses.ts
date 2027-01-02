@@ -22,7 +22,7 @@ import {
   resolveJumpTarget,
   walkMarkers,
 } from "./replay-markers.js";
-import type { SettledReplayWalkStart } from "./replay-record-walk.js";
+import type { SettledReplayWalkStart } from "./replay-walk-start.js";
 
 /** What wants to know that a marker came or went, which no tick tells of. */
 const listeners = new Set<() => void>();

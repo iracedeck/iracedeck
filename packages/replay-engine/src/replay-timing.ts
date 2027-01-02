@@ -108,7 +108,7 @@ export function readReplayJumpTimeoutMs(): number {
 /**
  * How many tick indices past a position command's tick the next position
  * command waits for (#1660): between queued step starts
- * (`replay-record-walk.ts`), and before a slot command a start's change
+ * (`replay-walk-start.ts`), and before a slot command a start's change
  * would release (`replay-command-gate.ts`). Measured 2026-10-12: a jump
  * 20 ms after another landed 5 times in 10, and one 35 ms or more after it
  * 20 times in 20. A send can fall late in its sim update, so two new ticks

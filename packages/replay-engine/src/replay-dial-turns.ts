@@ -25,10 +25,10 @@ import {
   type ReplayKeyPress,
 } from "./replay-key-presses.js";
 import { findRecordStep, RECORD_STEPS, type RecordStepMode } from "./replay-record-step.js";
-import type { SettledReplayWalkStart } from "./replay-record-walk.js";
 import { isReplaySearchRunning, queueReplaySearch, type ReplaySearchTarget } from "./replay-search-queue.js";
 import { keepDialPendingSpeed } from "./replay-speed-state.js";
 import { currentReplaySpeed } from "./replay-speed-view.js";
+import type { SettledReplayWalkStart } from "./replay-walk-start.js";
 
 /** The turns that step through the record, and what searches for them where it can't say. */
 const RECORD_TURNS = {
