@@ -105,6 +105,7 @@ function createMockController(): MockController {
     // The translator's pause listener (#1759): registered, never told here.
     onPauseChange: () => () => undefined,
     getPauseState: () => ({ paused: false, sinceMs: null, lastTick: null, lastAdvanceAt: null }),
+    getSessionInfoHealth: () => ({ repairedKeys: [], failed: null, legacyMode: false }),
     noteReplayLeftForLive: (nowMs: number = Date.now()) => replayState.noteLeftForLive(nowMs),
   } as unknown as MockController;
 
@@ -312,6 +313,7 @@ function parts(overrides: Partial<SimStateParts> = {}): SimStateParts {
       freshConnectReplaySkipLogged: false,
       pitSpeedLimitMps: 0,
       pitSpeedLimitKey: "",
+      sessionInfoRepairedKeys: [],
     },
     replayRecorder: null,
     ...overrides,
@@ -379,6 +381,15 @@ describe("readSimState — before the translator has anything to say", () => {
 
     expect(read().fuel.lapsLeft.now).toBeNull();
     expect(getFuelLapsLeftMarginLaps).not.toHaveBeenCalled();
+  });
+
+  it("names the session-info keys the parser repaired at the press (#1916)", () => {
+    const { controller } = start();
+    const repairedKeys = ["DriverInfo.Drivers[].AbbrevName"];
+
+    vi.spyOn(controller, "getSessionInfoHealth").mockReturnValue({ repairedKeys, failed: null, legacyMode: false });
+
+    expect(read().raw.instance.sessionInfoRepairedKeys).toEqual(repairedKeys);
   });
 
   it("returns to an empty state on a disconnect", () => {

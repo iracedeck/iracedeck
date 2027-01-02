@@ -154,7 +154,7 @@ Requires bindings for the **Fuel** black box and at least one other black box â€
 
 ### Toggle Autofuel
 
-Toggle iRacing's autofuel checkbox on or off. The icon shows a green ON / red OFF status bar plus matching border color reflecting whether autofuel is active.
+Toggle iRacing's autofuel checkbox on or off. The icon shows a green ON / red OFF status bar plus matching border color reflecting whether autofuel is active, or N/A in a car without autofuel.
 
 #### Details
 

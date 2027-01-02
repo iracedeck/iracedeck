@@ -207,18 +207,25 @@ describe("what the position buttons are heard to do on track (issue #1722)", () 
     "flag-caution-catch-up",
     "flag-caution-leader-caught",
     "incident-crash-into-full-course-caution",
-  ])('"Pit stop changed nothing" stays silent after %s, at speed with the tick loop running', (caution) => {
-    boot("race");
-    apply([{ patch: HOT_LAP, tick: true }]);
-    press(caution);
+  ])(
+    '"Pit stop changed nothing" says P5, with no overtake, after %s, at speed with the tick loop running',
+    (caution) => {
+      boot("race");
+      apply([{ patch: HOT_LAP, tick: true }]);
+      press(caution);
 
-    expect(heardAndCleared().length).toBeGreaterThan(0);
+      expect(heardAndCleared().length).toBeGreaterThan(0);
 
-    apply([{ patch: { Speed: 65 }, tick: true }]);
+      apply([{ patch: { Speed: 65 }, tick: true }]);
 
-    const events = eventsDuring(() => press("position-pit-visit-level-silent"));
+      const events = eventsDuring(() => press("position-pit-visit-level"));
 
-    expect(events.filter((name) => name.startsWith("overtake."))).toEqual([]);
-    expect(heard()).toEqual([]);
-  });
+      expect(events.filter((name) => name.startsWith("overtake."))).toEqual([]);
+      expect(heard()).toEqual([
+        "position-pit-visit/no-positions-lost",
+        "position-intro-worse/currently-after",
+        "position-number/5",
+      ]);
+    },
+  );
 });

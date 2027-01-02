@@ -7,6 +7,7 @@
  * `playerInPitLane` itself is pinned in `track-surface.test.ts` (#1926). The
  * translator-level tests are in `pit-stop-position.translator.test.ts`.
  */
+import type { SimEventMap } from "@iracedeck/event-bus";
 import { Flags, SessionState, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
 import type { CarPitPlace } from "@iracedeck/race-model";
 import { describe, expect, it } from "vitest";
@@ -39,6 +40,9 @@ type Place = "circuit" | "offTrack" | "approach" | "pitRoad" | "stall" | "exit" 
 
 /** Every car on the circuit: the surfaces the first live tick after a replay stretch reads. */
 const ALL_ON_TRACK: readonly TrkLoc[] = Array<TrkLoc>(CARS).fill(TrkLoc.OnTrack);
+
+/** Every car in one class: what the sim sends in a single-class race. */
+const ONE_CLASS: readonly number[] = Array<number>(CARS).fill(1);
 
 /** Every car last seen on the circuit: the pit-place tracker's baseline before an ordinary replay stretch. */
 const ALL_ON_CIRCUIT: readonly (CarPitPlace | null)[] = Array<CarPitPlace | null>(CARS).fill("circuit");
@@ -123,6 +127,8 @@ function roster(rows: Record<number, DriverRow | null> = {}): Record<string, unk
 
 const ROSTER = roster();
 
+type Settled = SimEventMap["position.pitVisitSettled"]["data"];
+
 type StepOptions = {
   positions?: readonly number[];
   isRaceSession?: boolean;
@@ -146,13 +152,15 @@ class Race {
   readonly holds: boolean[] = [];
   position = 5;
   sessionInfo: Record<string, unknown> | null = ROSTER;
+  /** Every tick's `CarIdxClass`; absent unless a case is about the classes. */
+  carClasses: readonly number[] | undefined = undefined;
 
   /** The state `updateStallVisit` keeps, stepped on every tick, as the translator does. */
   readonly stallState = createStallVisitState();
 
   /** Run one tick at `place`, then advance the clock by {@link TICK_MS}; returns the hold. */
   step(place: Place, options: StepOptions = {}, overrides: Partial<TelemetryData> = {}): boolean {
-    const t = tick(place, overrides);
+    const t = tick(place, this.carClasses ? { CarIdxClass: [...this.carClasses], ...overrides } : overrides);
     const tickIndex = this.holds.length;
     const approachUnconfirmed = options.approachUnconfirmed ?? false;
     const visit = updateStallVisit(this.stallState, t, [], approachUnconfirmed);
@@ -207,9 +215,22 @@ class Race {
     this.slice = keepPitStopPositionAcrossReplay(this.slice, new Set(), createCarPitPlaceState());
   }
 
-  /** The published payloads. */
+  /** The published payloads, but for the two counts of the cars behind, which {@link behind} gives. */
   get published(): unknown[] {
-    return this.events.map((e) => e.event.data);
+    return this.events.map((e) => {
+      const { carsBehindCounted: _counted, carsBehindUncounted: _uncounted, ...rest } = e.event.data as Settled;
+
+      return rest;
+    });
+  }
+
+  /** Per published event, the cars behind at the entry that were compared and those that could not be (#2027). */
+  get behind(): Array<[counted: number, uncounted: number]> {
+    return this.events.map((e) => {
+      const { carsBehindCounted, carsBehindUncounted } = e.event.data as Settled;
+
+      return [carsBehindCounted, carsBehindUncounted];
+    });
   }
 }
 
@@ -311,7 +332,15 @@ describe("diffPitStopPosition: an ordinary stop", () => {
     expect(race.events[0]!.tick).toBe(blend + SETTLE_TICKS);
     expect(race.events[0]!.event).toEqual({
       event: "position.pitVisitSettled",
-      data: { placesLost: 3, previousPosition: 5, position: 8, isMultiClass: false },
+      data: {
+        placesLost: 3,
+        // Without `CarIdxClass` no car is known to be one that could be compared.
+        carsBehindCounted: 0,
+        carsBehindUncounted: 3,
+        previousPosition: 5,
+        position: 8,
+        isMultiClass: false,
+      },
     });
 
     race.run(SETTLE_TICKS * 2, "circuit");
@@ -1858,6 +1887,156 @@ describe("diffPitStopPosition: the count across a replay wipe (decision 5a)", ()
   });
 });
 
+describe("diffPitStopPosition: how much a zero is worth (#2027)", () => {
+  /** A race in one class, the player P5 with cars 5, 6 and 7 behind. */
+  function singleClassRace(): Race {
+    const race = new Race();
+
+    race.carClasses = ONE_CLASS;
+
+    return race;
+  }
+
+  /** The `placesLost` of each published event. */
+  const placesLost = (race: Race): unknown[] => race.published.map((data) => (data as Settled).placesLost);
+
+  it("counts every car behind when nobody passes", () => {
+    const race = singleClassRace();
+
+    driveIntoStall(race);
+    driveOutAndSettle(race, 5);
+
+    expect(placesLost(race)).toEqual([0]);
+    expect(race.behind).toEqual([[3, 0]]);
+  });
+
+  it("counts every car behind when one passes and one is passed", () => {
+    const race = singleClassRace();
+
+    driveIntoStall(race);
+    race.run(4, "pitRoad");
+    race.run(SETTLE_TICKS + 2, "circuit", { positions: [5, 1, 6, 3, 4, 7, 2, 8] });
+
+    expect(placesLost(race)).toEqual([0]);
+    expect(race.behind).toEqual([[3, 0]]);
+  });
+
+  it("does not count a car behind that a replay lost sight of, and doesn't care about one ahead", () => {
+    for (const [heldCar, behind] of [
+      [6, [2, 1]],
+      [2, [3, 0]],
+    ] as const) {
+      const race = singleClassRace();
+
+      driveIntoStall(race);
+      race.replayStretch(20, new Set([heldCar]));
+      race.run(3, "stall");
+      driveOutAndSettle(race, 5);
+
+      expect(placesLost(race), `car ${heldCar}`).toEqual([0]);
+      expect(race.behind, `car ${heldCar}`).toEqual([behind]);
+    }
+  });
+
+  it.each(["at the entry", "at the reading"])("does not count a car behind with no roster row %s", (when) => {
+    const race = singleClassRace();
+    const unnamed = roster({ 6: null });
+
+    race.sessionInfo = when === "at the entry" ? unnamed : ROSTER;
+    driveIntoStall(race);
+    race.sessionInfo = when === "at the entry" ? ROSTER : unnamed;
+    // Cars 5, 6 and 7 all pass: the one that can't be named is no place lost.
+    driveOutAndSettle(race, 8);
+
+    expect(placesLost(race)).toEqual([2]);
+    expect(race.behind).toEqual([[2, 1]]);
+  });
+
+  it("has a car behind that left the race, or whose slot was taken over, in neither number", () => {
+    const race = singleClassRace();
+
+    driveIntoStall(race);
+    race.sessionInfo = roster({ 6: driverRow(6, { UserID: 999 }) });
+    race.run(4, "pitRoad");
+    // Car 7 is out of the order.
+    race.run(SETTLE_TICKS + 2, "circuit", { positions: [5, 1, 2, 3, 4, 6, 7, 0] });
+
+    expect(race.behind).toEqual([[1, 0]]);
+  });
+
+  it("has the pace car and a spectator in neither number", () => {
+    const race = singleClassRace();
+
+    race.sessionInfo = roster({ 5: driverRow(5, { CarIsPaceCar: 1 }), 6: driverRow(6, { IsSpectator: 1 }) });
+    driveIntoStall(race);
+    driveOutAndSettle(race, 5);
+
+    expect(race.behind).toEqual([[1, 0]]);
+  });
+
+  it("counts nobody when the player was last on the road", () => {
+    const race = singleClassRace();
+
+    race.position = 8;
+    driveIntoStall(race);
+    driveOutAndSettle(race, 8);
+
+    expect(placesLost(race)).toEqual([0]);
+    expect(race.behind).toEqual([[0, 0]]);
+  });
+
+  it.each([false, true])(
+    "does not count a car that passes and then reads class -1 (multi-class: %s)",
+    (isMultiClass) => {
+      const race = singleClassRace();
+
+      race.run(3, "circuit", { isMultiClass });
+      race.run(4, "pitRoad", { isMultiClass });
+      race.carClasses = ONE_CLASS.map((value, carIdx) => (carIdx === 6 ? -1 : value));
+      race.run(SETTLE_TICKS + 2, "circuit", { isMultiClass, positions: [6, 1, 2, 3, 4, 7, 5, 8] });
+
+      expect(placesLost(race)).toEqual([0]);
+      expect(race.behind).toEqual([[2, 1]]);
+    },
+  );
+
+  it("has cars of other classes in neither number in a multi-class race, one a replay lost sight of included", () => {
+    const race = singleClassRace();
+
+    // Behind: car 5 in the player's class, cars 6 and 7 in another.
+    race.carClasses = [1, 1, 1, 1, 1, 1, 2, 2];
+    race.run(3, "circuit", { isMultiClass: true });
+    race.run(4, "pitRoad", { isMultiClass: true });
+    race.replayStretch(20, new Set([6]));
+    race.run(3, "pitRoad", { isMultiClass: true });
+    race.run(SETTLE_TICKS + 2, "circuit", { isMultiClass: true });
+
+    expect(race.behind).toEqual([[1, 0]]);
+  });
+
+  it("has a car that left the race before the visit, still ranked behind with no class, in neither number", () => {
+    const race = singleClassRace();
+
+    race.carClasses = ONE_CLASS.map((value, carIdx) => (carIdx === 7 ? -1 : value));
+    driveIntoStall(race);
+    driveOutAndSettle(race, 5);
+
+    expect(race.behind).toEqual([[2, 0]]);
+  });
+
+  it("does not count a car whose class can't be read at the entry and that passed, in a multi-class race", () => {
+    const race = singleClassRace();
+
+    race.carClasses = ONE_CLASS.map((value, carIdx) => (carIdx === 6 ? -1 : value));
+    race.run(3, "circuit", { isMultiClass: true });
+    race.run(4, "pitRoad", { isMultiClass: true });
+    race.carClasses = ONE_CLASS;
+    race.run(SETTLE_TICKS + 2, "circuit", { isMultiClass: true, positions: [6, 1, 2, 3, 4, 7, 5, 8] });
+
+    expect(race.behind).toEqual([[2, 1]]);
+  });
+});
+
 describe("keepPitStopPositionAcrossReplay", () => {
   const open: PitStopPositionState = {
     ...createPitStopPositionState(),
@@ -1866,7 +2045,7 @@ describe("keepPitStopPositionAcrossReplay", () => {
     lastRacingPosition: 8,
     lastRacingOrder: order(8),
     entryPosition: 5,
-    entryCars: [{ carIdx: 6, ahead: false, teamId: 0, userId: 106, carNumberRaw: 6 }],
+    entryCars: [{ carIdx: 6, ahead: false, class: 1, identity: { teamId: 0, userId: 106, carNumberRaw: 6 } }],
     reachedPitRoad: true,
     rejoinedAt: 123,
     lastPlace: "stall",
@@ -1901,10 +2080,10 @@ describe("keepPitStopPositionAcrossReplay", () => {
     const window: PitStopPositionState = {
       ...open,
       entryCars: [
-        { carIdx: 6, ahead: false, teamId: 0, userId: 106, carNumberRaw: 6 },
-        { carIdx: 2, ahead: true, teamId: 0, userId: 102, carNumberRaw: 2 },
-        { carIdx: 3, ahead: true, teamId: 0, userId: 103, carNumberRaw: 3 },
-        { carIdx: 7, ahead: false, teamId: 0, userId: 107, carNumberRaw: 7 },
+        { carIdx: 6, ahead: false, class: 1, identity: { teamId: 0, userId: 106, carNumberRaw: 6 } },
+        { carIdx: 2, ahead: true, class: 1, identity: { teamId: 0, userId: 102, carNumberRaw: 2 } },
+        { carIdx: 3, ahead: true, class: 1, identity: { teamId: 0, userId: 103, carNumberRaw: 3 } },
+        { carIdx: 7, ahead: false, class: 1, identity: { teamId: 0, userId: 107, carNumberRaw: 7 } },
       ],
     };
     // Car 3 not seen since the seed; car 7 past the end of the baseline.
@@ -1984,7 +2163,8 @@ describe("resetPitStopPositionForReplay", () => {
       lastRacingOrder: order(4),
       entryPosition: 5,
       entryClassPosition: 3,
-      entryCars: [{ carIdx: 3, ahead: true, teamId: 7, userId: null, carNumberRaw: 33 }],
+      entryCars: [{ carIdx: 3, ahead: true, class: 1, identity: { teamId: 7, userId: null, carNumberRaw: 33 } }],
+      entryPlayerClass: 1,
       excludedCars: [1],
       entryPlacesBeforeReplay: ["pitLane"],
       reachedPitRoad: true,

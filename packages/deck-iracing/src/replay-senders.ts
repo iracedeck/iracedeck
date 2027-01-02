@@ -6,8 +6,11 @@
 import type { IntentSenders } from "@iracedeck/deck-core";
 import {
   type LapPressResult,
+  pressAddMarker,
+  pressDeleteMarker,
   pressJumpToFastestLap,
   pressJumpToRaceStart,
+  pressMarkerStep,
   pressReplay,
   pressReplaySpeed,
   type ReplayKeyCommand,
@@ -64,6 +67,11 @@ const fastestLap =
   (options: SendOptions): SendOutcome =>
     lapOutcome(pressJumpToFastestLap({ origin: options.origin.contextId, target }), options);
 
+const marker =
+  (direction: "next" | "previous") =>
+  async (options: SendOptions): Promise<SendOutcome> =>
+    outcomeOf(await pressMarkerStep(direction, pressBy(options)));
+
 export const REPLAY_SENDERS = {
   "replay.playPause": key("play-pause"),
   "replay.playBackward": key("play-backward"),
@@ -91,4 +99,8 @@ export const REPLAY_SENDERS = {
   "replay.jumpToMyFastestLap": fastestLap("always-my-car"),
   "replay.jumpToRaceStart": (options) =>
     lapOutcome(pressJumpToRaceStart({ origin: options.origin.contextId }), options),
+  "replay.nextMarker": marker("next"),
+  "replay.previousMarker": marker("previous"),
+  "replay.addMarker": ({ value }) => outcomeOf(pressAddMarker(value)),
+  "replay.deleteMarker": ({ value }) => outcomeOf(pressDeleteMarker(value)),
 } satisfies Pick<Senders, Extract<keyof Senders, `replay.${string}`>>;

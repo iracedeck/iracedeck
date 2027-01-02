@@ -10,6 +10,7 @@
  * press whose focus fails still counts.
  */
 import { DEPRECATIONS } from "@iracedeck/app-constants";
+import { playPressSound } from "@iracedeck/audio-feedback";
 import {
   initMousePointer,
   initPressSounds,
@@ -22,7 +23,7 @@ import {
 import { hasElevationMismatch, isIRacingActive } from "@iracedeck/deck-iracing";
 import { type UsageData, usageKeyOf, withUsageCounting } from "@iracedeck/usage-data";
 
-import { playPressSound, setReplayBusyIndicatorLogger, SHARED_ACTIONS } from "../actions.js";
+import { setReplayBusyIndicatorLogger, SHARED_ACTIONS } from "../actions.js";
 import type { Core, Input } from "../types.js";
 
 export function registerActions(core: Core, input: Input, usage: Pick<UsageData, "recorder">): void {

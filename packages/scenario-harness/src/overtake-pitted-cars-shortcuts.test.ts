@@ -49,8 +49,12 @@ const BEST_LAP = {
 };
 const BEST_LAP_HEARD = ["lap-time-intro/best-lap-yet", "lap-time-clock/1m23", "lap-time-thousandths/456"];
 
-const ONE_CAR = ["position-overtake/passed-pitted-car", "position-intro-worse/currently", "position-number/5"];
-const SEVERAL_CARS = ["position-overtake/passed-pitted-cars", "position-intro-worse/currently", "position-number/5"];
+const ONE_CAR = ["position-overtake/passed-pitted-car", "position-intro-worse/currently-after", "position-number/5"];
+const SEVERAL_CARS = [
+  "position-overtake/passed-pitted-cars",
+  "position-intro-worse/currently-after",
+  "position-number/5",
+];
 
 /** The pitted-cars buttons, with the position each seeds and the line each is heard to say. */
 const BUTTONS = [
@@ -200,7 +204,7 @@ describe("what the pitted-cars buttons are heard to do (issue #943)", () => {
         ["overtake-pitted-cars", SEVERAL_CARS],
         [
           "position-pit-visit-lost-three",
-          ["position-pit-visit/lost-positions", "position-intro-worse/currently", "position-number/8"],
+          ["position-pit-visit/lost-positions", "position-intro-worse/currently-after", "position-number/8"],
         ],
         ["overtake-pitted-car", ONE_CAR],
       ] as const) {

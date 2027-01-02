@@ -9,7 +9,7 @@ import {
   GESTURE_ACTIONS,
   resolveGestures,
   ROTATION_GESTURE_DEFAULTS,
-} from "./black-box-selector-dial-surface.js";
+} from "./black-box-selector-dial.js";
 
 /**
  * The PI runs in a browser context and cannot import action code, so the dial

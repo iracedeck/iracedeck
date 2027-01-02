@@ -76,7 +76,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 
 - `622-opponent-pit-entries.md` — **Opponent pit entries** (#622): the first per-car array diff, burst aggregation, family-less queueing, and values stashed in `where:` for speak-time reads; extended by #936, refined by #1728.
 - `936-opponent-penalty-flags-leader-s-final.md` — **Opponent penalty flags + leader's final lap** (#936): a store/policy split, a per-episode announce, an absorb-only crossing marker; window and wording superseded by #1274.
-- `1274-opponent-flags-only-for-the-cars.md` — **Opponent flags for the cars you race** (#1274, #1273): supersedes #936's window and wording — a driver-set range read live, a speak-time var reading the fire's payload.
+- `1274-opponent-flags-only-for-the-cars.md` — **Opponent flags for the cars you race** (#1274, #1273): supersedes #936's window and wording — a driver-set range read live, a speak-time var reading the fire's payload; refined by #2231 (names).
 - `933-gap-relevance-callouts-projection-driven-emission.md` — **Gap relevance callouts** (#933): emit by projected relevance (laps to contact), not by derivative, with episode latches, a shared cooldown; trend corrected by #1285, extended by #1572 and #1172.
 - `1285-lap-scale-trend-for-the-gap.md` — **Lap-scale gap trend** (#1285): corrects #933 — decide a lap-scale announcement on a lap-scale rate; a stopped-car regime a braking car cannot enter.
 - `1172-gap-calls-name-the-car.md` — **A line gains a car number** (#1172): refines #933 with #1127's pattern; the numbered branch is required; refined by #2230.
@@ -85,6 +85,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1119-faster-class-approaching.md` — **Faster class approaching** (#1119): no number that is only a guess; a follow-up tied to its first call by id; refined by #1199.
 - `1199-closing-car-safety-rating.md` — **Closing car's rating** (#1199): refines #1119 — offered until heard, remembered by approach id; the side read live; refined by #2064.
 - `1117-briefing-on-the-class-neighbors.md` — **Briefing on the class neighbors** (#1117): a clock in the catalog over offers from `race-model`; ratings said once through the shared record; the gate refuses a line whose every clause is empty.
+- `2239-the-car-ahead-after-a-pass.md` — **The car ahead after a pass** (#2239): the event says when, the live readers say who; a place between two lines on one event; a fact any line writes beside one only this line writes.
 - `2064-class-of-car-ahead.md` — **Class of the car ahead** (#2064): refines #1199 — one function names the line due among three contracts; a case tells the gate what the script said.
 
 ## Lap times, sectors and corner names
@@ -100,7 +101,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 
 ## Pit road, pit service and the pit limiter
 
-- `476-pit-readback.md` — **Pit readback** (#476, #481): compositional scenarios (several pools per fire) and the snapshot-at-fire-time pattern.
+- `476-pit-readback.md` — **Pit readback** (#476, #481): compositional scenarios (several pools per fire) and the snapshot-at-fire-time pattern; refined by #2157.
 - `479-pit-service-status.md` — **Pit-service status** (#479): a per-target opt-in across eight subjects and sentinel suppression (`*` → None); extended by #951.
 - `951-repeat-an-uncorrected-state-until-the.md` — **Pit-box positioning nags** (#951): extends #479 — repeat a latched, uncorrected state until fixed, on its own event and NOT in its transition sibling's family.
 - `474-autofuel-announced-when-it-is-switched.md` — **Autofuel switched** (#474): announce at a moment where the cause is knowable instead of guessing who flipped a shared bit; a sibling subject gets its own event; refined by #1869.
@@ -110,9 +111,10 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `650-re-entry-cooldown-on-the-approaching.md` — **Approaching-pits re-entry cooldown** (#650): extends #634 — a time window keeps one physical approach that bounces its edge from re-announcing; refined by #1728.
 - `1728-pit-entries-confirmed.md` — **Confirmed pit entries** (#1728): an ambiguous edge opens an episode; refines #622/#634/#650, extends #943/#1756.
 - `639-capability-gated-callout.md` — **Capability-gated limiter callouts** (#639): gate on a car capability read from the PRESENCE of a `dc*` field; the wording problem was later solved by #1051's second family.
-- `1051-pit-limiter-pit-speed-two-families.md` — **Pit limiter / pit speed families** (#1051): a gate on wording becomes a second family split by remedy; a negated fail-safe predicate fails loud; corrected by #1407, #1548.
+- `1051-pit-limiter-pit-speed-two-families.md` — **Pit limiter / pit speed families** (#1051): a gate on wording becomes a second family split by remedy; a negated fail-safe predicate fails loud; corrected by #1407, #1548; refined by #2157.
 - `1407-limiter-dropped-ends-at-the-pit.md` — **Limiter dropped ends at pit exit** (#1407): corrects #1051 — `endsOn` ends a line only true while a state holds; a frame's `cut` tail abandons it audibly.
 - `1548-a-gate-reads-the-signal-its.md` — **Limiter gates read the engaged bit** (#1548): corrects #1051 — a gate reads the signal its trigger's emitter reads (`EngineWarnings.PitSpeedLimiter`); extended by #1742.
+- `2157-an-urgent-line-out-of-a-recap.md` — **Limiter reminder out of the readback** (#2157): refines #476/#1051/#1869 — an urgent step gets its own contract, one below the flags with `interrupt`; check what used to wait behind the long line.
 - `1108-tire-wear-report-after-a-pit.md` — **Tire wear after a stop** (#1108): read a box-only value at its settled tick, gate on how the car reached the stall, publish behind another event on the same tick; refined by #1185, extended by #1211.
 - `1180-empty-pit-stop-release.md` — **Empty pit stop release** (#1180): infer a state the sim never reports, bounded to the captured shape; hold a line on the consumer so a one-tick state goes unsaid.
 
@@ -145,7 +147,7 @@ Entries record what was wired at the time: where one names an opt-in's per-famil
 - `1138-a-contract-level-speak-time-gate.md` — **Contract-level speak-time gate** (#1138, #1137): whether to speak at all is the contract's `speakGate`, not a script `if`; a cooldown claim commits only where the line will play.
 - `1185-a-bounded-queue-replaces-the-one.md` — **Bounded queue** (#1185, #1288): replaces #652's pending slot — replacement by `supersedeGroup`, not weight, a max wait, a clear on session change; lists the groups in use; refined by #1681.
 - `1681-a-cut-line-keeps-its-due.md` — **A cut line keeps its due time** (#1681): refines #1185/#758 — one clock for expiry, order and cap; an expired newcomer refused; `dropWhenCut` for a summary that must not replay.
-- `1869-a-line-that-corrects-a-long.md` — **A correction waits out the line it corrects** (#1869): refines #474 — a heavier line takes the max wait of the lighter one it follows, and a `speakGate` keeps it from going stale.
+- `1869-a-line-that-corrects-a-long.md` — **A correction waits out the line it corrects** (#1869): refines #474 — a heavier line takes the max wait of the lighter one it follows, and a `speakGate` keeps it from going stale; refined by #2157.
 - `1999-hold-routine-lines-before-a-coming-call.md` — **Lines held before a coming call** (#1999): extends #651/#1113 — a neutral "it is near" event, a kind of bus hold with a limit, exceptions through `passes`.
 
 ## Code-owned audio: SFX cues, key presses and acknowledgments

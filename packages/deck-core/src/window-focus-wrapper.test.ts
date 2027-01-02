@@ -905,18 +905,18 @@ describe("withWindowFocus (issue #1654)", () => {
       expect(log).toEqual(["handler:onKeyDown", "sound:long"]);
     });
 
-    it("plays a hold's long sound at the threshold", async () => {
+    it("plays a long press's sound at the threshold", async () => {
       vi.useFakeTimers();
       arrange();
       const handler = recordingHandler();
-      handler.keyPressShape = () => ({ kind: "hold", thresholdMs: 300 });
+      handler.keyPressShape = () => ({ kind: "release", thresholdMs: 300, short: true, long: true });
       const composed = withWindowFocus(withPressSounds(handler));
 
       await composed.onKeyDown!(ev("no-focus"));
       vi.advanceTimersByTime(300);
       await composed.onKeyUp!(ev("no-focus"));
 
-      expect(log).toEqual(["handler:onKeyDown", "sound:tap", "sound:long", "handler:onKeyUp"]);
+      expect(log).toEqual(["handler:onKeyDown", "sound:long", "handler:onKeyUp"]);
     });
 
     it("classifies a short dial release with the default dial shape", async () => {

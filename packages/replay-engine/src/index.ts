@@ -24,8 +24,6 @@
  */
 export { configureReplayEngine } from "./replay-engine-configure.js";
 export type { ReplayEngineController, ReplayEngineEnv } from "./replay-engine-env.js";
-export type { ReplayCursorClaim } from "./replay-cursor.js";
-export type { ReplaySpeed } from "./replay-jump-speed.js";
 export type { ReplayPosition } from "./replay-position-state.js";
 export {
   type CameraSwitchOptions,
@@ -41,6 +39,8 @@ export { pressReplay } from "./replay-dial-turns.js";
 export { areCarArraysOnScreen } from "./replay-car-arrays.js";
 export { findSession } from "./replay-lap-count.js";
 export { createReplayMomentReader, isMidSeek, isMoving, type ReplayMoment, type SimReading } from "./replay-moment.js";
+export type { MarkerDirection } from "./replay-markers.js";
+export { pressAddMarker, pressDeleteMarker, pressMarkerStep } from "./replay-marker-presses.js";
 export { pressReplaySpeed, type ReplayKeyCommand, type ReplayKeyPress } from "./replay-key-presses.js";
 export {
   createReplayStateGroup,
@@ -60,27 +60,4 @@ export {
   type ReplayPressResult,
   subscribeReplayGate,
 } from "./replay-command-gate.js";
-export {
-  beginReplayJump,
-  describeReplayJump,
-  type ReplayJump,
-  type ReplayJumpBeginOptions,
-  type ReplayJumpOptions,
-  type ReplayJumpOutcome,
-  type ReplayJumpReport,
-  runReplayJump,
-} from "./replay-jump-playback.js";
-export {
-  awaitReplayWalkStart,
-  recordedIndexAt,
-  type RecordedEntry,
-  type RecordedSpanRule,
-  type RecordedWalkResult,
-  type ReplayWalkDirection,
-  resolveReplayWalkStart,
-  type ReplayWalkStart,
-  type SettledReplayWalkStart,
-  walkRecordedEntries,
-  walkRecordedIndex,
-} from "./replay-record-walk.js";
 export { NO_CAR_IDX } from "./replay-record-step.js";

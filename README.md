@@ -125,6 +125,7 @@ packages/
   # Audio and the Race Engineer
   audio-native/                C++ N-API addon: the miniaudio six-channel mixer
   audio-service/               The mixer singleton: buses, volumes, the output device
+  audio-feedback/              The deck's own sounds: press sounds, volume ticks, when the output device stays open
   audio-assets/                Voice clips, sound effects, the clip generator, voice configs, packer and catalog
   callout-script/              The voice-pack contract: callout-script grammar and voice-pack.json rules
   voice-packs/                 Voice packs: scanner, catalog, installer, launch step, voice labels
@@ -187,6 +188,7 @@ packages/
 | **Audio and the Race Engineer** | |
 | `@iracedeck/audio-native` | C++ Node.js addon around miniaudio: a six-channel mixer with device selection; mocked off Windows |
 | `@iracedeck/audio-service` | The mixer singleton over `audio-native`: buses, volumes and the device lifecycle |
+| `@iracedeck/audio-feedback` | The sounds the deck makes for itself, for any sim: press sounds and their Test buttons, the volume step tick, the volume levels, and keeping the audio device open while the sim runs |
 | `@iracedeck/audio-assets` | The voice clips, `sfx/`, the ElevenLabs generator, per-voice configs, the voice-pack packer and the catalog |
 | `@iracedeck/callout-script` | The shared contract of a voice pack: the `callouts.json` grammar and parser and the `voice-pack.json` rules |
 | `@iracedeck/voice-packs` | The voice-pack stack: scanner, catalog, download and installer, the launch step that keeps the `default` pack installed |

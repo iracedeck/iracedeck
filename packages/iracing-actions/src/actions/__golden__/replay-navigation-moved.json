@@ -1,0 +1,247 @@
+{
+  "keys 0": {
+    "shown in a replay": {
+      "{\"navigation\":\"next-session\"}": "SESSION | NEXT #66218b247d63",
+      "{\"navigation\":\"prev-session\"}": "SESSION | PREVIOUS #572a2e28a6fe",
+      "{\"navigation\":\"next-lap\"}": "L | NEXT | LAP #3fea5f1e07c7",
+      "{\"navigation\":\"prev-lap\"}": "L | PREVIOUS | LAP #3105ec374da5",
+      "{\"navigation\":\"next-incident\"}": "! | INCIDENT | NEXT #c3074e659b1f",
+      "{\"navigation\":\"prev-incident\"}": "! | INCIDENT | PREVIOUS #b7c13a4ce21b",
+      "{\"navigation\":\"jump-to-start\"}": "JUMP TO | START #53ed02fe0d80",
+      "{\"navigation\":\"jump-to-end\"}": "JUMP TO | END #872b54820761",
+      "{\"navigation\":\"set-play-position\"}": "POSITION | SET #9aa83ce2e4d8",
+      "{\"navigation\":\"search-session-time\"}": "TIME | SEARCH #75cb9f02467c",
+      "{\"navigation\":\"erase-tape\"}": "TAPE | ERASE #4ebdc9eb44d3",
+      "{\"navigation\":\"next-session\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 #5c5fa37df5e9"
+    },
+    "{\"navigation\":\"next-session\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.nextSession",
+          "press sound tap"
+        ],
+        "soon": "SESSION | NEXT #66218b247d63",
+        "atRest": "SESSION | NEXT #66218b247d63"
+      },
+      "held": {
+        "sent": [
+          "replay.nextSession",
+          "press sound tap"
+        ],
+        "soon": "SESSION | NEXT #66218b247d63",
+        "atRest": "SESSION | NEXT #66218b247d63"
+      }
+    },
+    "{\"navigation\":\"prev-session\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.prevSession",
+          "press sound tap"
+        ],
+        "soon": "SESSION | PREVIOUS #572a2e28a6fe",
+        "atRest": "SESSION | PREVIOUS #572a2e28a6fe"
+      },
+      "held": {
+        "sent": [
+          "replay.prevSession",
+          "press sound tap"
+        ],
+        "soon": "SESSION | PREVIOUS #572a2e28a6fe",
+        "atRest": "SESSION | PREVIOUS #572a2e28a6fe"
+      }
+    },
+    "{\"navigation\":\"next-lap\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.nextLap",
+          "press sound tap"
+        ],
+        "soon": "L | NEXT | LAP #3fea5f1e07c7",
+        "atRest": "L | NEXT | LAP #3fea5f1e07c7"
+      },
+      "held": {
+        "sent": [
+          "replay.nextLap",
+          "press sound tap"
+        ],
+        "soon": "L | NEXT | LAP #3fea5f1e07c7",
+        "atRest": "L | NEXT | LAP #3fea5f1e07c7"
+      }
+    },
+    "{\"navigation\":\"prev-lap\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.prevLap",
+          "press sound tap"
+        ],
+        "soon": "L | PREVIOUS | LAP #3105ec374da5",
+        "atRest": "L | PREVIOUS | LAP #3105ec374da5"
+      },
+      "held": {
+        "sent": [
+          "replay.prevLap",
+          "press sound tap"
+        ],
+        "soon": "L | PREVIOUS | LAP #3105ec374da5",
+        "atRest": "L | PREVIOUS | LAP #3105ec374da5"
+      }
+    },
+    "{\"navigation\":\"next-incident\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.nextIncident",
+          "press sound tap"
+        ],
+        "soon": "! | INCIDENT | NEXT #c3074e659b1f",
+        "atRest": "! | INCIDENT | NEXT #c3074e659b1f"
+      },
+      "held": {
+        "sent": [
+          "replay.nextIncident",
+          "press sound tap"
+        ],
+        "soon": "! | INCIDENT | NEXT #c3074e659b1f",
+        "atRest": "! | INCIDENT | NEXT #c3074e659b1f"
+      }
+    },
+    "{\"navigation\":\"prev-incident\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.prevIncident",
+          "press sound tap"
+        ],
+        "soon": "! | INCIDENT | PREVIOUS #b7c13a4ce21b",
+        "atRest": "! | INCIDENT | PREVIOUS #b7c13a4ce21b"
+      },
+      "held": {
+        "sent": [
+          "replay.prevIncident",
+          "press sound tap"
+        ],
+        "soon": "! | INCIDENT | PREVIOUS #b7c13a4ce21b",
+        "atRest": "! | INCIDENT | PREVIOUS #b7c13a4ce21b"
+      }
+    },
+    "{\"navigation\":\"jump-to-start\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.goToStart",
+          "press sound tap"
+        ],
+        "soon": "JUMP TO | START #53ed02fe0d80",
+        "atRest": "JUMP TO | START #53ed02fe0d80"
+      },
+      "held": {
+        "sent": [
+          "replay.goToStart",
+          "press sound tap"
+        ],
+        "soon": "JUMP TO | START #53ed02fe0d80",
+        "atRest": "JUMP TO | START #53ed02fe0d80"
+      }
+    },
+    "{\"navigation\":\"jump-to-end\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.goToEnd",
+          "press sound tap"
+        ],
+        "soon": "JUMP TO | END #872b54820761",
+        "atRest": "JUMP TO | END #872b54820761"
+      },
+      "held": {
+        "sent": [
+          "replay.goToEnd",
+          "press sound tap"
+        ],
+        "soon": "JUMP TO | END #872b54820761",
+        "atRest": "JUMP TO | END #872b54820761"
+      }
+    },
+    "{\"navigation\":\"set-play-position\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.setPlayPosition 0 0",
+          "press sound tap"
+        ],
+        "soon": "POSITION | SET #9aa83ce2e4d8",
+        "atRest": "POSITION | SET #9aa83ce2e4d8"
+      },
+      "held": {
+        "sent": [
+          "replay.setPlayPosition 0 0",
+          "press sound tap"
+        ],
+        "soon": "POSITION | SET #9aa83ce2e4d8",
+        "atRest": "POSITION | SET #9aa83ce2e4d8"
+      }
+    },
+    "{\"navigation\":\"search-session-time\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "TIME | SEARCH #75cb9f02467c",
+        "atRest": "TIME | SEARCH #75cb9f02467c"
+      },
+      "held": {
+        "sent": [
+          "replay.searchSessionTime 0 0",
+          "press sound tap"
+        ],
+        "soon": "TIME | SEARCH #75cb9f02467c",
+        "atRest": "TIME | SEARCH #75cb9f02467c"
+      }
+    },
+    "{\"navigation\":\"erase-tape\"} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.eraseTape",
+          "press sound tap"
+        ],
+        "soon": "TAPE | ERASE #4ebdc9eb44d3",
+        "atRest": "TAPE | ERASE #4ebdc9eb44d3"
+      },
+      "held": {
+        "sent": [
+          "replay.eraseTape",
+          "press sound tap"
+        ],
+        "soon": "TAPE | ERASE #4ebdc9eb44d3",
+        "atRest": "TAPE | ERASE #4ebdc9eb44d3"
+      }
+    },
+    "{\"navigation\":\"next-session\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in a replay": {
+      "tapped": {
+        "sent": [
+          "replay.nextSession",
+          "press sound tap"
+        ],
+        "soon": "LAP 2 #5c5fa37df5e9",
+        "atRest": "LAP 2 #5c5fa37df5e9"
+      },
+      "held": {
+        "sent": [
+          "replay.nextSession",
+          "press sound tap"
+        ],
+        "soon": "LAP 2 #5c5fa37df5e9",
+        "atRest": "LAP 2 #5c5fa37df5e9"
+      }
+    },
+    "shown without the sim": {
+      "{\"navigation\":\"next-session\"}": "SESSION | NEXT #35643be856d9",
+      "{\"navigation\":\"prev-session\"}": "SESSION | PREVIOUS #81a44c97745b",
+      "{\"navigation\":\"next-lap\"}": "L | NEXT | LAP #8a588c781a39",
+      "{\"navigation\":\"prev-lap\"}": "L | PREVIOUS | LAP #586d97b6a241",
+      "{\"navigation\":\"next-incident\"}": "! | INCIDENT | NEXT #036bc3b43681",
+      "{\"navigation\":\"prev-incident\"}": "! | INCIDENT | PREVIOUS #8517b72fa4f2",
+      "{\"navigation\":\"jump-to-start\"}": "JUMP TO | START #0690ab05741c",
+      "{\"navigation\":\"jump-to-end\"}": "JUMP TO | END #3e8d1692c983",
+      "{\"navigation\":\"set-play-position\"}": "POSITION | SET #d5940e281575",
+      "{\"navigation\":\"search-session-time\"}": "TIME | SEARCH #b47fcbda5da7",
+      "{\"navigation\":\"erase-tape\"}": "TAPE | ERASE #7b596573bac3",
+      "{\"navigation\":\"next-session\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP  #1ead94f03b83"
+    }
+  }
+}

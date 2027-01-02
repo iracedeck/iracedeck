@@ -3,7 +3,8 @@
  * whether there is anything to send, then goes through the replay engine's one
  * camera-switch waiter (#1467), which holds it while a replay jump is under
  * way. A press with nothing to send never reaches the waiter, so it replaces
- * no switch that waits there. The picks themselves are `car-picks/`.
+ * no switch that waits there. The picks themselves are `car-picks/`, the
+ * switches that keep the car `camera-group-switches.ts`.
  */
 import { type BindingGuard, getBindingDispatcher } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
@@ -11,6 +12,14 @@ import type { CarWalkDirection } from "@iracedeck/race-model";
 import { createReplayMomentReader, isMidSeek, isMoving, requestCameraSwitch } from "@iracedeck/replay-engine";
 import type { CommandOrigin, SendOptions, SendOptionsFor, SendOutcome } from "@iracedeck/sim-contract";
 
+import {
+  canKeepCar,
+  canStepCameraGroup,
+  findCameraGroup,
+  sendCameraGroup,
+  sendCameraGroupStep,
+  sendDrivingCameraStep,
+} from "./camera-group-switches.js";
 import { CAR_CYCLE_BINDING_KEYS } from "./car-cycle-bindings.js";
 import { noteCameraKeyTap } from "./car-picks/car-cycle-focus.js";
 import {
@@ -62,11 +71,13 @@ export function createCameraSenders(logger: ILogger, { racePositions }: CameraSe
    * dropped if by then it is no longer wanted or the sim has gone. A replay
    * left meanwhile does not drop it: iRacing takes a camera switch live too.
    * A dial's carries no token of who asked, so its box shows nothing of a wait.
+   * One that keeps the car leaves a search through the laps alone.
    */
   const requestSwitch = (
     name: string,
     { origin: { contextId, isDial = false }, isStillWanted = () => true }: SendOptions,
     send: () => boolean | Promise<SendOutcome>,
+    { keepsCar = false }: { readonly keepsCar?: boolean } = {},
   ): Sent => {
     let outcome: Sent = "waiting";
     let hasAnswered = false;
@@ -75,6 +86,7 @@ export function createCameraSenders(logger: ILogger, { racePositions }: CameraSe
     void requestCameraSwitch(send, {
       ...(!isDial && { origin: contextId }),
       by: name,
+      interruptsWalks: !keepsCar,
       label: "Camera",
       name,
       asked: `${name} asked for`,
@@ -213,6 +225,12 @@ export function createCameraSenders(logger: ILogger, { racePositions }: CameraSe
       });
     };
 
+  /** iRacing's own Next / Previous Sub Camera key: its commands switch a group, never a camera within one (#852). */
+  const tapSubCameraKey =
+    (direction: CarWalkDirection): BindingGuard =>
+    (options, { isBound, press }) =>
+      isBound() ? requestSwitch(`${direction} sub-camera`, options, press, { keepsCar: true }) : press();
+
   const switchToPosition = (options: SendOptionsFor<"camera.position">): Sent => {
     const { value: position } = options;
 
@@ -243,6 +261,37 @@ export function createCameraSenders(logger: ILogger, { racePositions }: CameraSe
   const switchToMyCar: Sender = (options) =>
     canAskMyCar(reads) ? requestSwitch("my car", options, () => sendMyCar(reads)) : "not-sent";
 
+  const switchToGroup = (options: SendOptionsFor<"camera.group">): Sent => {
+    const { value: asked } = options;
+    const found = findCameraGroup(asked, reads);
+
+    return found !== null && canKeepCar(found.name, reads)
+      ? requestSwitch(`${found.name} camera`, options, () => sendCameraGroup(asked, reads), { keepsCar: true })
+      : "not-sent";
+  };
+
+  const stepGroup =
+    (direction: CarWalkDirection) =>
+    (options: SendOptionsFor<"camera.nextGroup">): Sent => {
+      const name = `${direction} camera group`;
+      const { value: names, steps = 1 } = options;
+
+      return canStepCameraGroup(names, reads) && canKeepCar(name, reads)
+        ? requestSwitch(name, options, () => sendCameraGroupStep(names, direction, steps, reads), { keepsCar: true })
+        : "not-sent";
+    };
+
+  const stepDrivingCamera =
+    (direction: CarWalkDirection): Sender =>
+    (options) => {
+      const name = `${direction} driving camera`;
+      const { steps = 1 } = options;
+
+      return canKeepCar(name, reads)
+        ? requestSwitch(name, options, () => sendDrivingCameraStep(direction, steps, reads), { keepsCar: true })
+        : "not-sent";
+    };
+
   return {
     senders: {
       "camera.myCar": switchToMyCar,
@@ -255,10 +304,17 @@ export function createCameraSenders(logger: ILogger, { racePositions }: CameraSe
       "camera.mostExciting": focusOn("focus-on-most-exciting"),
       "camera.position": switchToPosition,
       "camera.carNumber": switchToCarNumber,
+      "camera.group": switchToGroup,
+      "camera.nextGroup": stepGroup("next"),
+      "camera.previousGroup": stepGroup("previous"),
+      "camera.nextDrivingCamera": stepDrivingCamera("next"),
+      "camera.previousDrivingCamera": stepDrivingCamera("previous"),
     },
     guards: {
       "camera.nextCar": tapCarKey("next"),
       "camera.previousCar": tapCarKey("previous"),
+      "camera.nextSubCamera": tapSubCameraKey("next"),
+      "camera.previousSubCamera": tapSubCameraKey("previous"),
     },
   };
 }

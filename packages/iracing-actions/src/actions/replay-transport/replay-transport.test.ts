@@ -6,12 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { passThroughDialFunnel } from "../../shared/dial-funnel.test-support.js";
 import { engineOverDeck } from "../../shared/replay-engine-deck.test-support.js";
-import {
-  generateReplayTransportSvg,
-  REPLAY_TRANSPORT_UUID,
-  ReplayTransport,
-  ReplayTransportSettings,
-} from "./replay-transport.js";
+import { REPLAY_TRANSPORT_UUID, ReplayTransport, replayTransportFace } from "./replay-transport.js";
 
 vi.mock("@iracedeck/icons/replay-transport/play.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">{{mainLabel}} {{subLabel}}</svg>',
@@ -64,8 +59,6 @@ vi.mock("@iracedeck/deck-core", async () => ({
     setDialNameCard = passThroughDialFunnel().setDialNameCard;
     logger = { trace: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn() };
-    setKeyImage = vi.fn();
-    setRegenerateCallback = vi.fn();
     setDeprecations = vi.fn();
   },
   generateBorderParts: vi.fn(() => ({ defs: "", rects: "" })),
@@ -126,90 +119,20 @@ describe("ReplayTransport", () => {
     resetEngine();
   });
 
-  describe("generateReplayTransportSvg", () => {
-    const ALL_TRANSPORTS = [
-      "play",
-      "pause",
-      "stop",
-      "fast-forward",
-      "rewind",
-      "slow-motion",
-      "frame-forward",
-      "frame-backward",
-    ] as const;
+  it.each([
+    ["play", "PLAY"],
+    ["pause", "PAUSE"],
+    ["stop", "STOP"],
+    ["fast-forward", "FAST\nFORWARD"],
+    ["rewind", "REWIND"],
+    ["slow-motion", "SLOW\nMOTION"],
+    ["frame-forward", "FRAME FWD"],
+    ["frame-backward", "FRAME BACK"],
+  ] as const)("shows its icon and its title for %s", (transport, title) => {
+    const face = replayTransportFace({ transport });
 
-    it.each(ALL_TRANSPORTS)("should generate a valid data URI for %s", (transport) => {
-      const result = generateReplayTransportSvg(ReplayTransportSettings.parse({ transport }));
-
-      expect(result).toContain("data:image/svg+xml");
-    });
-
-    it("should produce different icons for different transport actions", () => {
-      const results = ALL_TRANSPORTS.map((transport) =>
-        generateReplayTransportSvg(ReplayTransportSettings.parse({ transport })),
-      );
-
-      const uniqueResults = new Set(results);
-      expect(uniqueResults.size).toBe(ALL_TRANSPORTS.length);
-    });
-
-    it("should include PLAY label for play transport", () => {
-      const result = generateReplayTransportSvg(ReplayTransportSettings.parse({ transport: "play" }));
-
-      expect(decodeURIComponent(result)).toContain("PLAY");
-    });
-
-    it("should include PAUSE label for pause transport", () => {
-      const result = generateReplayTransportSvg(ReplayTransportSettings.parse({ transport: "pause" }));
-
-      expect(decodeURIComponent(result)).toContain("PAUSE");
-    });
-
-    it("should include STOP label for stop transport", () => {
-      const result = generateReplayTransportSvg(ReplayTransportSettings.parse({ transport: "stop" }));
-
-      expect(decodeURIComponent(result)).toContain("STOP");
-    });
-
-    it("should include FORWARD and FAST labels for fast-forward transport", () => {
-      const decoded = decodeURIComponent(
-        generateReplayTransportSvg(ReplayTransportSettings.parse({ transport: "fast-forward" })),
-      );
-
-      expect(decoded).toContain("FORWARD");
-      expect(decoded).toContain("FAST");
-    });
-
-    it("should include REWIND label for rewind transport", () => {
-      const result = generateReplayTransportSvg(ReplayTransportSettings.parse({ transport: "rewind" }));
-
-      expect(decodeURIComponent(result)).toContain("REWIND");
-    });
-
-    it("should include MOTION and SLOW labels for slow-motion transport", () => {
-      const decoded = decodeURIComponent(
-        generateReplayTransportSvg(ReplayTransportSettings.parse({ transport: "slow-motion" })),
-      );
-
-      expect(decoded).toContain("MOTION");
-      expect(decoded).toContain("SLOW");
-    });
-
-    it("should include FRAME FWD label for frame-forward", () => {
-      const decoded = decodeURIComponent(
-        generateReplayTransportSvg(ReplayTransportSettings.parse({ transport: "frame-forward" })),
-      );
-
-      expect(decoded).toContain("FRAME FWD");
-    });
-
-    it("should include FRAME BACK label for frame-backward", () => {
-      const decoded = decodeURIComponent(
-        generateReplayTransportSvg(ReplayTransportSettings.parse({ transport: "frame-backward" })),
-      );
-
-      expect(decoded).toContain("FRAME BACK");
-    });
+    expect(face.title).toBe(title);
+    expect(face.iconSvg).toContain("svg");
   });
 
   describe("every command takes the replay cursor first (#1334)", () => {
@@ -287,14 +210,15 @@ describe("ReplayTransport", () => {
       probe.expectTakenBefore("replay-transport-rewind", "rewind");
     });
 
-    it("a Rewind key with an invalid title position still shows the Rewind icon", async () => {
-      await action.onWillAppear(
-        cursorTestEvent({ transport: "rewind", titleOverrides: { customPosition: 500 } }) as any,
+    it("a Rewind key with an invalid title position still shows the Rewind icon", () => {
+      const face = replayTransportFace(
+        (action["keyView"] as any).readSettings(
+          { transport: "rewind", titleOverrides: { customPosition: 500 } },
+          "ctx-1",
+        ),
       );
 
-      const icon = decodeURIComponent(vi.mocked(action["setKeyImage"]).mock.calls[0]?.[1] as string);
-      expect(icon).toContain("REWIND");
-      expect(icon).not.toContain("PLAY");
+      expect(face).toEqual(replayTransportFace({ transport: "rewind" }));
     });
   });
 

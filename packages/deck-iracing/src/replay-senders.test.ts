@@ -1,4 +1,12 @@
-import { pressJumpToFastestLap, pressJumpToRaceStart, pressReplay, pressReplaySpeed } from "@iracedeck/replay-engine";
+import {
+  pressAddMarker,
+  pressDeleteMarker,
+  pressJumpToFastestLap,
+  pressJumpToRaceStart,
+  pressMarkerStep,
+  pressReplay,
+  pressReplaySpeed,
+} from "@iracedeck/replay-engine";
 import { SIM_INTENTS } from "@iracedeck/sim-contract";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,6 +18,9 @@ vi.mock("@iracedeck/replay-engine", () => ({
   pressReplaySpeed: vi.fn(() => ({ kind: "held" })),
   pressJumpToFastestLap: vi.fn(() => ({ kind: "started" })),
   pressJumpToRaceStart: vi.fn(() => ({ kind: "ignored" })),
+  pressMarkerStep: vi.fn(async () => ({ kind: "sent", ok: true })),
+  pressAddMarker: vi.fn(() => ({ kind: "sent", ok: true })),
+  pressDeleteMarker: vi.fn(() => ({ kind: "not-sent", reason: "none near enough" })),
 }));
 
 vi.mock("./command-progress.js", () => ({ reportFailedPress: vi.fn() }));
@@ -36,10 +47,37 @@ describe("REPLAY_SENDERS", () => {
     });
   });
 
-  it("asks for a command of its own per intent", async () => {
-    const keys = Object.entries(REPLAY_SENDERS).filter(([intent]) => !/setSpeed|FastestLap|RaceStart/.test(intent));
+  it("steps from marker to marker, as many on as asked", async () => {
+    expect(await REPLAY_SENDERS["replay.nextMarker"]({ origin: { ...origin, isDial: true }, steps: 3 })).toBe("sent");
+    expect(pressMarkerStep).toHaveBeenLastCalledWith("next", {
+      origin: "key-1",
+      repeat: true,
+      isDial: true,
+      steps: 3,
+    });
 
-    for (const [, send] of keys) await send({ origin, value: 1 });
+    await REPLAY_SENDERS["replay.previousMarker"]({ origin });
+    expect(pressMarkerStep).toHaveBeenLastCalledWith("previous", expect.objectContaining({ origin: "key-1" }));
+  });
+
+  it("adds and deletes a marker, and hands back whether that came to anything", () => {
+    const which = { within: 10, sparesIncidents: true };
+
+    expect(REPLAY_SENDERS["replay.addMarker"]({ origin, value: 5 })).toBe("sent");
+    expect(pressAddMarker).toHaveBeenCalledWith(5);
+    expect(REPLAY_SENDERS["replay.deleteMarker"]({ origin, value: which })).toBe(
+      outcomeOf({ kind: "not-sent" } as never),
+    );
+    expect(pressDeleteMarker).toHaveBeenCalledWith(which);
+  });
+
+  it("asks for a command of its own per intent", async () => {
+    const keys = Object.entries(REPLAY_SENDERS).filter(
+      ([intent]) => !/setSpeed|FastestLap|RaceStart|Marker/.test(intent),
+    );
+
+    // Each is handed one value here, whatever its own type is: only the command it names counts.
+    for (const [, send] of keys) await (send as (press: object) => unknown)({ origin, value: 1 });
 
     const commands = vi.mocked(pressReplay).mock.calls.map(([command]) => command);
 

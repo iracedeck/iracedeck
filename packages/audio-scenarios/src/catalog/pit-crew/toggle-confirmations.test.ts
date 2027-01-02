@@ -324,7 +324,7 @@ describe("AUTO_FUEL_CONTRACTS (issue #474)", () => {
     for (const id of AUTO_FUEL_SCENARIO_IDS) expect(TOGGLE_CONFIRMATION_SCENARIO_IDS).not.toContain(id);
   });
 
-  it("shares the manual fuel pair's family and scheduling — default weight, no interrupt, not queueable, framed", () => {
+  it("shares the manual fuel pair's family and scheduling — default weight, no interrupt, framed — but waits behind a heavier line (#2157)", () => {
     for (const c of AUTO_FUEL_CONTRACTS) {
       expect(c.family).toBe("pit-service.fuel");
       expect(c.when?.event).toBe("pitService.autoFuelSwitched");
@@ -333,7 +333,8 @@ describe("AUTO_FUEL_CONTRACTS (issue #474)", () => {
       expect(c.base).toBe("voice/{voice}");
       expect(c.weight).toBeUndefined();
       expect(c.interrupt).toBeUndefined();
-      expect(c.queueable).toBeUndefined();
+      expect(c.queueable).toBe(true);
+      expect(c.dropWhenCut).toBeUndefined();
       expect(c.frame).toBeUndefined();
       expect("sequence" in c).toBe(false);
     }

@@ -11,7 +11,7 @@
  * change, regenerate it with `DECK_GOLDEN_UPDATE=1 pnpm test <this file>` and
  * say in the pull request what changed.
  */
-import type { ReplaySpeed } from "@iracedeck/replay-engine";
+import type { ReplaySpeed } from "@iracedeck/replay-engine/testing";
 import { raceSessionInfo } from "@iracedeck/sim-events-iracing/testing";
 import { readFileSync, writeFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

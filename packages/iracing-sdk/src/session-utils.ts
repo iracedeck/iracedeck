@@ -3,6 +3,7 @@
  *
  * Functions for extracting driver and car information from iRacing session data.
  */
+import { normalizeCameraGroupName } from "@iracedeck/app-constants";
 
 interface DriverEntry {
   CarIdx: number;
@@ -11,7 +12,8 @@ interface DriverEntry {
   CarNumberRaw: number;
   CarIsPaceCar?: number;
   IsSpectator?: number;
-  UserName?: string;
+  /** A name made of digits comes as a number. */
+  UserName?: string | number | null;
   CarIsAI?: number;
 }
 
@@ -192,9 +194,9 @@ function findDriverByCarNumber(sessionInfo: unknown, carNumber: string): DriverE
   if (!target) return undefined;
 
   const driverInfo = (sessionInfo as Record<string, unknown>)?.DriverInfo as Record<string, unknown> | undefined;
-  const drivers = driverInfo?.Drivers as DriverEntry[] | undefined;
+  const drivers = driverInfo?.Drivers as (DriverEntry | null)[] | undefined;
 
-  return drivers?.find((d) => cleanCarNumber(d.CarNumber) === target);
+  return drivers?.find((d): d is DriverEntry => d !== null && cleanCarNumber(d.CarNumber) === target);
 }
 
 /**
@@ -261,13 +263,15 @@ export function getAllCarNumbers(
   excludeSpectators = false,
 ): Array<{ carIdx: number; carNumber: string; carNumberRaw: number; userName: string }> {
   const driverInfo = (sessionInfo as Record<string, unknown>)?.DriverInfo as Record<string, unknown> | undefined;
-  const drivers = driverInfo?.Drivers as DriverEntry[] | undefined;
+  const drivers = driverInfo?.Drivers as (DriverEntry | null)[] | undefined;
 
   if (!drivers) return [];
 
   const result: Array<{ carIdx: number; carNumber: string; carNumberRaw: number; userName: string }> = [];
 
   for (const driver of drivers) {
+    if (!driver) continue;
+
     if (excludePaceCar && driver.CarIsPaceCar === 1) continue;
 
     if (excludeSpectators && driver.IsSpectator === 1) continue;
@@ -280,7 +284,7 @@ export function getAllCarNumbers(
       carIdx: driver.CarIdx,
       carNumber: cleaned,
       carNumberRaw: driver.CarNumberRaw,
-      userName: driver.UserName ?? "",
+      userName: String(driver.UserName ?? ""),
     });
   }
 
@@ -347,44 +351,6 @@ function cameraGroupNameText(value: unknown): string {
   if (typeof value === "string") return value;
 
   return typeof value === "number" || typeof value === "boolean" ? String(value) : "";
-}
-
-/**
- * Camera group names the sim (or an older saved subset) spells differently
- * from their canonical name. One capture reports `Pit Lane2` where every other
- * one says `Pit Lane 2` (#958).
- */
-const LEGACY_CAMERA_GROUP_NAMES: ReadonlyMap<string, string> = new Map([["Pit Lane2", "Pit Lane 2"]]);
-
-/**
- * The canonical spelling of a camera group name: `Pit Lane2` becomes
- * `Pit Lane 2`, and every other name is returned as it is (no trimming, no
- * case change: a camera file's names are the user's).
- *
- * The one normalisation every reader of a group name shares — the camera
- * catalog that records names (#1653), and Camera Controls, which matches a
- * stored name against the session's list. A `Map`, not an object literal, so
- * a name such as `constructor` is never looked up on a prototype.
- */
-export function normalizeCameraGroupName(name: string): string {
-  return LEGACY_CAMERA_GROUP_NAMES.get(name) ?? name;
-}
-
-/** The legacy spellings keyed and valued in lower case, for {@link foldCameraGroupName}. */
-const LEGACY_CAMERA_GROUP_NAMES_FOLDED: ReadonlyMap<string, string> = new Map(
-  [...LEGACY_CAMERA_GROUP_NAMES].map(([variant, canonical]) => [variant.toLowerCase(), canonical.toLowerCase()]),
-);
-
-/**
- * A camera group name folded for a case-insensitive comparison: lower case,
- * with the legacy spellings of {@link normalizeCameraGroupName} mapped in any
- * case. Two names that fold alike name the same group unless a session holds
- * both, when only an exact match tells them apart (#1653).
- */
-export function foldCameraGroupName(name: string): string {
-  const lower = name.toLowerCase();
-
-  return LEGACY_CAMERA_GROUP_NAMES_FOLDED.get(lower) ?? lower;
 }
 
 /**
@@ -503,9 +469,9 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  */
 function findDriver(sessionInfo: unknown, carIdx: number): DriverEntry | null {
   const driverInfo = (sessionInfo as Record<string, unknown>)?.DriverInfo as Record<string, unknown> | undefined;
-  const drivers = driverInfo?.Drivers as DriverEntry[] | undefined;
+  const drivers: unknown = driverInfo?.Drivers;
 
-  if (!drivers) return null;
+  if (!Array.isArray(drivers)) return null;
 
-  return drivers.find((d) => d.CarIdx === carIdx) ?? null;
+  return (drivers as (DriverEntry | null)[]).find((d) => d?.CarIdx === carIdx) ?? null;
 }

@@ -20,7 +20,8 @@ export const POSITION_CALLOUTS = defineCalloutFamily({
      * Opt-in for the places-gained-or-lost-in-the-pits line (issue #1756): about
      * ten seconds after the player rejoins the circuit from a stop or a
      * drive-through, the engineer says it cost or gained places, then the
-     * current position. Races only; silent when the visit changed nothing.
+     * current position. Races only. A visit that
+     * changed nothing is said only when that is certain (issue #2027).
      * Ships on (no `default`). Switching it off silences the line only: the
      * translator still holds the overtake calls through the visit, so its places
      * are never announced as overtakes.

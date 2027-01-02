@@ -759,12 +759,20 @@ export function createIncidentsState(): IncidentsState {
  * A car of the field as a pit-stop window saw it at its entry (issue #1756,
  * decision 5a): which side of the player the canonical order ranked it on, and
  * the session-info identity in its slot. Two readings name the same car only
- * when the carIdx and all three identity fields match.
+ * when the carIdx and the whole {@link PitStopCarIdentity} match.
  */
 export type PitStopEntryCar = {
   carIdx: number;
   /** Whether the canonical order ranked it ahead of the player on the entry tick. */
   ahead: boolean;
+  /** `CarIdxClass` when the window opened (#2027); `null` when it held no number for the car. */
+  class: number | null;
+  /** Who was in the slot; `null` when the roster could not name it, which keeps the car out of the places lost (#2027). */
+  identity: PitStopCarIdentity | null;
+};
+
+/** What tells one entrant in a slot from another. */
+export type PitStopCarIdentity = {
   /** `DriverInfo.Drivers[].TeamID` when non-zero, else `0`: a team car keeps its identity across a driver swap. */
   teamId: number;
   /** `UserID` when the slot has no team, else `null`: the team stands for the car then. */
@@ -817,10 +825,12 @@ export type PitStopPositionState = {
   entryClassPosition: number;
   /**
    * The open window's entry cars (decision 5a): every car the canonical order
-   * ranked on the entry tick but the player's, that the roster could name,
-   * with the side of the player it was on. Empty while closed.
+   * ranked on the entry tick but the player's, the pace car and spectators
+   * aside, with the side of the player it was on. Empty while closed.
    */
   entryCars: readonly PitStopEntryCar[];
+  /** The player's own `CarIdxClass` when the window opened (#2027); `null` when it held no number, and while closed. */
+  entryPlayerClass: number | null;
   /**
    * Cars the open window leaves out of its count (decision 5a), by carIdx: a
    * car the order held at its last known score (`positionFrozen`) at a replay
@@ -886,6 +896,7 @@ export function createPitStopPositionState(): PitStopPositionState {
     entryPosition: 0,
     entryClassPosition: 0,
     entryCars: [],
+    entryPlayerClass: null,
     excludedCars: [],
     entryPlacesBeforeReplay: null,
     reachedPitRoad: false,
@@ -1778,6 +1789,12 @@ export type IncidentAheadState = {
   places: Array<{ pct: number; lastActiveAt: number }>;
   /** The corners an incident was just published in: where each starts on the lap, and the `SessionTime` of the call. */
   calledCorners: Array<{ startPct: number; at: number }>;
+  /**
+   * The cars on pit road and those that have not got going since, by `CarIdx`:
+   * the `SessionTime` each came onto the track, `null` before that. Kept
+   * through the silent phases, when cars leave the pits too.
+   */
+  leavingPits: Partial<Record<number, { joinedAt: number | null }>>;
   /** `SessionTime` before which no car's slowness counts; `null` before the first tick. */
   notBefore: number | null;
   /** `SessionTime` of the last tick, to see a gap by; `null` before the first. */
@@ -1806,6 +1823,7 @@ export function createIncidentAheadState(): IncidentAheadState {
     used: {},
     places: [],
     calledCorners: [],
+    leavingPits: {},
     notBefore: null,
     lastTickAt: null,
     finish: { over: false, chequered: false, playerPct: null, lap: null, at: null },
