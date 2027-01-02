@@ -63,7 +63,7 @@ What a marker remembers depends on where you add it:
 
 A marker without a camera keeps the one on screen, and so does one whose camera the session doesn't have. Markers from before version 3.14 remember neither, so a jump to them leaves the camera alone, as does one to a car that is no longer in the session's list. All later markers remember both whatever the setting says, so you can change your mind and it works for the markers you already have.
 
-The camera changes once the replay has arrived, before it starts playing again. A car or camera you pick while the jump is still on its way comes after it, so your pick stays. With Camera Controls' **Auto Group on Car Change** on, **Marker's car** brings the next camera of your list along, and **Marker's car and camera** uses the marker's own.
+The camera changes once the replay has arrived, before it starts playing again. A car or camera you pick while the jump is still on its way comes after it, so your pick stays. One you pick while the press still waits for a search to land does not. With Camera Controls' **Auto Group on Car Change** on, **Marker's car** brings the next camera of your list along, and **Marker's car and camera** uses the marker's own.
 
 To change what a marker remembers, delete it and add it again.
 

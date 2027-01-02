@@ -343,13 +343,16 @@ describe("a camera pick around the jump", () => {
   });
 
   it.each([
-    ["car-camera", 11, []],
-    ["car", 11, ["pick"]],
-    ["car-camera", 20, ["showView 42 11"]],
+    ["car-camera", 11, false, []],
+    ["car", 11, false, ["pick"]],
+    ["car", 11, true, ["showView 42 null", "pick"]],
+    ["car-camera", 20, false, ["showView 42 11"]],
   ] as const)(
-    "of Auto Group's, for a change to the marker's own car seen late, under %s with group %i on screen",
-    async (view, CamGroupNumber, calls) => {
+    "of Auto Group's, for a change to the marker's own car seen late, under %s with group %i on screen, a director choosing: %s",
+    async (view, CamGroupNumber, isDirectorChoosing, calls) => {
       const deck = start({ speed: AT_1X }, { frame: 15_000, ...CAR_42 });
+
+      deck.isDirectorChoosing = isDirectorChoosing;
 
       deck.view = view;
       deck.camera = { CamCarIdx: 3, CamGroupNumber };

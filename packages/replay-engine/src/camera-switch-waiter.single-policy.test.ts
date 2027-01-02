@@ -305,10 +305,10 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
     expect(exceptionProblems(EXCEPTIONS, scan.sends)).toEqual([]);
   });
 
-  it("nothing it scans calls the marker jump's send, which only the replay engine may", () => {
-    const callers = [...sources].filter(([, text]) => /\bsendMarkerView\(/.test(text)).map(([file]) => file);
+  it("nothing it scans names the marker jump's send beside its definition and its export: only the replay engine may send it", () => {
+    const named = [...sources].flatMap(([file, text]) => (text.match(/\bsendMarkerView\b/g) ?? []).map(() => file));
 
-    expect(callers).toEqual(["deck-iracing/car-picks/car-picks.ts"]);
+    expect(named.sort()).toEqual(["deck-iracing/car-picks/car-picks.ts", "deck-iracing/car-picks/index.ts"]);
   });
 
   describe("positive controls: planted sources through the same scanner", () => {
@@ -2796,7 +2796,10 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       const planted = new Map([
         ["a.ts", "export function a(): void {\n  engineEnv().camera().switchNum(1, 0, 0);\n}\n"],
         ["b.ts", "export function b(): void {\n  const { camera } = engineEnv();\n  camera().switchNum(1, 0, 0);\n}\n"],
-        ["d.ts", "export function d(): void {\n  engineEnv().markerCamera.showView(1, null);\n}\n"],
+        [
+          "d.ts",
+          "export function d(): void {\n  const { showView } = engineEnv().markerCamera;\n  showView(1, null);\n}\n",
+        ],
         ["e.ts", "export function e(): void {\n  const { markerCamera: m } = engineEnv();\n}\n"],
         ["c.ts", "export function c(): void {\n  // engineEnv().camera()\n  engineEnv().replay().pause();\n}\n"],
       ]);

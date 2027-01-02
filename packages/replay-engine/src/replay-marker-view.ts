@@ -131,9 +131,12 @@ export function beginMarkerView(marker: ReplayMarker): ((landing: TelemetryData)
     // The director would move on from a car it happens to show, so then the switch goes out whatever is on screen.
     const decision = engineEnv().markerCamera.isDirectorChoosing() ? brought : decide(landing);
 
+    const isCarShown = landing.CamCarIdx === car.carIdx;
+
     // Auto Group's switch for a car change from before this must not replace the marker's camera, shown already or not.
-    if (decision.switches || (brought.switches && brought.groupNum !== null)) {
-      noteCameraSwitchSent("marker jump", landing.CamCarIdx === car.carIdx);
+    // One for a change to the marker's car still goes out when the marker brings no camera of its own.
+    if (brought.switches && (brought.groupNum !== null || !isCarShown)) {
+      noteCameraSwitchSent("marker jump", isCarShown);
     }
 
     if (!decision.switches) {

@@ -284,10 +284,10 @@ export function publicMethodsOf(source: string, className: string): string[] {
   return methods;
 }
 
-/** What the engine's env holds that moves the camera. */
+/** What the engine's env holds that moves the camera: a surface reached by a call, and one that is a plain member. */
 const CAMERA_MEMBERS = new Set(["camera", "markerCamera"]);
 
-/** Every `.camera()` and `.showView(…)` call, and every camera destructured out of `engineEnv()`, in the engine's sources: who reaches the injected camera. */
+/** Every `.camera()` call and `.markerCamera` read, and every camera destructured out of `engineEnv()`, in the engine's sources: who reaches the injected camera. */
 export function engineCameraReaches(sources: ReadonlyMap<string, string>): { file: string; line: number }[] {
   const found: { file: string; line: number }[] = [];
 
@@ -295,10 +295,11 @@ export function engineCameraReaches(sources: ReadonlyMap<string, string>): { fil
     const file = ts.createSourceFile(name, text, ts.ScriptTarget.ESNext, true);
     const visit = (node: ts.Node): void => {
       const isCameraCall =
-        ts.isCallExpression(node) &&
-        ts.isPropertyAccessExpression(node.expression) &&
-        ((node.expression.name.text === "camera" && node.arguments.length === 0) ||
-          node.expression.name.text === "showView");
+        (ts.isCallExpression(node) &&
+          node.arguments.length === 0 &&
+          ts.isPropertyAccessExpression(node.expression) &&
+          node.expression.name.text === "camera") ||
+        (ts.isPropertyAccessExpression(node) && node.name.text === "markerCamera");
       const isDestructured =
         ts.isVariableDeclaration(node) &&
         ts.isObjectBindingPattern(node.name) &&
