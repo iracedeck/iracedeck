@@ -167,6 +167,10 @@ describe("initSettingsWindow (#1377)", () => {
       expect(handlerDeps[0], command).not.toHaveProperty(command);
     }
 
+    // The CPU profiles' and the track data's Open folder buttons need no voice packs.
+    (handlerDeps[0].openDirectory as (path: string) => void)(TRACK_DATA_PATH);
+    expect(callLog).toContain("openDirectoryInExplorer");
+
     callLog.length = 0;
     (handlerDeps[0].previewAudio as (kind: string) => void)("radar");
     expect(callLog.filter((name) => name.startsWith("run"))).toEqual([]);

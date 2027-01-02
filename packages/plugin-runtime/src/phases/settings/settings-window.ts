@@ -33,6 +33,7 @@ import {
   createSettingsWindowController,
   createSettingsWindowWarningReporter,
   findChromiumBrowserOnThisMachine,
+  openDirectoryInExplorer,
   openFolderInExplorer,
   parseSettingsWindowBounds,
   SETTINGS_WINDOW_BOUNDS_KEY,
@@ -146,7 +147,11 @@ export function initSettingsWindow({
       // Storage card's Open folder button (#993) — the path is always the plugin's own.
       openFolder: openFolderInExplorer,
       storePath: store.path,
-      // The voice-pack phase's Rescan, Install, Remove and Open folder commands
+      // The opener behind every Open folder button that names a folder, the voice
+      // packs', the CPU profiles' and the track data's. Each folder is ours; the
+      // page never names one.
+      openDirectory: openDirectoryInExplorer,
+      // The voice-pack phase's Rescan, Install and Remove commands and its folder
       // (#1034, #1100), with the comments that explain them.
       ...voicePacks?.windowCommands,
       // Diagnostics' Capture CPU profile and its Open folder (#1338). Neither takes
@@ -157,7 +162,7 @@ export function initSettingsWindow({
       },
       profilesPath: profilesDir,
       // Diagnostics' Track data row (#1112): opens the learned track data
-      // folder with the voice-pack phase's directory opener above. The folder
+      // folder with the directory opener above. The folder
       // is the track store's; the page never names one.
       trackDataPath,
       // The Camera groups card's Remove button (#1653), and its Remove unseen

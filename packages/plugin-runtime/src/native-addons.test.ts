@@ -107,20 +107,22 @@ describe("failedNativeAddons", () => {
   });
 });
 
+const WORDING = { sim: SIM, hasRaceEngineer: true };
+
 describe("nativeLoadLogLines (#1373, #1694)", () => {
   it.each(SILENT)("logs nothing for %s", (_name, statuses) => {
-    expect(nativeLoadLogLines(SIM, statuses, {})).toEqual([]);
+    expect(nativeLoadLogLines(WORDING, statuses, {})).toEqual([]);
   });
 
   it("keeps #1373's lines byte for byte for the other cause, at error", () => {
-    expect(nativeLoadLogLines(SIM, ADDONS_FAILED, OTHER)).toEqual([
+    expect(nativeLoadLogLines(WORDING, ADDONS_FAILED, OTHER)).toEqual([
       { level: "error", message: LINE_1373.sim },
       { level: "error", message: LINE_1373.audio },
     ]);
   });
 
   it("names application control after 'failed to load', keeping the consequence and the error", () => {
-    expect(nativeLoadLogLines(SIM, ADDONS_FAILED, BLOCKED)).toEqual([
+    expect(nativeLoadLogLines(WORDING, ADDONS_FAILED, BLOCKED)).toEqual([
       {
         level: "error",
         message: `Fake Sim native addon (fakesim_native.node) failed to load (blocked by Windows application control); Fake Sim will read as not running: ${SIM_ERROR}`,
@@ -135,13 +137,13 @@ describe("nativeLoadLogLines (#1373, #1694)", () => {
   it("logs the rasterizer at warn, saying keys fall back to SVG, with its cause", () => {
     const only = { ...HEALTHY, rasterizer: ALL_FAILED.rasterizer };
 
-    expect(nativeLoadLogLines(SIM, only, { rasterizer: "other" })).toEqual([
+    expect(nativeLoadLogLines(WORDING, only, { rasterizer: "other" })).toEqual([
       {
         level: "warn",
         message: `PNG rasterizer (resvg) failed to load; PNG rasterization is off and keys are sent as SVG: ${RASTERIZER_ERROR}`,
       },
     ]);
-    expect(nativeLoadLogLines(SIM, only, { rasterizer: "application-control" })).toEqual([
+    expect(nativeLoadLogLines(WORDING, only, { rasterizer: "application-control" })).toEqual([
       {
         level: "warn",
         message: `PNG rasterizer (resvg) failed to load (blocked by Windows application control); PNG rasterization is off and keys are sent as SVG: ${RASTERIZER_ERROR}`,
@@ -151,7 +153,7 @@ describe("nativeLoadLogLines (#1373, #1694)", () => {
 
   it("logs each failure by its own cause, and only the failures", () => {
     const lines = nativeLoadLogLines(
-      SIM,
+      WORDING,
       { sim: { kind: "native" }, audio: ALL_FAILED.audio, rasterizer: ALL_FAILED.rasterizer },
       { audio: "other", rasterizer: "application-control" },
     );
@@ -164,7 +166,7 @@ describe("nativeLoadLogLines (#1373, #1694)", () => {
   });
 
   it("writes #1373's line for a failure the text left undecided (no entry in the causes)", () => {
-    expect(nativeLoadLogLines(SIM, ADDONS_FAILED, {})).toEqual([
+    expect(nativeLoadLogLines(WORDING, ADDONS_FAILED, {})).toEqual([
       { level: "error", message: LINE_1373.sim },
       { level: "error", message: LINE_1373.audio },
     ]);
@@ -173,7 +175,7 @@ describe("nativeLoadLogLines (#1373, #1694)", () => {
 
 describe("nativeLoadFollowUpLines (#1694)", () => {
   it("writes one line per undecided failure the read found blocked, at the component's level", () => {
-    expect(nativeLoadFollowUpLines(SIM, ALL_FAILED, { audio: "other" }, BLOCKED)).toEqual([
+    expect(nativeLoadFollowUpLines(WORDING, ALL_FAILED, { audio: "other" }, BLOCKED)).toEqual([
       {
         level: "error",
         message:
@@ -188,15 +190,27 @@ describe("nativeLoadFollowUpLines (#1694)", () => {
   });
 
   it("writes none for a failure the text decided, or one that settled other", () => {
-    expect(nativeLoadFollowUpLines(SIM, ALL_FAILED, BLOCKED, BLOCKED)).toEqual([]);
-    expect(nativeLoadFollowUpLines(SIM, ALL_FAILED, {}, OTHER)).toEqual([]);
-    expect(nativeLoadFollowUpLines(SIM, HEALTHY, {}, {})).toEqual([]);
+    expect(nativeLoadFollowUpLines(WORDING, ALL_FAILED, BLOCKED, BLOCKED)).toEqual([]);
+    expect(nativeLoadFollowUpLines(WORDING, ALL_FAILED, {}, OTHER)).toEqual([]);
+    expect(nativeLoadFollowUpLines(WORDING, HEALTHY, {}, {})).toEqual([]);
   });
 });
 
 describe("evaluateNativeAddonWarnings (#1373, #1694)", () => {
+  it("says only the button sounds are silent for a product without a Race Engineer (#2293)", () => {
+    const wording = { sim: SIM, hasRaceEngineer: false };
+    const statuses = { ...HEALTHY, audio: ALL_FAILED.audio };
+
+    expect(nativeLoadLogLines(wording, statuses, { audio: "other" })[0].message).toBe(
+      `Audio native addon (audio_native.node) failed to load; button sounds will be silent: ${AUDIO_ERROR}`,
+    );
+    expect(evaluateNativeAddonWarnings(wording, statuses, { audio: "application-control" })[0].message).toMatch(
+      /, so button sounds are silent\. Reinstalling will not help\./,
+    );
+  });
+
   it.each(SILENT)("raises nothing for %s", (_name, statuses) => {
-    expect(evaluateNativeAddonWarnings(SIM, statuses, {})).toEqual([]);
+    expect(evaluateNativeAddonWarnings(WORDING, statuses, {})).toEqual([]);
   });
 
   it("names the three ids, the sim's from the sim", () => {
@@ -208,14 +222,14 @@ describe("evaluateNativeAddonWarnings (#1373, #1694)", () => {
   });
 
   it("keeps #1373's banners byte for byte for the other cause, and raises none for the rasterizer", () => {
-    expect(evaluateNativeAddonWarnings(SIM, ALL_FAILED, OTHER)).toEqual([
+    expect(evaluateNativeAddonWarnings(WORDING, ALL_FAILED, OTHER)).toEqual([
       { id: "native-addon-fakesim", level: "error", message: BANNER_1373.sim },
       { id: "native-addon-audio", level: "error", message: BANNER_1373.audio },
     ]);
   });
 
   it("raises the application-control banner for each blocked component, the rasterizer included", () => {
-    expect(evaluateNativeAddonWarnings(SIM, ALL_FAILED, BLOCKED)).toEqual([
+    expect(evaluateNativeAddonWarnings(WORDING, ALL_FAILED, BLOCKED)).toEqual([
       { id: "native-addon-fakesim", level: "error", message: BANNER_BLOCKED.sim },
       { id: "native-addon-audio", level: "error", message: BANNER_BLOCKED.audio },
       { id: "native-addon-rasterizer", level: "error", message: BANNER_BLOCKED.rasterizer },
@@ -223,7 +237,7 @@ describe("evaluateNativeAddonWarnings (#1373, #1694)", () => {
   });
 
   it("words each banner by its own cause", () => {
-    expect(evaluateNativeAddonWarnings(SIM, ALL_FAILED, { sim: "application-control", audio: "other" })).toEqual([
+    expect(evaluateNativeAddonWarnings(WORDING, ALL_FAILED, { sim: "application-control", audio: "other" })).toEqual([
       { id: "native-addon-fakesim", level: "error", message: BANNER_BLOCKED.sim },
       { id: "native-addon-audio", level: "error", message: BANNER_1373.audio },
     ]);
@@ -231,14 +245,14 @@ describe("evaluateNativeAddonWarnings (#1373, #1694)", () => {
 
   it("raises only the failed component's banner", () => {
     expect(
-      evaluateNativeAddonWarnings(SIM, { ...HEALTHY, sim: ALL_FAILED.sim }, { sim: "other" }).map((w) => w.id),
+      evaluateNativeAddonWarnings(WORDING, { ...HEALTHY, sim: ALL_FAILED.sim }, { sim: "other" }).map((w) => w.id),
     ).toEqual(["native-addon-fakesim"]);
   });
 
   // The banner sits under the Windows profile's settings; the log line carries the path.
   it("puts no part of the load error in a banner", () => {
     for (const causes of [OTHER, BLOCKED]) {
-      for (const warning of evaluateNativeAddonWarnings(SIM, ALL_FAILED, causes)) {
+      for (const warning of evaluateNativeAddonWarnings(WORDING, ALL_FAILED, causes)) {
         expect(warning.message).not.toContain("someone");
         expect(warning.message).not.toContain("\\");
         expect(warning.message).not.toContain(AUDIO_ERROR);
@@ -250,7 +264,7 @@ describe("evaluateNativeAddonWarnings (#1373, #1694)", () => {
   // `ird-warnings` prepends its own level icon (global-settings.md).
   it("starts no message with an emoji", () => {
     for (const causes of [OTHER, BLOCKED]) {
-      for (const warning of evaluateNativeAddonWarnings(SIM, ALL_FAILED, causes)) {
+      for (const warning of evaluateNativeAddonWarnings(WORDING, ALL_FAILED, causes)) {
         expect(warning.message).toMatch(/^[A-Za-z]/);
       }
     }

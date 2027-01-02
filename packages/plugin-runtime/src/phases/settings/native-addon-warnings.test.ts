@@ -49,7 +49,7 @@ describe("createNativeAddonWarnings (#1373, #1694)", () => {
   it("has no banners while the diagnosis is out, then the cause-worded ones", async () => {
     const { diagnosis, settle } = pendingDiagnosis();
     const warnings = createNativeAddonWarnings({
-      sim: SIM,
+      wording: { sim: SIM, hasRaceEngineer: true },
       statuses: FAILED,
       diagnosis,
       createLogger: () => silentLogger,
@@ -66,7 +66,7 @@ describe("createNativeAddonWarnings (#1373, #1694)", () => {
 
   it("builds nothing and writes nothing when constructed", () => {
     createNativeAddonWarnings({
-      sim: SIM,
+      wording: { sim: SIM, hasRaceEngineer: true },
       statuses: FAILED,
       diagnosis: pendingDiagnosis().diagnosis,
       createLogger: () => silentLogger,
@@ -86,7 +86,7 @@ describe("createNativeAddonWarnings (#1373, #1694)", () => {
     const { diagnosis, settle } = pendingDiagnosis();
 
     createNativeAddonWarnings({
-      sim: SIM,
+      wording: { sim: SIM, hasRaceEngineer: true },
       statuses: FAILED,
       diagnosis,
       createLogger: () => silentLogger,
@@ -108,7 +108,7 @@ describe("createNativeAddonWarnings (#1373, #1694)", () => {
     const { diagnosis, settle } = pendingDiagnosis();
 
     createNativeAddonWarnings({
-      sim: SIM,
+      wording: { sim: SIM, hasRaceEngineer: true },
       statuses: { sim: { kind: "native" }, audio: { kind: "native" }, rasterizer: { kind: "disabled" } },
       diagnosis,
       createLogger: () => silentLogger,
@@ -127,7 +127,7 @@ describe("createNativeAddonWarnings (#1373, #1694)", () => {
     const { diagnosis, settle } = pendingDiagnosis();
 
     createNativeAddonWarnings({
-      sim: SIM,
+      wording: { sim: SIM, hasRaceEngineer: true },
       statuses: FAILED,
       diagnosis,
       createLogger: () => {

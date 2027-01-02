@@ -120,13 +120,17 @@ export function initCore<EngineerRuntime>(
 
   const nativeLoadDiagnosis = diagnoseNativeLoadFailures(nativeAddons, () => readSmartAppControlState());
 
-  writeNativeLoadLines(nativeLoadLogLines(sim.native, nativeAddons, nativeLoadDiagnosis.textCauses));
+  const addonWording = { sim: sim.native, hasRaceEngineer: product.raceEngineer !== undefined };
+
+  writeNativeLoadLines(nativeLoadLogLines(addonWording, nativeAddons, nativeLoadDiagnosis.textCauses));
 
   if (nativeLoadDiagnosis.causes === undefined) {
     whenNativeLoadDiagnosed(
       nativeLoadDiagnosis,
       (causes) =>
-        writeNativeLoadLines(nativeLoadFollowUpLines(sim.native, nativeAddons, nativeLoadDiagnosis.textCauses, causes)),
+        writeNativeLoadLines(
+          nativeLoadFollowUpLines(addonWording, nativeAddons, nativeLoadDiagnosis.textCauses, causes),
+        ),
       (err) => adapter.createLogger("NativeAddons").error(`Could not report the native components' load: ${err}`),
     );
   }

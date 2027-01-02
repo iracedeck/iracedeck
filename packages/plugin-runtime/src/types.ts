@@ -204,10 +204,7 @@ export interface VoicePackState {
 }
 
 type VoicePackWindowCommands = Required<
-  Pick<
-    SettingsWindowCommandDeps,
-    "refreshVoicePacks" | "installVoicePack" | "removeVoicePack" | "openDirectory" | "voicePacksPath"
-  >
+  Pick<SettingsWindowCommandDeps, "refreshVoicePacks" | "installVoicePack" | "removeVoicePack" | "voicePacksPath">
 >;
 
 /** Phase 6's handoff. */

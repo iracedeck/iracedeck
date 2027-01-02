@@ -63,7 +63,7 @@ export function initSettings(
   // they are also set once when the diagnosis settles, so they do not wait for
   // the next arrival.
   const nativeAddonWarnings = createNativeAddonWarnings({
-    sim: core.sim.native,
+    wording: { sim: core.sim.native, hasRaceEngineer: raceEngineer !== undefined },
     statuses: core.nativeAddons,
     diagnosis: core.nativeLoadDiagnosis,
     createLogger: () => core.adapter.createLogger("NativeAddons"),

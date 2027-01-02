@@ -79,23 +79,42 @@ interface AddonWords {
  * The log line reads `<subject> failed to load[<cause>]; <consequence>: <error>`.
  * The sim's words come with the sim.
  */
-const OWN_WORDS: Readonly<Record<Exclude<NativeAddon, "sim">, AddonWords>> = {
-  audio: {
-    logSubject: "Audio native addon (audio_native.node)",
-    logConsequence: "the Race Engineer and the radar will be silent",
-    component: "audio component",
-    bannerConsequence: "the Race Engineer and the radar are silent",
-  },
-  rasterizer: {
-    logSubject: "PNG rasterizer (resvg)",
-    logConsequence: "PNG rasterization is off and keys are sent as SVG",
-    component: "icon renderer",
-    bannerConsequence: "key icons are drawn by your deck software instead and some may look different",
-  },
+const AUDIO_WORDS: AddonWords = {
+  logSubject: "Audio native addon (audio_native.node)",
+  logConsequence: "the Race Engineer and the radar will be silent",
+  component: "audio component",
+  bannerConsequence: "the Race Engineer and the radar are silent",
 };
 
-function wordsOf(sim: SimNativeAddon, addon: NativeAddon): AddonWords {
-  return addon === "sim" ? sim : OWN_WORDS[addon];
+/** A product without a Race Engineer plays nothing but the deck's own sounds. */
+const AUDIO_WORDS_WITHOUT_RACE_ENGINEER: AddonWords = {
+  ...AUDIO_WORDS,
+  logConsequence: "button sounds will be silent",
+  bannerConsequence: "button sounds are silent",
+};
+
+const RASTERIZER_WORDS: AddonWords = {
+  logSubject: "PNG rasterizer (resvg)",
+  logConsequence: "PNG rasterization is off and keys are sent as SVG",
+  component: "icon renderer",
+  bannerConsequence: "key icons are drawn by your deck software instead and some may look different",
+};
+
+/** What the words depend on in the product: its sim's add-on, and whether it has a Race Engineer to fall silent. */
+export interface AddonWording {
+  readonly sim: SimNativeAddon;
+  readonly hasRaceEngineer: boolean;
+}
+
+function wordsOf({ sim, hasRaceEngineer }: AddonWording, addon: NativeAddon): AddonWords {
+  switch (addon) {
+    case "sim":
+      return sim;
+    case "audio":
+      return hasRaceEngineer ? AUDIO_WORDS : AUDIO_WORDS_WITHOUT_RACE_ENGINEER;
+    case "rasterizer":
+      return RASTERIZER_WORDS;
+  }
 }
 
 /** What the line says after "failed to load", per cause; `other` adds nothing, so #1373's line is unchanged. */
@@ -187,12 +206,12 @@ export interface NativeLoadLogLine {
  * still being read: #1373's line, at once.
  */
 export function nativeLoadLogLines(
-  sim: SimNativeAddon,
+  wording: AddonWording,
   statuses: NativeAddonStatuses,
   causes: NativeLoadCauses,
 ): NativeLoadLogLine[] {
   return failedNativeAddons(statuses).map(({ addon, error }) => {
-    const { logSubject, logConsequence } = wordsOf(sim, addon);
+    const { logSubject, logConsequence } = wordsOf(wording, addon);
 
     return {
       level: LOG_LEVEL[addon],
@@ -208,14 +227,14 @@ export function nativeLoadLogLines(
  * gets none: its first line already said everything.
  */
 export function nativeLoadFollowUpLines(
-  sim: SimNativeAddon,
+  wording: AddonWording,
   statuses: NativeAddonStatuses,
   textCauses: NativeLoadCauses,
   causes: NativeLoadCauses,
 ): NativeLoadLogLine[] {
   return failedNativeAddons(statuses).flatMap(({ addon }) =>
     textCauses[addon] === undefined && causes[addon] === "application-control"
-      ? [{ level: LOG_LEVEL[addon], message: `${wordsOf(sim, addon).logSubject}: ${LOG_FOLLOW_UP_BLOCKED}` }]
+      ? [{ level: LOG_LEVEL[addon], message: `${wordsOf(wording, addon).logSubject}: ${LOG_FOLLOW_UP_BLOCKED}` }]
       : [],
   );
 }
@@ -226,14 +245,14 @@ export function nativeLoadFollowUpLines(
  * rasterizer has a banner for application control only. Empty when none failed.
  */
 export function evaluateNativeAddonWarnings(
-  sim: SimNativeAddon,
+  wording: AddonWording,
   statuses: NativeAddonStatuses,
   causes: NativeLoadCauses,
 ): PiWarning[] {
-  const ids = nativeAddonWarningIds(sim);
+  const ids = nativeAddonWarningIds(wording.sim);
 
   return failedNativeAddons(statuses).flatMap(({ addon }) => {
-    const words = wordsOf(sim, addon);
+    const words = wordsOf(wording, addon);
     const message =
       causeOf(causes, addon) === "application-control" ? applicationControlBanner(words) : otherBanner(addon, words);
 
