@@ -273,7 +273,7 @@ jobs:
 
       - name: Attach the voice packs of a pre-release
         if: contains(github.ref_name, '-')
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           prerelease: true
           fail_on_unmatched_files: true
@@ -302,7 +302,7 @@ jobs:
           done
 
       - name: Attach plugins to GitHub Release
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           # Never "latest", which the website's download links ask for.
           prerelease: ${{ contains(github.ref_name, '-') }}
