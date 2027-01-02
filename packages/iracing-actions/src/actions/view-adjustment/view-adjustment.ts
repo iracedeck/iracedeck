@@ -19,7 +19,7 @@ import { parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { seedDialFromLegacySetting } from "../../shared/legacy-dial-seed.js";
 import { bringPointerToSim } from "../../shared/mouse-to-sim.js";
 import type { KeyFace } from "../../shared/static-key.js";
-import { VIEW_ADJUSTMENT_COMMANDS } from "./view-adjustment-commands.js";
+import { VIEW_ADJUSTMENT_COMMANDS, VIEW_ADJUSTMENT_TURNS } from "./view-adjustment-commands.js";
 import { DialSettings, TURNED, VIEW_ADJUSTMENT_BOX, VIEW_ADJUSTMENT_DIAL, ViewDial } from "./view-adjustment-dial.js";
 
 /** @internal Exported for testing */
@@ -69,6 +69,8 @@ export class ViewAdjustment extends CommandAction<ViewAdjustmentSettings> {
         key: {
           needs: ({ adjustment }) => (adjustment === "mouse-to-sim" ? null : VIEW_ADJUSTMENT_COMMANDS[adjustment]),
           face: ({ adjustment, direction }) => FACES[adjustment][direction],
+          // As in the camera editor: what has a direction keeps going while its key is down.
+          isHeld: ({ adjustment }) => adjustment in VIEW_ADJUSTMENT_TURNS,
         },
         dial: VIEW_ADJUSTMENT_DIAL,
         box: VIEW_ADJUSTMENT_BOX,

@@ -26,6 +26,13 @@ import { legacyDialSettingSeed } from "./legacy-dial-seed.js";
 import type { Press } from "./press.js";
 import { tapTimes } from "./tap-times.js";
 
+/**
+ * How long a held key of iRacing's own lasts at least, as long as a tap: a
+ * finger can be quicker, and the step would then be smaller (#2097). An intent
+ * has it on its route.
+ */
+const MIN_HOLD_MS = 100;
+
 /** What every action with a key and a dial stores. */
 export interface DualSurfaceSettings {
   readonly dial: CommandDialSettings;
@@ -143,6 +150,8 @@ export abstract class DualSurfaceAction<
       isHeld = false,
     }: { readonly steps?: number; readonly isRepeat?: boolean; readonly isHeld?: boolean } = {},
   ): Promise<boolean> {
+    if ("binding" in press && isHeld) return this.holdBinding(contextId, press.binding, MIN_HOLD_MS);
+
     if ("binding" in press) return tapTimes(steps, () => this.tapBinding(press.binding));
 
     const origin = isRepeat ? { contextId, isRepeat } : { contextId };

@@ -72,43 +72,27 @@ These route to keyboard or SimHub automatically based on the binding type config
 // Tap (one-shot press + release)
 await this.tapBinding("blackBoxLapTiming");
 
-// Hold (press on key down, release on key up)
+// Hold: pressed until the key is let go, which the plugin sees to
 await this.holdBinding(ev.action.id, "lookDirectionLeft");
-await this.releaseBinding(ev.action.id);
 ```
 
 A SimHub tap is two HTTP requests (start, then stop), so the dispatcher runs every start and stop of one role in order (#1693): a tap's pair is one unit, a hold's start and a release's stop join the same queue, and a second press of the role waits for the first to finish rather than landing between its requests, which Control Mapper would merge into one long press. Other roles and keyboard bindings are never held by it.
 
 ### When to use hold vs tap
 - **Tap** (`tapBinding`): one-shot actions (toggle, cycle, select)
-- **Hold** (`holdBinding` + `releaseBinding`): continuous actions (look direction, push-to-talk). An intent sent with `press: "hold"` ends by itself
+- **Hold** (`holdBinding`, or an intent with `press: "hold"`): what lasts as long as the key is down (look direction, push-to-talk, camera moves)
 
 ### No binding declaration
 
 An action declares nothing about the bindings it uses; one on the neutral contract (#714) names its commands in its view's `needs`. The binding type never decides whether a key looks disconnected — a SimHub-bound mode needs the sim like any other — and the #612 missing-binding warning is computed per key with `isBindingMissing(<that key's binding key(s)>)` (`stream-deck-actions.md`).
 
-### Long-press action pattern
+### Holding a key
 
-The `BindingDispatcher` tracks held bindings per action context internally.
-Actions just call `holdBinding`/`releaseBinding`:
+A hold ends by itself (`intent-holds.ts`): when the key or dial is let go, when it leaves the screen and when the sim is gone. An action only starts it, with `sendIntent(…, { press: "hold" })`, or `holdBinding` for a binding only one sim has; an action on `CommandAction` names its held modes in `key.isHeld`.
 
-```typescript
-override async onKeyDown(ev: IDeckKeyDownEvent<Settings>): Promise<void> {
-  const settings = Settings.parse(ev.payload.settings);
-  const key = GLOBAL_KEYS[settings.direction];
-  await this.holdBinding(ev.action.id, key);
-}
-
-override async onKeyUp(ev: IDeckKeyUpEvent<Settings>): Promise<void> {
-  await this.releaseBinding(ev.action.id);
-}
-
-// SAFETY: always release held bindings when action disappears
-override async onWillDisappear(ev: IDeckWillDisappearEvent<Settings>): Promise<void> {
-  await this.releaseBinding(ev.action.id);
-  await super.onWillDisappear(ev);
-}
-```
+- **What the sim keeps doing while its key is down is held, not tapped** (#2097): a camera move, a look direction. One key down is enough; no repeats.
+- **A hold lasts at least `minHoldMs`** where its route or its `holdBinding` call says so, counted from when the press went out, so a quick press does what a tap does. The rest of that time passes in the keyboard's queue, as a tap's does, so the next key never goes out with its modifier.
+- **Two held keys can share a modifier**: a key goes up with the last press that holds it. Any other key pressed meanwhile still arrives with that modifier, as on a keyboard, but for one that would then close or leave the sim (`SYSTEM_KEYS`, such as Alt+F4): it is not sent.
 
 ### Reference implementations
 - Tap action with global key bindings: `packages/iracing-actions/src/actions/black-box-selector/black-box-selector.ts`
@@ -128,7 +112,7 @@ A tap is the native press, a `TAP_HOLD_MS` (100 ms) timer and the native release
 
 ## Alt+F24 after a Ctrl+Alt chord (#1508)
 
-iRacing's text input can lock after a Ctrl+Alt chord: the chat box still opens, but nothing typed into it is pasted or submitted, iRaceDeck's Ctrl+V and Enter and the driver's own keys alike, so every chat macro fails silently while the SDK half of the same press works (Tire Service clears the tires and never selects them). Only an Alt+key chord releases it. Why is not known; it also happened without the Alt tap the focuser sent before #1738. So the keyboard service follows **every Ctrl+Alt chord it completes** with an **Alt+F24** tap: a tap, the release of a held combination (not its press), and a sequence containing one (one tap after the batch). F24 (scan code 0x76) is a key no ordinary keyboard has, so the chord does nothing else; a user whose macro software reacts to F24 is the accepted cost. The follow-up is the same 100 ms scan-code tap as any other (skipped without a presser and a releaser), runs inside the queue unit of its chord so no other send lands between them (#1911), never focuses, and never changes the result of the chord it follows. Keep it in the keyboard service: an action or the binding dispatcher would miss the direct `getKeyboard()` callers. Releasing modifiers first or waiting after a focus switch did not help. Spec: `docs/superpowers/specs/2026-10-27-issue-1508-ctrl-alt-lock-release.md`.
+iRacing's text input can lock after a Ctrl+Alt chord: the chat box still opens, but nothing typed into it is pasted or submitted, iRaceDeck's Ctrl+V and Enter and the driver's own keys alike, so every chat macro fails silently while the SDK half of the same press works (Tire Service clears the tires and never selects them). Only an Alt+key chord releases it. Why is not known; it also happened without the Alt tap the focuser sent before #1738. So the keyboard service follows **every Ctrl+Alt chord it completes** with an **Alt+F24** tap: a tap, the release of a held combination (not its press), and a sequence containing one (one tap after the batch). F24 (scan code 0x76) is a key no ordinary keyboard has, so the chord does nothing else; a user whose macro software reacts to F24 is the accepted cost. The follow-up is the same 100 ms scan-code tap as any other (skipped without a presser and a releaser), runs inside the queue unit of its chord so no other send lands between them (#1911), or of the release that lets go of a Ctrl another key still held (#2097), never focuses, and never changes the result of the chord it follows. Keep it in the keyboard service: an action or the binding dispatcher would miss the direct `getKeyboard()` callers. Releasing modifiers first or waiting after a focus switch did not help. Spec: `docs/superpowers/specs/2026-10-27-issue-1508-ctrl-alt-lock-release.md`.
 
 ## Atomic key sequences — `sendKeySequence` / `tapSequence` (#818)
 
@@ -143,7 +127,7 @@ That policy also owns the one non-atomic path (#962), and it chooses the path up
 ## Direct Keyboard Access (Plugin-Level Only)
 
 Direct `getKeyboard()` calls are reserved for plugin initialization code and infrastructure,
-**not** for action implementations. Actions must use `tapBinding`/`holdBinding`/`releaseBinding`.
+**not** for action implementations. Actions must use `tapBinding`/`holdBinding`.
 
 ```typescript
 import { getKeyboard, type KeyboardKey, type KeyboardModifier, type KeyCombination } from "@iracedeck/deck-core";
@@ -278,12 +262,12 @@ if (binding && !isSimHubBinding(binding)) {
 ## Reference Implementations
 - Binding dispatch (tap): `packages/iracing-actions/src/actions/black-box-selector/black-box-selector.ts`
 - Binding dispatch (cycle): `packages/iracing-actions/src/actions/splits-delta-cycle/splits-delta-cycle.ts`
-- Binding dispatch (hold/release): `packages/iracing-actions/src/actions/look-direction/look-direction.ts`
+- Binding dispatch (hold): `packages/iracing-actions/src/actions/look-direction/look-direction.ts`
 - Binding dispatcher service: `packages/deck-core/src/binding-dispatcher.ts`
 
 ## Do NOT Use
 - Hardcoded key mappings in action code
-- Direct `getKeyboard()` calls in actions (use `tapBinding`/`holdBinding`/`releaseBinding` instead)
+- Direct `getKeyboard()` calls in actions (use `tapBinding`/`holdBinding` instead)
 
 ## Cross-Package Sync
 

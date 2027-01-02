@@ -816,6 +816,154 @@ describe("Keyboard Service", () => {
     });
   });
 
+  describe("a modifier that two keys hold (issue #2097)", () => {
+    const CTRL_D: KeyCombination = { key: "d", code: "KeyD", modifiers: ["ctrl"] }; // 1d+20
+    const CTRL_W: KeyCombination = { key: "w", code: "KeyW", modifiers: ["ctrl"] }; // 1d+11
+    const CTRL_A: KeyCombination = { key: "a", code: "KeyA", modifiers: ["ctrl"] }; // 1d+1e
+
+    it.each([
+      [CTRL_D, CTRL_W, ["up 20", "up 1d+11"]],
+      [CTRL_W, CTRL_D, ["up 11", "up 1d+20"]],
+    ])("goes up with the second of them, whichever is let go first", async (first, second, ups) => {
+      const { keyboard, log } = recordingKeyboard();
+
+      await keyboard.pressKeyCombination(CTRL_D);
+      await keyboard.pressKeyCombination(CTRL_W);
+      log.length = 0;
+      await keyboard.releaseKeyCombination(first);
+      await keyboard.releaseKeyCombination(second);
+
+      expect(log).toEqual(ups);
+    });
+
+    it("stays down through a tap that has it too", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      await keyboard.pressKeyCombination(CTRL_D);
+      log.length = 0;
+      await finished(keyboard.sendKeyCombination(CTRL_A));
+
+      expect(log).toEqual(["focus", "down 1d+1e", "up 1e"]);
+    });
+
+    it("sends nothing for a key that a second press still holds whole", async () => {
+      const { keyboard, releaser } = recordingKeyboard();
+
+      await keyboard.pressKeyCombination(CTRL_D);
+      await keyboard.pressKeyCombination(CTRL_D);
+
+      expect(await keyboard.releaseKeyCombination(CTRL_D)).toBe(true);
+      expect(releaser).not.toHaveBeenCalled();
+      await keyboard.releaseKeyCombination(CTRL_D);
+      expect(releaser.mock.calls).toEqual([[[0x1d, 0x20]]]);
+    });
+
+    it("holds the Alt+F24 of a Ctrl+Alt chord back until no key holds Ctrl, then sends it once", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      await keyboard.pressKeyCombination(CTRL_D);
+      log.length = 0;
+      await finished(keyboard.sendKeyCombination({ key: "l", code: "KeyL", modifiers: ["ctrl", "alt"] }));
+      expect(log).toEqual(["focus", "down 1d+38+26", "up 38+26"]);
+
+      log.length = 0;
+      await finished(keyboard.releaseKeyCombination(CTRL_D));
+      await finished(keyboard.sendKeyCombination(CTRL_A));
+      expect(log).toEqual(["up 1d+20", "down 38+76", "up 38+76", "focus", "down 1d+1e", "up 1d+1e"]);
+    });
+
+    it("sends the Alt+F24 after two held keys that make a Ctrl+Alt chord together", async () => {
+      const { keyboard, log } = recordingKeyboard();
+      const ALT_W: KeyCombination = { key: "w", code: "KeyW", modifiers: ["alt"] }; // 38+11
+
+      await keyboard.pressKeyCombination(ALT_W);
+      await keyboard.pressKeyCombination(CTRL_D);
+      log.length = 0;
+      await finished(keyboard.releaseKeyCombination(ALT_W));
+      expect(log).toEqual(["up 38+11"]);
+
+      await finished(keyboard.releaseKeyCombination(CTRL_D));
+      expect(log).toEqual(["up 38+11", "up 1d+20", "down 38+76", "up 38+76"]);
+    });
+
+    it("sends the Alt+F24 after an atomic sequence that makes one with a held key", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      await keyboard.pressKeyCombination(CTRL_D);
+      await keyboard.sendKeySequence([{ key: "f1", code: "F1", modifiers: ["alt"] }]);
+      log.length = 0;
+      await finished(keyboard.releaseKeyCombination(CTRL_D));
+
+      expect(log).toEqual(["up 1d+20", "down 38+76", "up 38+76"]);
+    });
+
+    it.each([
+      ["Alt", "KeyW", "alt", "F4"],
+      ["Alt", "KeyW", "alt", "Tab"],
+      ["Ctrl", "KeyD", "ctrl", "Escape"],
+    ] as const)(
+      "sends no key that the %s of a held %s (%s) would turn into a way out of the sim: %s",
+      async (...row) => {
+        const [, heldCode, modifier, code] = row;
+        const { keyboard, log } = recordingKeyboard();
+        const held: KeyCombination = { key: "w", code: heldCode, modifiers: [modifier] };
+        const key: KeyCombination = { key: "f4", code };
+
+        await keyboard.pressKeyCombination(held);
+        log.length = 0;
+        expect(await keyboard.sendKeyCombination(key)).toBe(false);
+        expect(await keyboard.pressKeyCombination(key)).toBe(false);
+        expect(await keyboard.sendKeySequence([CTRL_A, key])).toBe(false);
+        expect(log).toEqual([]);
+
+        await finished(keyboard.releaseKeyCombination(held));
+        expect(await finished(keyboard.sendKeyCombination(key))).toBe(true);
+      },
+    );
+
+    it("sends such a shortcut when the user bound it", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      await keyboard.pressKeyCombination({ key: "w", code: "KeyW", modifiers: ["alt"] });
+      log.length = 0;
+      await finished(keyboard.sendKeyCombination({ key: "enter", code: "Enter", modifiers: ["alt"] }));
+
+      expect(log).toEqual(["focus", "down 38+1c", "up 1c"]);
+    });
+
+    it("goes up when a binding names it twice", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      await finished(keyboard.sendKeyCombination({ ...CTRL_A, modifiers: ["ctrl", "ctrl"] }));
+
+      expect(log).toEqual(["focus", "down 1d+1e", "up 1d+1e"]);
+    });
+
+    it("keeps the next key waiting while a release waits for its time", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      await keyboard.pressKeyCombination(CTRL_D);
+      log.length = 0;
+
+      const all = [keyboard.releaseKeyCombination(CTRL_D, performance.now() + 70), keyboard.sendKeyCombination(CTRL_W)];
+
+      await vi.advanceTimersByTimeAsync(69);
+      expect(log).toEqual([]);
+      await finished(Promise.all(all));
+      expect(log).toEqual(["up 1d+20", "focus", "down 1d+11", "up 1d+11"]);
+    });
+
+    it("stays out of an atomic sequence, which would lift it", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      await keyboard.pressKeyCombination(CTRL_D);
+      log.length = 0;
+      await keyboard.sendKeySequence([CTRL_W, CTRL_D]);
+
+      expect(log).toEqual(["focus", "batch 11 20"]);
+    });
+  });
+
   describe("Alt+F24 after a Ctrl+Alt chord (issue #1508)", () => {
     const ALT_F24 = [0x38, 0x76];
     const CTRL_ALT_L: KeyCombination = { key: "l", code: "KeyL", modifiers: ["ctrl", "alt"] };

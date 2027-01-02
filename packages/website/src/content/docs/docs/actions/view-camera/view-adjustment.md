@@ -13,6 +13,12 @@ Tweak your in-car view settings without leaving the cockpit. Most modes adjust a
 
 Select the mode from the **Mode** dropdown in the Property Inspector. Directional modes (FOV, Horizon, Driver Height, UI Size) also expose a **Direction** setting for Increase / Decrease.
 
+The directional keys work like iRacing's own shortcuts: press one briefly for a small step, or hold it to keep adjusting until you let go. Recenter VR and Mouse to Sim act once per press.
+
+:::note
+While you hold a key whose binding has `Ctrl`, `Alt` or `Shift`, iRacing sees any other key you press together with it, just as on a keyboard. That goes for chat messages too, so let go before you send one. A key that would then leave iRacing, such as `Esc` while `Ctrl` is held, is not sent. With Driver Height (`Ctrl+]`) held, for example, a black box key such as `F2` reaches iRacing as `Ctrl+F2`.
+:::
+
 ### FOV
 
 Adjust the field of view.
