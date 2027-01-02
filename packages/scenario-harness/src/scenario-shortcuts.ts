@@ -5295,7 +5295,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Damage",
     label: "Damage Report key",
     description:
-      'What a Damage Report key does to the engineer: five seconds of quiet for iRacing\'s own spotter, which the harness cannot play. The mock SDK must be CONNECTED for the Radar button. Press it while a line plays, then press "Yellow (local)" under Flags and "Left" under Radar within the five seconds: the line stops, the spotter call plays at once, and the flag and the stopped line come after the five seconds.',
+      'What a Damage Report key does to the engineer: five seconds of quiet for iRacing\'s own spotter, which the harness cannot play. The mock SDK must be CONNECTED for the Radar button. Press it while a line plays, then press "Yellow (local)" under Flags and "Left" under Radar within the five seconds: the line stops, the spotter call plays at once, and the flag and the stopped line come after the five seconds. A "Damage Detected" line it stops does not come back, since the report says it.',
     quietWindow: true,
   },
   // Bypasses the rising-edge + 3000 ms debounce in
