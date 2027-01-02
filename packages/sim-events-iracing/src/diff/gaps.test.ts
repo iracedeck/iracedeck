@@ -177,17 +177,70 @@ function thresholdEvents(events: PendingEvent[]): PendingEvent[] {
 }
 
 describe("diffGaps — live gaps", () => {
+  describe("when the car behind's reading throws", () => {
+    /** One tick on which every car but the one behind is read. */
+    const tickWithout = (state: TranslatorState, sessionTime: number, emit: (e: PendingEvent) => void): void => {
+      let car = 0;
+
+      diffGaps(
+        state,
+        tick(
+          sessionTime,
+          [0, 2, -3.5, -6].map((ahead) => (sessionTime + ahead) / 90),
+        ),
+        true,
+        PLAYER,
+        new Set<number>(),
+        [2, 1, 3, 4],
+        () => GAP_DEFAULT_ALERT_THRESHOLD_S,
+        emit,
+        null,
+        () => GAP_DEFAULT_MIN_CHANGE_S,
+        null,
+        false,
+        (unitEmit, unit) => {
+          if (car++ === BEHIND) return false;
+
+          unit(unitEmit);
+
+          return true;
+        },
+      );
+    };
+
+    it("keeps the other gap, and the car as the neighbour without seconds", () => {
+      const state = createInitialState();
+      const { emit } = collect();
+
+      run(state, emit, { fromLap: 1, toLap: 1.5, aheadGapS: 2.0, behindGapS: 3.5 });
+      tickWithout(state, 136, emit);
+
+      expect(state.raceGaps.ahead.live?.gapSeconds).toBeCloseTo(2, 1);
+      expect(state.raceGaps.behind.live).toMatchObject({ carIdx: BEHIND, gapSeconds: null });
+    });
+
+    it("keeps the seconds too on a repeated tick, since they were read at that very time", () => {
+      const state = createInitialState();
+      const { emit } = collect();
+
+      run(state, emit, { fromLap: 1, toLap: 1.5, aheadGapS: 2.0, behindGapS: 3.5 });
+      tickWithout(state, 135, emit);
+
+      expect(state.raceGaps.behind.live).toMatchObject({ carIdx: BEHIND, gapSeconds: expect.closeTo(3.5, 1) });
+    });
+  });
+
   it("computes crossing-time gaps to both class neighbors after warm-up", () => {
     const state = createInitialState();
     const { emit } = collect();
 
     run(state, emit, { fromLap: 1, toLap: 2.5, aheadGapS: 2.0, behindGapS: 3.5 });
 
-    expect(state.gapLiveAhead?.carIdx).toBe(AHEAD);
-    expect(state.gapLiveAhead?.gapSeconds).toBeCloseTo(2.0, 1);
-    expect(state.gapLiveAhead?.lapDelta).toBe(0);
-    expect(state.gapLiveBehind?.carIdx).toBe(BEHIND);
-    expect(state.gapLiveBehind?.gapSeconds).toBeCloseTo(3.5, 1);
+    expect(state.raceGaps.ahead.live?.carIdx).toBe(AHEAD);
+    expect(state.raceGaps.ahead.live?.gapSeconds).toBeCloseTo(2.0, 1);
+    expect(state.raceGaps.ahead.live?.lapDelta).toBe(0);
+    expect(state.raceGaps.behind.live?.carIdx).toBe(BEHIND);
+    expect(state.raceGaps.behind.live?.gapSeconds).toBeCloseTo(3.5, 1);
   });
 
   it("shows a closing display trend within a fraction of a lap of a catch starting (issue #933 follow-up)", () => {
@@ -197,15 +250,15 @@ describe("diffGaps — live gaps", () => {
     // One steady lap establishes the rate chain (trend reads "steady", which
     // is a positive classification, not missing data)...
     run(state, emit, { fromLap: 1, toLap: 2, aheadGapS: 8, behindGapS: 5 });
-    expect(state.gapLiveAhead?.trend).toBe("steady");
+    expect(state.raceGaps.ahead.live?.trend).toBe("steady");
 
     // ...then a 1 s/lap catch shows "closing" after only ~0.4 lap — no
     // full-lap warmup (the smoothed-rate model, not same-spot-one-lap-ago).
     run(state, emit, { fromLap: 2, toLap: 2.4, aheadGapS: [8, 7.6], behindGapS: 5 });
-    expect(state.gapLiveAhead?.trend).toBe("closing");
+    expect(state.raceGaps.ahead.live?.trend).toBe("closing");
 
     // The behind side is independent and still steady.
-    expect(state.gapLiveBehind?.trend).toBe("steady");
+    expect(state.raceGaps.behind.live?.trend).toBe("steady");
   });
 
   it("reports null gapSeconds before the traces cover the lookup point (cold start)", () => {
@@ -215,7 +268,7 @@ describe("diffGaps — live gaps", () => {
     // Single tick — no history at all.
     diffGaps(state, tick(90, [1.0, 1.02, 0.98]), true, PLAYER, new Set<number>(), [2, 1, 3], () => 1.0, emit);
 
-    expect(state.gapLiveAhead?.gapSeconds).toBeNull();
+    expect(state.raceGaps.ahead.live?.gapSeconds).toBeNull();
   });
 
   it("reports lapDelta for a neighbor a full lap up", () => {
@@ -224,7 +277,7 @@ describe("diffGaps — live gaps", () => {
 
     run(state, emit, { fromLap: 1, toLap: 2.5, aheadGapS: 100, behindGapS: 2 }); // 100 s ≈ 1.1 laps
 
-    expect(state.gapLiveAhead?.lapDelta).toBe(1);
+    expect(state.raceGaps.ahead.live?.lapDelta).toBe(1);
   });
 
   it("clears live gaps outside race sessions", () => {
@@ -234,8 +287,8 @@ describe("diffGaps — live gaps", () => {
     run(state, emit, { fromLap: 1, toLap: 1.5, aheadGapS: 2, behindGapS: 2 });
     diffGaps(state, tick(200, [1.5, 1.52, 1.48]), false, PLAYER, new Set<number>(), [2, 1, 3], () => 1.0, emit);
 
-    expect(state.gapLiveAhead).toBeNull();
-    expect(state.gapLiveBehind).toBeNull();
+    expect(state.raceGaps.ahead.live).toBeNull();
+    expect(state.raceGaps.behind.live).toBeNull();
   });
 
   it("excludes the pace car from neighbor resolution", () => {
@@ -245,8 +298,56 @@ describe("diffGaps — live gaps", () => {
     // paceCars = AHEAD → the ahead slot must be empty (no other class car ahead).
     diffGaps(state, tick(90, [1.0, 1.02, 0.98]), true, PLAYER, new Set([AHEAD]), [2, 1, 3], () => 1.0, emit);
 
-    expect(state.gapAheadIdx).toBe(-1);
-    expect(state.gapBehindIdx).toBe(BEHIND);
+    expect(state.raceGaps.ahead.carIdx).toBe(-1);
+    expect(state.raceGaps.behind.carIdx).toBe(BEHIND);
+  });
+
+  it("keeps the player's gaps when the session info calls them a pace car", () => {
+    const state = createInitialState();
+    const { emit } = collect();
+
+    diffGaps(state, tick(90, [1.0, 1.02, 0.98]), true, PLAYER, new Set([PLAYER]), [2, 1, 3], () => 1.0, emit);
+
+    expect(state.raceGaps.ahead.live?.carIdx).toBe(AHEAD);
+    expect(state.raceGaps.behind.live?.carIdx).toBe(BEHIND);
+  });
+
+  it("still knows an arrival for one after a tick without an order in a pause", () => {
+    const state = createInitialState();
+    const { emit } = collect();
+    const last = tick(203, [2.05, 2.1, 1.9]);
+    const step = (telemetry: TelemetryData, order: number[] | null): unknown =>
+      diffGaps(
+        state,
+        telemetry,
+        true,
+        PLAYER,
+        new Set(),
+        order,
+        () => 1.0,
+        emit,
+        null,
+        () => 1.5,
+        4000,
+      );
+
+    // The car ahead stands at 2.1 while the player closes on it.
+    for (let t = 90; t < 203; t += 0.5) {
+      step(tick(t, [2.05 - (203 - t) / 90, Math.min(2.1, 2.15 - (203 - t) / 90), 1.9 - (203 - t) / 90]), [2, 1, 3]);
+    }
+
+    step(last, [2, 1, 3]);
+    expect(state.gapEtaReadingAhead).toBe(true);
+
+    const { live } = state.raceGaps.ahead;
+    const extremes = [state.gapMinSinceAnnounceAhead, state.gapMaxSinceAnnounceAhead];
+
+    step(last, null);
+    expect(state.raceGaps.ahead.live).toBeNull();
+    step(last, [2, 1, 3]);
+    expect(state.raceGaps.ahead.live).toEqual(live);
+    expect(state.gapEtaReadingAhead).toBe(true);
+    expect([state.gapMinSinceAnnounceAhead, state.gapMaxSinceAnnounceAhead]).toEqual(extremes);
   });
 
   /**
@@ -290,8 +391,8 @@ describe("diffGaps — live gaps", () => {
 
       etaSeen ||= state.gapEtaReadingBehind;
 
-      if (i % 100 === 0 && state.gapLiveBehind?.gapSeconds !== null && state.gapLiveBehind !== null) {
-        readings.push(state.gapLiveBehind.gapSeconds);
+      if (i % 100 === 0 && state.raceGaps.behind.live?.gapSeconds !== null && state.raceGaps.behind.live !== null) {
+        readings.push(state.raceGaps.behind.live.gapSeconds);
       }
     }
 
@@ -308,11 +409,11 @@ describe("diffGaps — live gaps", () => {
     expect(etaSeen).toBe(true);
     expect(readings.length).toBeGreaterThanOrEqual(3);
     expect(readings[readings.length - 1]!).toBeLessThan(readings[0]! - 1);
-    expect(state.gapLiveBehind?.trend).toBe("closing");
+    expect(state.raceGaps.behind.live?.trend).toBe("closing");
 
     // The ahead side keeps a sane growing/large reading (the car ahead IS
     // pulling away from a stopped player) — never a countdown.
-    expect(state.gapLiveAhead?.gapSeconds === null || state.gapLiveAhead!.gapSeconds! > 3).toBe(true);
+    expect(state.raceGaps.ahead.live?.gapSeconds === null || state.raceGaps.ahead.live!.gapSeconds! > 3).toBe(true);
   });
 
   it("never enters the ETA regime without a track length — the stopped player's gap stays crossing-time (issue #1285)", () => {
@@ -355,7 +456,7 @@ describe("diffGaps — live gaps", () => {
     run(state, emit, { fromLap: 2.01, toLap: 3, aheadGapS: 2, behindGapS: 3 });
 
     expect(state.carProgress.traces[AHEAD]!.every((s) => Number.isFinite(s.progress))).toBe(true);
-    expect(state.gapLiveAhead?.gapSeconds).toBeCloseTo(2.0, 1);
+    expect(state.raceGaps.ahead.live?.gapSeconds).toBeCloseTo(2.0, 1);
   });
 
   it("clears the trend chain AND the callout episodes when the player tows backwards (issue #933 review)", () => {
@@ -366,7 +467,7 @@ describe("diffGaps — live gaps", () => {
     // A steady catch builds a rate on the ahead side, and the gap sits well
     // above threshold + hysteresis, so the threshold episode is armed.
     run(state, emit, { fromLap: 1, toLap: 3, aheadGapS: [8, 6], behindGapS: 20 });
-    expect(state.gapRateSamplesAhead).toBeGreaterThan(5);
+    expect(state.raceGaps.ahead.trend.samples).toBeGreaterThan(5);
     expect(state.gapLapRateWindowAhead.length).toBeGreaterThan(0);
     expect(state.gapThresholdArmedAhead).toBe(true);
 
@@ -384,9 +485,9 @@ describe("diffGaps — live gaps", () => {
       emit,
     );
 
-    expect(state.gapRateEmaAhead).toBeNull();
-    expect(state.gapRateSamplesAhead).toBe(0);
-    expect(state.gapLiveAhead?.trend).toBeNull();
+    expect(state.raceGaps.ahead.trend.ema).toBeNull();
+    expect(state.raceGaps.ahead.trend.samples).toBe(0);
+    expect(state.raceGaps.ahead.live?.trend).toBeNull();
 
     // ...and the lap history (issue #1285): a same-spot comparison across the
     // tow would compare two different stories. It restarts from the post-tow
@@ -441,7 +542,7 @@ describe("diffGaps — live gaps", () => {
     }
 
     run(state, emit, { fromLap: 2.01, toLap: 3, aheadGapS: 2, behindGapS: 3 });
-    expect(state.gapLiveAhead?.gapSeconds).toBeCloseTo(2.0, 1);
+    expect(state.raceGaps.ahead.live?.gapSeconds).toBeCloseTo(2.0, 1);
   });
 
   it("tracks the announcement extremes before the trend chain warms up (issue #933 review)", () => {
@@ -454,7 +555,7 @@ describe("diffGaps — live gaps", () => {
     // on the EMA-warm path would leave that gate reading a bare seed.
     run(state, emit, { fromLap: 1, toLap: 1.09, aheadGapS: 2, behindGapS: 2 });
 
-    expect(state.gapRateSamplesAhead).toBeLessThan(5);
+    expect(state.raceGaps.ahead.trend.samples).toBeLessThan(5);
     expect(state.gapMaxSinceAnnounceAhead).toBeCloseTo(2.0, 1);
     expect(state.gapMinSinceAnnounceAhead).toBeCloseTo(2.0, 1);
   });
@@ -464,15 +565,15 @@ describe("diffGaps — live gaps", () => {
     const { emit } = collect();
 
     run(state, emit, { fromLap: 1, toLap: 2.2, aheadGapS: 2, behindGapS: 2 });
-    expect(state.gapRateSamplesAhead).toBeGreaterThan(0);
+    expect(state.raceGaps.ahead.trend.samples).toBeGreaterThan(0);
     expect(state.gapLapRateWindowAhead.length).toBeGreaterThan(0);
 
     // Swap the ahead neighbor: the order now ranks car 2 directly ahead.
     diffGaps(state, tick(200, [2.2, 2.25, 2.22]), true, PLAYER, new Set<number>(), [2, 3, 1], () => 1.0, emit);
 
-    expect(state.gapAheadIdx).toBe(BEHIND);
-    expect(state.gapRateEmaAhead).toBeNull();
-    expect(state.gapRateSamplesAhead).toBe(0);
+    expect(state.raceGaps.ahead.carIdx).toBe(BEHIND);
+    expect(state.raceGaps.ahead.trend.ema).toBeNull();
+    expect(state.raceGaps.ahead.trend.samples).toBe(0);
     expect(state.gapLapHistoryAhead).toHaveLength(0);
     expect(state.gapLapRateWindowAhead).toHaveLength(0);
   });
@@ -859,7 +960,7 @@ function runTrack(opts: {
       trackLength,
     );
 
-    const aheadGap = state.gapLiveAhead?.gapSeconds;
+    const aheadGap = state.raceGaps.ahead.live?.gapSeconds;
 
     if (typeof aheadGap === "number") aheadGaps.push(aheadGap);
 
@@ -1062,7 +1163,7 @@ describe("diffGaps — lap-scale trend calls (issue #1285)", () => {
 
       if (state.gapEtaReadingAhead) {
         etaSeen = true;
-        lowestEta = Math.min(lowestEta, state.gapLiveAhead!.gapSeconds!);
+        lowestEta = Math.min(lowestEta, state.raceGaps.ahead.live!.gapSeconds!);
       } else if (etaSeen && minAfterStint === null) {
         minAfterStint = state.gapMinSinceAnnounceAhead;
       }
@@ -1140,7 +1241,7 @@ describe("diffGaps — lap-scale trend calls (issue #1285)", () => {
       if (Math.abs(tau - (openFromS - 1)) < 0.03) {
         // Fixture guard: the lap history the breakaway reads holds only the
         // real ~2.4 s gap, no frozen stop-time reading.
-        expect(state.gapLiveAhead?.gapSeconds).toBeCloseTo(2.4, 1);
+        expect(state.raceGaps.ahead.live?.gapSeconds).toBeCloseTo(2.4, 1);
         expect(state.gapLapHistoryAhead.every((h) => h.gapSeconds < 3)).toBe(true);
       }
     }
@@ -1186,10 +1287,10 @@ describe("diffGaps — lap-scale trend calls (issue #1285)", () => {
       );
     }
 
-    expect(state.gapLiveAhead?.gapSeconds).toBeNull();
+    expect(state.raceGaps.ahead.live?.gapSeconds).toBeNull();
     expect(state.gapLapHistoryAhead).toHaveLength(0);
     expect(state.gapLapRateWindowAhead).toHaveLength(0);
-    expect(state.gapRateEmaAhead).toBeNull();
+    expect(state.raceGaps.ahead.trend.ema).toBeNull();
   });
 
   it("empties the lap-rate window while the reading one lap back falls in a sampling gap", () => {
@@ -1364,7 +1465,7 @@ describe("diffGaps — cars side by side (issue #2133)", () => {
       );
 
       // The first seconds have no trace that reaches back to the car behind.
-      if (t > 3 && (state.gapLiveAhead ?? state.gapLiveBehind)?.gapSeconds == null) blank++;
+      if (t > 3 && (state.raceGaps.ahead.live ?? state.raceGaps.behind.live)?.gapSeconds == null) blank++;
     }
 
     return { events, blank };
@@ -1408,7 +1509,7 @@ describe("diffGaps — a neighbour's own pit-road flag (issue #1930)", () => {
 
     expect(events).toHaveLength(1);
     expect(events[0]!.data).toMatchObject({ side: "ahead", carIdx: AHEAD });
-    expect(state.gapLiveAhead?.trend).toBe("closing");
+    expect(state.raceGaps.ahead.live?.trend).toBe("closing");
   });
 
   it("stands down for a neighbour in its stall, whose flag reads true", () => {
@@ -1417,7 +1518,7 @@ describe("diffGaps — a neighbour's own pit-road flag (issue #1930)", () => {
     expect(events).toHaveLength(0);
     expect(state.gapThresholdArmedAhead).toBe(false);
     expect(state.gapLapHistoryAhead).toHaveLength(0);
-    expect(state.gapLiveAhead?.trend).toBeNull();
+    expect(state.raceGaps.ahead.live?.trend).toBeNull();
   });
 });
 
@@ -1475,7 +1576,7 @@ describe("diffGaps — full-course caution (issue #1171)", () => {
       // Two pace laps pack the field up to half a second on either side.
       run(state, emit, { fromLap: 3, toLap: 4, aheadGapS: [4, 2.25], behindGapS: [4, 2.25], caution });
 
-      const midway = state.gapLiveAhead?.gapSeconds ?? null;
+      const midway = state.raceGaps.ahead.live?.gapSeconds ?? null;
 
       run(state, emit, { fromLap: 4, toLap: 5, aheadGapS: [2.25, 0.5], behindGapS: [2.25, 0.5], caution });
 
@@ -1493,10 +1594,10 @@ describe("diffGaps — full-course caution (issue #1171)", () => {
     // while the gaps the display reads follow the field in.
     expect(paced.midway).toBeGreaterThan(2);
     expect(paced.midway).toBeLessThan(2.6);
-    expect(paced.state.gapLiveAhead?.gapSeconds).toBeGreaterThan(0.4);
-    expect(paced.state.gapLiveAhead?.gapSeconds).toBeLessThan(0.7);
-    expect(paced.state.gapLiveBehind?.gapSeconds).toBeGreaterThan(0.4);
-    expect(paced.state.gapLiveBehind?.gapSeconds).toBeLessThan(0.7);
+    expect(paced.state.raceGaps.ahead.live?.gapSeconds).toBeGreaterThan(0.4);
+    expect(paced.state.raceGaps.ahead.live?.gapSeconds).toBeLessThan(0.7);
+    expect(paced.state.raceGaps.behind.live?.gapSeconds).toBeGreaterThan(0.4);
+    expect(paced.state.raceGaps.behind.live?.gapSeconds).toBeLessThan(0.7);
   });
 
   it("stays silent through the accordion behind the pace car — the four 'caught' calls of the issue's reproduction", () => {
@@ -1578,7 +1679,7 @@ describe("diffGaps — full-course caution (issue #1171)", () => {
       overrides: { LapCompleted: -1 } as Partial<TelemetryData>,
     });
 
-    expect(state.gapLiveAhead).toBeNull();
+    expect(state.raceGaps.ahead.live).toBeNull();
     expect(calloutBookkeeping(state, "ahead")).toEqual(BOOKKEEPING_AT_REST);
     expect(calloutBookkeeping(state, "behind")).toEqual(BOOKKEEPING_AT_REST);
     expect(state.gapLapHistoryAhead).toHaveLength(0);
@@ -1704,23 +1805,15 @@ describe("diffGaps — full-course caution (issue #1171)", () => {
     const green = drive(false);
     const paced = drive(true);
 
-    expect(paced.gapRateSamplesAhead).toBeGreaterThan(5);
-    expect(paced.gapLiveAhead?.trend).toBe("closing");
-    expect(paced.gapLiveBehind?.trend).toBe("opening");
+    expect(paced.raceGaps.ahead.trend.samples).toBeGreaterThan(5);
+    expect(paced.raceGaps.ahead.live?.trend).toBe("closing");
+    expect(paced.raceGaps.behind.live?.trend).toBe("opening");
 
     for (const key of [
       "carProgress",
-      "gapLiveAhead",
-      "gapLiveBehind",
-      "gapLastCheckpointAhead",
-      "gapLastCheckpointBehind",
-      "gapRateEmaAhead",
-      "gapRateEmaBehind",
-      "gapRateSamplesAhead",
-      "gapRateSamplesBehind",
+      "raceGaps",
       "gapEtaReadingAhead",
       "gapEtaReadingBehind",
-      "gapLastCheckpointProgress",
     ] as const) {
       expect(paced[key], key).toEqual(green[key]);
     }
@@ -1995,7 +2088,7 @@ describe("diffGaps — a lap counter and a lap fraction that disagree at the lin
 
       diffGaps(state, telemetry, true, PLAYER, new Set<number>(), [2, 1, 3], () => GAP_DEFAULT_ALERT_THRESHOLD_S, emit);
 
-      if (desynced) readings.push({ ahead: state.gapLiveAhead, behind: state.gapLiveBehind });
+      if (desynced) readings.push({ ahead: state.raceGaps.ahead.live, behind: state.raceGaps.behind.live });
     }
 
     expect(desynced).toBe(true);
@@ -2035,8 +2128,8 @@ describe("diffGaps — the class neighbours it returns (issue #1572)", () => {
       leaderIdx: AHEAD,
     });
     // The same resolution the diff keeps for its own sides.
-    expect(state.gapAheadIdx).toBe(AHEAD);
-    expect(state.gapBehindIdx).toBe(BEHIND);
+    expect(state.raceGaps.ahead.carIdx).toBe(AHEAD);
+    expect(state.raceGaps.behind.carIdx).toBe(BEHIND);
   });
 
   it("resolves them in the player's class, the pace car excluded", () => {
@@ -2103,11 +2196,11 @@ describe("diffGaps — the class neighbours it returns (issue #1572)", () => {
     const { emit } = collect();
 
     run(state, emit, { fromLap: 2, toLap: 2.5, aheadGapS: 2, behindGapS: 3 });
-    expect(state.gapLiveAhead).not.toBeNull();
+    expect(state.raceGaps.ahead.live).not.toBeNull();
 
     expect(diffGaps(state, tick(230, [2.51, 2.53, 2.48]), false, ...args, emit)).toBeNull();
-    expect(state.gapLiveAhead).toBeNull();
-    expect(state.gapLiveBehind).toBeNull();
+    expect(state.raceGaps.ahead.live).toBeNull();
+    expect(state.raceGaps.behind.live).toBeNull();
   });
 
   it("returns null when it is handed no progress tick (the step threw)", () => {
@@ -2115,7 +2208,7 @@ describe("diffGaps — the class neighbours it returns (issue #1572)", () => {
     const { emit } = collect();
 
     expect(diffGapsStep(state, tick(180, [2, 2.02, 1.97]), null, ...args, emit)).toBeNull();
-    expect(state.gapLiveAhead).toBeNull();
+    expect(state.raceGaps.ahead.live).toBeNull();
   });
 
   it("returns null when the player has no valid reading this tick", () => {
@@ -2136,8 +2229,8 @@ describe("diffGaps — the class neighbours it returns (issue #1572)", () => {
       ),
     ).not.toBeNull();
     expect(diffGaps(state, telemetry, true, ...args, emit)).toBeNull();
-    expect(state.gapLiveAhead).toBeNull();
-    expect(state.gapLiveBehind).toBeNull();
+    expect(state.raceGaps.ahead.live).toBeNull();
+    expect(state.raceGaps.behind.live).toBeNull();
   });
 });
 

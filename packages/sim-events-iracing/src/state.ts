@@ -18,22 +18,24 @@ import { TrkLoc } from "@iracedeck/iracing-sdk";
 import {
   type BoxDepartureState,
   type CarPitPlace,
+  type CarTracesState,
   type ClassNeighborsState,
   type ClosingCarState,
   createBoxDepartureState,
+  createCarTracesState,
   createClassNeighborsState,
   createClosingCarState,
   createGapStabilityState,
   createLeaderCatchState,
+  createNeighborGapsState,
   createOpponentPitState,
   createRoadCarsState,
   type GapStabilityState,
-  type GapTrendDirection,
   type LeaderCatchState,
+  type NeighborGapsState,
   type OpponentPitState,
   type ProgressTrace,
   type RoadCarsState,
-  type TrendChain,
 } from "@iracedeck/race-model";
 import type { CornerMarker } from "@iracedeck/track-data";
 
@@ -220,77 +222,6 @@ export type RollingStartFormation = {
    */
   firstFollowCarIdx: number | null;
 };
-
-/** Live gap snapshot for one class-standings neighbor (issue #933). */
-export type GapNeighborState = {
-  /** The neighbor's car index. */
-  carIdx: number;
-  /** Crossing-time gap in seconds; null while the traces can't cover the lookup. */
-  gapSeconds: number | null;
-  /** Whole laps the pair is apart (0 = same racing lap); always 0 for track-order gaps (issue #1515). */
-  lapDelta: number;
-  /** Continuous display trend ("closing" | "opening" | "steady"), null without data. */
-  trend: GapTrendDirection | null;
-};
-
-/** One side of the track-order gaps (issue #1515): the car physically there, its trend, and its live snapshot. */
-export type TrackGapSideState = {
-  /** The car physically ahead / behind on track this tick; −1 = none. */
-  carIdx: number;
-  /** The side's display-trend chain, reset when `carIdx` changes. */
-  trend: TrendChain;
-  /** The live snapshot `getTrackGaps()` reads; null = no such car, or no track gaps this tick. */
-  live: GapNeighborState | null;
-};
-
-/**
- * The track-order gaps outside a race (issue #1515, `diff/track-gaps.ts`):
- * the gaps to the cars physically ahead and behind on the road in practice,
- * warmup, testing and open qualifying. A store of its own, never shared with
- * the race's `carProgress.traces`: the two session gates are disjoint, so
- * only one of them ever grows in a session.
- *
- * Traces are keyed on a per-car odometer — the lap distance driven since the
- * car was last seen arriving on the road, folded across the start/finish
- * line — not on `CarIdxLapCompleted`, so a car's lap count (including the
- * `-1` before its first crossing) never matters. A car's odometer, its last
- * distance and its trace are cleared on any tick it is in the pits (by the
- * pit-place tracker, so not while it only clips the approach zone), and once
- * an absence from the world outlasts a short grace (a one-tick blink keeps
- * them), so no sample bridges a pit visit or a real absence.
- */
-export type TrackGapsState = {
-  /** Per-car odometer (laps), sparse-indexed by carIdx; undefined = not on the road last tick. */
-  odometers: (number | undefined)[];
-  /** Per-car `CarIdxLapDistPct` the odometer last advanced from. */
-  lastDistPct: (number | undefined)[];
-  /** Per-car progress→`SessionTime` traces keyed on the odometer, pruned to `GAP_TRACE_SPAN_LAPS`. */
-  traces: (ProgressTrace | undefined)[];
-  /**
-   * Per-car `SessionTime` at which a remembered car went out of the world
-   * (`NotInWorld` or an invalid lap distance); undefined while it is on the
-   * road. Within `TRACK_GAP_ABSENCE_GRACE_S` the car keeps its odometer and
-   * trace, so a one-tick blink costs nothing; past it the car is forgotten.
-   */
-  absentSince: (number | undefined)[];
-  /** The player's odometer at the last display-trend checkpoint; null = none since the last break. */
-  lastCheckpoint: number | null;
-  ahead: TrackGapSideState;
-  behind: TrackGapSideState;
-};
-
-/** An empty track-order gap store (issue #1515). */
-export function createTrackGapsState(): TrackGapsState {
-  return {
-    odometers: [],
-    lastDistPct: [],
-    traces: [],
-    absentSince: [],
-    lastCheckpoint: null,
-    ahead: { carIdx: -1, trend: { lastCheckpoint: null, ema: null, samples: 0 }, live: null },
-    behind: { carIdx: -1, trend: { lastCheckpoint: null, ema: null, samples: 0 }, live: null },
-  };
-}
 
 /** What the faster-class call remembers about one car (issue #1119). */
 export type FasterClassCarMemory = {
@@ -3364,31 +3295,8 @@ export type TranslatorState = {
   sectorTimes: SectorTimesState;
 
   // ── Gaps (issue #933) ───────────────────────────────────────────────────
-  /** Cached class-neighbor car indices from the last tick (−1 = none). */
-  gapAheadIdx: number;
-  gapBehindIdx: number;
-  /** Live gap snapshots `getLiveGaps()` reads; null = not computable this tick. */
-  gapLiveAhead: GapNeighborState | null;
-  gapLiveBehind: GapNeighborState | null;
-  /**
-   * Display-trend rate chain (issue #933 follow-up), DISPLAY ONLY: the gap is
-   * sampled at every 2% of player progress; adjacent-sample deltas (a couple
-   * of seconds apart, where track-position noise is negligible) feed an
-   * exponential moving average of the gap rate in seconds-per-lap. The key
-   * color classifies that smoothed rate, so it goes live ~0.1 lap after any
-   * reset instead of needing a full same-spot lap of history. It is a
-   * within-lap (sector-scale) rate, so the callouts never read it — they use
-   * the lap-over-lap rate below (issue #1285). Reset on neighbor identity
-   * change and across any sampling break (pit visits, data gaps).
-   */
-  gapLastCheckpointAhead: { progress: number; gapSeconds: number } | null;
-  gapLastCheckpointBehind: { progress: number; gapSeconds: number } | null;
-  /** Smoothed display gap rate (s/lap; negative = closing). Null until seeded. Display only. */
-  gapRateEmaAhead: number | null;
-  gapRateEmaBehind: number | null;
-  /** Consecutive rate samples in the current chain (gates the display classification). */
-  gapRateSamplesAhead: number;
-  gapRateSamplesBehind: number;
+  /** The gaps to the class neighbours, which `getLiveGaps()` reads. The flat fields below are the calls' own. */
+  raceGaps: NeighborGapsState;
   /**
    * Lap history for the callouts' lap-scale rate (issue #1285): the side's
    * checkpoint readings `{ progress, gapSeconds }` (player progress, the same
@@ -3415,16 +3323,14 @@ export type TranslatorState = {
   gapLapRateWindowAhead: number[];
   gapLapRateWindowBehind: number[];
   /**
-   * Whether this tick's live gap is an ETA-regime reading (issue #1285): the
+   * Whether the live gap, as last measured, is an ETA-regime reading (issue #1285): the
    * chaser's ETA over the separation to a stopped or crawling leader rather
    * than a crossing-time gap. Such a reading is never folded into the
    * since-announcement extremes. Kept here, not on the public
-   * `GapNeighborState`.
+   * `NeighborGap`.
    */
   gapEtaReadingAhead: boolean;
   gapEtaReadingBehind: boolean;
-  /** Player progress at the last recorded checkpoint (−1 before seeding). */
-  gapLastCheckpointProgress: number;
   /**
    * The restart mark (issue #1171): the player's progress plus one lap,
    * written on every tick a full-course caution is out, so after the green
@@ -3498,8 +3404,10 @@ export type TranslatorState = {
   gapThresholdArmedBehind: boolean;
 
   // ── Track-order gaps outside a race (issue #1515) ──────────────────────
-  /** See {@link TrackGapsState}. Wiped with the rest of the state on a replay glance. */
-  trackGaps: TrackGapsState;
+  /** Where every car on the road was when. Empty in a race, whose traces are `carProgress`'s. */
+  roadTraces: CarTracesState;
+  /** The gaps to the nearest cars on the road, which `getTrackGaps()` reads. */
+  trackGaps: NeighborGapsState;
 
   // ── The cars around the player on the road (issue #1981) ───────────────
   /** See {@link RoadCarsState}. A replay glance keeps the approaches ({@link resetRoadCarsForReplay}). */
@@ -4087,23 +3995,13 @@ export function createInitialState(): TranslatorState {
 
     sectorTimes: createSectorTimesState(),
 
-    gapAheadIdx: -1,
-    gapBehindIdx: -1,
-    gapLiveAhead: null,
-    gapLiveBehind: null,
-    gapLastCheckpointAhead: null,
-    gapLastCheckpointBehind: null,
-    gapRateEmaAhead: null,
-    gapRateEmaBehind: null,
-    gapRateSamplesAhead: 0,
-    gapRateSamplesBehind: 0,
+    raceGaps: createNeighborGapsState(),
     gapLapHistoryAhead: [],
     gapLapHistoryBehind: [],
     gapLapRateWindowAhead: [],
     gapLapRateWindowBehind: [],
     gapEtaReadingAhead: false,
     gapEtaReadingBehind: false,
-    gapLastCheckpointProgress: -1,
     gapRestartMark: null,
     gapContactAnnouncedLapsAhead: null,
     gapContactAnnouncedLapsBehind: null,
@@ -4117,7 +4015,8 @@ export function createInitialState(): TranslatorState {
     gapThresholdArmedAhead: false,
     gapThresholdArmedBehind: false,
 
-    trackGaps: createTrackGapsState(),
+    roadTraces: createCarTracesState(),
+    trackGaps: createNeighborGapsState(),
     roadCars: createRoadCarsState(),
     fasterClass: createFasterClassState(),
     closingCar: createClosingCarState(),
