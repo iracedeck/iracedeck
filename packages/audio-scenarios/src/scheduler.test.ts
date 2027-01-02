@@ -773,6 +773,27 @@ describe("the quiet window (issue #1996)", () => {
     expect(quiet(h)).toBe(false);
   });
 
+  it("ends a line the other voice tells itself, playing or waiting, and keeps the rest", () => {
+    const release = vi.fn();
+    const h = harness();
+    h.define({ id: "told", queueable: true, speakGate: { description: "d", admit: () => true, release } });
+    h.define({ ...ROUTINE, weight: 40 });
+    h.fire("told");
+    h.fire("routine");
+
+    h.scheduler.openQuietWindow(V, MS, ["told"]);
+    expect(h.waiting()).toEqual(["routine"]);
+    expect(release).toHaveBeenCalledTimes(1);
+
+    h.fire("told");
+    expect(h.waiting()).toContain("told");
+    h.scheduler.openQuietWindow(V, MS, ["told"]);
+    expect(h.waiting()).toEqual(["routine"]);
+
+    vi.advanceTimersByTime(MS);
+    expect(h.active()?.id).toBe("routine");
+  });
+
   it("leaves a playing line alone that passes it", () => {
     const h = harness();
     h.define(SPOTTER);

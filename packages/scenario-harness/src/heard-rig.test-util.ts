@@ -18,13 +18,9 @@
  * their resets are not exported, so the engine and the wiring are set up once
  * on one bus and the translator is the part restarted per test.
  */
-import {
-  _resetAudioScenarios,
-  getScenarioEngine,
-  initializeAudioScenarios,
-  SPOTTER_REPORT_QUIET_MS,
-} from "@iracedeck/audio-scenarios";
-import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
+import { _resetAudioScenarios, getScenarioEngine, initializeAudioScenarios } from "@iracedeck/audio-scenarios";
+import { openDamageReportQuiet } from "@iracedeck/audio-scenarios/pit-crew";
+import { AudioChannel } from "@iracedeck/audio-service";
 import { createFakeAudio, type FakeAudio } from "@iracedeck/audio-service/testing";
 import {
   _resetEventBus,
@@ -270,8 +266,7 @@ export function useHeardRig(clipMs: ClipDurations): HeardRig {
     } as SimEventOf<SimEventName>);
   };
 
-  const openQuietWindow: HeardRig["openQuietWindow"] = () =>
-    getScenarioEngine().openQuietWindow(AudioBus.Voice, SPOTTER_REPORT_QUIET_MS);
+  const openQuietWindow: HeardRig["openQuietWindow"] = () => openDamageReportQuiet(getScenarioEngine());
 
   const clipsOn = (channel: AudioChannel): string[] =>
     audio._played

@@ -575,9 +575,11 @@ export interface IScenarioEngine {
    * `quiet` kind may start. What comes up meanwhile waits when it is
    * `queueable` or weighs at least `WEIGHT.SAFETY`, and is dropped otherwise;
    * a cut line waits by the same rule. Opening it again starts the time again.
-   * A session change, a pause and `stopAll` end it early.
+   * A session change, a pause and `stopAll` end it early. `toldByOther` names the
+   * contracts whose news that voice brings itself: such a line, playing or
+   * waiting, is over and does not come back.
    */
-  openQuietWindow(bus: AudioBus, ms: number): void;
+  openQuietWindow(bus: AudioBus, ms: number, toldByOther?: readonly string[]): void;
   /** The id of the line playing on a bus, or `null`. A pure read. */
   playingOn(bus: AudioBus): string | null;
   /**
@@ -1012,8 +1014,8 @@ class ScenarioEngine implements IScenarioEngine {
     this.scheduler.liftHold(bus, hold);
   }
 
-  openQuietWindow(bus: AudioBus, ms: number): void {
-    this.scheduler.openQuietWindow(bus, ms);
+  openQuietWindow(bus: AudioBus, ms: number, toldByOther?: readonly string[]): void {
+    this.scheduler.openQuietWindow(bus, ms, toldByOther);
   }
 }
 
