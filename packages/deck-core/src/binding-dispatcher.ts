@@ -67,8 +67,9 @@ export interface IBindingDispatcher {
    * Execute several bindings as ONE atomic key sequence (issue #818).
    *
    * Sends nothing and returns false when any binding is unset, is a SimHub role
-   * (it goes over HTTP and cannot join a SendInput batch), or has no scan code
-   * mapping. It never degrades to separate taps on its own: a non-atomic
+   * (it goes over HTTP and cannot join a SendInput batch), has no scan code
+   * mapping, or is a Print Screen chord with modifiers, which one batch has no
+   * time for (#2279). It never degrades to separate taps on its own: a non-atomic
    * fallback would reintroduce the visible intermediate state this API exists
    * to prevent. Whether a caller may instead run its own serialized path is
    * that caller's policy, decided from the bindings up front rather than from

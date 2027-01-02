@@ -559,10 +559,17 @@ describe("Keyboard Service", () => {
       ]);
     });
 
-    it("sends a sequence that holds one chord by chord, not in one native call", async () => {
+    it("skips an atomic sequence that holds one, which one native call has no time for", async () => {
       const { keyboard, log } = recordingKeyboard();
 
-      expect(await finished(keyboard.sendKeySequence([A, SHOT]))).toBe(true);
+      expect(await finished(keyboard.sendKeySequence([A, SHOT]))).toBe(false);
+      expect(log).toEqual([]);
+    });
+
+    it("goes out with its own timing in a sequence sent chord by chord", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      expect(await finished(keyboard.sendKeySequence([A, SHOT], 50))).toBe(true);
       expect(log).toEqual(["focus", "down 1e", "up 1e", "down 1d+2a", "down 137", "up 137", "up 1d+2a"]);
     });
 

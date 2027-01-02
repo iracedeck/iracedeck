@@ -15,8 +15,8 @@
  * - **Atomic** — when the target and the prime are both keyboard-bound, both
  *   presses leave as one atomic key sequence (see `tapSequence` /
  *   `sendKeySequence` in deck-core), so the priming box never renders. If that
- *   sequence is refused (a key with no scan-code mapping) the result is a skip,
- *   never two separate taps: keyboard users keep the #818 no-flash guarantee.
+ *   sequence is refused (a key with no scan-code mapping, or Print Screen with
+ *   modifiers, #2279) the result is a skip, never two separate taps: keyboard users keep the #818 no-flash guarantee.
  * - **Serialized** — when either is a SimHub Control Mapper role, which goes over
  *   HTTP and cannot join a SendInput batch, the prime and the target are tapped
  *   one after the other. The priming box may flash briefly before the target

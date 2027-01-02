@@ -167,16 +167,16 @@ export interface IKeyboardService {
    * The sequence is atomic or skipped: a sequence sent chord by chord defeats
    * the purpose — the caller uses this precisely to avoid an intermediate state
    * being rendered (issue #818). Returns false when the sequence sender was not
-   * supplied, the sequence is empty, or any combination lacks a scan code
-   * mapping. Callers must treat false as "skipped", never as "send it the slow
+   * supplied, the sequence is empty, any combination lacks a scan code mapping,
+   * or one is a Print Screen chord with modifiers, which one batch has no time
+   * for (#2279). Callers must treat false as "skipped", never as "send it the slow
    * way".
    *
    * @param combinations - The chords to send, in order
    * @param holdMs - Per-chord hold in ms; 0 (default) = one atomic batch, no sleep.
    *   A non-zero value presses and releases chord by chord on a timer, clamped to
    *   50 ms (a few frames). Only raise it for a target that samples keyboard state
-   *   per frame and drops a zero-duration press; iRacing does not. A sequence with
-   *   a Print Screen chord that has modifiers is always sent chord by chord (#2279).
+   *   per frame and drops a zero-duration press; iRacing does not.
    * @returns true if the sequence was dispatched, false if it was skipped
    */
   sendKeySequence(combinations: KeyCombination[], holdMs?: number): Promise<boolean>;
@@ -419,8 +419,14 @@ class KeyboardService implements IKeyboardService {
       chords.push(scanCodes);
     }
 
-    // One native call has no room for a Print Screen chord's own timing (#2279).
-    const hold = clampSequenceHold(holdMs) || (chords.some(isPrintScreenChord) ? MAX_SEQUENCE_HOLD_MS : 0);
+    const hold = clampSequenceHold(holdMs);
+
+    if (hold === 0 && chords.some(isPrintScreenChord)) {
+      this.logger.debug("A Print Screen chord's modifiers need time of their own, skipping the atomic key sequence");
+
+      return false;
+    }
+
     const canSend = hold === 0 ? this.scanKeySequenceSender : this.scanKeyPresser && this.scanKeyReleaser;
 
     if (!canSend) {

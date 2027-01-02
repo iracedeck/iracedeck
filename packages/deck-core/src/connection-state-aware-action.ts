@@ -209,7 +209,8 @@ export abstract class ConnectionStateAwareAction<T = Record<string, unknown>> ex
 
   /**
    * Execute several bindings as one atomic key sequence (issue #818).
-   * Returns false when the sequence was skipped (unset / SimHub / unmappable key).
+   * Returns false when the sequence was skipped (unset / SimHub / unmappable key /
+   * Print Screen with modifiers).
    *
    * @param settingKeys - Global settings keys, in press order
    * @param holdMs - Per-chord hold in ms; 0 (default) = one atomic batch
