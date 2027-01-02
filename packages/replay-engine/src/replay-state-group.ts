@@ -38,7 +38,11 @@ const HOLD_LAPSED_MS = REPLAY_SPEED_HOLD_MS + 10;
 /** How often a paused replay and a move on its way are looked at (ms): no tick tells of either. */
 const FOLLOW_MS = 50;
 
-/** Whether what a button shows can differ between the two. Live, a tick changes nothing of the replay. */
+/**
+ * Whether what a button shows can differ between the two. Not asked of what
+ * moves with the live end of the recording, such as how far a marker is: the
+ * translator's own update brings that.
+ */
 function hasNews(before: ReplayMoment, after: ReplayMoment): boolean {
   return (
     before.isOnScreen ||
