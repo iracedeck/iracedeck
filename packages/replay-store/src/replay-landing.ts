@@ -23,7 +23,9 @@ export function incidentLandingFrame(frame: number): number {
 
 /**
  * The replay frame a jump to `marker` lands on. One added at an incident was
- * set its lead-in before the recorded frame already, so only the lag is added.
+ * set its lead-in before the recorded frame already, so only the lag is added;
+ * in the first five seconds of the recording the lead-in was cut short at the
+ * start, and the marker lands up to a second after its incident's landing.
  * One the driver placed lands on its own frame.
  */
 export function markerLandingFrame({ frame, origin }: { readonly frame: number; readonly origin?: unknown }): number {
