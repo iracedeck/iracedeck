@@ -13,14 +13,16 @@
     "{\"mode\":\"start-stop-video\"} in the race": {
       "tapped": {
         "sent": [
-          "videoCapture.toggle"
+          "videoCapture.toggle",
+          "press sound tap"
         ],
         "soon": "VIDEO | START/STOP #5b35eb407018",
         "atRest": "VIDEO | START/STOP #5b35eb407018"
       },
       "held": {
         "sent": [
-          "videoCapture.toggle"
+          "videoCapture.toggle",
+          "press sound tap"
         ],
         "soon": "VIDEO | START/STOP #5b35eb407018",
         "atRest": "VIDEO | START/STOP #5b35eb407018"
@@ -29,14 +31,16 @@
     "{\"mode\":\"video-timer\"} in the race": {
       "tapped": {
         "sent": [
-          "videoCapture.showTimer"
+          "videoCapture.showTimer",
+          "press sound tap"
         ],
         "soon": "VIDEO | TIMER #39bec9c020e8",
         "atRest": "VIDEO | TIMER #39bec9c020e8"
       },
       "held": {
         "sent": [
-          "videoCapture.showTimer"
+          "videoCapture.showTimer",
+          "press sound tap"
         ],
         "soon": "VIDEO | TIMER #39bec9c020e8",
         "atRest": "VIDEO | TIMER #39bec9c020e8"
@@ -45,14 +49,16 @@
     "{\"mode\":\"toggle-video-capture\"} in the race": {
       "tapped": {
         "sent": [
-          "videoCapture.toggle"
+          "videoCapture.toggle",
+          "press sound tap"
         ],
         "soon": "VIDEO | TOGGLE #f84278a2e27e",
         "atRest": "VIDEO | TOGGLE #f84278a2e27e"
       },
       "held": {
         "sent": [
-          "videoCapture.toggle"
+          "videoCapture.toggle",
+          "press sound tap"
         ],
         "soon": "VIDEO | TOGGLE #f84278a2e27e",
         "atRest": "VIDEO | TOGGLE #f84278a2e27e"
@@ -61,14 +67,16 @@
     "{\"mode\":\"take-screenshot\"} in the race": {
       "tapped": {
         "sent": [
-          "videoCapture.screenshot"
+          "videoCapture.screenshot",
+          "press sound tap"
         ],
         "soon": "CAPTURE | SCREENSHOT #b4aacd8a9f6c",
         "atRest": "CAPTURE | SCREENSHOT #b4aacd8a9f6c"
       },
       "held": {
         "sent": [
-          "videoCapture.screenshot"
+          "videoCapture.screenshot",
+          "press sound tap"
         ],
         "soon": "CAPTURE | SCREENSHOT #b4aacd8a9f6c",
         "atRest": "CAPTURE | SCREENSHOT #b4aacd8a9f6c"
@@ -77,14 +85,16 @@
     "{\"mode\":\"take-giant-screenshot\"} in the race": {
       "tapped": {
         "sent": [
-          "tap mediaCaptureGiantScreenshot"
+          "tap mediaCaptureGiantScreenshot",
+          "press sound tap"
         ],
         "soon": "SCREENSHOT | GIANT #96688e02ca1d",
         "atRest": "SCREENSHOT | GIANT #96688e02ca1d"
       },
       "held": {
         "sent": [
-          "tap mediaCaptureGiantScreenshot"
+          "tap mediaCaptureGiantScreenshot",
+          "press sound tap"
         ],
         "soon": "SCREENSHOT | GIANT #96688e02ca1d",
         "atRest": "SCREENSHOT | GIANT #96688e02ca1d"
@@ -93,14 +103,16 @@
     "{\"mode\":\"reload-all-textures\"} in the race": {
       "tapped": {
         "sent": [
-          "texture.reloadAll"
+          "texture.reloadAll",
+          "press sound tap"
         ],
         "soon": "TEXTURES | RELOAD ALL #a7f9fce34ac3",
         "atRest": "TEXTURES | RELOAD ALL #a7f9fce34ac3"
       },
       "held": {
         "sent": [
-          "texture.reloadAll"
+          "texture.reloadAll",
+          "press sound tap"
         ],
         "soon": "TEXTURES | RELOAD ALL #a7f9fce34ac3",
         "atRest": "TEXTURES | RELOAD ALL #a7f9fce34ac3"
@@ -109,14 +121,16 @@
     "{\"mode\":\"reload-car-textures\"} in the race": {
       "tapped": {
         "sent": [
-          "texture.reloadCar 0"
+          "texture.reloadCar 0",
+          "press sound tap"
         ],
         "soon": "TEXTURES | RELOAD CAR #b12442d05ce7",
         "atRest": "TEXTURES | RELOAD CAR #b12442d05ce7"
       },
       "held": {
         "sent": [
-          "texture.reloadCar 0"
+          "texture.reloadCar 0",
+          "press sound tap"
         ],
         "soon": "TEXTURES | RELOAD CAR #b12442d05ce7",
         "atRest": "TEXTURES | RELOAD CAR #b12442d05ce7"
@@ -125,14 +139,16 @@
     "{\"mode\":\"start-stop-video\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
       "tapped": {
         "sent": [
-          "videoCapture.toggle"
+          "videoCapture.toggle",
+          "press sound tap"
         ],
         "soon": "LAP 2 #2831659223d3",
         "atRest": "LAP 2 #2831659223d3"
       },
       "held": {
         "sent": [
-          "videoCapture.toggle"
+          "videoCapture.toggle",
+          "press sound tap"
         ],
         "soon": "LAP 2 #2831659223d3",
         "atRest": "LAP 2 #2831659223d3"

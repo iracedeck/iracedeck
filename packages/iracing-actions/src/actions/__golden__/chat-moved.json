@@ -14,12 +14,16 @@
     },
     "{\"mode\":\"send-message\"} in the race": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": " #25f794654537",
         "atRest": " #25f794654537"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": " #25f794654537",
         "atRest": " #25f794654537"
       }
@@ -27,6 +31,7 @@
     "{\"mode\":\"macro\"} in the race": {
       "tapped": {
         "sent": [
+          "press sound tap",
           "chat.macro 1"
         ],
         "soon": "Macro | 1 #aeadb6c7fe25",
@@ -34,6 +39,7 @@
       },
       "held": {
         "sent": [
+          "press sound tap",
           "chat.macro 1"
         ],
         "soon": "Macro | 1 #aeadb6c7fe25",
@@ -43,6 +49,7 @@
     "{\"mode\":\"reply\"} in the race": {
       "tapped": {
         "sent": [
+          "press sound tap",
           "chat.reply"
         ],
         "soon": "CHAT | REPLY #0e3a58da4226",
@@ -50,6 +57,7 @@
       },
       "held": {
         "sent": [
+          "press sound tap",
           "chat.reply"
         ],
         "soon": "CHAT | REPLY #0e3a58da4226",
@@ -59,14 +67,16 @@
     "{\"mode\":\"whisper\"} in the race": {
       "tapped": {
         "sent": [
-          "tap chatWhisper"
+          "tap chatWhisper",
+          "press sound tap"
         ],
         "soon": "CHAT | WHISPER #9e796a4b019d",
         "atRest": "CHAT | WHISPER #9e796a4b019d"
       },
       "held": {
         "sent": [
-          "tap chatWhisper"
+          "tap chatWhisper",
+          "press sound tap"
         ],
         "soon": "CHAT | WHISPER #9e796a4b019d",
         "atRest": "CHAT | WHISPER #9e796a4b019d"
@@ -75,14 +85,16 @@
     "{\"mode\":\"toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap chatToggle"
+          "tap chatToggle",
+          "press sound tap"
         ],
         "soon": "CHAT | ON/OFF #b924bd7bee86",
         "atRest": "CHAT | ON/OFF #b924bd7bee86"
       },
       "held": {
         "sent": [
-          "tap chatToggle"
+          "tap chatToggle",
+          "press sound tap"
         ],
         "soon": "CHAT | ON/OFF #b924bd7bee86",
         "atRest": "CHAT | ON/OFF #b924bd7bee86"
@@ -91,6 +103,7 @@
     "{\"mode\":\"open-chat\"} in the race": {
       "tapped": {
         "sent": [
+          "press sound tap",
           "chat.beginChat"
         ],
         "soon": "CHAT | OPEN #24eefa521f43",
@@ -98,6 +111,7 @@
       },
       "held": {
         "sent": [
+          "press sound tap",
           "chat.beginChat"
         ],
         "soon": "CHAT | OPEN #24eefa521f43",
@@ -107,6 +121,7 @@
     "{\"mode\":\"cancel\"} in the race": {
       "tapped": {
         "sent": [
+          "press sound tap",
           "chat.cancel"
         ],
         "soon": "CHAT | CANCEL #f9cf7f599062",
@@ -114,6 +129,7 @@
       },
       "held": {
         "sent": [
+          "press sound tap",
           "chat.cancel"
         ],
         "soon": "CHAT | CANCEL #f9cf7f599062",
@@ -122,12 +138,16 @@
     },
     "{\"mode\":\"send-message\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": " #dcda47ed39e3",
         "atRest": " #dcda47ed39e3"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": " #dcda47ed39e3",
         "atRest": " #dcda47ed39e3"
       }
@@ -135,14 +155,16 @@
     "{\"mode\":\"send-message\",\"message\":\"Hello {{telemetry.Lap}}\",\"keyText\":\"HI\"} in the race": {
       "tapped": {
         "sent": [
-          "chat.sendMessage \"Hello 2\" {\"openToPasteDelayMs\":200,\"pasteToEnterDelayMs\":200,\"enterToCloseDelayMs\":200}"
+          "chat.sendMessage \"Hello 2\" {\"openToPasteDelayMs\":200,\"pasteToEnterDelayMs\":200,\"enterToCloseDelayMs\":200}",
+          "press sound tap"
         ],
         "soon": "HI #f7679d5af581",
         "atRest": "HI #f7679d5af581"
       },
       "held": {
         "sent": [
-          "chat.sendMessage \"Hello 2\" {\"openToPasteDelayMs\":200,\"pasteToEnterDelayMs\":200,\"enterToCloseDelayMs\":200}"
+          "chat.sendMessage \"Hello 2\" {\"openToPasteDelayMs\":200,\"pasteToEnterDelayMs\":200,\"enterToCloseDelayMs\":200}",
+          "press sound tap"
         ],
         "soon": "HI #f7679d5af581",
         "atRest": "HI #f7679d5af581"
@@ -151,6 +173,7 @@
     "{\"mode\":\"macro\",\"macroNumber\":7} in the race": {
       "tapped": {
         "sent": [
+          "press sound tap",
           "chat.macro 7"
         ],
         "soon": "Macro | 7 #84204b0e5230",
@@ -158,6 +181,7 @@
       },
       "held": {
         "sent": [
+          "press sound tap",
           "chat.macro 7"
         ],
         "soon": "Macro | 7 #84204b0e5230",

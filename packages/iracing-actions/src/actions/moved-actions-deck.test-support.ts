@@ -7,11 +7,13 @@ import { _resetAudio, initializeAudio } from "@iracedeck/audio-service";
 import {
   _resetClipboard,
   _resetKeyboard,
+  _resetPressSounds,
   dataUriToSvg,
   getBindingDispatcher,
   type IKeyboardService,
   initializeClipboard,
   initializeKeyboard,
+  initPressSounds,
 } from "@iracedeck/deck-core";
 import type { SDKBundle, TelemetryData } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
@@ -97,12 +99,15 @@ export class SpyDeck {
   private sent: string[] = [];
   private readonly live: LiveDeck;
 
-  private constructor(slots: readonly DeckSlot[], bound: readonly string[]) {
+  private constructor(
+    slots: readonly DeckSlot[],
+    private readonly bound: readonly string[],
+  ) {
     this.live = new LiveDeck({
       slots,
       advance: wait,
       memory: this.moment,
-      globalSettings: Object.fromEntries(bound.map((binding) => [binding, F_KEY])),
+      globalSettings: { ...Object.fromEntries(bound.map((binding) => [binding, F_KEY])), pressSound: "both" },
       onInstalled: (bundle) => this.listen(bundle),
     });
   }
@@ -110,19 +115,30 @@ export class SpyDeck {
   static async start(slots: readonly DeckSlot[], bound: readonly string[]): Promise<SpyDeck> {
     const deck = new SpyDeck(slots, bound);
 
-    await deck.live.start();
-    await wait(500);
+    try {
+      await deck.live.start();
+      await wait(500);
+    } catch (error) {
+      // What failed first is what the test should say, and the next test needs a clean start.
+      await deck.stop().catch(() => undefined);
+
+      throw error;
+    }
 
     return deck;
   }
 
   async stop(): Promise<void> {
-    await this.live.stop();
-    resetEngine();
-    _resetVolumeTicks();
-    _resetKeyboard();
-    _resetClipboard();
-    _resetAudio();
+    try {
+      await this.live.stop();
+    } finally {
+      resetEngine();
+      _resetVolumeTicks();
+      _resetPressSounds();
+      _resetKeyboard();
+      _resetClipboard();
+      _resetAudio();
+    }
   }
 
   async show(scene: Scene): Promise<void> {
@@ -252,16 +268,30 @@ export class SpyDeck {
       }),
     );
 
+    initPressSounds({ play: (sound) => note(`press sound ${sound}`) });
+
+    // As the dispatcher does: one without a key sends nothing. That it was asked for is still worth knowing.
     const bindings = getBindingDispatcher();
+    const isSet = (binding: string): boolean => {
+      const hasKey = this.bound.includes(binding);
+
+      if (!hasKey) note(`no key for ${binding}`);
+
+      return hasKey;
+    };
 
     vi.spyOn(bindings, "tap").mockImplementation(async (binding, isStillWanted) =>
-      isStillWanted?.() === false ? false : note(`tap ${binding}`),
+      isSet(binding) && isStillWanted?.() !== false ? note(`tap ${binding}`) : false,
     );
-    vi.spyOn(bindings, "tapSequence").mockImplementation(async (keys) => note(`tap ${keys.join(", ")}`));
+    vi.spyOn(bindings, "tapSequence").mockImplementation(async (keys) =>
+      keys.length > 0 && keys.every(isSet) ? note(`tap ${keys.join(", ")}`) : false,
+    );
 
     const held = new Map<string, string>();
 
     vi.spyOn(bindings, "hold").mockImplementation(async (contextId, binding) => {
+      if (!isSet(binding)) return false;
+
       held.set(contextId, binding);
 
       return note(`hold ${binding}`);

@@ -11,14 +11,16 @@
     "{\"mode\":\"toggle-logging\"} in the race": {
       "tapped": {
         "sent": [
-          "tap telemetryControlToggleLogging"
+          "tap telemetryControlToggleLogging",
+          "press sound tap"
         ],
         "soon": "TOGGLE | LOGGING #1697d6796c2e",
         "atRest": "TOGGLE | LOGGING #1697d6796c2e"
       },
       "held": {
         "sent": [
-          "tap telemetryControlToggleLogging"
+          "tap telemetryControlToggleLogging",
+          "press sound tap"
         ],
         "soon": "TOGGLE | LOGGING #1697d6796c2e",
         "atRest": "TOGGLE | LOGGING #1697d6796c2e"
@@ -27,14 +29,16 @@
     "{\"mode\":\"mark-event\"} in the race": {
       "tapped": {
         "sent": [
-          "tap telemetryControlMarkEvent"
+          "tap telemetryControlMarkEvent",
+          "press sound tap"
         ],
         "soon": "EVENT | MARK #824e1bce807c",
         "atRest": "EVENT | MARK #824e1bce807c"
       },
       "held": {
         "sent": [
-          "tap telemetryControlMarkEvent"
+          "tap telemetryControlMarkEvent",
+          "press sound tap"
         ],
         "soon": "EVENT | MARK #824e1bce807c",
         "atRest": "EVENT | MARK #824e1bce807c"
@@ -43,14 +47,16 @@
     "{\"mode\":\"start-recording\"} in the race": {
       "tapped": {
         "sent": [
-          "telem.start"
+          "telem.start",
+          "press sound tap"
         ],
         "soon": "RECORDING | START #8445e4bbd303",
         "atRest": "RECORDING | START #8445e4bbd303"
       },
       "held": {
         "sent": [
-          "telem.start"
+          "telem.start",
+          "press sound tap"
         ],
         "soon": "RECORDING | START #8445e4bbd303",
         "atRest": "RECORDING | START #8445e4bbd303"
@@ -59,14 +65,16 @@
     "{\"mode\":\"stop-recording\"} in the race": {
       "tapped": {
         "sent": [
-          "telem.stop"
+          "telem.stop",
+          "press sound tap"
         ],
         "soon": "RECORDING | STOP #e93a9d608cfe",
         "atRest": "RECORDING | STOP #e93a9d608cfe"
       },
       "held": {
         "sent": [
-          "telem.stop"
+          "telem.stop",
+          "press sound tap"
         ],
         "soon": "RECORDING | STOP #e93a9d608cfe",
         "atRest": "RECORDING | STOP #e93a9d608cfe"
@@ -75,14 +83,16 @@
     "{\"mode\":\"restart-recording\"} in the race": {
       "tapped": {
         "sent": [
-          "telem.restart"
+          "telem.restart",
+          "press sound tap"
         ],
         "soon": "RECORDING | RESTART #043f391fa7f3",
         "atRest": "RECORDING | RESTART #043f391fa7f3"
       },
       "held": {
         "sent": [
-          "telem.restart"
+          "telem.restart",
+          "press sound tap"
         ],
         "soon": "RECORDING | RESTART #043f391fa7f3",
         "atRest": "RECORDING | RESTART #043f391fa7f3"
@@ -91,14 +101,16 @@
     "{\"mode\":\"toggle-logging\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
       "tapped": {
         "sent": [
-          "tap telemetryControlToggleLogging"
+          "tap telemetryControlToggleLogging",
+          "press sound tap"
         ],
         "soon": "LAP 2 #225340e7b3d4",
         "atRest": "LAP 2 #225340e7b3d4"
       },
       "held": {
         "sent": [
-          "tap telemetryControlToggleLogging"
+          "tap telemetryControlToggleLogging",
+          "press sound tap"
         ],
         "soon": "LAP 2 #225340e7b3d4",
         "atRest": "LAP 2 #225340e7b3d4"
