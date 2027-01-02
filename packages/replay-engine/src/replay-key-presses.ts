@@ -252,12 +252,18 @@ function pressIncidentSearch(command: keyof typeof INCIDENT_COMMANDS, by: Replay
   return result;
 }
 
+function myCarIdxOf(sessionInfo: unknown): number | null {
+  const carIdx = (sessionInfo as { DriverInfo?: { DriverCarIdx?: unknown } } | null)?.DriverInfo?.DriverCarIdx;
+
+  return typeof carIdx === "number" ? carIdx : null;
+}
+
 /**
  * What a record step reads (#1426) besides its anchor, with the camera car
  * from `telemetry`: the store, the SubSessionID scope, the car numbers, the
  * lap approach and the event's last session, from the session info the SDK
- * holds now. The one source behind the lap and session keys and the dial's
- * Lap and Session modes (#801).
+ * holds now. The one source behind the lap, session and one car's incident
+ * steps, a key's and a dial's (#801), and what the neutral state says of them.
  */
 export function recordStepSource(telemetry: TelemetryData | null): RecordStepSource {
   const sessionInfo = readSessionInfo();
@@ -267,6 +273,7 @@ export function recordStepSource(telemetry: TelemetryData | null): RecordStepSou
     store: isReplaySessionStoreInitialized() ? getReplaySessionStore() : null,
     scope: subSessionId === null ? undefined : { subSessionId },
     camCarIdx: telemetry?.CamCarIdx,
+    myCarIdx: myCarIdxOf(sessionInfo),
     carNumberRaw: (carIdx) => getCarNumberRawFromSessionInfo(sessionInfo, carIdx),
     lapApproachFrames: LAP_START_APPROACH_FRAMES,
     lastSessionNum: lastListedSessionNum(sessionInfo),
@@ -368,11 +375,14 @@ function stepFromRecordStart(
   return { kind: "sent", ok: true };
 }
 
-/** Lets a jump to a recorded frame run on in the background to its end, logged under `label`. */
-export function followRecordJump(jump: ReplayJump, frame: number, label: string): void {
+/**
+ * Lets a jump to a recorded frame run on in the background to its end, logged
+ * under `label`. `afterLanding` is what the jump was begun with.
+ */
+export function followRecordJump(jump: ReplayJump, frame: number, label: string, afterLanding?: () => boolean): void {
   void (async () => {
     try {
-      const outcome = await runJumpToFrame(jump, { frame, label });
+      const outcome = await runJumpToFrame(jump, { frame, label, afterLanding });
 
       // A jump that stopped short was logged by `runJumpToFrame`.
       if (outcome.kind !== "stopped") {

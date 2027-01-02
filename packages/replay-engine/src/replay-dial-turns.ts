@@ -13,6 +13,7 @@ import { lapPressLogger } from "./lap-press.js";
 import { readReplayPosition, type ReplayPressResult } from "./replay-command-gate.js";
 import { engineReads } from "./replay-engine-env.js";
 import { planFrameMove } from "./replay-frame-move.js";
+import { type CarIncidentCommand, isCarIncidentCommand, pressCarIncident } from "./replay-incident-step.js";
 import { beginReplayJump } from "./replay-jump-playback.js";
 import {
   followRecordJump,
@@ -58,7 +59,13 @@ const isRecordTurn = (command: TurnCommand): command is RecordStepMode => Object
 const WAITING: ReplayPressResult = { kind: "held" };
 
 /** Carries out one press of a key or a dial, or one turn of a dial. See {@link pressReplayKey}. */
-export async function pressReplay(command: ReplayKeyCommand, by: ReplayKeyPress): Promise<ReplayPressResult> {
+export async function pressReplay(
+  command: ReplayKeyCommand | CarIncidentCommand,
+  by: ReplayKeyPress,
+): Promise<ReplayPressResult> {
+  // One jump along the record for a key and a turn alike, with no search behind it.
+  if (isCarIncidentCommand(command)) return pressCarIncident(command, by);
+
   if (!isDialTurn(by) || !hasTurn(command)) return pressReplayKey(command, by);
 
   const ticks = TURN_DIRECTIONS[command] * Math.max(1, Math.trunc(by.steps ?? 1));
