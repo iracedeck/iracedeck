@@ -23,6 +23,7 @@ import {
   migrateGlobalSettingsKeys,
   migrateSwappedBindingDefaults,
   onGlobalSettingsChange,
+  restoreUnreadableBindingDefaults,
   seedBindingDefaultsIfAbsent,
 } from "@iracedeck/settings";
 import type { UsageData } from "@iracedeck/usage-data";
@@ -92,6 +93,14 @@ export function startServices(
   // left alone. Same timing and marker as the fuel margin above.
   migrateSwappedBindingDefaults(
     actions.bindingMigrations.swappedDefaults,
+    getPluginVersion(),
+    core.adapter.createLogger("SettingsMigration"),
+  );
+
+  // Give a binding its default key where an empty one was stored because the
+  // default could not be read, once (#2279), with a marker of its own.
+  restoreUnreadableBindingDefaults(
+    actions.bindingMigrations.unreadableDefaults,
     getPluginVersion(),
     core.adapter.createLogger("SettingsMigration"),
   );

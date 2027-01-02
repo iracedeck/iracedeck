@@ -38,8 +38,6 @@ import { getSimHub, isSimHubInitialized, isSimHubReachable } from "./simhub-serv
 type HeldBinding = ({ type: "keyboard"; combination: KeyCombination } | { type: "simhub"; role: string }) & {
   /** When it has lasted as long as its press must (#2097), on the clock of `performance.now`, which no time sync moves. */
   mayEndAt: number;
-  /** Its release under way, which a second one joins: two would let go of a shared modifier twice. */
-  ending?: Promise<void>;
 };
 
 /**
@@ -71,8 +69,9 @@ export interface IBindingDispatcher {
    * Execute several bindings as ONE atomic key sequence (issue #818).
    *
    * Sends nothing and returns false when any binding is unset, is a SimHub role
-   * (it goes over HTTP and cannot join a SendInput batch), or has no scan code
-   * mapping. It never degrades to separate taps on its own: a non-atomic
+   * (it goes over HTTP and cannot join a SendInput batch), has no scan code
+   * mapping, or is a Print Screen chord with modifiers, which one batch has no
+   * time for (#2279). It never degrades to separate taps on its own: a non-atomic
    * fallback would reintroduce the visible intermediate state this API exists
    * to prevent. Whether a caller may instead run its own serialized path is
    * that caller's policy, decided from the bindings up front rather than from
@@ -159,6 +158,8 @@ class BindingDispatcher implements IBindingDispatcher {
   private simHubRoleQueues = new Map<string, Promise<void>>();
   /** Holds that have not pressed yet, by action context (#1693). */
   private pendingHolds = new Map<string, PendingHold>();
+  /** Each context's release under way; settles when it has finished, never rejects. */
+  private releases = new Map<string, Promise<void>>();
 
   constructor(logger: ILogger) {
     this.logger = logger;
@@ -365,20 +366,35 @@ class BindingDispatcher implements IBindingDispatcher {
     await this.releaseHeld(actionId);
   }
 
-  /** Release what the context holds now, once it has lasted as long as it must, leaving any pending hold alone. */
+  /**
+   * Release what the context holds now, once it has lasted as long as it must,
+   * leaving any pending hold alone. Waits for a release already under way, then
+   * sends another only if that one failed:
+   * a second Print Screen release is a press of its own to most programs (#2279),
+   * and two would let go of a shared modifier twice (#2097).
+   */
   private async releaseHeld(actionId: string): Promise<void> {
+    for (let current = this.releases.get(actionId); current; current = this.releases.get(actionId)) await current;
+
     const held = this.heldBindings.get(actionId);
 
     if (!held) return;
 
-    held.ending ??= this.letGo(actionId, held).finally(() => {
-      held.ending = undefined;
-    });
+    const release = this.sendRelease(actionId, held);
+    const settled = release.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.releases.set(actionId, settled);
 
-    await held.ending;
+    try {
+      await release;
+    } finally {
+      this.releases.delete(actionId);
+    }
   }
 
-  private async letGo(actionId: string, held: HeldBinding): Promise<void> {
+  private async sendRelease(actionId: string, held: HeldBinding): Promise<void> {
     // Entry is only removed on successful release. On failure the key/role is
     // still physically held, so we keep the entry so onWillDisappear can retry.
     switch (held.type) {

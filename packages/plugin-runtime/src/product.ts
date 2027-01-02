@@ -177,6 +177,8 @@ export interface ActionCatalog {
     readonly renames: Readonly<Record<string, string>>;
     /** Pairs that were stored the wrong way round. */
     readonly swappedDefaults: readonly SwappedBindingPair[];
+    /** Defaults an older version could not read, by setting key: an empty stored binding gets its default, once (#2279). */
+    readonly unreadableDefaults: Readonly<Record<string, string>>;
     /** Stored once for whoever has never had them. */
     readonly seeds: Readonly<Record<string, string>>;
   };

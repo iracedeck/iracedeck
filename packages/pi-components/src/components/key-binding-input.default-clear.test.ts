@@ -71,6 +71,46 @@ describe("ird-key-binding: Default and Clear (#967)", () => {
     roleField().dispatchEvent(new Event("change"));
   }
 
+  describe("the cleared-marker attribute (#2279)", () => {
+    const MARKER = "_marker";
+    let saves: [string, unknown][];
+    let deliverMarker: (value: unknown) => void;
+
+    beforeEach(() => {
+      saves = [];
+      const hook = (key: string, onValue: (value: unknown) => void) => {
+        if (key === SETTING) deliver = onValue;
+
+        if (key === MARKER) deliverMarker = onValue;
+
+        return [async () => "", (value: unknown) => saves.push([key, value])] as const;
+      };
+      (window as unknown as Record<string, unknown>).SDPIComponents = { useGlobalSettings: hook, useSettings: hook };
+
+      document.body.innerHTML = `<ird-key-binding setting="${SETTING}" default="F1" cleared-marker="${MARKER}" global></ird-key-binding>`;
+      field = document.body.firstElementChild as KeyBindingInput;
+      deliver(KEY_A);
+    });
+
+    it("stores the marker before the empty value, and only with an empty one", () => {
+      defaultButton().click();
+      expect(saves).toEqual([[SETTING, DEFAULT_F1]]);
+
+      clearButton().click();
+      expect(saves.slice(1)).toEqual([
+        [MARKER, "true"],
+        [SETTING, ""],
+      ]);
+    });
+
+    it("leaves a marker that is stored already, which holds a version", () => {
+      deliverMarker("3.14.0");
+      clearButton().click();
+
+      expect(saves).toEqual([[SETTING, ""]]);
+    });
+  });
+
   describe("what is stored on mount", () => {
     it("saves the default over a binding that was never stored, once", () => {
       mount("F1", undefined);
@@ -296,6 +336,48 @@ describe("ird-key-binding: Default and Clear (#967)", () => {
       expect(save).toHaveBeenCalledTimes(1);
       expect(JSON.parse(save.mock.calls[0][0])).toMatchObject({ key, code });
       expect(buttons().map((b) => b.disabled)).toEqual([false, false]);
+    });
+
+    it("records Print Screen from its release, the only event Windows gives for it (#2279)", () => {
+      const release = (code: string) =>
+        display().dispatchEvent(new KeyboardEvent("keyup", { code, key: code, ctrlKey: true, shiftKey: true }));
+
+      release("KeyV");
+      expect(save).not.toHaveBeenCalled();
+
+      release("PrintScreen");
+      release("PrintScreen");
+
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(save.mock.calls[0][0])).toMatchObject({ code: "PrintScreen", modifiers: ["ctrl", "shift"] });
+    });
+
+    /** A key's release at a given time, with the modifiers still held then. */
+    const releaseAt = (ms: number, init: KeyboardEventInit): void => {
+      const event = new KeyboardEvent("keyup", init);
+      Object.defineProperty(event, "timeStamp", { value: ms });
+      display().dispatchEvent(event);
+    };
+
+    it.each([
+      ["just before Print Screen", 1080, ["ctrl", "shift"]],
+      ["long before it, so the two are not one chord", 1900, []],
+    ])("with modifiers let go %s", (_name, at, modifiers) => {
+      releaseAt(1000, { code: "ControlLeft", key: "Control", shiftKey: true });
+      releaseAt(1040, { code: "ShiftRight", key: "Shift" });
+      releaseAt(at, { code: "PrintScreen", key: "PrintScreen" });
+
+      expect(JSON.parse(save.mock.calls[0][0])).toMatchObject({ code: "PrintScreen", modifiers });
+    });
+
+    it("records Alt+Print Screen, whose code a browser may leave empty", () => {
+      releaseAt(1000, { code: "", key: "PrintScreen", altKey: true });
+
+      expect(JSON.parse(save.mock.calls[0][0])).toMatchObject({
+        key: "printscreen",
+        code: "PrintScreen",
+        modifiers: ["alt"],
+      });
     });
 
     it("has them back after Escape", () => {

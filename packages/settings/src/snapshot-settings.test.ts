@@ -12,7 +12,9 @@ import {
   FUEL_MARGIN_DEFAULT_MIGRATED_KEY,
   migrateFuelMarginDefault,
   migrateSwappedBindingDefaults,
+  restoreUnreadableBindingDefaults,
   SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY,
+  UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY,
 } from "./global-settings-migrations.js";
 import {
   _resetGlobalSettings,
@@ -114,6 +116,7 @@ describe("readSettingsForSnapshot", () => {
           VOICE_PACKS_KEY,
           FUEL_MARGIN_DEFAULT_MIGRATED_KEY,
           SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY,
+          UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY,
         ].sort(),
       );
       // Named here so that keeping either takes an edit to this test as well.
@@ -431,6 +434,20 @@ describe("readSettingsForSnapshot", () => {
     migrateSwappedBindingDefaults([], "3.13.0", silentLogger);
 
     expect(readSettingsForSnapshot()[SWAPPED_BINDING_DEFAULTS_MIGRATED_KEY]).toBe("3.13.0");
+  });
+
+  it("keeps the version the restore of unreadable binding defaults records (#2279)", async () => {
+    await startWith({});
+
+    restoreUnreadableBindingDefaults({}, "3.14.0", silentLogger);
+
+    expect(readSettingsForSnapshot()[UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY]).toBe("3.14.0");
+  });
+
+  it("keeps the marker as a binding field stores it (#2279)", async () => {
+    await startWith({ [UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY]: "true" });
+
+    expect(readSettingsForSnapshot()[UNREADABLE_BINDING_DEFAULTS_RESTORED_KEY]).toBe(true);
   });
 
   describe("the fuel margin migration marker (#1679)", () => {

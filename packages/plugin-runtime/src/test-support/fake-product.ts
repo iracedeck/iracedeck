@@ -82,7 +82,7 @@ export function createFakeActions(uuids: readonly string[] = FAKE_ACTION_UUIDS):
       usage: fakeUsageDescriptor(uuid),
     })),
     bindingSettingKeys: FAKE_BINDING_SETTING_KEYS,
-    bindingMigrations: { renames: {}, swappedDefaults: [], seeds: {} },
+    bindingMigrations: { renames: {}, swappedDefaults: [], unreadableDefaults: {}, seeds: {} },
     migrateRetiredBindings: stub("actions.migrateRetiredBindings"),
     beforeRegister: stub("actions.beforeRegister"),
   };

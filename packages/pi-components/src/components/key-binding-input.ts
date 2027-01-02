@@ -271,6 +271,20 @@ function setCurrentlyOpenDropdown(instance: KeyBindingInput | null): void {
   currentlyOpenDropdown = instance;
 }
 
+const MODIFIERS: readonly Modifier[] = ["ctrl", "shift", "alt"];
+
+/** How long before Print Screen's release a modifier may come up and still count as held with it. */
+const CHORD_RELEASE_MS = 500;
+
+/** The modifier a physical key is, or undefined for any other key. */
+function modifierForCode(code: string): Modifier | undefined {
+  if (code === "ControlLeft" || code === "ControlRight") return "ctrl";
+
+  if (code === "ShiftLeft" || code === "ShiftRight") return "shift";
+
+  return code === "AltLeft" || code === "AltRight" ? "alt" : undefined;
+}
+
 /**
  * KeyBindingInput - Custom element that integrates with sdpi-components
  * via SDPIComponents.useSettings() for proper settings persistence.
@@ -289,6 +303,8 @@ class KeyBindingInput extends HTMLElement {
   private defaultButton: HTMLButtonElement | null = null;
   private clearButton: HTMLButtonElement | null = null;
   private isRecording = false;
+  /** When each modifier was last let go during this recording, in event time. */
+  private modifierReleasedAt: Partial<Record<Modifier, number>> = {};
   private isDropdownOpen = false;
   private currentValue: BindingValue | null = null;
   /**
@@ -303,6 +319,12 @@ class KeyBindingInput extends HTMLElement {
   private roleTypedAway = false;
   private isSimHubMode = false;
   private saveToStreamDeck: ((value: string) => void) | null = null;
+  /**
+   * Stores `"true"` under the setting `cleared-marker` names, which tells a migration
+   * that an empty binding is the user's own and not an older version's (#2279).
+   */
+  private saveClearedMarker: (() => void) | null = null;
+  private hasClearedMarker = false;
   private layoutMap: KeyboardLayoutMapLike | null = null;
   private boundCloseDropdown: ((e: MouseEvent) => void) | null = null;
 
@@ -311,6 +333,7 @@ class KeyBindingInput extends HTMLElement {
 
     this.handleClick = this.handleClick.bind(this);
     this.handleKeyDown = this.handleKeyDown.bind(this);
+    this.handleKeyUp = this.handleKeyUp.bind(this);
     this.handleBlur = this.handleBlur.bind(this);
   }
 
@@ -462,6 +485,19 @@ class KeyBindingInput extends HTMLElement {
 
       const [, save] = useSettingsHook(settingName, this.createSettingHandler(), null);
       this.saveToStreamDeck = save;
+
+      const marker = this.getAttribute("cleared-marker");
+
+      if (marker) {
+        const [, saveMarker] = useSettingsHook(
+          marker,
+          (value: unknown) => {
+            this.hasClearedMarker = Boolean(value);
+          },
+          null,
+        );
+        this.saveClearedMarker = () => saveMarker("true");
+      }
     }
 
     if (!window.SDPIComponents && defaultValue && !this.currentValue) {
@@ -478,6 +514,7 @@ class KeyBindingInput extends HTMLElement {
     });
     this.displayInput.addEventListener("click", this.handleClick);
     this.displayInput.addEventListener("keydown", this.handleKeyDown);
+    this.displayInput.addEventListener("keyup", this.handleKeyUp);
     this.displayInput.addEventListener("blur", this.handleBlur);
     // Pressing the mouse on a disabled button takes the focus from the field,
     // which ends the recording, which enables the button before the mouse comes
@@ -590,6 +627,7 @@ class KeyBindingInput extends HTMLElement {
   disconnectedCallback(): void {
     this.displayInput?.removeEventListener("click", this.handleClick);
     this.displayInput?.removeEventListener("keydown", this.handleKeyDown);
+    this.displayInput?.removeEventListener("keyup", this.handleKeyUp);
     this.displayInput?.removeEventListener("blur", this.handleBlur);
 
     if (this.boundCloseDropdown) {
@@ -742,6 +780,7 @@ class KeyBindingInput extends HTMLElement {
     if (!this.displayInput) return;
 
     this.isRecording = true;
+    this.modifierReleasedAt = {};
     this.displayInput.value = UI_TEXT.RECORDING;
     this.displayInput.style.backgroundColor = SDPI_THEME.recordingBackground;
 
@@ -779,40 +818,56 @@ class KeyBindingInput extends HTMLElement {
       return;
     }
 
-    if (
-      e.code === "ControlLeft" ||
-      e.code === "ControlRight" ||
-      e.code === "ShiftLeft" ||
-      e.code === "ShiftRight" ||
-      e.code === "AltLeft" ||
-      e.code === "AltRight" ||
-      e.code === "MetaLeft" ||
-      e.code === "MetaRight"
-    ) {
-      return;
-    }
+    if (modifierForCode(e.code) || e.code === "MetaLeft" || e.code === "MetaRight") return;
 
+    this.recordKey(e, { ctrl: e.ctrlKey, shift: e.shiftKey, alt: e.altKey });
+  }
+
+  private recordKey(e: KeyboardEvent, held: Record<Modifier, boolean>): void {
     const code = resolveEventCode(e.code, e.key);
     const key = keyForCode(code);
 
     if (!key) return;
 
-    const modifiers: Modifier[] = [];
-
-    if (e.ctrlKey) modifiers.push("ctrl");
-
-    if (e.shiftKey) modifiers.push("shift");
-
-    if (e.altKey) modifiers.push("alt");
-
-    const hasModifiers = e.ctrlKey || e.shiftKey || e.altKey;
-    const displayKey = hasModifiers ? (this.layoutMap?.get(code) ?? e.key) : e.key;
+    const modifiers = MODIFIERS.filter((modifier) => held[modifier]);
+    const displayKey = modifiers.length > 0 ? (this.layoutMap?.get(code) ?? e.key) : e.key;
 
     this.currentValue = { type: "keyboard", key, modifiers, code, displayKey };
     this.isSimHubMode = false;
 
     this.stopRecording();
     this.notifyChange();
+  }
+
+  /**
+   * Windows reports no press of Print Screen, only its release. Where the press
+   * is reported as well, it has already ended the recording. A modifier let go
+   * just before Print Screen was still part of the chord.
+   */
+  private handleKeyUp(e: KeyboardEvent): void {
+    if (!this.isRecording) return;
+
+    const modifier = modifierForCode(e.code);
+
+    if (modifier) {
+      this.modifierReleasedAt[modifier] = e.timeStamp;
+
+      return;
+    }
+
+    if (resolveEventCode(e.code, e.key) !== "PrintScreen") return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const wasHeld = (name: Modifier): boolean =>
+      e.timeStamp - (this.modifierReleasedAt[name] ?? -Infinity) <= CHORD_RELEASE_MS;
+
+    this.recordKey(e, {
+      ctrl: e.ctrlKey || wasHeld("ctrl"),
+      shift: e.shiftKey || wasHeld("shift"),
+      alt: e.altKey || wasHeld("alt"),
+    });
   }
 
   private handleBlur(): void {
@@ -881,6 +936,13 @@ class KeyBindingInput extends HTMLElement {
     this.stored = this.value;
     this.replaced.delete(this.stored);
     this.roleTypedAway = false;
+
+    // First, so an empty binding is never stored without it.
+    if (this.value === "" && !this.hasClearedMarker) {
+      this.hasClearedMarker = true;
+      this.saveClearedMarker?.();
+    }
+
     this.saveToStreamDeck?.(this.value);
     this.updateButtons();
   }

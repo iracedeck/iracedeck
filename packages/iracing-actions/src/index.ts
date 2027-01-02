@@ -18,6 +18,7 @@ export {
   CAMERA_EDITOR_ADJUSTMENTS_UUID,
   CameraEditorAdjustments,
 } from "./actions/camera-editor-adjustments/camera-editor-adjustments.js";
+export { MEDIA_CAPTURE_UNREADABLE_BINDING_DEFAULTS } from "./actions/media-capture/unreadable-binding-defaults.js";
 export { CAMERA_EDITOR_SWAPPED_BINDING_DEFAULTS } from "./actions/camera-editor-adjustments/swapped-binding-defaults.js";
 export {
   CAMERA_EDITOR_CONTROLS_UUID,

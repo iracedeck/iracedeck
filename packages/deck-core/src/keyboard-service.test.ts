@@ -484,6 +484,130 @@ describe("Keyboard Service", () => {
     });
   });
 
+  describe("a Print Screen chord, whose release is what Windows reports (issue #2279)", () => {
+    const A: KeyCombination = { key: "a", code: "KeyA" }; // 1e
+    const PRINT: KeyCombination = { key: "printscreen", code: "PrintScreen" }; // 137
+    const SHOT: KeyCombination = { ...PRINT, modifiers: ["ctrl", "shift"] }; // 1d+2a+137
+
+    it("has its modifiers down 100 ms before the key and 100 ms after it, at a tap", async () => {
+      const { keyboard, log } = recordingKeyboard();
+      const tap = keyboard.sendKeyCombination(SHOT);
+
+      await vi.advanceTimersByTimeAsync(99);
+      expect(log).toEqual(["focus", "down 1d+2a"]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(log.slice(2)).toEqual(["down 137"]);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(log.slice(3)).toEqual(["up 137"]);
+      await vi.advanceTimersByTimeAsync(99);
+      expect(log).toHaveLength(4);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(log.slice(4)).toEqual(["up 1d+2a"]);
+      expect(await tap).toBe(true);
+    });
+
+    it("does the same at a hold and its release", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      expect(await finished(keyboard.pressKeyCombination(SHOT))).toBe(true);
+      expect(log).toEqual(["focus", "down 1d+2a", "down 137"]);
+
+      expect(await finished(keyboard.releaseKeyCombination(SHOT))).toBe(true);
+      expect(log.slice(3)).toEqual(["up 137", "up 1d+2a"]);
+    });
+
+    it.each([
+      ["the key", 1, ["up 137", "up 1d+2a"]],
+      ["the modifiers", 2, ["up 137", "up 1d+2a"]],
+    ])("releases each part once when the release of %s fails and is retried", async (_name, failing, released) => {
+      const { keyboard, log, releaser } = recordingKeyboard();
+      await finished(keyboard.pressKeyCombination(SHOT));
+      const release = releaser.getMockImplementation()!;
+      let call = 0;
+      releaser.mockImplementation((scanCodes) => {
+        if (++call === failing) throw new Error("refused");
+
+        release(scanCodes);
+      });
+
+      expect(await finished(keyboard.releaseKeyCombination(SHOT))).toBe(false);
+      expect(await finished(keyboard.releaseKeyCombination(SHOT))).toBe(true);
+      expect(log.slice(3)).toEqual(released);
+    });
+
+    it("leaves the modifier it shares with a held key down (issue #2097)", async () => {
+      const { keyboard, log } = recordingKeyboard();
+      const held: KeyCombination = { key: "d", code: "KeyD", modifiers: ["ctrl"] }; // 1d+20
+      await finished(keyboard.pressKeyCombination(held));
+
+      expect(await finished(keyboard.sendKeyCombination(SHOT))).toBe(true);
+      expect(log.slice(2)).toEqual(["focus", "down 1d+2a", "down 137", "up 137", "up 2a"]);
+
+      await finished(keyboard.releaseKeyCombination(held));
+      expect(log.slice(7)).toEqual(["up 1d+20"]);
+    });
+
+    it("finishes as a tap a hold let go while its modifiers were ahead, before the next key", async () => {
+      const { keyboard, log } = recordingKeyboard();
+      let isLetGo = false;
+      const all = Promise.all([
+        keyboard.pressKeyCombination(SHOT, undefined, () => isLetGo),
+        keyboard.sendKeyCombination(A),
+      ]);
+
+      await vi.advanceTimersByTimeAsync(50);
+      isLetGo = true;
+
+      expect(await finished(all)).toEqual([true, true]);
+      expect(log).toEqual([
+        "focus",
+        "down 1d+2a",
+        "down 137",
+        "up 137",
+        "up 1d+2a",
+        "focus",
+        "down 1e",
+        "up 1e",
+      ]);
+    });
+
+    it("skips an atomic sequence that holds one, which one native call has no time for", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      expect(await finished(keyboard.sendKeySequence([A, SHOT]))).toBe(false);
+      expect(log).toEqual([]);
+    });
+
+    it("goes out with its own timing in a sequence sent chord by chord", async () => {
+      const { keyboard, log } = recordingKeyboard();
+
+      expect(await finished(keyboard.sendKeySequence([A, SHOT], 50))).toBe(true);
+      expect(log).toEqual(["focus", "down 1e", "up 1e", "down 1d+2a", "down 137", "up 137", "up 1d+2a"]);
+    });
+
+    it("is an ordinary tap without modifiers", async () => {
+      const { keyboard, log } = recordingKeyboard();
+      const tap = keyboard.sendKeyCombination(PRINT);
+
+      expect(log).toEqual(["focus", "down 137"]);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(log).toEqual(["focus", "down 137", "up 137"]);
+      await tap;
+    });
+
+    it("releases the modifiers when the key cannot be pressed", async () => {
+      const { keyboard, log, presser, logger } = recordingKeyboard();
+      presser.mockImplementationOnce(() => void log.push("down 1d+2a"));
+      presser.mockImplementationOnce(() => {
+        throw new Error("refused");
+      });
+
+      expect(await finished(keyboard.sendKeyCombination(SHOT))).toBe(false);
+      expect(log).toEqual(["focus", "down 1d+2a", "up 1d+2a"]);
+      expect(logger.error).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("pressKeyCombination - scan code path", () => {
     it("should press via scan codes when code and presser are configured", async () => {
       const mockPresser = vi.fn();
