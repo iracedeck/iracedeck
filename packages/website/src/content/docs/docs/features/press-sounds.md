@@ -41,6 +41,7 @@ The double bleep plays once, at the long-press threshold, and never again howeve
 - Setup Hybrid's **Boost** and **Regen**
 - Splits & Reference's **Reset to Start Point**
 - **Look Direction**
+- **Camera Editor Adjustments** and **View Adjustment**, in every mode with a Direction
 
 Keys whose hold just repeats, such as the setup **+ / −** keys, never bleep twice: letting go of a repeating key only stops it, so there is nothing for the double bleep to promise.
 

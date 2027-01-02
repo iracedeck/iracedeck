@@ -14,6 +14,9 @@ const binding = (name: string): { readonly method: "binding"; readonly binding: 
   binding: name,
 });
 
+/** One whose hold lasts as long as a tap even when the key is let go sooner. */
+const lasting = (name: string) => ({ ...binding(name), minHoldMs: 100 }) as const;
+
 const API = { method: "api" } as const;
 
 export const IRACING_ROUTES = {
@@ -166,14 +169,14 @@ export const IRACING_ROUTES = {
   "view.lookRight": binding("lookDirectionRight"),
   "view.lookUp": binding("lookDirectionUp"),
   "view.lookDown": binding("lookDirectionDown"),
-  "view.fieldOfView.increase": binding("viewAdjustFovIncrease"),
-  "view.fieldOfView.decrease": binding("viewAdjustFovDecrease"),
-  "view.horizon.increase": binding("viewAdjustHorizonUp"),
-  "view.horizon.decrease": binding("viewAdjustHorizonDown"),
-  "view.driverHeight.increase": binding("viewAdjustDriverHeightUp"),
-  "view.driverHeight.decrease": binding("viewAdjustDriverHeightDown"),
-  "view.interfaceSize.increase": binding("viewAdjustUiSizeIncrease"),
-  "view.interfaceSize.decrease": binding("viewAdjustUiSizeDecrease"),
+  "view.fieldOfView.increase": lasting("viewAdjustFovIncrease"),
+  "view.fieldOfView.decrease": lasting("viewAdjustFovDecrease"),
+  "view.horizon.increase": lasting("viewAdjustHorizonUp"),
+  "view.horizon.decrease": lasting("viewAdjustHorizonDown"),
+  "view.driverHeight.increase": lasting("viewAdjustDriverHeightUp"),
+  "view.driverHeight.decrease": lasting("viewAdjustDriverHeightDown"),
+  "view.interfaceSize.increase": lasting("viewAdjustUiSizeIncrease"),
+  "view.interfaceSize.decrease": lasting("viewAdjustUiSizeDecrease"),
   "view.recenter": binding("viewAdjustRecenterVr"),
   "controls.startEngine": binding("carControlStarter"),
   "controls.ignition": binding("carControlIgnition"),
@@ -224,7 +227,7 @@ export const IRACING_ROUTES = {
   "timing.endCustomSector": binding("splitsDeltaCustomSectorEnd"),
   "practice.setResetPoint": binding("splitsDeltaActiveResetSet"),
   // iRacing reads its keys now and then, so a reset held for less than a tap lasts would do nothing (#1028).
-  "practice.returnToResetPoint": { ...binding("splitsDeltaActiveResetRun"), minHoldMs: 100 },
+  "practice.returnToResetPoint": lasting("splitsDeltaActiveResetRun"),
   "interface.toggleDashBox": binding("toggleUiDashBox"),
   "interface.toggleInputs": binding("toggleUiSpeedGearPedals"),
   "interface.toggleRadio": binding("toggleUiRadioDisplay"),
