@@ -157,9 +157,11 @@ export interface IKeyboardService {
    * Release a previously held key combination.
    * Should be called after {@link pressKeyCombination} to release held keys.
    * @param combination - The key combination to release
+   * @param notBefore - When its press has lasted as long as it must, on the clock of `performance.now`. The
+   *   rest of that time passes in the queue, as a tap's does, so no key goes out with its modifiers meanwhile.
    * @returns true if released, false if nothing could be released or an error occurred
    */
-  releaseKeyCombination(combination: KeyCombination): Promise<boolean>;
+  releaseKeyCombination(combination: KeyCombination, notBefore?: number): Promise<boolean>;
 
   /**
    * Send a sequence of distinct key combinations as one unit, in one native call by default.
@@ -198,7 +200,9 @@ export interface IKeyboardService {
  * iRacing or Windows.
  */
 const F24_SCAN_CODE = 0x76;
-const CTRL_ALT_LOCK_RELEASE_SCAN_CODES: readonly number[] = [getModifierScanCode("alt")!, F24_SCAN_CODE];
+const CTRL_SCAN_CODE = getModifierScanCode("ctrl")!;
+const ALT_SCAN_CODE = getModifierScanCode("alt")!;
+const CTRL_ALT_LOCK_RELEASE_SCAN_CODES: readonly number[] = [ALT_SCAN_CODE, F24_SCAN_CODE];
 
 /**
  * Whether a combination is a Ctrl+Alt chord: its modifiers include both Ctrl
@@ -209,6 +213,15 @@ function isCtrlAltChord(combination: KeyCombination): boolean {
 
   return modifiers.includes("ctrl") && modifiers.includes("alt");
 }
+
+/**
+ * Keys that Windows or the sim's window answers to when Alt or Ctrl is down
+ * with them: Alt+F4 closes it, the others leave it or change its size.
+ */
+const SYSTEM_KEYS: readonly (readonly [modifier: number, keys: readonly number[]])[] = [
+  [ALT_SCAN_CODE, ["F4", "Tab", "Escape", "Enter", "NumpadEnter", "Space"].map((code) => getScanCode(code)!)],
+  [CTRL_SCAN_CODE, [getScanCode("Escape")!]],
+];
 
 /** Whether scan codes (modifiers first) are a Print Screen chord with modifiers: {@link PRINT_SCREEN_MODIFIER_MS}. */
 function isPrintScreenChord(scanCodes: number[]): boolean {
@@ -242,10 +255,12 @@ class KeyboardService implements IKeyboardService {
   private queueTail: Promise<void> | null = null;
   /**
    * How many times each scan code was pressed and not yet released, in the order
-   * of first press: a modifier a hold and a tap share is down twice. What
-   * {@link releaseAll} releases.
+   * of first press: a modifier that two held keys share is down twice, and goes
+   * up with the second of them (#2097). What {@link releaseAll} releases.
    */
   private downCounts = new Map<number, number>();
+  /** Whether the sim has had a Ctrl+Alt chord, from one key or from two held together, and no Alt+F24 since. */
+  private isLockReleaseOwed = false;
 
   constructor(
     logger: ILogger,
@@ -284,7 +299,7 @@ class KeyboardService implements IKeyboardService {
         return false;
       }
 
-      return this.tapNow(combination, scanCodes);
+      return this.isSafeNow(scanCodes) && this.tapNow(combination, scanCodes);
     });
   }
 
@@ -303,16 +318,16 @@ class KeyboardService implements IKeyboardService {
       return false;
     }
 
-    await this.finishTap(combination, scanCodes);
+    await this.finishTap(scanCodes);
 
     return true;
   }
 
   /** The rest of a tap whose key has gone down. */
-  private async finishTap(combination: KeyCombination, scanCodes: number[]): Promise<void> {
+  private async finishTap(scanCodes: number[]): Promise<void> {
     await delay(TAP_HOLD_MS);
 
-    if ((await this.releaseChord(scanCodes)) && isCtrlAltChord(combination)) await this.releaseCtrlAltLock();
+    if (await this.releaseChord(scanCodes)) await this.settleCtrlAltLock();
   }
 
   /**
@@ -344,6 +359,8 @@ class KeyboardService implements IKeyboardService {
         return false;
       }
 
+      if (!this.isSafeNow(scanCodes)) return false;
+
       if (isReleaseOwed?.()) return this.tapNow(combination, scanCodes);
 
       try {
@@ -360,7 +377,7 @@ class KeyboardService implements IKeyboardService {
       }
 
       // Asked again: a Print Screen chord takes time to go down, and a hold let go meanwhile owes its release here.
-      if (isReleaseOwed?.()) await this.finishTap(combination, scanCodes);
+      if (isReleaseOwed?.()) await this.finishTap(scanCodes);
 
       return true;
     });
@@ -372,7 +389,7 @@ class KeyboardService implements IKeyboardService {
    * combination. A held Ctrl+Alt chord is complete only once it is released,
    * so the Alt+F24 follow-up (#1508) goes out here, not on the press.
    */
-  async releaseKeyCombination(combination: KeyCombination): Promise<boolean> {
+  async releaseKeyCombination(combination: KeyCombination, notBefore = 0): Promise<boolean> {
     if (!this.scanKeyReleaser) {
       this.logger.debug("No scan key releaser configured, skipping key release");
 
@@ -386,6 +403,10 @@ class KeyboardService implements IKeyboardService {
     }
 
     return this.inOrder(async () => {
+      const leftMs = notBefore - performance.now();
+
+      if (leftMs > 0) await delay(leftMs);
+
       this.logger.debug(
         `Releasing scan codes: ${formatScanCodes(scanCodes)} (code="${combination.code}", key="${combination.key}")`,
       );
@@ -393,7 +414,8 @@ class KeyboardService implements IKeyboardService {
       // No focus on a release (#977): a keyup must never pull the window forward.
       if (!(await this.releaseChord(scanCodes))) return false;
 
-      if (isCtrlAltChord(combination)) await this.releaseCtrlAltLock();
+      this.isLockReleaseOwed ||= isCtrlAltChord(combination);
+      await this.settleCtrlAltLock();
 
       return true;
     });
@@ -436,11 +458,10 @@ class KeyboardService implements IKeyboardService {
     }
 
     return this.inOrder(async () => {
+      if (!chords.every((chord) => this.isSafeNow(chord))) return false;
+
       let isSent = true;
       let hasPressed = false;
-      // One follow-up for the whole sequence: an Alt+key after its last
-      // Ctrl+Alt chord releases a lock any of them caused (#1508).
-      let hasLock = hold === 0 && combinations.some(isCtrlAltChord);
 
       try {
         const rendered = chords.map(formatScanCodes).join(" -> ");
@@ -450,12 +471,13 @@ class KeyboardService implements IKeyboardService {
         focusIRacingBeforeInput();
 
         if (hold === 0) {
-          this.scanKeySequenceSender?.(chords);
+          // The batch lifts every key it presses, so a modifier that is down for a held key stays out of it (#2097).
+          this.scanKeySequenceSender?.(
+            chords.map((chord) => chord.filter((code, at) => at === chord.length - 1 || !this.downCounts.has(code))),
+          );
+          this.isLockReleaseOwed ||= chords.some((chord) => this.isCtrlAltDownWith(chord));
         } else {
-          await this.sendHeldChords(chords, hold, (index) => {
-            hasPressed = true;
-            hasLock ||= isCtrlAltChord(combinations[index]);
-          });
+          await this.sendHeldChords(chords, hold, () => (hasPressed = true));
         }
       } catch (error) {
         this.logger.error(`Failed to send scan code sequence: ${error}`);
@@ -463,7 +485,9 @@ class KeyboardService implements IKeyboardService {
         isSent = hasPressed;
       }
 
-      if (isSent && hasLock) await this.releaseCtrlAltLock();
+      // One follow-up for the whole sequence: an Alt+key after its last
+      // Ctrl+Alt chord releases a lock any of them caused (#1508).
+      if (isSent) await this.settleCtrlAltLock();
 
       return isSent;
     });
@@ -515,10 +539,10 @@ class KeyboardService implements IKeyboardService {
   }
 
   /** Press and hold each chord in turn, releasing it before the next. Throws when a press fails. */
-  private async sendHeldChords(chords: number[][], holdMs: number, onPressed: (index: number) => void): Promise<void> {
-    for (const [index, chord] of chords.entries()) {
+  private async sendHeldChords(chords: number[][], holdMs: number, onPressed: () => void): Promise<void> {
+    for (const chord of chords) {
       await this.pressChord(chord);
-      onPressed(index);
+      onPressed();
       await delay(holdMs);
       await this.releaseChord(chord);
     }
@@ -569,15 +593,44 @@ class KeyboardService implements IKeyboardService {
     for (const scanCode of scanCodes) {
       this.downCounts.set(scanCode, (this.downCounts.get(scanCode) ?? 0) + 1);
     }
+
+    this.isLockReleaseOwed ||= this.isCtrlAltDownWith(scanCodes);
+  }
+
+  /** Whether these keys and those held down make a Ctrl+Alt chord: Alt+W beside a held Ctrl+D does (#2097). */
+  private isCtrlAltDownWith(scanCodes: number[]): boolean {
+    return [CTRL_SCAN_CODE, ALT_SCAN_CODE].every((code) => scanCodes.includes(code) || this.downCounts.has(code));
   }
 
   /**
-   * Release scan codes. A release that throws is logged and leaves them counted
-   * as down, so {@link releaseAll} tries again.
+   * Whether these keys still mean what the user bound, as far as it matters: F4
+   * with the Alt of a held key would close the sim (#2097). Any other key goes
+   * out with that modifier, as on a keyboard.
+   */
+  private isSafeNow(scanCodes: number[]): boolean {
+    const isUnsafe = SYSTEM_KEYS.some(
+      ([modifier, keys]) =>
+        this.downCounts.has(modifier) &&
+        !scanCodes.includes(modifier) &&
+        keys.includes(scanCodes[scanCodes.length - 1]),
+    );
+
+    if (isUnsafe) this.logger.warn("Key not sent: with the modifier of a held key it would close or leave the sim");
+
+    return !isUnsafe;
+  }
+
+  /**
+   * Release scan codes, but for those another press still holds down (#2097):
+   * with Ctrl+D and Ctrl+W held, letting either go must not take Ctrl from the
+   * other. A release that throws is logged and leaves them counted as down, so
+   * {@link releaseAll} tries again.
    */
   private tryRelease(scanCodes: number[]): boolean {
+    const goingUp = scanCodes.filter((scanCode) => (this.downCounts.get(scanCode) ?? 0) <= 1);
+
     try {
-      this.scanKeyReleaser?.(scanCodes);
+      if (goingUp.length > 0) this.scanKeyReleaser?.(goingUp);
     } catch (error) {
       this.logger.error(`Failed to release scan codes: ${formatScanCodes(scanCodes)}: ${error}`);
 
@@ -592,6 +645,17 @@ class KeyboardService implements IKeyboardService {
     }
 
     return true;
+  }
+
+  /**
+   * Sends the Alt+F24 a Ctrl+Alt chord needs, once no key holds Ctrl down: with
+   * Ctrl it would be another Ctrl+Alt chord.
+   */
+  private async settleCtrlAltLock(): Promise<void> {
+    if (!this.isLockReleaseOwed || this.downCounts.has(CTRL_SCAN_CODE)) return;
+
+    this.isLockReleaseOwed = false;
+    await this.releaseCtrlAltLock();
   }
 
   /**
@@ -664,7 +728,8 @@ class KeyboardService implements IKeyboardService {
 
     scanCodes.push(mainSc);
 
-    return scanCodes;
+    // A modifier named twice, in a settings file edited by hand, is one key to count.
+    return [...new Set(scanCodes)];
   }
 }
 

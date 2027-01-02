@@ -23,14 +23,26 @@ afterEach(() => deck.stop());
 
 describe("a key", () => {
   it.each([
-    [{ adjustment: "horizon", direction: "decrease" }, "viewAdjustHorizonDown"],
-    [{ adjustment: "recenter-vr", direction: "decrease" }, "viewAdjustRecenterVr"],
     [{}, "viewAdjustFovIncrease"],
-  ])("with %j taps %s", async (settings, binding) => {
-    await new ViewAdjustment(silentLogger).onKeyDown(eventOf(keyContext(), settings));
+    [{ adjustment: "horizon", direction: "decrease" }, "viewAdjustHorizonDown"],
+    [{ adjustment: "driver-height", direction: "increase" }, "viewAdjustDriverHeightUp"],
+    [{ adjustment: "ui-size", direction: "decrease" }, "viewAdjustUiSizeDecrease"],
+  ])("with %j holds %s (#2097)", async (settings, binding) => {
+    const key = keyContext();
 
-    expect(deck.tap.mock.calls).toEqual([[binding]]);
+    await new ViewAdjustment(silentLogger).onKeyDown(eventOf(key, settings));
+
+    expect(deck.hold.mock.calls).toEqual([[key.id, binding]]);
+    expect(deck.minHoldMs()).toBe(100);
+    expect(deck.tap).not.toHaveBeenCalled();
     expect(bringPointerToSim).not.toHaveBeenCalled();
+  });
+
+  it("taps to recenter, which happens once", async () => {
+    await new ViewAdjustment(silentLogger).onKeyDown(eventOf(keyContext(), { adjustment: "recenter-vr" }));
+
+    expect(deck.tap.mock.calls).toEqual([["viewAdjustRecenterVr"]]);
+    expect(deck.hold).not.toHaveBeenCalled();
   });
 
   it("brings the pointer to the sim, which needs no key of iRacing's (#926)", async () => {

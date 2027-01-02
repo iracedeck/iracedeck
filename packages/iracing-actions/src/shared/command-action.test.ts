@@ -1,3 +1,4 @@
+import { type IDeckActionHandler, withHoldsEnded } from "@iracedeck/deck-core";
 import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -47,6 +48,19 @@ describe("a key", () => {
       ["one", "splitsDeltaActiveResetRun"],
       ["two", "splitsDeltaActiveResetRun"],
     ]);
+  });
+
+  it("holds a binding only iRacing has the same way, and lets it go with the key (#2097)", async () => {
+    const action = withHoldsEnded(new CameraEditorAdjustments(silentLogger) as IDeckActionHandler<unknown>);
+    const key = keyContext();
+
+    await action.onKeyDown!(eventOf(key, { adjustment: "yaw", direction: "increase" }));
+    expect(deck.hold.mock.calls).toEqual([[key.id, "camEditYawIncrease"]]);
+    expect(deck.release).not.toHaveBeenCalled();
+
+    await action.onKeyUp!(eventOf(key));
+    expect(deck.release).toHaveBeenCalledExactlyOnceWith(key.id);
+    expect(deck.tap).not.toHaveBeenCalled();
   });
 });
 

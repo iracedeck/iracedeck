@@ -220,23 +220,20 @@ export abstract class ConnectionStateAwareAction<T = Record<string, unknown>> ex
   }
 
   /**
-   * Press and hold a binding from global settings.
-   * Stays active until releaseBinding is called for the same actionId.
+   * Press and hold a binding from global settings. It ends as every hold does
+   * (`intent-holds.ts`): when the key or dial is let go, when it leaves the
+   * screen and when the sim is gone. No action releases it.
    *
-   * @param actionId - The action context ID (ev.action.id)
+   * @param contextId - The action context ID (ev.action.id)
    * @param settingKey - The global settings key
+   * @param minHoldMs - How long the press lasts at least, for a key let go sooner
+   * @returns Whether the press went out
    */
-  protected async holdBinding(actionId: string, settingKey: string): Promise<void> {
-    await getBindingDispatcher().hold(actionId, settingKey);
-  }
+  protected async holdBinding(contextId: string, settingKey: string, minHoldMs?: number): Promise<boolean> {
+    const outcome = await holdIntent(contextId, async () =>
+      (await getBindingDispatcher().hold(contextId, settingKey, undefined, minHoldMs)) ? "sent" : "not-sent",
+    );
 
-  /**
-   * Release a previously held binding for the given action context.
-   * Safe to call even if nothing is held (no-op).
-   *
-   * @param actionId - The action context ID (ev.action.id)
-   */
-  protected async releaseBinding(actionId: string): Promise<void> {
-    return getBindingDispatcher().release(actionId);
+    return outcome === "sent";
   }
 }

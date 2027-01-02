@@ -133,6 +133,11 @@ export class NeutralDeck {
     vi.spyOn(initializeSimHub(), "isReachable").mockReturnValue(true);
   }
 
+  /** How long the last hold lasts at least, for a key let go sooner. */
+  minHoldMs(): number | undefined {
+    return vi.mocked(getBindingDispatcher().hold).mock.lastCall?.[3];
+  }
+
   /** How many keys and dials are waiting for the sim's next update, as one listener per action. */
   listenerCount(): number {
     return this.source.listenerCount();

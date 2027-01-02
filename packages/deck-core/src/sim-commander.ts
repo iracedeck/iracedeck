@@ -121,7 +121,12 @@ export function createRoutedCommander<Table extends SimRouteTable>(
   const sendBinding = async (route: BindingRoute, options: SendOptions): Promise<SendOutcome> => {
     const { press = "tap", steps = 1, isStillWanted = () => true } = options;
 
-    if (press === "hold") return (await holdBinding(route, options)) ? "sent" : "not-sent";
+    if (press === "hold") {
+      const { binding, minHoldMs } = route;
+      const isSent = await getBindingDispatcher().hold(options.origin.contextId, binding, isStillWanted, minHoldMs);
+
+      return isSent ? "sent" : "not-sent";
+    }
 
     // Asked for all at once, so a press made right after them does not land
     // between them (#1911); the binding's queue sends them one by one, as that
@@ -175,40 +180,6 @@ export function createRoutedCommander<Table extends SimRouteTable>(
         },
       },
     );
-  };
-
-  /** When each key's or dial's press of a binding that must last a while went out, once it has. */
-  const lastingHolds = new Map<string, { readonly pressedAt: Promise<number>; readonly minHoldMs: number }>();
-
-  /** Holds a binding, and remembers it when it must last a while. */
-  const holdBinding = ({ binding, minHoldMs = 0 }: BindingRoute, options: SendOptions): Promise<boolean> => {
-    const { origin, isStillWanted = () => true } = options;
-    const press = getBindingDispatcher().hold(origin.contextId, binding, isStillWanted);
-
-    lastingHolds.delete(origin.contextId);
-
-    if (minHoldMs > 0) lastingHolds.set(origin.contextId, { pressedAt: press.then(Date.now, Date.now), minHoldMs });
-
-    return press;
-  };
-
-  /** Lets a binding go, once its press has lasted as long as it must. */
-  const releaseBinding = async (contextId: string): Promise<void> => {
-    const lasting = lastingHolds.get(contextId);
-
-    if (lasting) {
-      const endsAt = (await lasting.pressedAt) + lasting.minHoldMs;
-      const leftMs = endsAt - Date.now();
-
-      if (leftMs > 0) await new Promise((resolve) => setTimeout(resolve, leftMs));
-
-      // A press made meanwhile is the user's to let go.
-      if (lastingHolds.get(contextId) !== lasting) return;
-
-      lastingHolds.delete(contextId);
-    }
-
-    await getBindingDispatcher().release(contextId);
   };
 
   /** What each key or dial holds through a sender. */
@@ -299,7 +270,7 @@ export function createRoutedCommander<Table extends SimRouteTable>(
       };
 
       await Promise.all([
-        ended("a held binding", () => releaseBinding(contextId)),
+        ended("a held binding", () => getBindingDispatcher().release(contextId)),
         ended("a hold", () => inTurn(contextId, () => endHold(contextId))),
       ]);
     },

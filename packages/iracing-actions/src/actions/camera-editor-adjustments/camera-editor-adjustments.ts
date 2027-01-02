@@ -99,7 +99,12 @@ export class CameraEditorAdjustments extends CommandAction<CameraEditorAdjustmen
       {
         parse: (raw, onDropped) => parseKeepingValidFields(CameraEditorAdjustmentsSettings, raw, onDropped),
         seedDial: (delivered) => seedDialFromLegacySetting(delivered, CAMERA_EDITOR_PARAMETERS, "adjustment"),
-        key: { needs: ({ adjustment }) => CAMERA_EDITOR_ADJUSTMENT_COMMANDS[adjustment], face: faceOf },
+        key: {
+          needs: ({ adjustment }) => CAMERA_EDITOR_ADJUSTMENT_COMMANDS[adjustment],
+          face: faceOf,
+          // The sim keeps moving the camera while its key is down; a single tap hardly moves it.
+          isHeld: ({ adjustment }) => adjustment !== "auto-set-mic-gain",
+        },
         dial: CAMERA_EDITOR_DIAL,
         box: CAMERA_EDITOR_BOX,
       },

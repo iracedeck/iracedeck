@@ -37,25 +37,10 @@ describe("Reset to Start Point on a key", () => {
     expect(deck.release.mock.calls).toEqual([["key"]]);
   });
 
-  it("is let go no sooner than a tap would be, counted from when the press went out (#1911)", async () => {
-    let goOut!: (sent: boolean) => void;
+  it("is let go no sooner than a tap would be (#1911)", async () => {
+    await action.onKeyDown!(eventOf(keyContext(), RESET));
 
-    deck.hold.mockImplementationOnce(() => new Promise<boolean>((resolve) => (goOut = resolve)));
-
-    const down = action.onKeyDown!(eventOf(keyContext(), RESET));
-
-    await vi.advanceTimersByTimeAsync(400);
-    goOut(true);
-    await down;
-
-    const up = action.onKeyUp!(eventOf(keyContext(), RESET));
-
-    await vi.advanceTimersByTimeAsync(99);
-    expect(deck.release).not.toHaveBeenCalled();
-
-    await vi.advanceTimersByTimeAsync(1);
-    await up;
-    expect(deck.release).toHaveBeenCalledTimes(1);
+    expect(deck.minHoldMs()).toBe(100);
   });
 
   it("is let go when the key goes away", async () => {
