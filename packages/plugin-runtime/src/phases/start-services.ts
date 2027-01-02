@@ -10,6 +10,7 @@
  * (#1500); the camera catalog's publisher records into the sim phase's
  * catalog (#1653).
  */
+import { startAudioSessionHold } from "@iracedeck/audio-feedback";
 import { getAudio } from "@iracedeck/audio-service";
 import {
   getPluginVersion,
@@ -45,7 +46,6 @@ import {
   isRaceEngineerEnabled,
   isRadarEnabled,
   SETUP_CHASSIS_BINDING_KEY_RENAMES,
-  startAudioSessionHold,
 } from "../actions.js";
 import { createSessionStringSubscriber } from "../session-string-check.js";
 import type { Core, Input, Replay, Settings, Sim, VoicePacks } from "../types.js";
@@ -147,9 +147,9 @@ export function startServices(
   // connecting, and that edge is the one that takes the hold.
   startAudioSessionHold({
     audio: getAudio(),
-    onIRacingStarted,
-    onIRacingTerminated,
-    isIRacingActive,
+    onSimStarted: onIRacingStarted,
+    onSimExited: onIRacingTerminated,
+    isSimRunning: isIRacingActive,
     isRaceEngineerEnabled,
     isRadarEnabled,
     isPressSoundEnabled: () => getPressSoundMode() !== "none",

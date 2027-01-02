@@ -587,6 +587,7 @@ flowchart TB
   plugins["The three plugins"]:::plugin
   root["plugin-runtime"]:::core
   actions["iracing-actions"]:::core
+  feedback["audio-feedback"]:::audio
   adapters["deck-adapter-elgato,<br/>-mirabox, -ulanzi"]:::adp
   ire["race-engineer-wiring<br/>audio-scenarios"]:::audio
   usage["usage-data"]:::core
@@ -604,6 +605,9 @@ flowchart TB
   root --> actions
   actions --> ire
   actions --> usage
+  actions --> feedback
+  feedback --> dc
+  feedback --> voice
   ire --> ir
   ire --> voice
   adapters --> dc
@@ -645,14 +649,14 @@ What the shape tells you:
 | `iracing-plugin-mirabox` | `deck-adapter-mirabox`, `plugin-runtime` |
 | `iracing-plugin-ulanzi` | `deck-adapter-ulanzi`, `plugin-runtime` |
 | **Startup and wiring** | |
-| `plugin-runtime` | `app-constants`, `app-updates`, `audio-assets`, `audio-native`, `audio-scenarios`, `audio-service`, `callout-script`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `iracing-actions`, `iracing-native`, `iracing-sdk`, `race-engineer-wiring`, `rasterizer`, `replay-engine`, `replay-store`, `settings`, `settings-window`, `sim-contract`, `sim-events-iracing`, `track-store`, `usage-data`, `usage-report`, `voice-packs` |
+| `plugin-runtime` | `app-constants`, `app-updates`, `audio-assets`, `audio-feedback`, `audio-native`, `audio-scenarios`, `audio-service`, `callout-script`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `iracing-actions`, `iracing-native`, `iracing-sdk`, `race-engineer-wiring`, `rasterizer`, `replay-engine`, `replay-store`, `settings`, `settings-window`, `sim-contract`, `sim-events-iracing`, `track-store`, `usage-data`, `usage-report`, `voice-packs` |
 | `race-engineer-wiring` | `audio-scenarios`, `callout-settings`, `event-bus`, `race-model`, `settings`, `sim-contract`, `sim-events-iracing` |
 | **Device adapters** | |
 | `deck-adapter-elgato` | `app-constants`, `deck-core` |
 | `deck-adapter-mirabox` | `app-constants`, `deck-core` |
 | `deck-adapter-ulanzi` | `app-constants`, `deck-core` |
 | **Actions and the deck layer** | |
-| `iracing-actions` | `app-constants`, `audio-scenarios`, `audio-service`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `icon-composer`, `icons`, `iracing-sdk`, `replay-engine`, `settings`, `sim-contract`, `sim-events-iracing`, `template-engine`, `track-data`, `usage-data` |
+| `iracing-actions` | `app-constants`, `audio-feedback`, `audio-scenarios`, `audio-service`, `deck-core`, `deck-iracing`, `diagnostics`, `event-bus`, `icon-composer`, `icons`, `iracing-sdk`, `replay-engine`, `settings`, `sim-contract`, `sim-events-iracing`, `template-engine`, `track-data`, `usage-data` |
 | `deck-core` | `app-constants`, `icon-composer`, `settings`, `sim-contract`, `template-engine` |
 | **iRacing** | |
 | `deck-iracing` | `app-constants`, `deck-core`, `iracing-sdk`, `race-model`, `replay-engine`, `replay-store`, `settings`, `sim-contract`, `template-engine` |
@@ -668,6 +672,7 @@ What the shape tells you:
 | `track-data` | nothing |
 | **Audio** | |
 | `audio-scenarios` | `app-constants`, `audio-service`, `callout-script`, `callout-settings`, `event-bus`, `iracing-sdk`, `race-model`, `sim-events-iracing` |
+| `audio-feedback` | `audio-service`, `deck-core`, `settings` |
 | `voice-packs` | `app-constants`, `callout-script`, `fetch-utils`, `persisted-file` |
 | `audio-assets` | `callout-script` |
 | `audio-service` | `audio-native` |

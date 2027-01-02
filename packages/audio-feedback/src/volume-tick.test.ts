@@ -4,7 +4,7 @@ import {
   _resetVolumeTicks,
   playVolumeTick,
   playVolumeTicks,
-  tickIRacingVolumeStep,
+  tickSimVolumeStep,
   VOLUME_TICK_CLIPS,
   VOLUME_TICK_FLOOR,
   VOLUME_TICK_MAX_QUEUED,
@@ -213,11 +213,11 @@ describe("volume-tick", () => {
     });
   });
 
-  describe("tickIRacingVolumeStep", () => {
+  describe("tickSimVolumeStep", () => {
     it("ticks at the Radar Volume level while the sim is connected", () => {
       hoisted.setGlobalSettings({ radarVolume: 65 });
 
-      tickIRacingVolumeStep("up");
+      tickSimVolumeStep("up");
 
       expect(plays()).toEqual([["sfx/IRD-volume-up.wav", 0.65]]);
     });
@@ -225,7 +225,7 @@ describe("volume-tick", () => {
     it("floors a low Radar Volume, so Radar Volume 0 still ticks", () => {
       hoisted.setGlobalSettings({ radarVolume: 0 });
 
-      tickIRacingVolumeStep("down");
+      tickSimVolumeStep("down");
 
       expect(plays()).toEqual([["sfx/IRD-volume-down.wav", 0.2]]);
     });
@@ -233,7 +233,7 @@ describe("volume-tick", () => {
     it("ticks nothing while the sim is not connected", () => {
       hoisted.isConnected.mockReturnValue(false);
 
-      tickIRacingVolumeStep("up");
+      tickSimVolumeStep("up");
       vi.advanceTimersByTime(VOLUME_TICK_SPACING_MS * 5);
 
       expect(hoisted.playOnChannelAtLevel).not.toHaveBeenCalled();

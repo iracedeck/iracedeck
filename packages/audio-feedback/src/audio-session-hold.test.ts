@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   type AudioHoldTarget,
   type AudioSessionHoldDeps,
-  IRACING_SESSION_HOLD_REASON,
+  SIM_SESSION_HOLD_REASON,
   startAudioSessionHold,
 } from "./audio-session-hold.js";
 
@@ -82,7 +82,7 @@ interface World {
   settingsChanged: ReturnType<typeof createEvent>;
   /** What the readers answer; a test flips these and fires `settingsChanged`. */
   state: { active: boolean; raceEngineer: boolean; radar: boolean; pressSound: boolean };
-  isIRacingActive: ReturnType<typeof vi.fn<() => boolean>>;
+  isSimRunning: ReturnType<typeof vi.fn<() => boolean>>;
   isRaceEngineerEnabled: ReturnType<typeof vi.fn<() => boolean>>;
   isRadarEnabled: ReturnType<typeof vi.fn<() => boolean>>;
   isPressSoundEnabled: ReturnType<typeof vi.fn<() => boolean>>;
@@ -96,7 +96,7 @@ function createWorld(initial: Partial<World["state"]> = {}): World {
   const started = createEvent();
   const terminated = createEvent();
   const settingsChanged = createEvent();
-  const isIRacingActive = vi.fn(() => state.active);
+  const isSimRunning = vi.fn(() => state.active);
   const isRaceEngineerEnabled = vi.fn(() => state.raceEngineer);
   const isRadarEnabled = vi.fn(() => state.radar);
   const isPressSoundEnabled = vi.fn(() => state.pressSound);
@@ -108,16 +108,16 @@ function createWorld(initial: Partial<World["state"]> = {}): World {
     terminated,
     settingsChanged,
     state,
-    isIRacingActive,
+    isSimRunning,
     isRaceEngineerEnabled,
     isRadarEnabled,
     isPressSoundEnabled,
     logger,
     deps: {
       audio,
-      onIRacingStarted: started.subscribe,
-      onIRacingTerminated: terminated.subscribe,
-      isIRacingActive,
+      onSimStarted: started.subscribe,
+      onSimExited: terminated.subscribe,
+      isSimRunning,
       isRaceEngineerEnabled,
       isRadarEnabled,
       isPressSoundEnabled,
@@ -127,16 +127,16 @@ function createWorld(initial: Partial<World["state"]> = {}): World {
   };
 }
 
-const HOLD = `hold:${IRACING_SESSION_HOLD_REASON}`;
-const RELEASE = `release:${IRACING_SESSION_HOLD_REASON}`;
+const HOLD = `hold:${SIM_SESSION_HOLD_REASON}`;
+const RELEASE = `release:${SIM_SESSION_HOLD_REASON}`;
 
 describe("startAudioSessionHold (#1347)", () => {
-  it("names its reason iracing-session", () => {
-    expect(IRACING_SESSION_HOLD_REASON).toBe("iracing-session");
+  it("names its reason sim-session", () => {
+    expect(SIM_SESSION_HOLD_REASON).toBe("sim-session");
   });
 
-  describe("iRacing starting and exiting", () => {
-    it("takes the hold exactly once when iRacing starts with a gate on", () => {
+  describe("the sim starting and exiting", () => {
+    it("takes the hold exactly once when the sim starts with a gate on", () => {
       const world = createWorld({ raceEngineer: true });
       startAudioSessionHold(world.deps);
       expect(world.audio.calls).toEqual([]);
@@ -144,10 +144,10 @@ describe("startAudioSessionHold (#1347)", () => {
       world.started.fire();
 
       expect(world.audio.calls).toEqual([HOLD]);
-      expect(world.audio.reasons.has("iracing-session")).toBe(true);
+      expect(world.audio.reasons.has("sim-session")).toBe(true);
     });
 
-    it("takes no hold when iRacing starts with every gate off", () => {
+    it("takes no hold when the sim starts with every gate off", () => {
       const world = createWorld();
       startAudioSessionHold(world.deps);
 
@@ -169,7 +169,7 @@ describe("startAudioSessionHold (#1347)", () => {
       expect(world.audio.calls).toEqual([HOLD]);
     });
 
-    it("releases the hold when iRacing exits", () => {
+    it("releases the hold when the sim exits", () => {
       const world = createWorld({ raceEngineer: true });
       startAudioSessionHold(world.deps);
       world.started.fire();
@@ -180,7 +180,7 @@ describe("startAudioSessionHold (#1347)", () => {
       expect(world.audio.reasons.size).toBe(0);
     });
 
-    it("takes it again when iRacing starts a second time", () => {
+    it("takes it again when the sim starts a second time", () => {
       const world = createWorld({ radar: true });
       startAudioSessionHold(world.deps);
       world.started.fire();
@@ -191,7 +191,7 @@ describe("startAudioSessionHold (#1347)", () => {
       expect(world.audio.calls).toEqual([HOLD, RELEASE, HOLD]);
     });
 
-    it("releases nothing when iRacing exits without a hold", () => {
+    it("releases nothing when the sim exits without a hold", () => {
       const world = createWorld();
       startAudioSessionHold(world.deps);
       world.started.fire();
@@ -202,7 +202,7 @@ describe("startAudioSessionHold (#1347)", () => {
     });
   });
 
-  describe("starting with iRacing already running", () => {
+  describe("starting with the sim already running", () => {
     it("takes the hold at once", () => {
       const world = createWorld({ active: true, raceEngineer: true });
 
@@ -231,7 +231,7 @@ describe("startAudioSessionHold (#1347)", () => {
       expect(world.audio.calls).toEqual([HOLD]);
     });
 
-    it("reads isIRacingActive once and follows the edges from then on", () => {
+    it("reads isSimRunning once and follows the edges from then on", () => {
       const world = createWorld({ raceEngineer: true });
       startAudioSessionHold(world.deps);
 
@@ -240,7 +240,7 @@ describe("startAudioSessionHold (#1347)", () => {
       world.state.active = true;
       world.settingsChanged.fire();
 
-      expect(world.isIRacingActive).toHaveBeenCalledTimes(1);
+      expect(world.isSimRunning).toHaveBeenCalledTimes(1);
       expect(world.audio.calls).toEqual([]);
     });
   });
@@ -287,7 +287,7 @@ describe("startAudioSessionHold (#1347)", () => {
       expect(world.audio.calls).toEqual([HOLD]);
     });
 
-    it("takes no hold for a gate turned on while iRacing is not running, and reads no gate", () => {
+    it("takes no hold for a gate turned on while the sim is not running, and reads no gate", () => {
       const world = createWorld();
       startAudioSessionHold(world.deps);
 
@@ -301,7 +301,7 @@ describe("startAudioSessionHold (#1347)", () => {
       expect(world.isPressSoundEnabled).not.toHaveBeenCalled();
     });
 
-    it("with both master gates off, takes the hold for press sounds while iRacing runs and releases it at none (#269)", () => {
+    it("with both master gates off, takes the hold for press sounds while the sim runs and releases it at none (#269)", () => {
       const world = createWorld();
       startAudioSessionHold(world.deps);
       world.started.fire();
@@ -336,7 +336,7 @@ describe("startAudioSessionHold (#1347)", () => {
       expect(world.audio.calls).toEqual([HOLD, RELEASE]);
     });
 
-    it("takes the hold at the next start for a gate turned on while iRacing was closed", () => {
+    it("takes the hold at the next start for a gate turned on while the sim was closed", () => {
       const world = createWorld();
       startAudioSessionHold(world.deps);
       world.state.radar = true;
@@ -389,7 +389,7 @@ describe("startAudioSessionHold (#1347)", () => {
       world.audio.failing = null;
       world.settingsChanged.fire();
       expect(world.audio.calls).toEqual([HOLD, HOLD, HOLD]);
-      expect(world.audio.reasons.has("iracing-session")).toBe(true);
+      expect(world.audio.reasons.has("sim-session")).toBe(true);
 
       // Recorded now, so the steady state is quiet again.
       world.settingsChanged.fire();
@@ -405,7 +405,7 @@ describe("startAudioSessionHold (#1347)", () => {
       expect(() => world.terminated.fire()).not.toThrow();
 
       expect(world.audio.calls).toEqual([HOLD, RELEASE]);
-      expect(world.audio.reasons.has("iracing-session")).toBe(true);
+      expect(world.audio.reasons.has("sim-session")).toBe(true);
       expect(world.logger.error).toHaveBeenCalledWith("Updating the audio session hold failed");
       expect(world.logger.debug).toHaveBeenCalledWith("Error: device stuck");
 
@@ -440,19 +440,19 @@ describe("startAudioSessionHold (#1347)", () => {
       world.settingsChanged.fire();
 
       expect(world.audio.calls).toEqual([HOLD, HOLD]);
-      expect(world.audio.reasons.has("iracing-session")).toBe(true);
+      expect(world.audio.reasons.has("sim-session")).toBe(true);
     });
 
-    it("treats a throwing isIRacingActive as not running, and still follows the edges", () => {
+    it("treats a throwing isSimRunning as not running, and still follows the edges", () => {
       const world = createWorld({ raceEngineer: true });
-      world.isIRacingActive.mockImplementationOnce(() => {
+      world.isSimRunning.mockImplementationOnce(() => {
         throw new Error("no controller");
       });
 
       expect(() => startAudioSessionHold(world.deps)).not.toThrow();
 
       expect(world.audio.calls).toEqual([]);
-      expect(world.logger.error).toHaveBeenCalledWith("Reading whether iRacing is running failed");
+      expect(world.logger.error).toHaveBeenCalledWith("Reading whether the sim is running failed");
       expect(world.logger.debug).toHaveBeenCalledWith("Error: no controller");
 
       world.started.fire();
@@ -512,8 +512,8 @@ describe("startAudioSessionHold (#1347)", () => {
       expect(world.logger.warn).not.toHaveBeenCalled();
       expect(world.logger.error).not.toHaveBeenCalled();
       expect(vi.mocked(world.logger.debug).mock.calls).toEqual([
-        ["Taking the audio hold (iRacing started)"],
-        ["Releasing the audio hold (iRacing exited)"],
+        ["Taking the audio hold (sim started)"],
+        ["Releasing the audio hold (sim exited)"],
       ]);
     });
   });
@@ -556,7 +556,7 @@ describe("startAudioSessionHold (#1347)", () => {
       const sticky = createEvent();
       const stop = startAudioSessionHold({
         ...world.deps,
-        onIRacingStarted: (listener) => {
+        onSimStarted: (listener) => {
           sticky.subscribe(listener);
 
           return () => undefined;
@@ -574,7 +574,7 @@ describe("startAudioSessionHold (#1347)", () => {
       const world = createWorld({ active: true, raceEngineer: true });
       const stop = startAudioSessionHold({
         ...world.deps,
-        onIRacingStarted: () => () => {
+        onSimStarted: () => () => {
           throw new Error("registry gone");
         },
       });

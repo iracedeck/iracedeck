@@ -4,11 +4,11 @@
  *
  * The audio service owns the hold — a set of reasons; while one is taken the
  * device stays open and the 5 s idle stop is not armed. This module owns the
- * one reason the plugin has for taking it, `"iracing-session"`, and holds it
+ * one reason the plugin has for taking it, `"sim-session"`, and holds it
  * exactly while both of these are true:
  *
- * - **iRacing is running.** Seeded from the app monitor's `isIRacingActive()`
- *   when the controller starts, so a plugin started with iRacing already up
+ * - **The sim is running.** Seeded from the app monitor's `isSimRunning()`
+ *   when the controller starts, so a plugin started with the sim already up
  *   takes the hold at once, then driven by the monitor's started and
  *   terminated edges alone. The started edge is the host's LAUNCH event, not
  *   the telemetry connection: the open lands at the plugin's quietest moment,
@@ -39,7 +39,7 @@
 import type { ILogger } from "@iracedeck/logger";
 
 /** The reason this controller takes the audio service's hold under. */
-export const IRACING_SESSION_HOLD_REASON = "iracing-session";
+export const SIM_SESSION_HOLD_REASON = "sim-session";
 
 /**
  * The part of the audio service the controller drives. Structural, so the
@@ -58,12 +58,12 @@ type Subscribe = (listener: () => void) => () => void;
 export interface AudioSessionHoldDeps {
   /** The audio service, or anything that holds and releases like it. */
   audio: AudioHoldTarget;
-  /** The app monitor's started edge: once per iRacing session. */
-  onIRacingStarted: Subscribe;
-  /** The app monitor's terminated edge: once per iRacing exit. */
-  onIRacingTerminated: Subscribe;
-  /** Whether iRacing is running now. Read once, when the controller starts. */
-  isIRacingActive: () => boolean;
+  /** The app monitor's started edge: once per sim session. */
+  onSimStarted: Subscribe;
+  /** The app monitor's terminated edge: once per sim exit. */
+  onSimExited: Subscribe;
+  /** Whether the sim is running now. Read once, when the controller starts. */
+  isSimRunning: () => boolean;
   /** The Race Engineer master gate, read live. */
   isRaceEngineerEnabled: () => boolean;
   /** The Radar master gate, read live. */
@@ -76,7 +76,7 @@ export interface AudioSessionHoldDeps {
 }
 
 /**
- * Start following iRacing and the three gates, taking and releasing the
+ * Start following the sim and the three gates, taking and releasing the
  * audio hold as they change. Call once per plugin, after the app monitor is
  * initialised.
  *
@@ -93,7 +93,7 @@ export interface AudioSessionHoldDeps {
 export function startAudioSessionHold(deps: AudioSessionHoldDeps): () => void {
   const { logger } = deps;
 
-  /** Whether iRacing is running, as far as the edges have said. */
+  /** Whether the sim is running, as far as the edges have said. */
   let running = false;
   /**
    * Whether the hold is ours: `hold` returned and no `release` has since. A
@@ -107,9 +107,9 @@ export function startAudioSessionHold(deps: AudioSessionHoldDeps): () => void {
 
   /** Bring the hold in line with the conditions above. Throws what its collaborators throw. */
   function apply(trigger: string): void {
-    // The gates are read only while iRacing runs: with it closed the answer is
+    // The gates are read only while the sim runs: with it closed the answer is
     // already no, and a gate reader that throws cannot get in the way of the
-    // release when iRacing exits.
+    // release when the sim exits.
     const wanted = running && (deps.isRaceEngineerEnabled() || deps.isRadarEnabled() || deps.isPressSoundEnabled());
 
     if (wanted === held) return;
@@ -118,16 +118,16 @@ export function startAudioSessionHold(deps: AudioSessionHoldDeps): () => void {
     // is a class instance and its methods read `this`.
     if (wanted) {
       logger.debug(`Taking the audio hold (${trigger})`);
-      deps.audio.hold(IRACING_SESSION_HOLD_REASON);
+      deps.audio.hold(SIM_SESSION_HOLD_REASON);
     } else {
       logger.debug(`Releasing the audio hold (${trigger})`);
-      deps.audio.release(IRACING_SESSION_HOLD_REASON);
+      deps.audio.release(SIM_SESSION_HOLD_REASON);
     }
 
     // LAST, once the call has returned. Recording it first would make a
     // swallowed fault permanent: the controller would believe the device is
     // held (or released), every later evaluation would short-circuit, and the
-    // hold would stay out of step with iRacing for the rest of the run.
+    // hold would stay out of step with the sim for the rest of the run.
     // Recording it last leaves the failed change pending, and the next
     // evaluation — any settings write, or the next edge — retries it.
     held = wanted;
@@ -164,13 +164,13 @@ export function startAudioSessionHold(deps: AudioSessionHoldDeps): () => void {
   }
 
   const unsubscribes = [
-    deps.onIRacingStarted(() => {
+    deps.onSimStarted(() => {
       running = true;
-      evaluate("iRacing started");
+      evaluate("sim started");
     }),
-    deps.onIRacingTerminated(() => {
+    deps.onSimExited(() => {
       running = false;
-      evaluate("iRacing exited");
+      evaluate("sim exited");
     }),
     deps.onGlobalSettingsChange(() => evaluate("settings changed")),
   ];
@@ -180,9 +180,9 @@ export function startAudioSessionHold(deps: AudioSessionHoldDeps): () => void {
   // hold on an SDK connection the started edge has not reported yet, which is
   // the open-at-connect this controller exists to avoid.
   try {
-    running = deps.isIRacingActive();
+    running = deps.isSimRunning();
   } catch (error: unknown) {
-    logger.error("Reading whether iRacing is running failed");
+    logger.error("Reading whether the sim is running failed");
     logger.debug(String(error));
   }
 
@@ -208,7 +208,7 @@ export function startAudioSessionHold(deps: AudioSessionHoldDeps): () => void {
 
     try {
       logger.debug("Releasing the audio hold (stopped)");
-      deps.audio.release(IRACING_SESSION_HOLD_REASON);
+      deps.audio.release(SIM_SESSION_HOLD_REASON);
       held = false;
     } catch (error: unknown) {
       logger.error("Updating the audio session hold failed");
