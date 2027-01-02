@@ -281,12 +281,12 @@ describe("whether there is a step to take", () => {
     const none = { back: false, forward: false };
 
     expect(canStep(50_000, source)).toMatchObject({
-      viewedCar: { incident: { back: true, forward: false } },
-      myCar: { incident: { back: false, forward: true } },
+      focused: { incident: { back: true, forward: false } },
+      self: { incident: { back: false, forward: true } },
     });
     expect(canStep(50_000, recordSource(null, null))).toMatchObject({
-      viewedCar: { incident: none },
-      myCar: { incident: none },
+      focused: { incident: none },
+      self: { incident: none },
     });
   });
 });

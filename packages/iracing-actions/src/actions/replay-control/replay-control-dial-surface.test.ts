@@ -88,8 +88,8 @@ describe("what a turn asks for", () => {
 
   it.each<[IncidentTarget, SimIntent, SimIntent]>([
     ["all-cars", "replay.nextIncident", "replay.previousIncident"],
-    ["viewed-car", "replay.viewedCar.incident.next", "replay.viewedCar.incident.previous"],
-    ["always-my-car", "replay.myCar.incident.next", "replay.myCar.incident.previous"],
+    ["viewed-car", "replay.focused.incident.next", "replay.focused.incident.previous"],
+    ["always-my-car", "replay.self.incident.next", "replay.self.incident.previous"],
   ])("Incident goes through those of %s (#1641)", (incidentTarget, clockwise, counterClockwise) => {
     expect(turn("incident", 2, inReplay(), { incidentTarget })).toEqual({ intent: clockwise, steps: 2 });
     expect(turn("incident", -1, inReplay(), { incidentTarget })).toEqual({ intent: counterClockwise, steps: 1 });
@@ -158,8 +158,8 @@ describe("what each mode reads", () => {
   it("Incident of one car (#1641): that car's number, and its marks follow where there is one to go to", () => {
     const canStep = {
       ...UNKNOWN_REPLAY.canStep,
-      viewedCar: { incident: { back: true, forward: false } },
-      myCar: { incident: { back: false, forward: true } },
+      focused: { incident: { back: true, forward: false } },
+      self: { incident: { back: false, forward: true } },
     };
     const state = { ...inReplay({ time: 83.4, canStep }), car: { number: "7" } };
 
