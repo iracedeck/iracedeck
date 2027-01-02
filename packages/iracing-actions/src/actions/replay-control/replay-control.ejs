@@ -108,6 +108,22 @@
 			</sdpi-radio>
 		</sdpi-item>
 
+		<%# Next / Previous Incident (#1641). %>
+		<div id="incident-target-section" class="hidden">
+			<sdpi-item label="Target">
+				<sdpi-radio setting="incidentTarget" default="all-cars" columns="1">
+					<option value="all-cars">All cars</option>
+					<option value="viewed-car">Viewed car</option>
+					<option value="always-my-car">Always my car</option>
+				</sdpi-radio>
+			</sdpi-item>
+			<div class="ird-supporting-text">
+				Viewed car and Always my car use the incidents iRaceDeck recorded
+				while you were in the car. The key turns grey when it has none to
+				go to.
+			</div>
+		</div>
+
 		<%# Switch by Position and Switch by Car Number (#1806): the fields Camera %>
 		<%# Controls' keys store, under the same names. %>
 		<%# Positions are whole numbers. sdpi-textfield reads no type, min or max, so irdDigitsOnly %>
@@ -262,6 +278,22 @@
 					next frame. Slow turns are exact. A fast spin is less exact, and how
 					well it keeps up depends on your PC. If it lands off, stop, let it
 					settle and step again.
+				</div>
+			</div>
+
+			<%# Incident only (#1641). %>
+			<div id="dial-incident-target-section" class="hidden">
+				<sdpi-item label="Target">
+					<sdpi-radio setting="dial.incidentTarget" default="all-cars" columns="1">
+						<option value="all-cars">All cars</option>
+						<option value="viewed-car">Viewed car</option>
+						<option value="always-my-car">Always my car</option>
+					</sdpi-radio>
+				</sdpi-item>
+				<div class="ird-supporting-text">
+					Viewed car and Always my car use the incidents iRaceDeck recorded
+					while you were in the car. The mark on each side of the display is
+					lit when there is one that way.
 				</div>
 			</div>
 
@@ -451,13 +483,14 @@
 			let isDialView = false;
 
 			// The Speeds grid belongs to the dial's Speed Control mode only, and the
-			// frame-step hint to Frame Jog. The key-binding rows are the keypad's
+			// frame-step hint to Frame Jog, Target to Incident. The key-binding rows are the keypad's
 			// Next / Previous Car modes', and on a dial the Track Order mode's (#801),
 			// the one dial mode that taps a binding: no other dial mode or gesture
 			// uses one.
 			function updateDialVisibility(mode) {
 				document.getElementById("dial-speed-stops-section")?.classList.toggle("hidden", mode !== "speed");
 				document.getElementById("dial-frame-jog-section")?.classList.toggle("hidden", mode !== "frame-jog");
+				document.getElementById("dial-incident-target-section")?.classList.toggle("hidden", mode !== "incident");
 				if (isDialView) {
 					document.getElementById("key-bindings-section")?.classList.toggle("hidden", mode !== "track-order");
 				}
@@ -526,6 +559,9 @@
 					fastestLapTargetSetting?.classList.add("hidden");
 				}
 
+				document
+					.getElementById("incident-target-section")
+					?.classList.toggle("hidden", mode !== "next-incident" && mode !== "prev-incident");
 				document.getElementById("position-item")?.classList.toggle("hidden", mode !== "switch-by-position");
 				document.getElementById("car-number-item")?.classList.toggle("hidden", mode !== "switch-by-car-number");
 				document.getElementById("focus-select-car-section")?.classList.toggle("hidden", mode !== "focus-select-car");

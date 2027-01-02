@@ -5,9 +5,13 @@
  * can import it too.
  */
 import type { ModeNeeds } from "@iracedeck/deck-core";
-import { all, bySetting, type ModeCommands, one, type SteppedIntent } from "@iracedeck/sim-contract";
+import { all, bySetting, type ModeCommands, one, type SimIntent, type SteppedIntent } from "@iracedeck/sim-contract";
 
-import type { ReplayControlDialGesture, ReplayControlDialMode } from "./replay-control-dial-settings.js";
+import type {
+  IncidentTarget,
+  ReplayControlDialGesture,
+  ReplayControlDialMode,
+} from "./replay-control-dial-settings.js";
 
 /**
  * Every mode that talks to the sim. Focus Select Car opens a profile of the
@@ -32,8 +36,16 @@ export const REPLAY_CONTROL_COMMANDS = {
   "prev-session": one("replay.previousSession"),
   "next-lap": one("replay.nextLap"),
   "prev-lap": one("replay.previousLap"),
-  "next-incident": one("replay.nextIncident"),
-  "prev-incident": one("replay.previousIncident"),
+  "next-incident": bySetting("incidentTarget", {
+    "all-cars": "replay.nextIncident",
+    "viewed-car": "replay.nextViewedCarsIncident",
+    "always-my-car": "replay.nextMyIncident",
+  } satisfies Record<IncidentTarget, SimIntent>),
+  "prev-incident": bySetting("incidentTarget", {
+    "all-cars": "replay.previousIncident",
+    "viewed-car": "replay.previousViewedCarsIncident",
+    "always-my-car": "replay.previousMyIncident",
+  } satisfies Record<IncidentTarget, SimIntent>),
   "jump-to-beginning": one("replay.jumpToBeginning"),
   "jump-to-live": one("replay.jumpToLive"),
   "jump-to-my-car": one("camera.myCar"),
@@ -59,12 +71,18 @@ export interface TurnSteps<Intent extends SteppedIntent = SteppedIntent> {
   readonly counterClockwise: Intent;
 }
 
-/** Every mode of the dial whose turn takes steps of its own; the rest walk the ladder of speeds. */
+/** The steps of the dial's Incident mode, by whose incidents they go through (#1641). */
+export const REPLAY_DIAL_INCIDENT_STEPS = {
+  "all-cars": { clockwise: "replay.nextIncident", counterClockwise: "replay.previousIncident" },
+  "viewed-car": { clockwise: "replay.nextViewedCarsIncident", counterClockwise: "replay.previousViewedCarsIncident" },
+  "always-my-car": { clockwise: "replay.nextMyIncident", counterClockwise: "replay.previousMyIncident" },
+} as const satisfies Readonly<Record<IncidentTarget, TurnSteps>>;
+
+/** Every other mode of the dial whose turn takes steps of its own; the rest walk the ladder of speeds. */
 export const REPLAY_DIAL_STEPS = {
   "frame-jog": { clockwise: "replay.frameForward", counterClockwise: "replay.frameBackward" },
   lap: { clockwise: "replay.nextLap", counterClockwise: "replay.previousLap" },
   session: { clockwise: "replay.nextSession", counterClockwise: "replay.previousSession" },
-  incident: { clockwise: "replay.nextIncident", counterClockwise: "replay.previousIncident" },
   // Next Car is the car ahead on the track.
   "track-order": { clockwise: "camera.nextCar", counterClockwise: "camera.previousCar" },
   // Clockwise the number gets lower, as on every dial that shows one: P4, then P3.
@@ -74,13 +92,21 @@ export const REPLAY_DIAL_STEPS = {
 
 const eitherWay = ({ clockwise, counterClockwise }: TurnSteps): ModeCommands => all(clockwise, counterClockwise);
 
+/** Those of every target: a sim sends them all one way. */
+const INCIDENT_TURNS: ModeCommands = all(
+  ...Object.values(REPLAY_DIAL_INCIDENT_STEPS).flatMap(({ clockwise, counterClockwise }) => [
+    clockwise,
+    counterClockwise,
+  ]),
+);
+
 /** What the dial's turns ask for. */
 export const REPLAY_DIAL_TURN_COMMANDS = {
   speed: one("replay.setSpeed"),
   "frame-jog": eitherWay(REPLAY_DIAL_STEPS["frame-jog"]),
   lap: eitherWay(REPLAY_DIAL_STEPS.lap),
   session: eitherWay(REPLAY_DIAL_STEPS.session),
-  incident: eitherWay(REPLAY_DIAL_STEPS.incident),
+  incident: INCIDENT_TURNS,
   "track-order": eitherWay(REPLAY_DIAL_STEPS["track-order"]),
   "car-number": eitherWay(REPLAY_DIAL_STEPS["car-number"]),
   "race-position": eitherWay(REPLAY_DIAL_STEPS["race-position"]),

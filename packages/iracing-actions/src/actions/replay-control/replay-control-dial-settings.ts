@@ -31,6 +31,16 @@ export const REPLAY_DIAL_MODES = [
 export type ReplayControlDialMode = (typeof REPLAY_DIAL_MODES)[number];
 
 /**
+ * Whose incidents Next / Previous Incident step through (#1641), on a key and
+ * on a dial: every car's by the sim's own search, which moves the camera to
+ * the car it finds, or one car's by the replay record. A stored value: values
+ * are only ever added.
+ */
+export const INCIDENT_TARGETS = ["all-cars", "viewed-car", "always-my-car"] as const;
+
+export type IncidentTarget = (typeof INCIDENT_TARGETS)[number];
+
+/**
  * What a dial gesture slot can run. Shared by every dial mode, so changing the
  * Mode never changes a specific pick. `mode-default` (#801, Long Press's
  * default since the maintainer's second test round) is the one value that
@@ -153,6 +163,7 @@ function dialGestureField(fallback: ReplayControlDialGesture) {
 export const ReplayControlDialSettings = z
   .object({
     mode: z.enum(REPLAY_DIAL_MODES).default("speed").catch("speed"),
+    incidentTarget: z.enum(INCIDENT_TARGETS).default("all-cars").catch("all-cars"),
     // `unknown` alone makes the key required; the default lets a dial that never
     // stored the map parse, and the transform fills it either way.
     speedStops: z.unknown().default({}).transform(parseSpeedStops),
