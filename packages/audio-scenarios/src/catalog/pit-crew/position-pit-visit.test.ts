@@ -677,6 +677,36 @@ describe("no places lost (issue #2027)", () => {
     expect(canAnnouncePosition()).toBe(after.length === 0);
   });
 
+  it.each<[string, Visit]>([
+    ["no places lost", LEVEL_VISIT],
+    ["a place lost", { ...LEVEL_VISIT, placesLost: 1, previousPosition: 4 }],
+  ])("is not said again when only its closing click was cut: %s", (_, visit) => {
+    settled(visit);
+    audio._triggerChannelEnd(AudioChannel.SFX);
+
+    for (let clip = 0; clip < 3; clip++) audio._triggerChannelEnd(AudioChannel.Voice);
+
+    const heard = voicePaths();
+
+    expect(heard).toHaveLength(3);
+
+    engine.defineScenario({
+      id: "test.blocker",
+      channel: AudioChannel.Voice,
+      bus: AudioBus.Voice,
+      weight: WEIGHT.CRITICAL,
+      interrupt: true,
+      frame: NO_FRAME,
+      sequence: [BLOCKER],
+    });
+    engine.fire("test.blocker");
+    flush(audio);
+
+    expect(voicePaths()).toEqual([...heard, BLOCKER]);
+    // The number was heard, so its window stands.
+    expect(canAnnouncePosition()).toBe(false);
+  });
+
   it("leaves the window to another line that started it while this one was cut", () => {
     settled(LEVEL_VISIT);
     audio._triggerChannelEnd(AudioChannel.SFX);

@@ -803,7 +803,7 @@ export const POSITION_PIT_VISIT_ID = "pit-crew.position-pit-visit";
  * (`release`), so the readout of a place just lost is not held back by a line
  * whose number nobody heard (issue #2027).
  *
- * **Accepted residual.** A line cut while playing replays asking only for a
+ * **Accepted residual.** A line cut before its end replays asking only for a
  * level visit's lost place, so it can land under a caution that came out after
  * the cut, or after the player's chequered flag, ahead of the race result,
  * inside the same 20 s. No `dropWhenCut`, as on its siblings: it would lose
@@ -857,8 +857,9 @@ export function buildPositionPitVisitContract(deps: PositionPitVisitDeps): Scena
 
         return true;
       },
-      // A cut line comes back whole with the number read afresh (issue #2027).
-      readmit: (ctx) => !isOvertakenByAPlaceLost(ctx, getLivePosition),
+      // A cut line comes back whole with the number read afresh (issue #2027),
+      // unless it was already heard to its end.
+      readmit: (ctx, wasHeard) => !wasHeard && !isOvertakenByAPlaceLost(ctx, getLivePosition),
       release: (event) => {
         if (stamp === null || stamp.event !== event) return;
 
