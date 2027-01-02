@@ -12,6 +12,7 @@ import {
   DEFAULT_PRESS_SOUND_MODE,
   DEFAULT_REPLAY_INCIDENT_MARKER_LEVEL,
   DEFAULT_REPLAY_JUMP_PLAYBACK,
+  DEFAULT_REPLAY_MARKER_VIEW,
   ENSURED_VOICE_PACK_ID,
   FOCUS_IRACING_MODES,
   PI_WARNINGS_KEY,
@@ -25,6 +26,7 @@ import {
   RELEASE_DOWNLOAD_BASE,
   REPLAY_INCIDENT_MARKER_LEVELS,
   REPLAY_JUMP_PLAYBACK_MODES,
+  REPLAY_MARKER_VIEWS,
   SETTINGS_WINDOW_HTML,
   SETTINGS_WINDOW_OPEN_WARNING_ID,
   SETTINGS_WINDOW_SERVER_WARNING_ID,
@@ -103,6 +105,11 @@ describe("app-constants persisted and run-scoped values (spec #1351)", () => {
   it("keeps the incident marker levels and their default (issue #1854)", () => {
     expect(REPLAY_INCIDENT_MARKER_LEVELS).toEqual(["off", "1x", "2x", "4x"]);
     expect(DEFAULT_REPLAY_INCIDENT_MARKER_LEVEL).toBe("off");
+  });
+
+  it("keeps the marker jump cameras and their default (issue #2023)", () => {
+    expect(REPLAY_MARKER_VIEWS).toEqual(["keep", "car", "car-camera"]);
+    expect(DEFAULT_REPLAY_MARKER_VIEW).toBe("keep");
   });
 
   it("keeps the press sound key, its modes and their default (issue #269)", () => {

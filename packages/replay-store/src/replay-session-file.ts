@@ -18,11 +18,12 @@ export const REPLAY_FILE_VERSION = 1;
 
 /**
  * How many frames LATER a moment appears in a saved `.rpy` than the live
- * `ReplayFrameNumEnd` said (measured once: 59, about one second). Recorded,
- * NOT applied: a live frame is stored raw, and every consumer's window
- * tolerates a one-second-early landing. If the in-session replay is found to
- * carry the same lag, this becomes a one-constant correction at record time —
- * the #1203 manual test measures it.
+ * `ReplayFrameNumEnd` said (measured once: 59, about one second). Never applied
+ * to what is stored: a live frame is stored raw, and most consumers' windows
+ * tolerate a one-second-early landing. A jump to an incident or to the marker
+ * added at one does add it (`replay-landing.ts`, #1641). If the in-session
+ * replay is found to carry the same lag, this becomes a one-constant
+ * correction at record time — the #1203 manual test measures it.
  */
 export const REPLAY_FILE_FRAME_LAG = 59;
 

@@ -330,37 +330,45 @@ Jump back to a second before the line on the lap the car the camera is on is run
 
 ### Next Incident
 
-Jump to the next incident, using iRacing's own incident search.
+Jump to the next incident. **Target** says whose: every car's, those of the car on camera, or your own.
 
-Since iRaceDeck 3.6 the plugin also records each incident while a session runs live: your own whenever you are in the car, and other cars' where iRacing shows their incident counts, which an official race does only once it is over. The key does not use that record to choose where to go yet. With **Enable debug logging** on (the [Settings window](/docs/getting-started/settings/)'s Diagnostics tab), each press logs where iRacing's search landed and the nearest recorded incident, or why the two could not be compared (the search did not land, another command interrupted it, or nothing is recorded). A later version will rest on those comparisons before it switches over.
+With **All cars** the key uses iRacing's own incident search, which goes to the next incident of any car and puts the camera on it. With [**Enable debug logging**](/docs/getting-started/settings/) on, each of these presses logs where the search landed and the nearest incident iRaceDeck recorded.
+
+With **Viewed car** or **Always my car** the key goes by the incidents iRaceDeck recorded while the session ran. It lands five seconds before the incident, so you see what led to it, and the replay then does what **Replay jump playback** in the [Settings window](/docs/getting-started/settings/#general) says.
+
+- **Only recorded incidents count.** Your own are recorded whenever you are in the car with iRaceDeck running. Other cars' are recorded where iRacing shows their incident counts, which an official race does only once it is over. A replay from a session iRaceDeck wasn't running in has none.
+- **The key is greyed out while there is none to go to**, and a press then does nothing. It never falls back to iRacing's search, which would stop at another car's incident. Outside a replay it is always greyed out.
+- **Points close together are one incident.** Those a car gets within ten seconds of the first count as one.
 
 #### Details
 
 - **Method:** iRacing API
-- **Dial:** No rotation support
+- **Dial:** No rotation support — on a dial, use the [Incident](#incident) mode
 - **Default binding:** No keyboard binding
-- **Telemetry-aware icon:** No
+- **Telemetry-aware icon:** Yes — with **Viewed car** and **Always my car**, greyed out while there is no incident to go to
 
-#### Settings
+#### Setting: Target
 
-- No additional settings
+- **All cars** (default) — the next incident of any car. The camera moves to the car iRacing finds.
+- **Viewed car** — the next incident of the car the camera is on. The camera stays on it.
+- **Always my car** — your own next incident, whichever car you are watching. The camera moves to your car once the jump has landed.
 
 ---
 
 ### Previous Incident
 
-Jump to the previous incident.
+Jump to the previous incident, by the same **Target** and the same record as [Next Incident](#next-incident).
 
 #### Details
 
 - **Method:** iRacing API
-- **Dial:** No rotation support
+- **Dial:** No rotation support — on a dial, use the [Incident](#incident) mode
 - **Default binding:** No keyboard binding
-- **Telemetry-aware icon:** No
+- **Telemetry-aware icon:** Yes — with **Viewed car** and **Always my car**, greyed out while there is no incident to go to
 
-#### Settings
+#### Setting: Target
 
-- No additional settings
+The choices of [Next Incident](#next-incident): **All cars** (default), **Viewed car** or **Always my car**.
 
 ---
 
@@ -680,7 +688,7 @@ What turning the dial does. Defaults to **Speed Control**. The press and touch s
 - **Frame Jog** — steps the replay one frame per detent — see [Frame Jog](#frame-jog)
 - **Lap** — steps the laps of the car the camera is on — see [Lap and Session](#lap-and-session)
 - **Session** — steps the sessions of the replay — see [Lap and Session](#lap-and-session)
-- **Incident** — steps iRacing's incidents — see [Incident](#incident)
+- **Incident** — steps through the incidents of every car, the car on camera or your own — see [Incident](#incident)
 - **Track Order** — moves the camera to the car ahead or behind on track — see [Track Order](#track-order)
 - **Cars by Number** — moves the camera to the car with the next lower or higher car number — see [Cars by Number and Cars by Position](#cars-by-number-and-cars-by-position)
 - **Cars by Position** — moves the camera to the car one place ahead or behind in the race order — see [Cars by Number and Cars by Position](#cars-by-number-and-cars-by-position)
@@ -737,7 +745,10 @@ Each detent moves the replay one lap of the car the camera is on, or one session
 
 #### Incident
 
-Each detent is one step of iRacing's own incident search, paced the same way as a lap or session search without a record. iRaceDeck records incidents too, but the dial does not use that record yet.
+Each detent is one incident. The dial's **Target** setting says whose, with the choices of the [Next Incident](#next-incident) key:
+
+- **All cars** (default) — each detent is one step of iRacing's own incident search, paced the same way as a lap or session search without a record.
+- **Viewed car** and **Always my car** — a turn is one jump to the incident that many detents away, among those iRaceDeck recorded for that car, or to the last one that way. The touch strip shows the car's number under the replay time, and a side is lit only while there is an incident that way. **Always my car** also moves the camera to your car once the jump has landed.
 
 #### Track Order
 
@@ -773,7 +784,7 @@ The touch strip (and the screen above a Mirabox knob) shows a "dash box" for the
 | Frame Jog | `FRAME` | The session time of the frame on screen, as minutes, seconds and hundredths — `12:34.56` — or, while a turn is still landing, of the frame it is heading for. During any other jump it keeps the last time until the replay lands. A frame is 1/60 of a second, so every step changes the hundredths | `PAUSED`, or the speed the replay is playing at — `4x`, `-1/4x` | Both sides are lit: a turn either way steps a frame |
 | Lap | `LAP` | The lap of the car the camera is on, from iRaceDeck's record, over the laps in the session — `12/25`. Where the record has no lap for that car the lap comes from iRacing's own lap count in a saved replay and at the live point of the session's replay, and reads `--` (`--/25`) only when scrubbed back in a replay watched during a live session; with no lap count there is no second number (`12`, or `--`) | The replay time, `m:ss`; while the dial steps through iRacing's search, the steps still to go — `+3`, `-2` | A side is dimmed only when the record has laps and none lies that way |
 | Session | `SESSION` | The session on screen — `RACE`, `QUALIFY` | The lap of the car the camera is on over the laps in that session, as Lap's value — `12/25`; while the dial steps through iRacing's search, the steps still to go | As for Lap, with sessions |
-| Incident | `INCIDENT` | The replay time, `m:ss` | None; while the dial steps through iRacing's search, the steps still to go | Both sides are lit |
+| Incident | `INCIDENT` | The replay time, `m:ss` | With **Target** on **All cars**, none, or the steps still to go while the dial steps through iRacing's search; otherwise the number of the car whose incidents it steps through — `#12` | With **All cars**, both sides are lit; otherwise a side is lit only while the record has an incident that way |
 | Track Order | `TRK ORD` | The car the camera is on — `#12` — with the cars on track behind (left) and ahead (right) dimmed on either side — `#7` and `#31` — live, in a saved replay or at the live point of the session's replay; elsewhere the number alone | None | Both sides are lit; a warning shows while the Next Car / Previous Car binding is unset |
 | Cars by Number | `CAR #` | The car the camera is on — `#12` — with the car numbers one detent each way goes to dimmed on either side | None | Both sides are lit |
 | Cars by Position | `POS` | The race position of the car the camera is on — `P4` — with the positions one detent each way goes to dimmed on either side — `P3` and `P5` — live, in a saved replay or at the live point of the session's replay; elsewhere `P--`, with no neighbours | The car number of the car the camera is on — `#12` | Each side is lit while a turn that way has a car to go to; both are dark at `P--` |

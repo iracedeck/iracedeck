@@ -1,8 +1,9 @@
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import { NO_CAR_IDX } from "@iracedeck/replay-engine";
-import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
+import { setCarPickGroupSource } from "./car-pick-group.js";
 import {
   canAskFocusOn,
   canAskMyCar,
@@ -19,6 +20,7 @@ import {
   sendCarNumber,
   sendCarNumberStep,
   sendFocusOn,
+  sendMarkerView,
   sendMyCar,
   sendSwitchByCarNumber,
   sendSwitchByPosition,
@@ -480,5 +482,40 @@ describe("car-picks (#1806)", () => {
     sendMyCar(readsOf(null, {}));
 
     expect(camera.cycleCar).not.toHaveBeenCalled();
+  });
+
+  describe("a replay marker's view (#2023)", () => {
+    afterEach(() => setCarPickGroupSource(null));
+
+    it("is the car in the marker's group, or with the group kept", () => {
+      expect(sendMarkerView(2007, 11)).toBe(true);
+      sendMarkerView(2007, null);
+
+      expect(cameraCalls()).toEqual({
+        switchNum: [
+          [2007, 11, 0],
+          [2007, 0, 0],
+        ],
+      });
+    });
+
+    it("keeps the marker's own group over the one Auto Group answers with, which hears how it went", () => {
+      const sent = vi.fn();
+      const source = vi.fn(() => ({ groupNum: 20, sent }));
+
+      setCarPickGroupSource(source);
+      sendMarkerView(2007, 11);
+      sendMarkerView(2007, null);
+
+      expect(source.mock.calls).toEqual([
+        [2007, 11],
+        [2007, null],
+      ]);
+      expect(camera.switchNum.mock.calls).toEqual([
+        [2007, 11, 0],
+        [2007, 20, 0],
+      ]);
+      expect(sent).toHaveBeenCalledTimes(2);
+    });
   });
 });

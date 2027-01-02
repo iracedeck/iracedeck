@@ -41,6 +41,7 @@ export { findSession } from "./replay-lap-count.js";
 export { createReplayMomentReader, isMidSeek, isMoving, type ReplayMoment, type SimReading } from "./replay-moment.js";
 export type { MarkerDirection } from "./replay-markers.js";
 export { pressAddMarker, pressDeleteMarker, pressMarkerStep } from "./replay-marker-presses.js";
+export type { CarIncidentCommand } from "./replay-incident-step.js";
 export { pressReplaySpeed, type ReplayKeyCommand, type ReplayKeyPress } from "./replay-key-presses.js";
 export {
   createReplayStateGroup,

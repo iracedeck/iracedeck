@@ -5,14 +5,19 @@ import { callLog, implement, resetRecorder } from "../test-support/recorder.js";
 import type { Core } from "../types.js";
 import { initReplay } from "./replay.js";
 
-const { configureReplayEngine, getCommands, getGlobalSettings } = vi.hoisted(() => ({
-  configureReplayEngine: vi.fn<(env: ReplayEngineEnv) => void>(),
-  getCommands: vi.fn(),
-  getGlobalSettings: vi.fn((): Record<string, unknown> => ({})),
-}));
+const { configureReplayEngine, getCommands, getGlobalSettings, sendMarkerView, sessionCameraGroups } = vi.hoisted(
+  () => ({
+    configureReplayEngine: vi.fn<(env: ReplayEngineEnv) => void>(),
+    getCommands: vi.fn(),
+    sendMarkerView: vi.fn(() => true),
+    sessionCameraGroups: vi.fn(() => null),
+    getGlobalSettings: vi.fn((): Record<string, unknown> => ({})),
+  }),
+);
 
 vi.mock("@iracedeck/replay-engine", () => ({ configureReplayEngine }));
-vi.mock("@iracedeck/deck-iracing", () => ({ getCommands }));
+vi.mock("@iracedeck/deck-iracing", () => ({ getCommands, sessionCameraGroups }));
+vi.mock("@iracedeck/deck-iracing/car-picks", () => ({ sendMarkerView }));
 vi.mock("@iracedeck/settings", () => ({ getGlobalSettings }));
 vi.mock("@iracedeck/deck-core", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/replay-store", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
@@ -71,6 +76,29 @@ describe("initReplay (#1467)", () => {
     getGlobalSettings.mockReturnValue({ fastestLapSearchDelayMs: 1000, replayJumpPlayback: "stopped" });
     expect(env.settings.fastestLapSearchDelayMs()).toBe(1000);
     expect(env.settings.replayJumpPlayback()).toBe("stopped");
+  });
+
+  it("hands the engine the marker's camera: the live setting, the session's groups and the car pick (#2023)", () => {
+    initReplay(fakeCore().core);
+
+    const { markerCamera } = configuredEnv();
+
+    getGlobalSettings.mockReturnValue({ replayMarkerView: "car" });
+    expect(markerCamera.setting()).toBe("car");
+    getGlobalSettings.mockReturnValue({ replayMarkerView: "car-camera" });
+    expect(markerCamera.setting()).toBe("car-camera");
+
+    markerCamera.groups("a session");
+    expect(sessionCameraGroups).toHaveBeenCalledWith("a session");
+    expect(markerCamera.showView(42, 11)).toBe(true);
+    expect(sendMarkerView).toHaveBeenCalledWith(42, 11);
+
+    const focusModeInEffect = vi.fn((): number | null => null);
+
+    getCommands.mockReturnValue({ camera: { focusModeInEffect } });
+    expect(markerCamera.isDirectorChoosing()).toBe(false);
+    focusModeInEffect.mockReturnValue(-2);
+    expect(markerCamera.isDirectorChoosing()).toBe(true);
   });
 
   it("reaches the SDK commands only when the engine asks", () => {

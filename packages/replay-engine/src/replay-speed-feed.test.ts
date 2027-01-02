@@ -44,6 +44,12 @@ function engineOver(watched: WatchedReplayController): ReplayEngineEnv {
       throw new Error("the feed sends nothing");
     },
     camera: () => ({ switchNum: () => true }),
+    markerCamera: {
+      setting: () => undefined,
+      groups: () => null,
+      showView: () => true,
+      isDirectorChoosing: () => false,
+    },
     now: () => Date.now(),
     logger: silentLogger,
     settings: { replayJumpPlayback: () => undefined, fastestLapSearchDelayMs: () => undefined },

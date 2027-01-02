@@ -81,12 +81,15 @@ const CAMERA_KEYS = ["CAR_CYCLE_BINDING_KEYS", "CAR_CYCLE_BINDING_KEY_LIST", "ca
 const PLANTED_KEY = "SUB_CAMERA_BINDING_KEYS";
 
 /**
- * Camera sends in `iracing-actions` that may go out beside the waiter, by
- * `<file>:<function>`, each with why. None today: Set Camera State is a state
+ * Camera sends in `iracing-actions` and `deck-iracing` that may go out beside
+ * the waiter, by `<file>:<function>`, each with why. Set Camera State is a state
  * method above, not a switch. An entry with no reason, or one that names no
  * send the scan finds outside the waiter, fails.
  */
-const EXCEPTIONS: Readonly<Record<string, string>> = {};
+const EXCEPTIONS: Readonly<Record<string, string>> = {
+  "deck-iracing/car-picks/car-picks.ts:sendMarkerView":
+    "The camera step of a jump to a replay marker (#2023): the replay engine calls it inside the jump, which the waiter itself waits for.",
+};
 
 /**
  * The engine modules that reach the injected camera (`engineEnv().camera()`),
@@ -96,6 +99,10 @@ const EXCEPTIONS: Readonly<Record<string, string>> = {};
 const ENGINE_CAMERA_USERS: Readonly<Record<string, string>> = {
   "fastest-lap-press.ts":
     "Jump to Fastest Lap's own camera step, inside the press that holds the cursor: onto the lap's car after the record jump lands, and back to the viewed car.",
+  "replay-marker-view.ts":
+    "Previous / Next Marker (#2023): onto the marker's car and camera after the jump lands, inside the jump, which holds the cursor.",
+  "replay-incident-step.ts":
+    "Next / Previous Incident of the driver's own car (#1641): onto that car after the jump lands, inside the jump, which holds the cursor.",
   "race-start-press.ts":
     "Jump to Race Start's walk borrows the camera for the pole car and puts it back, inside the press that holds the cursor.",
 };
@@ -296,6 +303,12 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
 
   it("every camera send in iracing-actions goes through requestCameraSwitch", () => {
     expect(exceptionProblems(EXCEPTIONS, scan.sends)).toEqual([]);
+  });
+
+  it("nothing it scans names the marker jump's send beside its definition and its export: only the replay engine may send it", () => {
+    const named = [...sources].flatMap(([file, text]) => (text.match(/\bsendMarkerView\b/g) ?? []).map(() => file));
+
+    expect(named.sort()).toEqual(["deck-iracing/car-picks/car-picks.ts", "deck-iracing/car-picks/index.ts"]);
   });
 
   describe("positive controls: planted sources through the same scanner", () => {
@@ -2783,16 +2796,23 @@ describe("camera switches go through the camera-switch waiter (#1502)", () => {
       const planted = new Map([
         ["a.ts", "export function a(): void {\n  engineEnv().camera().switchNum(1, 0, 0);\n}\n"],
         ["b.ts", "export function b(): void {\n  const { camera } = engineEnv();\n  camera().switchNum(1, 0, 0);\n}\n"],
+        [
+          "d.ts",
+          "export function d(): void {\n  const { showView } = engineEnv().markerCamera;\n  showView(1, null);\n}\n",
+        ],
+        ["e.ts", "export function e(): void {\n  const { markerCamera: m } = engineEnv();\n}\n"],
         ["c.ts", "export function c(): void {\n  // engineEnv().camera()\n  engineEnv().replay().pause();\n}\n"],
       ]);
 
       expect(engineCameraReaches(planted)).toEqual([
         { file: "a.ts", line: 2 },
         { file: "b.ts", line: 2 },
+        { file: "d.ts", line: 2 },
+        { file: "e.ts", line: 2 },
       ]);
     });
 
-    it("only the two lap presses reach the injected camera, each named with a reason", () => {
+    it("only the listed modules reach the injected camera, each named with a reason", () => {
       const reaches = engineCameraReaches(readProductionSources(ENGINE_ROOT));
 
       expect([...new Set(reaches.map((reach) => reach.file))].sort()).toEqual(Object.keys(ENGINE_CAMERA_USERS).sort());

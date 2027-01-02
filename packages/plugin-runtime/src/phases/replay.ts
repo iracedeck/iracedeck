@@ -2,12 +2,13 @@
  * Phase 10 (#1467; 8 until #1112, 9 until #1814): the replay layer — the per-session replay store with its
  * exit flush and the bus subscriptions that feed it, and the replay engine,
  * configured once with what it needs from the deck layer (the SDK controller,
- * the replay and camera command surfaces, a logger) and the two settings it
+ * the replay and camera command surfaces, a logger) and the settings it
  * reads, as closures read at the time of use, so a change in the Settings
  * window takes effect without re-wiring.
  */
 import { getPluginPlatform } from "@iracedeck/deck-core";
-import { getCommands } from "@iracedeck/deck-iracing";
+import { getCommands, sessionCameraGroups } from "@iracedeck/deck-iracing";
+import { sendMarkerView } from "@iracedeck/deck-iracing/car-picks";
 import { configureReplayEngine } from "@iracedeck/replay-engine";
 import { initializeReplaySessionStore, resolveReplayStoreDirectory } from "@iracedeck/replay-store";
 import { getGlobalSettings } from "@iracedeck/settings";
@@ -21,6 +22,12 @@ export function initReplay(core: Core): Replay {
     // Reached on each use, as the gate always did, rather than captured here.
     replay: () => getCommands().replay,
     camera: () => getCommands().camera,
+    markerCamera: {
+      setting: () => getGlobalSettings().replayMarkerView,
+      groups: sessionCameraGroups,
+      showView: sendMarkerView,
+      isDirectorChoosing: () => getCommands().camera.focusModeInEffect() !== null,
+    },
     now: () => Date.now(),
     logger: core.adapter.createLogger("ReplayEngine"),
     settings: {

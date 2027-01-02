@@ -5,6 +5,7 @@
  */
 import type { IntentSenders } from "@iracedeck/deck-core";
 import {
+  type CarIncidentCommand,
   type LapPressResult,
   pressAddMarker,
   pressDeleteMarker,
@@ -67,6 +68,21 @@ const fastestLap =
   (options: SendOptions): SendOutcome =>
     lapOutcome(pressJumpToFastestLap({ origin: options.origin.contextId, target }), options);
 
+/**
+ * A step to one car's incident. Nothing searches for one the record doesn't
+ * hold, so that press never gets under way either, and its key shows so. A dial
+ * turned past the last one just stays there, as it does at the last marker.
+ */
+const carIncident =
+  (command: CarIncidentCommand) =>
+  async (options: SendOptions): Promise<SendOutcome> => {
+    const result = await pressReplay(command, pressBy(options));
+
+    if (result.kind === "not-sent" && options.origin.isDial !== true) reportFailedPress(options.origin.contextId);
+
+    return outcomeOf(result);
+  };
+
 const marker =
   (direction: "next" | "previous") =>
   async (options: SendOptions): Promise<SendOutcome> =>
@@ -93,6 +109,10 @@ export const REPLAY_SENDERS = {
   "replay.previousLap": key("prev-lap"),
   "replay.nextIncident": key("next-incident"),
   "replay.previousIncident": key("prev-incident"),
+  "replay.nextViewedCarsIncident": carIncident("next-viewed-car-incident"),
+  "replay.previousViewedCarsIncident": carIncident("prev-viewed-car-incident"),
+  "replay.nextMyIncident": carIncident("next-my-incident"),
+  "replay.previousMyIncident": carIncident("prev-my-incident"),
   "replay.jumpToBeginning": key("jump-to-beginning"),
   "replay.jumpToLive": key("jump-to-live"),
   "replay.jumpToViewedCarsFastestLap": fastestLap("viewed-car"),

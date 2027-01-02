@@ -23,6 +23,7 @@
     "test:watch": "node ../../scripts/test-package.mjs --watch"
   },
   "dependencies": {
+    "@iracedeck/app-constants": "workspace:*",
     "@iracedeck/logger": "workspace:*",
     "@iracedeck/persisted-file": "workspace:*"
   },

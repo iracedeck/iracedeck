@@ -34,6 +34,22 @@
   incident. The marker lands five seconds before the incident, and one you
   delete stays deleted.
 </div>
+<sdpi-item label="Marker jump camera">
+  <sdpi-select setting="replayMarkerView" global default="keep">
+    <option value="keep">Keep current</option>
+    <option value="car">Marker's car</option>
+    <option value="car-camera">Marker's car and camera</option>
+  </sdpi-select>
+</sdpi-item>
+<div class="ird-supporting-text">
+  What the camera shows after a Replay Markers "Previous / Next Marker" jump.
+  <strong>Keep current</strong> leaves it alone. <strong>Marker's car</strong>
+  shows the car that was on camera when the marker was added, or your own if you
+  were driving, in the camera on screen. <strong>Marker's car and camera</strong>
+  also goes back to the camera the marker was added in. A camera is remembered
+  only for markers added in a replay, and markers from older versions remember
+  neither.
+</div>
 <sdpi-item label="Fastest Lap Search Delay (ms)">
   <ird-range-input setting="fastestLapSearchDelayMs" min="50" max="1000" step="50" default="400" global showlabels></ird-range-input>
 </sdpi-item>

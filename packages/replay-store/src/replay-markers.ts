@@ -5,8 +5,11 @@
  *
  * A marker is a replay frame (60 per second, absolute over the whole recording).
  * `sessionNum` and `sessionTimeMs` are descriptive only — shown to a person,
- * never used to jump. The windows below are the spec's, in frames.
+ * never used to jump. The windows below are the spec's, in frames, and are
+ * measured from where a jump to the marker lands (`replay-landing.ts`, #1641),
+ * which for one added at an incident is not the frame it is stored at.
  */
+import { markerLandingFrame } from "./replay-landing.js";
 
 /** A marker within this many frames (1 s) of an existing one is not added twice. */
 export const MARKER_DEDUPE_FRAMES = 60;
@@ -34,17 +37,19 @@ export interface ReplayMarker {
   /** `SessionTime` when the marker was set, in ms; descriptive only. */
   sessionTimeMs: number;
   /**
-   * What added the marker (#1854): {@link MARKER_ORIGIN_INCIDENT}, or whatever
+   * What added the marker (#1854): `MARKER_ORIGIN_INCIDENT`, or whatever
    * a newer build wrote. Absent on a hand-placed marker, which every marker
    * from before #1854 is.
    */
   origin?: unknown;
   /** The incident's total when the marker was added, on an incident marker only. */
   incidentCount?: unknown;
+  /** The car on camera when the marker was added, or the driver's own (#2023); read through `markerCar`. */
+  carIdx?: unknown;
+  carNumberRaw?: unknown;
+  /** The camera group on screen when it was added in a replay, by name; read through `markerCameraGroup`. */
+  cameraGroup?: unknown;
 }
-
-/** The `origin` of a marker added automatically at the driver's own incident (#1854). */
-export const MARKER_ORIGIN_INCIDENT = "incident";
 
 function isMarker(value: unknown): value is ReplayMarker {
   if (value === null || typeof value !== "object") return false;
@@ -92,11 +97,15 @@ export function partitionMarkers(raw: unknown): PartitionedMarkers {
 }
 
 /**
- * Insert a marker in frame order. Returns false — and adds nothing — when an
- * existing marker is within {@link MARKER_DEDUPE_FRAMES} of it.
+ * Insert a marker in frame order. Returns false — and adds nothing — when a
+ * jump to an existing marker lands within {@link MARKER_DEDUPE_FRAMES} of where
+ * one to it would. That is more than the lag, so the order by frame is also
+ * the order of the landings.
  */
 export function addMarker(markers: ReplayMarker[], marker: ReplayMarker): boolean {
-  if (markers.some((m) => Math.abs(m.frame - marker.frame) <= MARKER_DEDUPE_FRAMES)) return false;
+  const landing = markerLandingFrame(marker);
+
+  if (markers.some((m) => Math.abs(markerLandingFrame(m) - landing) <= MARKER_DEDUPE_FRAMES)) return false;
 
   const at = markers.findIndex((m) => m.frame > marker.frame);
 
@@ -106,7 +115,7 @@ export function addMarker(markers: ReplayMarker[], marker: ReplayMarker): boolea
 }
 
 /**
- * Remove and return the marker nearest `frame` when it is within
+ * Remove and return the marker stored nearest `frame` when it is within
  * {@link MARKER_DELETE_WINDOW_FRAMES}; null (and nothing removed) otherwise.
  * On a tie the earlier marker goes.
  */
@@ -130,7 +139,7 @@ export function deleteNearestMarker(markers: ReplayMarker[], frame: number): Rep
 
 /** The first marker more than {@link MARKER_NEXT_MIN_AHEAD_FRAMES} ahead of `frame`, or null. */
 export function nextMarker(markers: readonly ReplayMarker[], frame: number): ReplayMarker | null {
-  return markers.find((m) => m.frame - frame > MARKER_NEXT_MIN_AHEAD_FRAMES) ?? null;
+  return markers.find((m) => markerLandingFrame(m) - frame > MARKER_NEXT_MIN_AHEAD_FRAMES) ?? null;
 }
 
 /**
@@ -148,7 +157,7 @@ export function previousMarker(markers: readonly ReplayMarker[], frame: number):
   for (let i = markers.length - 1; i >= 0; i--) {
     const m = markers[i];
 
-    if (m !== undefined && m.frame <= frame) {
+    if (m !== undefined && markerLandingFrame(m) <= frame) {
       anchor = i;
       break;
     }
@@ -156,7 +165,8 @@ export function previousMarker(markers: readonly ReplayMarker[], frame: number):
 
   if (anchor === -1) return null;
 
-  const onAnchor = frame - (markers[anchor]?.frame ?? frame) <= MARKER_PREVIOUS_MIN_BEHIND_FRAMES;
+  const at = markers[anchor];
+  const onAnchor = at !== undefined && frame - markerLandingFrame(at) <= MARKER_PREVIOUS_MIN_BEHIND_FRAMES;
 
   return (onAnchor ? markers[anchor - 1] : markers[anchor]) ?? null;
 }

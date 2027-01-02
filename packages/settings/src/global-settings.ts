@@ -36,6 +36,7 @@ import {
   DEFAULT_PRESS_SOUND_MODE,
   DEFAULT_REPLAY_INCIDENT_MARKER_LEVEL,
   DEFAULT_REPLAY_JUMP_PLAYBACK,
+  DEFAULT_REPLAY_MARKER_VIEW,
   ENSURED_VOICE_PACK_ID,
   FOCUS_IRACING_MODES,
   parseFocusIRacingMode,
@@ -45,6 +46,7 @@ import {
   PRESS_SOUND_MODES,
   REPLAY_INCIDENT_MARKER_LEVELS,
   REPLAY_JUMP_PLAYBACK_MODES,
+  REPLAY_MARKER_VIEWS,
 } from "@iracedeck/app-constants";
 import { qualifiedVoiceId, qualifyVoiceId, stripTakeSuffix } from "@iracedeck/callout-script";
 import { CALLOUT_SETTING_KEYS, calloutDefault, type CalloutSettingKey } from "@iracedeck/callout-settings";
@@ -701,6 +703,13 @@ export const GlobalSettingsSchema = z
       .enum(REPLAY_INCIDENT_MARKER_LEVELS)
       .default(DEFAULT_REPLAY_INCIDENT_MARKER_LEVEL)
       .catch(DEFAULT_REPLAY_INCIDENT_MARKER_LEVEL),
+    /**
+     * Marker jump camera (issue #2023): whether a jump to a replay marker
+     * leaves the camera alone, shows the marker's car, or shows it in the
+     * camera group the marker was added in. Every marker stores both whatever
+     * this says, so a change applies to the markers already there.
+     */
+    replayMarkerView: z.enum(REPLAY_MARKER_VIEWS).default(DEFAULT_REPLAY_MARKER_VIEW).catch(DEFAULT_REPLAY_MARKER_VIEW),
     /**
      * Delay in milliseconds the Chat > Send Message pipeline waits after
      * opening the chat window (BeginChat) before pasting the message

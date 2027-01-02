@@ -315,20 +315,40 @@ export function sendCarNumber(carNumberRaw: number): boolean {
 }
 
 /**
+ * The camera to a replay marker's car (#2023), in the marker's camera group or,
+ * with null, as {@link sendCarNumber} does. A send of its own rather than a use
+ * of that one: it goes out inside the marker's jump, which the camera-switch
+ * waiter waits for, so it is the one send here that doesn't go through the
+ * waiter. Only the replay engine may call it.
+ */
+export function sendMarkerView(carNumberRaw: number, groupNum: number | null): boolean {
+  return sendCar(
+    carNumberRaw,
+    { groupNum: groupNum ?? 0, cameraNum: 0 },
+    (group, cameraNum) => getCommands().camera.switchNum(carNumberRaw, group, cameraNum),
+    groupNum,
+  );
+}
+
+/**
  * Sends a pick of a car at `angle`, or at the camera group Auto Group
  * wants with it (#1989, {@link carPickGroup}), so the car and the group change
  * in one cut. Every send here that names a car goes through this. A pick whose
  * car is not known (`null`) takes no group along: Auto Group could not tell the
- * change it makes from any other, and answers it once the car shows.
+ * change it makes from any other, and answers it once the car shows. A pick
+ * with a group of its own (`ownGroup`) keeps it, and Auto Group is told.
  */
 function sendCar(
   carNumberRaw: number | null,
   angle: { groupNum: number; cameraNum: number },
   send: (groupNum: number, cameraNum: number) => boolean,
+  ownGroup: number | null = null,
 ): boolean {
-  const auto = carPickGroup(carNumberRaw);
+  const auto = carPickGroup(carNumberRaw, ownGroup);
   const success =
-    auto === null || auto.groupNum === null ? send(angle.groupNum, angle.cameraNum) : send(auto.groupNum, 0);
+    ownGroup !== null || auto === null || auto.groupNum === null
+      ? send(angle.groupNum, angle.cameraNum)
+      : send(auto.groupNum, 0);
 
   auto?.sent(success);
 

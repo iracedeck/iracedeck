@@ -34,6 +34,27 @@ export interface ReplayCameraSurface {
   switchNum(carNum: number, group: number, camera: number): boolean;
 }
 
+/** The session's camera groups, by name and, in the same order, the sim's number of each. */
+export interface ReplayCameraGroups {
+  readonly names: readonly string[];
+  readonly numbers: readonly number[];
+}
+
+/** What a marker's own car and camera take (#2023). */
+export interface ReplayMarkerCamera {
+  /** The Marker jump camera setting, read at the time of use; raw, as {@link ReplayEngineSettings} are. */
+  setting(): unknown;
+  /** The camera groups `sessionInfo` lists; null with none that can be read. */
+  groups(sessionInfo: unknown): ReplayCameraGroups | null;
+  /**
+   * The camera to a car, in `groupNum` or, with null, in the group on screen: a
+   * car pick, which Auto Group hears of, unlike {@link ReplayCameraSurface}'s.
+   */
+  showView(carNumberRaw: number, groupNum: number | null): boolean;
+  /** Whether the sim's director picks the cars, so that the one on camera may not stay. */
+  isDirectorChoosing(): boolean;
+}
+
 /** The part of the SDK controller the engine reads. */
 export type ReplayEngineController = Pick<
   SDKController,
@@ -64,6 +85,7 @@ export interface ReplayEngineEnv {
   /** The replay broadcast surface. Only the gate sends through it. */
   replay(): ReplayCommandSurface;
   camera(): ReplayCameraSurface;
+  markerCamera: ReplayMarkerCamera;
   /** The engine clock: every engine module reads time here, never `Date.now()`. */
   now(): number;
   /** The engine's root logger; modules scope their own with {@link engineLogger}. */
@@ -100,6 +122,12 @@ const UNCONFIGURED: ReplayEngineEnv = {
   controller: null,
   replay: notConfigured,
   camera: notConfigured,
+  markerCamera: {
+    setting: () => undefined,
+    groups: () => null,
+    showView: notConfigured,
+    isDirectorChoosing: () => false,
+  },
   now: () => Date.now(),
   logger: silentLogger,
   settings: { replayJumpPlayback: () => undefined, fastestLapSearchDelayMs: () => undefined },

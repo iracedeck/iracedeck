@@ -4,11 +4,13 @@
  * gets the images it got before the move is `replay-control.replay.test.ts`'s.
  */
 import type { BusyMark, KeyLook } from "@iracedeck/deck-core";
-import { replayState, simState } from "@iracedeck/sim-contract/testing";
-import { describe, expect, it } from "vitest";
+import type { SimState } from "@iracedeck/sim-contract";
+import { createFakeCommander, type FakeCommander, replayState, simState } from "@iracedeck/sim-contract/testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { REPLAY_CONTROL_COMMANDS } from "./replay-control-commands.js";
-import { drawKey, keyNeeds, type KeyShown, ReplayControlSettings, showKey } from "./replay-control.js";
+import { drawKey, keyNeeds, type KeyShown, ReplayControl, ReplayControlSettings, showKey } from "./replay-control.js";
 
 const settingsOf = (stored: Record<string, unknown>): ReplayControlSettings => ReplayControlSettings.parse(stored);
 const PLAIN: KeyLook = { bindingMissing: false };
@@ -51,14 +53,90 @@ describe("what a key shows", () => {
     expect(showKey(null, settingsOf({ mode: "jump-to-race-start" }), undefined).isUnavailable).toBe(false);
   });
 
+  describe("Next / Previous Incident (#1641)", () => {
+    const canStep = {
+      ...replayState().canStep,
+      viewedCarsIncident: { back: true, forward: false },
+      myIncident: { back: false, forward: true },
+    };
+    const isUnavailable = (
+      mode: string,
+      incidentTarget: string | undefined,
+      state: SimState | null = simState({ replay: replayState({ canStep }) }),
+    ) => showKey(state, settingsOf({ mode, incidentTarget }), undefined).isUnavailable;
+
+    it("of all cars never is unavailable, since iRacing's search may find one", () => {
+      for (const mode of ["next-incident", "prev-incident"]) {
+        expect(isUnavailable(mode, undefined), mode).toBe(false);
+        expect(isUnavailable(mode, "all-cars", null), mode).toBe(false);
+      }
+    });
+
+    it("of one car is while the record holds none that way", () => {
+      expect(isUnavailable("next-incident", "viewed-car")).toBe(true);
+      expect(isUnavailable("prev-incident", "viewed-car")).toBe(false);
+      expect(isUnavailable("next-incident", "always-my-car")).toBe(false);
+      expect(isUnavailable("prev-incident", "always-my-car")).toBe(true);
+    });
+
+    it("of one car is with no sim, and in the car", () => {
+      for (const target of ["viewed-car", "always-my-car"]) {
+        expect(isUnavailable("next-incident", target, null), target).toBe(true);
+        expect(isUnavailable("next-incident", target, simState()), target).toBe(true);
+      }
+    });
+  });
+
   it("any other mode shows nothing of the replay, so a change of it draws nothing", () => {
     const busy: BusyMark = { kind: "waiting" };
 
     for (const mode of MODES) {
-      if (["play-pause", "play-backward", "speed-display", "jump-to-race-start"].includes(mode)) continue;
+      if (
+        [
+          "play-pause",
+          "play-backward",
+          "speed-display",
+          "jump-to-race-start",
+          "next-incident",
+          "prev-incident",
+        ].includes(mode)
+      )
+        continue;
 
       expect(showKey(stateAt(4, false), settingsOf({ mode }), busy), mode).toEqual({ busy });
     }
+  });
+});
+
+describe("what an incident key asks for (#1641)", () => {
+  let sim: FakeCommander;
+  let deck: NeutralDeck;
+
+  beforeEach(async () => {
+    sim = createFakeCommander();
+    deck = await NeutralDeck.start({ commander: sim });
+  });
+
+  afterEach(() => deck.stop());
+
+  it.each([
+    ["next-incident", undefined, "replay.nextIncident"],
+    ["prev-incident", "all-cars", "replay.previousIncident"],
+    ["next-incident", "viewed-car", "replay.nextViewedCarsIncident"],
+    ["prev-incident", "viewed-car", "replay.previousViewedCarsIncident"],
+    ["next-incident", "always-my-car", "replay.nextMyIncident"],
+    ["prev-incident", "always-my-car", "replay.previousMyIncident"],
+  ])("%s of %s is %s", async (mode, incidentTarget, intent) => {
+    const event = {
+      action: { id: "key-1", isDial: () => false, isKey: () => true, setTitle: vi.fn(), setImage: vi.fn() },
+      payload: { settings: { mode, incidentTarget } },
+    } as never;
+    const action = new ReplayControl();
+
+    await action.onWillAppear(event);
+    await action.onKeyDown(event);
+
+    expect(sim.sent.map((sent) => sent.intent)).toEqual([intent]);
   });
 });
 

@@ -8,6 +8,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resolveDialGesture } from "./replay-control-dial-gestures.js";
 import {
+  INCIDENT_TARGETS,
   REPLAY_DIAL_GESTURES,
   REPLAY_DIAL_MODES,
   ReplayControlDialSettings,
@@ -180,6 +181,24 @@ describe("replay-control PI dial gesture slots", () => {
     const press = new Set(select("dial.pressAction").values);
 
     for (const slot of SLOTS) for (const value of select(`dial.${slot}`).values) expect(press, value).toContain(value);
+  });
+});
+
+describe("replay-control PI incident Target (#1641)", () => {
+  it.each([
+    ["the key", "incident-target-section", "incidentTarget", 'mode !== "next-incident" && mode !== "prev-incident"'],
+    ["the dial", "dial-incident-target-section", "dial.incidentTarget", 'mode !== "incident"'],
+  ])("offers %s the schema's targets and default, in its incident modes alone", (_surface, id, setting, hiddenWhen) => {
+    const radio = section(id).match(
+      new RegExp(`<sdpi-item label="Target">\\s*<sdpi-radio setting="${setting}" default="([^"]+)"`),
+    );
+    const values = [...section(id).matchAll(/<option value="([^"]+)">/g)].map((m) => m[1]);
+
+    expect(radio?.[1]).toBe(defaults.incidentTarget);
+    expect(values).toEqual([...INCIDENT_TARGETS]);
+    expect(template.replace(/\s+/g, " ").replaceAll(" ?.", "?.")).toContain(
+      `getElementById("${id}")?.classList.toggle("hidden", ${hiddenWhen})`,
+    );
   });
 });
 

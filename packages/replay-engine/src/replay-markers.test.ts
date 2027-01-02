@@ -22,6 +22,8 @@ import {
   followMarkerJump,
   jumpToMarkerFrame,
   markerIndexAt,
+  type PlacedMarker,
+  placeMarkers,
   readReplayContext,
   type ReplayContext,
   type ReplayContextResult,
@@ -58,8 +60,13 @@ function markers(...frames: number[]): ReplayMarker[] {
   return frames.map((frame) => ({ frame, sessionNum: 0, sessionTimeMs: 0 }));
 }
 
+const placed = (...frames: number[]): readonly PlacedMarker[] => placeMarkers(markers(...frames), true);
+
+/** A hand-placed marker where it is stored: what a jump goes to. */
+const at = (frame: number): PlacedMarker => placed(frame)[0];
+
 describe("walkMarkers", () => {
-  const list = markers(1_000, 2_000, 3_000, 4_000);
+  const list = placed(1_000, 2_000, 3_000, 4_000);
   const at = (frame: number) => list.find((m) => m.frame === frame)!;
 
   it("one step is the first target itself", () => {
@@ -77,14 +84,14 @@ describe("walkMarkers", () => {
   });
 
   it("a first target missing from the list is returned as is", () => {
-    const stray = { frame: 9_999, sessionNum: 0, sessionTimeMs: 0 };
+    const [stray] = placed(9_999);
 
     expect(walkMarkers(list, stray, "next", 3)).toBe(stray);
   });
 });
 
 describe("markerIndexAt", () => {
-  const list = markers(1_000, 2_000);
+  const list = placed(1_000, 2_000);
 
   it("names the marker at the frame or up to 120 frames past it", () => {
     expect(markerIndexAt(list, 2_000)).toBe(1);
@@ -110,6 +117,7 @@ describe("resolveJumpTarget", () => {
       inReplay: telemetry.IsReplayPlaying === true,
       frame: 3_000,
       cursorFrame: telemetry.IsReplayPlaying === true ? 3_000 : null,
+      sessionInfo: null,
       store: { markers: { list } } as unknown as ReplaySessionStore,
       scope: { subSessionId: 7 },
     };
@@ -324,7 +332,7 @@ describe("the replay state survives the post-seek blip (#1230, read from the con
         });
         read(paused, Date.now());
 
-        void jumpToMarkerFrame("next", 1_200_000, () => telemetry);
+        void jumpToMarkerFrame("next", at(1_200_000), () => telemetry);
         expect(setPlayPosition).toHaveBeenCalledWith(ReplayPosMode.Begin, 1_200_000);
 
         // The seek of 1 196 000 frames reads as the car for about 10 s; the press comes 1.5 s in.
@@ -450,6 +458,7 @@ function viewStartAt(cursor: number, telemetry: TelemetryData): number | null {
     inReplay: true,
     frame: cursor,
     cursorFrame: cursor,
+    sessionInfo: null,
     store: {} as ReplaySessionStore,
     scope: undefined,
   });
@@ -466,7 +475,7 @@ describe("the replay's pending target is where a step starts (#1230, #1430, #166
   it("a jump records its marker as the target at the press", () => {
     const sim = fakeSim(PAUSED);
 
-    void jumpToMarkerFrame("next", 4_000, sim.read);
+    void jumpToMarkerFrame("next", at(4_000), sim.read);
 
     expect(sim.replay.setPlayPosition).toHaveBeenCalledExactlyOnceWith(ReplayPosMode.Begin, 4_000);
     expect(pendingReplayTarget()).toMatchObject({ frame: 4_000 });
@@ -476,7 +485,7 @@ describe("the replay's pending target is where a step starts (#1230, #1430, #166
   it("a moving replay's jump anchors on its marker before its seek goes out", () => {
     const sim = fakeSim(AT_1X);
 
-    void jumpToMarkerFrame("dial-next", 4_000, sim.read);
+    void jumpToMarkerFrame("dial-next", at(4_000), sim.read);
 
     // Only the pause is out; the next detent already measures from the marker.
     expect(sim.calls).toEqual(["speed 0"]);
@@ -487,7 +496,7 @@ describe("the replay's pending target is where a step starts (#1230, #1430, #166
     const sim = fakeSim(PAUSED);
 
     sim.ignore.seek = true;
-    void jumpToMarkerFrame("dial-next", 4_000, sim.read);
+    void jumpToMarkerFrame("dial-next", at(4_000), sim.read);
     await vi.advanceTimersByTimeAsync(2_500);
 
     expect(viewStartAt(500, sim.read())).toBe(4_000);
@@ -496,7 +505,7 @@ describe("the replay's pending target is where a step starts (#1230, #1430, #166
   it("the start is the cursor once the target has read back, so a later drift cannot revive it", async () => {
     const sim = fakeSim(PAUSED);
 
-    await settled(jumpToMarkerFrame("next", 4_000, sim.read), 200);
+    await settled(jumpToMarkerFrame("next", at(4_000), sim.read), 200);
 
     expect(viewStartAt(4_000, sim.read())).toBe(4_000);
     expect(pendingReplayTarget()).toBeNull();
@@ -517,7 +526,7 @@ describe("the replay's pending target is where a step starts (#1230, #1430, #166
   it("a cursor take by a key that sends no replay command leaves a sent target standing", () => {
     const sim = fakeSim(PAUSED);
 
-    void jumpToMarkerFrame("next", 4_000, sim.read);
+    void jumpToMarkerFrame("next", at(4_000), sim.read);
     cancelReplayCursorOwner("jump-to-my-car");
 
     expect(viewStartAt(500, sim.read())).toBe(4_000);
@@ -526,12 +535,12 @@ describe("the replay's pending target is where a step starts (#1230, #1430, #166
   it("a jump that was not sent leaves no target, whatever stood before it", async () => {
     // The first jump's seek is out and has not landed when the second is pressed.
     const sim = fakeSim(PAUSED, { seekLagMs: 400 });
-    const first = jumpToMarkerFrame("dial-next", 2_000, sim.read);
+    const first = jumpToMarkerFrame("dial-next", at(2_000), sim.read);
 
     await vi.advanceTimersByTimeAsync(100);
     sim.refuse.seek = true;
 
-    await expect(jumpToMarkerFrame("next", 4_000, sim.read)).resolves.toMatchObject({
+    await expect(jumpToMarkerFrame("next", at(4_000), sim.read)).resolves.toMatchObject({
       kind: "stopped",
       reason: "seek-failed",
     });
@@ -552,7 +561,7 @@ describe("jumpToMarkerFrame runs the shared jump sequence (#1276)", () => {
 
   it("a paused replay gets its seek within the call, and nothing else under Remember state", async () => {
     const sim = fakeSim(PAUSED);
-    const jump = jumpToMarkerFrame("next", 4_000, sim.read);
+    const jump = jumpToMarkerFrame("next", at(4_000), sim.read);
 
     expect(sim.calls).toEqual(["seek 4000"]);
     expect(currentReplayCursorOwner()).toBe("next");
@@ -567,7 +576,7 @@ describe("jumpToMarkerFrame runs the shared jump sequence (#1276)", () => {
 
   it("a moving replay pauses, seeks once the pause shows, and plays on under Remember state", async () => {
     const sim = fakeSim(AT_1X);
-    const jump = jumpToMarkerFrame("dial-next", 4_000, sim.read);
+    const jump = jumpToMarkerFrame("dial-next", at(4_000), sim.read);
 
     await expect(settled(jump)).resolves.toEqual({
       kind: "landed",
@@ -582,7 +591,7 @@ describe("jumpToMarkerFrame runs the shared jump sequence (#1276)", () => {
     const sentAtCancel: number[] = [];
 
     claimReplayCursor("jump-to-fastest-lap", () => sentAtCancel.push(sim.calls.length));
-    void jumpToMarkerFrame("next", 4_000, sim.read);
+    void jumpToMarkerFrame("next", at(4_000), sim.read);
 
     expect(sentAtCancel).toEqual([0]);
     expect(currentReplayCursorOwner()).toBe("next");
@@ -591,7 +600,7 @@ describe("jumpToMarkerFrame runs the shared jump sequence (#1276)", () => {
   it("carries the press's origin token into the gate's view", () => {
     const sim = fakeSim(PAUSED);
 
-    void jumpToMarkerFrame("next", 4_000, sim.read, PRESS_AT, "marker-key");
+    void jumpToMarkerFrame("next", at(4_000), sim.read, PRESS_AT, "marker-key");
 
     expect(pendingReplayTarget()).toMatchObject({ frame: 4_000, origin: "marker-key" });
   });
@@ -610,7 +619,7 @@ describe("jumpToMarkerFrame runs the shared jump sequence (#1276)", () => {
 
       breakIt(sim);
 
-      const jump = jumpToMarkerFrame("next", 4_000, sim.read);
+      const jump = jumpToMarkerFrame("next", at(4_000), sim.read);
 
       // While the jump is under way its own target anchors; a refused seek on a paused replay
       // has stopped within the call.
@@ -625,10 +634,10 @@ describe("jumpToMarkerFrame runs the shared jump sequence (#1276)", () => {
 
       // Both pressed before the first has had the chance to clear its target.
       sim.refuse.seek = true;
-      const first = jumpToMarkerFrame("next", 4_000, sim.read);
+      const first = jumpToMarkerFrame("next", at(4_000), sim.read);
 
       sim.refuse.seek = false;
-      const second = jumpToMarkerFrame("dial-next", 4_000, sim.read);
+      const second = jumpToMarkerFrame("dial-next", at(4_000), sim.read);
 
       await expect(first).resolves.toMatchObject({ kind: "stopped", reason: "seek-failed" });
       expect(pendingReplayTarget()).toMatchObject({ frame: 4_000 });
@@ -641,7 +650,7 @@ describe("jumpToMarkerFrame runs the shared jump sequence (#1276)", () => {
 
     sim.ignore.seek = true;
 
-    await expect(settled(jumpToMarkerFrame("next", 4_000, sim.read))).resolves.toMatchObject({
+    await expect(settled(jumpToMarkerFrame("next", at(4_000), sim.read))).resolves.toMatchObject({
       kind: "stopped",
       reason: "seek-timeout",
     });
@@ -652,7 +661,7 @@ describe("jumpToMarkerFrame runs the shared jump sequence (#1276)", () => {
 
   it("a key's Play during the jump waits for the landing and goes out once", async () => {
     const sim = fakeSim(PAUSED, { seekLagMs: 400 });
-    const jump = jumpToMarkerFrame("next", 4_000, sim.read);
+    const jump = jumpToMarkerFrame("next", at(4_000), sim.read);
 
     await vi.advanceTimersByTimeAsync(100);
     expect(
@@ -671,7 +680,7 @@ describe("jumpToMarkerFrame runs the shared jump sequence (#1276)", () => {
       pressReplayCommand({ kind: "speed", speed: 1, slowMotion: false }, { by: "play-pause", origin: "key" }),
     ).toEqual({ kind: "sent", ok: true });
 
-    const jump = jumpToMarkerFrame("next", 4_000, sim.read);
+    const jump = jumpToMarkerFrame("next", at(4_000), sim.read);
 
     // The replay is starting to play: paused before the seek.
     expect(sim.calls).toEqual(["speed 1", "speed 0"]);
@@ -683,7 +692,9 @@ describe("jumpToMarkerFrame runs the shared jump sequence (#1276)", () => {
     it("landed: the speed it applied stands for the next jump", async () => {
       const sim = fakeSim(AT_1X);
 
-      await expect(settled(jumpToMarkerFrame("next", 4_000, sim.read), 150)).resolves.toMatchObject({ kind: "landed" });
+      await expect(settled(jumpToMarkerFrame("next", at(4_000), sim.read), 150)).resolves.toMatchObject({
+        kind: "landed",
+      });
 
       expect(currentReplayCursorOwner()).toBeNull();
       // Applied, it is no jump to take over from: the speed it sent is the engine's pending speed (#1427).
@@ -701,7 +712,7 @@ describe("jumpToMarkerFrame runs the shared jump sequence (#1276)", () => {
 
       sim.ignore.seek = true;
 
-      await expect(settled(jumpToMarkerFrame("next", 4_000, sim.read))).resolves.toMatchObject({ kind: "stopped" });
+      await expect(settled(jumpToMarkerFrame("next", at(4_000), sim.read))).resolves.toMatchObject({ kind: "stopped" });
 
       expect(currentReplayCursorOwner()).toBeNull();
       expect(capturedJumpSpeed()).toBeNull();
@@ -714,7 +725,7 @@ describe("jumpToMarkerFrame runs the shared jump sequence (#1276)", () => {
         throw new Error("broadcast failed");
       });
 
-      await expect(jumpToMarkerFrame("next", 4_000, sim.read)).resolves.toMatchObject({
+      await expect(jumpToMarkerFrame("next", at(4_000), sim.read)).resolves.toMatchObject({
         kind: "stopped",
         reason: "seek-failed",
       });
@@ -727,7 +738,7 @@ describe("jumpToMarkerFrame runs the shared jump sequence (#1276)", () => {
   it("with no replay commands to send through, stops with nothing sent and leaves no target", async () => {
     replayCommands = noCommands;
 
-    await expect(jumpToMarkerFrame("next", 4_000, () => null)).resolves.toMatchObject({ kind: "stopped" });
+    await expect(jumpToMarkerFrame("next", at(4_000), () => null)).resolves.toMatchObject({ kind: "stopped" });
 
     expect(currentReplayCursorOwner()).toBeNull();
     expect(pendingReplayTarget()).toBeNull();
@@ -994,17 +1005,18 @@ describe("reviewedMarkerOrigin (#1854)", () => {
     ...extra,
   });
 
-  const originAt = (frame: number, list: ReplayMarker[]) => reviewedMarkerOrigin(list, frame);
+  const originAt = (frame: number, list: ReplayMarker[]) => reviewedMarkerOrigin(placeMarkers(list, true), frame);
 
   it("is the last marker at or before the frame, for ten seconds", () => {
     const markers = [at(1_000), at(1_300, { origin: "incident", incidentCount: 4 })];
 
     expect(originAt(999, markers)).toBeNull();
     expect(originAt(1_000, markers)).toEqual({ kind: "manual" });
-    expect(originAt(1_299, markers)).toEqual({ kind: "manual" });
-    expect(originAt(1_300, markers)).toEqual({ kind: "incident", count: 4 });
-    expect(originAt(1_900, markers)).toEqual({ kind: "incident", count: 4 });
-    expect(originAt(1_901, markers)).toBeNull();
+    // The one at an incident from where a jump to it lands, 59 frames on (#1641).
+    expect(originAt(1_358, markers)).toEqual({ kind: "manual" });
+    expect(originAt(1_359, markers)).toEqual({ kind: "incident", count: 4 });
+    expect(originAt(1_959, markers)).toEqual({ kind: "incident", count: 4 });
+    expect(originAt(1_960, markers)).toBeNull();
   });
 
   it("an origin only a newer build knows is neither manual nor an incident", () => {
@@ -1012,7 +1024,7 @@ describe("reviewedMarkerOrigin (#1854)", () => {
   });
 
   it("an incident marker without a readable count is still an incident", () => {
-    expect(originAt(1_000, [at(1_000, { origin: "incident", incidentCount: "2" })])).toEqual({
+    expect(originAt(1_059, [at(1_000, { origin: "incident", incidentCount: "2" })])).toEqual({
       kind: "incident",
       count: null,
     });

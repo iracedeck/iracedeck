@@ -1,7 +1,7 @@
 /**
  * One press of each replay command (#714), over the gate's own fake replay.
  * What a lap or session step finds in the record is `replay-record-step.test.ts`'s,
- * and how long it waits for a search `replay-record-walk.test.ts`'s.
+ * and how long it waits for a search `replay-walk-start.test.ts`'s.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

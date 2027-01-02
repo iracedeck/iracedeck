@@ -1,7 +1,7 @@
 /**
- * Next / Previous Lap and Next / Previous Session from the record (#1426):
- * which list a press steps through, the frame each entry lands on, and where
- * the step goes. Design:
+ * Next / Previous Lap, Next / Previous Session (#1426) and one car's Next /
+ * Previous Incident (#1641) from the record: which list a press steps through,
+ * the frame each entry lands on, and where the step goes. Design:
  * `docs/superpowers/specs/2026-10-12-issue-1426-replay-record-steps.md`
  * ("Stepping through a recorded list").
  *
@@ -12,21 +12,31 @@
  * - **Session**: every recorded session start, each landing
  *   {@link SESSION_START_LANDING_FRAMES} after it, so the cursor reads the new
  *   session and a second press does not find the same start again.
+ * - **Incident**: every recorded incident of one car, the one on camera or the
+ *   driver's own, across every session, each landing five seconds before it
+ *   (`replay-store`'s `incidentLandingFrame`). A landing so far ahead of its
+ *   entry would be found again by the next step, so this list holds the
+ *   landings themselves. The record says nothing of what it missed, so it has
+ *   no gaps to stop at. Design:
+ *   `docs/superpowers/specs/2026-11-22-issue-1641-viewed-car-incident-steps.md`.
  *
  * The step itself is the shared walk (`replay-record-walk.ts`), told
  * where each list's record has gaps ({@link LAP_SPANS}, {@link sessionSpans})
  * so a step never crosses laps or a session the plugin did not record. Every
- * way the record cannot answer is a miss with a reason, and the caller then
- * sends iRacing's own search, as the key did before. Pure: the caller reads
- * the store, the camera car and the car number and hands them in.
+ * way the record cannot answer is a miss with a reason. For a lap or a session
+ * the caller then sends iRacing's own search, as the key did before; for an
+ * incident it sends nothing, since that search can't be held to one car. Pure:
+ * the caller reads the store, the cars and their numbers and hands them in.
  */
-import type {
-  LapStartListEntry,
-  LapStartListing,
-  ReplaySessionStart,
-  ReplaySessionStore,
-  SessionStartListing,
-  SubSessionScoped,
+import {
+  incidentLandingFrame,
+  type IncidentListing,
+  type LapStartListEntry,
+  type LapStartListing,
+  type ReplaySessionStart,
+  type ReplaySessionStore,
+  type SessionStartListing,
+  type SubSessionScoped,
 } from "@iracedeck/replay-store";
 
 import type { ReplaySearchKind } from "./replay-command-gate.js";
@@ -49,7 +59,7 @@ export const SESSION_START_LANDING_FRAMES = 120;
 /** iRacing's "no driver" camera index (`CamCarIdx`): mid-transition, or the pace car. */
 export const NO_CAR_IDX = 255;
 
-/** The four modes that step through the record. */
+/** The four modes that step through the record and search where it can't answer. */
 export type RecordStepMode = "next-lap" | "prev-lap" | "next-session" | "prev-session";
 
 /** What a record step mode steps through, which way, and the search it sends on a miss. */
@@ -68,6 +78,9 @@ export const RECORD_STEPS: Readonly<Record<RecordStepMode, RecordStepSpec>> = {
   "prev-session": { list: "session", direction: "previous", search: "prevSession", label: "Previous session" },
 };
 
+/** Whose incidents a step goes through: the car on camera's, or the driver's own. */
+export type IncidentTarget = "viewed-car" | "my-car";
+
 /** What a record step reads besides the anchor. */
 export interface RecordStepSource {
   /** The replay store, or null when none was initialized. */
@@ -76,6 +89,8 @@ export interface RecordStepSource {
   readonly scope: SubSessionScoped | undefined;
   /** `CamCarIdx` at the press. */
   readonly camCarIdx: number | undefined;
+  /** The driver's own car, from the session info; null when it names none. */
+  readonly myCarIdx: number | null;
   /** The car's raw number from the session info, or null. */
   carNumberRaw(carIdx: number): number | null;
   /** Frames before a lap start a lap step lands at: Replay Control's `LAP_START_APPROACH_FRAMES`. */
@@ -134,7 +149,8 @@ export function sessionSpans(lastSessionNum: number | null): RecordedSpanRule<Re
 interface ListedEntries<T extends RecordedEntry> {
   readonly hit: true;
   readonly entries: readonly T[];
-  readonly rule: RecordedSpanRule<T>;
+  /** None for a list with no gaps to know of. */
+  readonly rule?: RecordedSpanRule<T>;
   /** The frame a jump to the entry at `frame` lands at. */
   readonly landing: (frame: number) => number;
   /** What the list is, for the log. */
@@ -151,19 +167,69 @@ interface ListedEntries<T extends RecordedEntry> {
 export type RecordListing =
   | (ListedEntries<LapStartListEntry> & { readonly list: "lap" })
   | (ListedEntries<ReplaySessionStart> & { readonly list: "session" })
+  | (ListedEntries<RecordedEntry> & { readonly list: "incident" })
   | { readonly hit: false; readonly reason: string };
 
-function lapStarts(source: RecordStepSource, store: ReplaySessionStore): RecordListing {
-  const carIdx = source.camCarIdx;
+/** A car as the record knows it, or why there is none. */
+type RecordedCar =
+  | { readonly hit: true; readonly carIdx: number; readonly carNumberRaw: number }
+  | { readonly hit: false; readonly reason: string };
 
+function recordedCar(
+  carIdx: number | null | undefined,
+  source: RecordStepSource,
+  missing = `no car on camera (CamCarIdx ${String(carIdx)})`,
+): RecordedCar {
   if (typeof carIdx !== "number" || !Number.isInteger(carIdx) || carIdx < 0 || carIdx === NO_CAR_IDX) {
-    return { hit: false, reason: `no car on camera (CamCarIdx ${String(carIdx)})` };
+    return { hit: false, reason: missing };
   }
 
   const carNumberRaw = source.carNumberRaw(carIdx);
 
-  if (carNumberRaw === null) return { hit: false, reason: `no car number for carIdx ${carIdx}` };
+  return carNumberRaw === null
+    ? { hit: false, reason: `no car number for carIdx ${carIdx}` }
+    : { hit: true, carIdx, carNumberRaw };
+}
 
+/** The car a step for `target` goes through the incidents of, or why there is none. */
+export function incidentCar(target: IncidentTarget, source: RecordStepSource): RecordedCar {
+  return target === "viewed-car"
+    ? recordedCar(source.camCarIdx, source)
+    : recordedCar(source.myCarIdx, source, "no car of the driver's in the session info");
+}
+
+/** Reads the incidents of `target`'s car from the record once, by where a jump to each lands. */
+export function listIncidents(target: IncidentTarget, source: RecordStepSource): RecordListing {
+  if (source.store === null) return { hit: false, reason: "no store" };
+
+  const car = incidentCar(target, source);
+
+  if (!car.hit) return car;
+
+  const listing: IncidentListing = source.store.incidents.list(source.scope);
+
+  if (!listing.hit) return { hit: false, reason: listing.reason };
+
+  // The index alone is not enough: one that was freed may have gone to another car.
+  const entries = listing.incidents
+    .filter(({ carIdx, carNumberRaw }) => carIdx === car.carIdx && carNumberRaw === car.carNumberRaw)
+    .map(({ frame }) => ({ frame: incidentLandingFrame(frame) }));
+
+  return {
+    hit: true,
+    list: "incident",
+    entries,
+    landing: (frame) => frame,
+    what: `${entries.length} incidents of carIdx ${car.carIdx}`,
+  };
+}
+
+function lapStarts(source: RecordStepSource, store: ReplaySessionStore): RecordListing {
+  const car = recordedCar(source.camCarIdx, source);
+
+  if (!car.hit) return car;
+
+  const { carIdx, carNumberRaw } = car;
   const listing: LapStartListing = store.laps.listLapStarts({ carIdx, carNumberRaw, ...source.scope });
 
   if (!listing.hit) return { hit: false, reason: listing.reason };
@@ -265,7 +331,12 @@ export function stepRecordListing(
 ): RecordStepResult {
   if (!listing.hit) return listing;
 
-  return listing.list === "lap"
-    ? stepThrough(listing, anchor, direction, steps)
-    : stepThrough(listing, anchor, direction, steps);
+  switch (listing.list) {
+    case "lap":
+      return stepThrough(listing, anchor, direction, steps);
+    case "session":
+      return stepThrough(listing, anchor, direction, steps);
+    case "incident":
+      return stepThrough(listing, anchor, direction, steps);
+  }
 }

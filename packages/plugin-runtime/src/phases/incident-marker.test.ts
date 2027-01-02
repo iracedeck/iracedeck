@@ -84,18 +84,23 @@ describe("incident markers (#1854)", () => {
     sessionTimeMs,
     origin: "incident",
     incidentCount,
+    carIdx: 7,
+    carNumberRaw: 2,
   });
 
   it.each([
     ["1x", 1],
     ["2x", 2],
     ["4x", 4],
-  ])("at %s, an incident of that size gets one marker five seconds before it", (level, delta) => {
-    currentLevel = level;
-    rise({ delta });
+  ])(
+    "at %s, an incident of that size gets one marker five seconds before it, with its car and no camera (#2023)",
+    (level, delta) => {
+      currentLevel = level;
+      rise({ delta });
 
-    expect(store.markers.list()).toEqual([marker(delta)]);
-  });
+      expect(store.markers.list()).toEqual([marker(delta)]);
+    },
+  );
 
   it.each([
     ["2x", 1],

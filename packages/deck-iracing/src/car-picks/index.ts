@@ -23,6 +23,7 @@ export {
   sendCarNumber,
   sendCarNumberStep,
   sendFocusOn,
+  sendMarkerView,
   sendMyCar,
   sendSwitchByCarNumber,
   sendSwitchByPosition,

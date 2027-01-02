@@ -125,6 +125,14 @@ export {
   type ReplayJumpPlayback,
 } from "./replay-jump-playback.js";
 
+// What a jump to a replay marker shows (issue #2023)
+export {
+  DEFAULT_REPLAY_MARKER_VIEW,
+  parseReplayMarkerView,
+  REPLAY_MARKER_VIEWS,
+  type ReplayMarkerView,
+} from "./replay-marker-view.js";
+
 // Settings-window page name and warning ids (issues #992, #1005)
 export {
   SETTINGS_WINDOW_HTML,

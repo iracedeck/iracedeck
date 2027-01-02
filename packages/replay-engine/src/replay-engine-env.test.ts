@@ -40,6 +40,12 @@ function configured(overrides: Partial<ReplayEngineEnv> = {}): ReplayEngineEnv {
     camera: () => {
       throw new Error("no camera surface in this test");
     },
+    markerCamera: {
+      setting: () => undefined,
+      groups: () => null,
+      showView: () => true,
+      isDirectorChoosing: () => false,
+    },
     now: () => 0,
     logger: silentLogger,
     settings: { replayJumpPlayback: () => undefined, fastestLapSearchDelayMs: () => undefined },

@@ -44,6 +44,29 @@ Incident points you gain within ten seconds of the first one count as one incide
 
 An automatic marker is an ordinary marker: **Next Marker**, **Previous Marker**, **Delete Marker** and the dial treat it like one you added yourself, and one you delete stays deleted. Only your own incidents are marked, never another car's, and a change of level applies from the next incident. Change it within ten seconds of an incident, and that incident can miss its marker, or get back one you deleted, if it grows further. No Replay Markers key is needed on the deck for the markers to be added.
 
+## The marker's car and camera
+
+Every marker remembers whose moment it is. A jump can bring that car back on screen, so you can go from one car's pass to another car's mistake with a single key. It is off by default: pick an option under **Marker jump camera** in the [Settings window](/docs/getting-started/settings/#general), on the **General** tab.
+
+- **Keep current** — a jump leaves the camera alone.
+- **Marker's car** — a jump shows the marker's car, in the camera on screen.
+- **Marker's car and camera** — a jump shows the marker's car in the camera the marker was added in, such as TV1 or Chase.
+
+What a marker remembers depends on where you add it:
+
+| Where you add it | Car | Camera |
+| --- | --- | --- |
+| While you drive | Your own | None |
+| In a replay | The car on camera | The camera on screen |
+| In the garage, or watching live | The car on camera | None |
+| By itself, at [your own incident](#markers-at-your-own-incidents) | Your own | None |
+
+A marker without a camera keeps the one on screen, and so does one whose camera the session doesn't have. Markers from before version 3.14 remember neither, so a jump to them leaves the camera alone, as does one to a car that is no longer in the session's list. All later markers remember both whatever the setting says, so you can change your mind and it works for the markers you already have.
+
+The camera changes once the replay has arrived, before it starts playing again. A car or camera you pick while the jump is still on its way comes after it, so your pick stays. One you pick while the press still waits for a search to land does not. With Camera Controls' **Auto Group on Car Change** on, **Marker's car** brings the next camera of your list along, and **Marker's car and camera** uses the marker's own.
+
+To change what a marker remembers, delete it and add it again.
+
 ## Manual or incident
 
 Each key shows what kind of marker its press acts on, as a coloured band across the marker: red with the incident count, such as `4x`, for one added at an incident, and blue with a pressing hand for one somebody added with a button. Markers saved before iRaceDeck recorded where they came from count as added by hand.

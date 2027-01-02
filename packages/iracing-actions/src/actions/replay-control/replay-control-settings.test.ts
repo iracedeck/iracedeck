@@ -103,6 +103,9 @@ function dialEvent(settings: unknown, payload: Record<string, unknown> = {}) {
   };
 }
 
+/** Whose laps and incidents a key goes to, until it is told otherwise. */
+const TARGET_DEFAULTS = { fastestLapTarget: "viewed-car", incidentTarget: "all-cars" };
+
 describe("ReplayControl settings (#1316)", () => {
   let action: ReplayControl;
 
@@ -113,12 +116,16 @@ describe("ReplayControl settings (#1316)", () => {
 
   describe("an existing keypad instance", () => {
     it.each<[string, Record<string, unknown>]>([
-      ["a transport key", { mode: "play-pause", speed: "1", stepRate: 1, fastestLapTarget: "viewed-car" }],
-      ["a set-speed key", { mode: "set-speed", speed: "s4", stepRate: 1, fastestLapTarget: "viewed-car" }],
-      ["a step-rate key", { mode: "fast-forward", speed: "1", stepRate: 7, fastestLapTarget: "viewed-car" }],
+      ["a transport key", { mode: "play-pause", speed: "1", stepRate: 1, ...TARGET_DEFAULTS }],
+      ["a set-speed key", { mode: "set-speed", speed: "s4", stepRate: 1, ...TARGET_DEFAULTS }],
+      ["a step-rate key", { mode: "fast-forward", speed: "1", stepRate: 7, ...TARGET_DEFAULTS }],
       [
         "a fastest-lap key",
-        { mode: "jump-to-fastest-lap", speed: "1", stepRate: 1, fastestLapTarget: "always-my-car" },
+        { mode: "jump-to-fastest-lap", speed: "1", stepRate: 1, ...TARGET_DEFAULTS, fastestLapTarget: "always-my-car" },
+      ],
+      [
+        "an incident key",
+        { mode: "next-incident", speed: "1", stepRate: 1, ...TARGET_DEFAULTS, incidentTarget: "always-my-car" },
       ],
     ])("parses %s exactly as before, with the dial and car-pick defaults beside it", (_name, stored) => {
       const { dial, ...keypad } = parse(action, stored);
@@ -134,7 +141,7 @@ describe("ReplayControl settings (#1316)", () => {
         mode: "play-pause",
         speed: "1",
         stepRate: 1,
-        fastestLapTarget: "viewed-car",
+        ...TARGET_DEFAULTS,
         ...CAR_PICK_DEFAULTS,
       });
       expect(dial).toEqual(DEFAULT_DIAL);
