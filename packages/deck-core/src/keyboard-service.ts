@@ -79,6 +79,14 @@ import { focusIRacingBeforeInput } from "./window-focus-service.js";
 const TAP_HOLD_MS = 100;
 
 /**
+ * How long a Print Screen chord's modifiers are down before the key goes down
+ * and after it is up (#2279). Windows gives a program only the release of Print
+ * Screen, so a target reads the modifiers then, and with the modifiers released
+ * in the same instant iRacing missed Ctrl+Shift.
+ */
+const PRINT_SCREEN_MODIFIER_MS = 100;
+
+/**
  * The longest hold per chord in a held sequence. The only use of one is
  * surviving a target that samples the keyboard once per frame (~16 ms at
  * 60 Hz), and a bad value must not hold a key for seconds.
@@ -135,8 +143,8 @@ export interface IKeyboardService {
    * Caller must call {@link releaseKeyCombination} to release the keys.
    * @param combination - The key combination to press
    * @param isStillWanted - Asked when its turn in the queue comes; false sends nothing
-   * @param isReleaseOwed - Asked right after it: true taps the combination instead, so a hold let go while it
-   *   waited is up again before the next unit, and the caller owes no release
+   * @param isReleaseOwed - Asked right after it, and again once the keys are down: true taps the combination
+   *   instead, so a hold let go meanwhile is up again before the next unit, and the caller owes no release
    * @returns true if pressed, false if nothing could be pressed or an error occurred
    */
   pressKeyCombination(
@@ -169,7 +177,8 @@ export interface IKeyboardService {
    * @param holdMs - Per-chord hold in ms; 0 (default) = one atomic batch, no sleep.
    *   A non-zero value presses and releases chord by chord on a timer, clamped to
    *   50 ms (a few frames). Only raise it for a target that samples keyboard state
-   *   per frame and drops a zero-duration press; iRacing does not.
+   *   per frame and drops a zero-duration press; iRacing does not. A sequence with
+   *   a Print Screen chord that has modifiers is always sent chord by chord (#2279).
    * @returns true if the sequence was dispatched, false if it was skipped
    */
   sendKeySequence(combinations: KeyCombination[], holdMs?: number): Promise<boolean>;
@@ -213,6 +222,11 @@ const SYSTEM_KEYS: readonly (readonly [modifier: number, keys: readonly number[]
   [ALT_SCAN_CODE, ["F4", "Tab", "Escape", "Enter", "NumpadEnter", "Space"].map((code) => getScanCode(code)!)],
   [CTRL_SCAN_CODE, [getScanCode("Escape")!]],
 ];
+
+/** Whether scan codes (modifiers first) are a Print Screen chord with modifiers: {@link PRINT_SCREEN_MODIFIER_MS}. */
+function isPrintScreenChord(scanCodes: number[]): boolean {
+  return scanCodes.length > 1 && scanCodes.at(-1) === getScanCode("PrintScreen");
+}
 
 /** Render scan codes for a debug line, e.g. `[0x1d, 0x26]`. */
 function formatScanCodes(scanCodes: number[]): string {
@@ -297,18 +311,23 @@ class KeyboardService implements IKeyboardService {
       );
 
       focusIRacingBeforeInput();
-      this.press(scanCodes);
+      await this.pressChord(scanCodes);
     } catch (error) {
       this.logger.error(`Failed to send scan codes: ${JSON.stringify(combination)}: ${error}`);
 
       return false;
     }
 
-    await delay(TAP_HOLD_MS);
-
-    if (this.tryRelease(scanCodes)) await this.settleCtrlAltLock();
+    await this.finishTap(scanCodes);
 
     return true;
+  }
+
+  /** The rest of a tap whose key has gone down. */
+  private async finishTap(scanCodes: number[]): Promise<void> {
+    await delay(TAP_HOLD_MS);
+
+    if (await this.releaseChord(scanCodes)) await this.settleCtrlAltLock();
   }
 
   /**
@@ -350,14 +369,17 @@ class KeyboardService implements IKeyboardService {
         );
 
         focusIRacingBeforeInput();
-        this.press(scanCodes);
-
-        return true;
+        await this.pressChord(scanCodes);
       } catch (error) {
         this.logger.error(`Failed to press scan codes: ${JSON.stringify(combination)}: ${error}`);
 
         return false;
       }
+
+      // Asked again: a Print Screen chord takes time to go down, and a hold let go meanwhile owes its release here.
+      if (isReleaseOwed?.()) await this.finishTap(scanCodes);
+
+      return true;
     });
   }
 
@@ -390,7 +412,7 @@ class KeyboardService implements IKeyboardService {
       );
 
       // No focus on a release (#977): a keyup must never pull the window forward.
-      if (!this.tryRelease(scanCodes)) return false;
+      if (!(await this.releaseChord(scanCodes))) return false;
 
       this.isLockReleaseOwed ||= isCtrlAltChord(combination);
       await this.settleCtrlAltLock();
@@ -400,15 +422,6 @@ class KeyboardService implements IKeyboardService {
   }
 
   async sendKeySequence(combinations: KeyCombination[], holdMs = 0): Promise<boolean> {
-    const hold = clampSequenceHold(holdMs);
-    const canSend = hold === 0 ? this.scanKeySequenceSender : this.scanKeyPresser && this.scanKeyReleaser;
-
-    if (!canSend) {
-      this.logger.debug("No scan key sequence sender configured, skipping sequence");
-
-      return false;
-    }
-
     if (combinations.length === 0) {
       return false;
     }
@@ -426,6 +439,16 @@ class KeyboardService implements IKeyboardService {
       }
 
       chords.push(scanCodes);
+    }
+
+    // One native call has no room for a Print Screen chord's own timing (#2279).
+    const hold = clampSequenceHold(holdMs) || (chords.some(isPrintScreenChord) ? MAX_SEQUENCE_HOLD_MS : 0);
+    const canSend = hold === 0 ? this.scanKeySequenceSender : this.scanKeyPresser && this.scanKeyReleaser;
+
+    if (!canSend) {
+      this.logger.debug("No scan key sequence sender configured, skipping sequence");
+
+      return false;
     }
 
     return this.inOrder(async () => {
@@ -512,11 +535,49 @@ class KeyboardService implements IKeyboardService {
   /** Press and hold each chord in turn, releasing it before the next. Throws when a press fails. */
   private async sendHeldChords(chords: number[][], holdMs: number, onPressed: () => void): Promise<void> {
     for (const chord of chords) {
-      this.press(chord);
+      await this.pressChord(chord);
       onPressed();
       await delay(holdMs);
-      this.tryRelease(chord);
+      await this.releaseChord(chord);
     }
+  }
+
+  /** Press a chord: at once, or a Print Screen chord's modifiers ahead of it. Throws, holding nothing, when a press fails. */
+  private async pressChord(scanCodes: number[]): Promise<void> {
+    if (!isPrintScreenChord(scanCodes)) {
+      this.press(scanCodes);
+
+      return;
+    }
+
+    const modifiers = scanCodes.slice(0, -1);
+
+    this.press(modifiers);
+    await delay(PRINT_SCREEN_MODIFIER_MS);
+
+    try {
+      this.press(scanCodes.slice(-1));
+    } catch (error) {
+      this.tryRelease(modifiers);
+
+      throw error;
+    }
+  }
+
+  /** Release a chord: at once, or a Print Screen chord's modifiers after it. False when a release fails. */
+  private async releaseChord(scanCodes: number[]): Promise<boolean> {
+    if (!isPrintScreenChord(scanCodes)) return this.tryRelease(scanCodes);
+
+    const key = scanCodes.slice(-1);
+
+    // A retry after the modifiers' release failed: the key is up, and a second release would act again.
+    if (this.downCounts.has(key[0])) {
+      if (!this.tryRelease(key)) return false;
+
+      await delay(PRINT_SCREEN_MODIFIER_MS);
+    }
+
+    return this.tryRelease(scanCodes.slice(0, -1));
   }
 
   /** Press scan codes and count them as down. Throws, counting nothing, when the presser does. */

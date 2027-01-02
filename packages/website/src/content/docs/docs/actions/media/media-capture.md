@@ -85,6 +85,8 @@ Capture a standard screenshot via the iRacing SDK.
 
 Capture a high-resolution giant screenshot. This mode uses a keyboard binding because iRacing does not expose a giant screenshot SDK command.
 
+iRacing opens a window that asks for a file name, so the key does nothing while you are in the car. Use it when you are out of the car.
+
 #### Details
 
 - **Method:** Key binding

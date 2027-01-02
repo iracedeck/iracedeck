@@ -98,7 +98,7 @@ export function startServices(
   );
 
   // Give a binding its default key where an empty one was stored because the
-  // default could not be read, once (#2279). Same timing and marker.
+  // default could not be read, once (#2279), with a marker of its own.
   restoreUnreadableBindingDefaults(
     actions.bindingMigrations.unreadableDefaults,
     getPluginVersion(),
