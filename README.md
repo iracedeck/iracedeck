@@ -118,7 +118,7 @@ packages/
   event-bus/                   Typed pub/sub with the canonical sim-event catalog (sim- and audio-agnostic)
   sim-events-iracing/          The iRacing translator (SDK ticks to bus events) and the replay recorder
   track-data/                  Bundled Lovely Sim Racing corner markers; the pit-lane landmark, pit entry, pit-zone and fuel lap models
-  race-model/                  The race around the player: gaps, their trends and the leader reaching the pace car, for any sim
+  race-model/                  The race around the player: gaps, their trends, what ends a session and the leader reaching the pace car, for any sim
   sim-contract/                What the deck and a sim agree on: the neutral state and the commands a driver can give
   template-engine/             Resolves {{variable}} and {{= expression }} in user text, for any sim
 

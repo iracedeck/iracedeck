@@ -172,7 +172,7 @@ const NO_NEIGHBORS: StandingsNeighbors = { aheadIdx: -1, behindIdx: -1, leaderId
  */
 export function resolveClassNeighbors(
   positions: readonly number[],
-  carIdxClass: number[] | undefined,
+  carIdxClass: readonly (number | string | undefined)[] | undefined,
   carIdx: number,
   excluded?: ReadonlySet<number>,
 ): StandingsNeighbors {

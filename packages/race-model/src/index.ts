@@ -13,6 +13,16 @@ export {
   PIT_CRAWL_SPEED_MPS,
   stepBoxDeparture,
 } from "./box-departure.js";
+export {
+  CAR_ABSENCE_GRACE_S,
+  type CarTracesState,
+  createCarTracesState,
+  presentCar,
+  recordRaceTraces,
+  recordRoadTraces,
+  resetCarTraces,
+  type TracedCar,
+} from "./car-traces.js";
 export { type CarRunner, runCarDirectly } from "./car-runner.js";
 export { type CarWalkDirection, walkCars, wrapIndex } from "./car-walk.js";
 export {
@@ -90,6 +100,22 @@ export {
   stepLeaderCatchWindow,
 } from "./leader-catch.js";
 export {
+  createNeighborGapsState,
+  GAP_SAMPLE_GRACE_S,
+  gapScope,
+  type GapSideStep,
+  type NeighborGap,
+  type NeighborGapSide,
+  type NeighborGapsState,
+  type NeighborGapsStep,
+  type RaceGapCar,
+  type RaceGapsInput,
+  resetNeighborGaps,
+  type RoadGapsInput,
+  stepRaceGaps,
+  stepRoadGaps,
+} from "./neighbor-gaps.js";
+export {
   GAP_ETA_LEADER_CRAWL_MPS,
   GAP_RATE_WINDOW_S,
   type GapReadingInput,
@@ -107,6 +133,8 @@ export {
 } from "./pit-visit-places.js";
 export { computeRacePositionTarget } from "./position-walk.js";
 export { isRacingSpreadOut, type RaceMoment } from "./race-moment.js";
+export { CLOCK_CORRECTION_S, type ClockStep, judgeClock } from "./session-clock.js";
+export { crossingAfter, raceEndsOn, sessionEndsOn, type SessionEndInput } from "./session-end.js";
 export { type ClosingCarSide, type ClosingCarState, createClosingCarState } from "./closing-car-state.js";
 export {
   CLOSING_CAR_REOFFER_S,
