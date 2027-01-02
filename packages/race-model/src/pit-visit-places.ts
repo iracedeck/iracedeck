@@ -6,8 +6,9 @@
  * minus those that went from ahead to behind. A car that could not be compared
  * is left out, so a loss or a gain can be a place off. "No places lost" is a
  * stronger claim, which one unseen car makes false, so two more numbers say
- * how much a zero is worth: how many of the cars that were behind, the only
- * ones that can cost a place, were compared, and how many could not be.
+ * how much a zero is worth: for how many of the cars that were behind, the only
+ * ones that can cost a place, the outcome is certain, and how many may have
+ * cost one without certainty.
  *
  * The caller follows the visit and says who was where. It hands over
  * competitors only: never the player, a pace car or a spectator.
@@ -47,9 +48,13 @@ export type PitVisitPlaces = {
   lost: number;
   /** Cars that went from ahead of the player to behind. */
   gained: number;
-  /** Cars behind the player before the visit that `placesLost` compared. */
+  /**
+   * Cars behind the player before the visit whose outcome is certain. Stricter
+   * than what `placesLost` compares: a car whose class before the visit is
+   * unknown can count in `lost` and still be uncounted here.
+   */
   carsBehindCounted: number;
-  /** Cars behind the player before the visit that may be ahead now but could not be compared. */
+  /** Cars behind the player before the visit that may have cost a place, without certainty. */
   carsBehindUncounted: number;
 };
 
