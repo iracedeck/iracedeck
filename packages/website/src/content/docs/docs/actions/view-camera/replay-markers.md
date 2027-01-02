@@ -58,7 +58,7 @@ What a marker remembers depends on where you add it:
 | --- | --- | --- |
 | While you drive | Your own | None |
 | In a replay | The car on camera | The camera on screen |
-| In the garage, or spectating live | The car on camera | None |
+| In the garage, or watching live | The car on camera | None |
 | By itself, at [your own incident](#markers-at-your-own-incidents) | Your own | None |
 
 A marker without a camera keeps the one on screen, and so does one whose camera the session doesn't have. Markers from before version 3.14 remember neither, so a jump to them leaves the camera alone, as does one to a car that is no longer in the session's list. All later markers remember both whatever the setting says, so you can change your mind and it works for the markers you already have.

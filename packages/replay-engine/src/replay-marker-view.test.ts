@@ -84,8 +84,24 @@ describe("what an Add stores", () => {
     expect(added(startLive({ IsOnTrack: true }))).toEqual({ ...NONE, carIdx: OWN, carNumberRaw: 2007 });
   });
 
-  it("is the car on camera and no camera in the garage or spectating", () => {
+  it("is the car on camera and no camera while spectating", () => {
     expect(added(startLive({ IsOnTrack: false }))).toEqual({ ...CAR_42, cameraGroup: undefined });
+  });
+
+  it("has no camera in the garage, which iRacing reports as a replay at its live end, but has one at a saved replay's", () => {
+    const deck = start();
+
+    deck.camera = { CamCarIdx: 3, CamGroupNumber: 11, IsOnTrack: false, ReplayFrameNumEnd: 1 };
+    expect(added(deck)).toEqual({ ...CAR_42, cameraGroup: undefined });
+
+    endMarkersSim();
+    vi.useFakeTimers();
+
+    const saved = start();
+
+    saved.isSavedReplay = true;
+    saved.camera = deck.camera;
+    expect(added(saved)).toEqual(CAR_42);
   });
 
   it.each([
@@ -204,6 +220,18 @@ describe("the jump's camera step", () => {
     expect(deck.showView).toHaveBeenCalledExactlyOnceWith(42, 11);
   });
 
+  it("goes out though the landing shows the view while the director picks the cars, who would move on", async () => {
+    const deck = start({}, { frame: 15_000, ...CAR_42 });
+
+    deck.view = "car";
+    deck.isDirectorChoosing = true;
+    deck.camera = { CamCarIdx: 3, CamGroupNumber: 11 };
+    await pressMarkerStep("next", KEY);
+    await land();
+
+    expect(deck.showView).toHaveBeenCalledExactlyOnceWith(42, null);
+  });
+
   it("leaves the camera when another car has the index now, and says so", async () => {
     const deck = start({}, { frame: 15_000, ...CAR_42, carNumberRaw: 43 });
 
@@ -313,4 +341,23 @@ describe("a camera pick around the jump", () => {
 
     expect(cameraCalls(deck)).toEqual(["showView 42 11"]);
   });
+
+  it.each([
+    ["car-camera", 11, []],
+    ["car", 11, ["pick"]],
+    ["car-camera", 20, ["showView 42 11"]],
+  ] as const)(
+    "of Auto Group's, for a change to the marker's own car seen late, under %s with group %i on screen",
+    async (view, CamGroupNumber, calls) => {
+      const deck = start({ speed: AT_1X }, { frame: 15_000, ...CAR_42 });
+
+      deck.view = view;
+      deck.camera = { CamCarIdx: 3, CamGroupNumber };
+      await pressMarkerStep("next", KEY);
+      void ask(deck, "pick", { ...AUTO, triggeredMsAgo: 0, earliestTriggerMsAgo: 200 });
+      await land();
+
+      expect(cameraCalls(deck)).toEqual(calls);
+    },
+  );
 });

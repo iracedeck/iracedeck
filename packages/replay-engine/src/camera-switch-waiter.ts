@@ -804,9 +804,9 @@ export function dropCameraSwitchBefore(by: string, brings: "car" | "car and grou
   );
 }
 
-/** Records a user's switch of the car made outside the waiter, so that a yielding switch triggered before it gives way. */
-export function noteCameraSwitchSent(name: string): void {
-  lastUserSend = { at: now(), name, angleOnly: false };
+/** Records a user's switch made outside the waiter, so that a yielding switch triggered before it gives way. */
+export function noteCameraSwitchSent(name: string, angleOnly: boolean): void {
+  lastUserSend = { at: now(), name, angleOnly };
 }
 
 /** Whether a camera switch is waiting behind a jump. */

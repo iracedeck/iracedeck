@@ -33,8 +33,11 @@ export function areCarArraysOnScreen({
   isSavedReplay,
   telemetry,
 }: Pick<SimReading, "isOnScreen" | "isSavedReplay" | "telemetry">): boolean {
-  if (!isOnScreen || isSavedReplay) return true;
+  return !isOnScreen || isSavedReplay || isAtLiveEdge(telemetry);
+}
 
+/** Whether the replay of a running session shows its live end, as it does while the driver sits in the garage. */
+export function isAtLiveEdge(telemetry: SimReading["telemetry"]): boolean {
   const toEnd = telemetry?.ReplayFrameNumEnd;
 
   return typeof toEnd === "number" && toEnd >= 0 && toEnd <= REPLAY_LIVE_EDGE_MAX_FRAMES;

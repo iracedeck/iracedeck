@@ -185,7 +185,12 @@ export class ReplayDeck {
       controller: getController(),
       replay: () => getCommands().replay,
       camera: () => getCommands().camera,
-      markerCamera: { setting: () => undefined, groups: () => null, showView: () => true },
+      markerCamera: {
+        setting: () => undefined,
+        groups: () => null,
+        showView: () => true,
+        isDirectorChoosing: () => false,
+      },
       now: () => Date.now(),
       logger: silentLogger,
       settings: { replayJumpPlayback: () => undefined, fastestLapSearchDelayMs: () => undefined },

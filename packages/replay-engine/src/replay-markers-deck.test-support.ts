@@ -28,6 +28,8 @@ export interface MarkersSim {
   /** What the camera shows, beside what the fake replay does. */
   camera: Partial<TelemetryData>;
   groups: ReplayCameraGroups | null;
+  isDirectorChoosing: boolean;
+  isSavedReplay: boolean;
   /** Shows a marker's view: an entry among the replay's own calls. */
   readonly showView: Mock<(carNumberRaw: number, groupNum: number | null) => boolean>;
   readonly frames: () => number[];
@@ -54,6 +56,8 @@ export function startMarkersSim(options: FakeReplayOptions, ...markers: Partial<
     view: "keep",
     camera: {},
     groups: null,
+    isDirectorChoosing: false,
+    isSavedReplay: false,
     showView: vi.fn((carNumberRaw, groupNum) => {
       sim.calls.push(`showView ${carNumberRaw} ${groupNum}`);
 
@@ -76,6 +80,7 @@ export function startMarkersSim(options: FakeReplayOptions, ...markers: Partial<
     replay: () => sim.replay,
     readTelemetry: telemetry,
     inReplay: () => state.getReplayState().inReplay,
+    isSavedReplay: () => made.isSavedReplay,
     connected: () => made.connected,
     seekHold: (hold) => state.noteReplaySeekHold(hold),
     now: () => Date.now(),
@@ -88,6 +93,7 @@ export function startMarkersSim(options: FakeReplayOptions, ...markers: Partial<
       setting: () => made.view,
       groups: () => made.groups,
       showView: (carNumberRaw, groupNum) => made.showView(carNumberRaw, groupNum),
+      isDirectorChoosing: () => made.isDirectorChoosing,
     },
     settings: { replayJumpPlayback: () => made.playback, fastestLapSearchDelayMs: () => undefined },
   });

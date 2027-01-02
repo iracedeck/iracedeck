@@ -26,6 +26,7 @@ export function initReplay(core: Core): Replay {
       setting: () => getGlobalSettings().replayMarkerView,
       groups: sessionCameraGroups,
       showView: sendMarkerView,
+      isDirectorChoosing: () => getCommands().camera.focusModeInEffect() !== null,
     },
     now: () => Date.now(),
     logger: core.adapter.createLogger("ReplayEngine"),

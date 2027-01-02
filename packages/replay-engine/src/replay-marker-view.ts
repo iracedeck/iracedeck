@@ -25,7 +25,8 @@ import { matchCameraGroup } from "@iracedeck/sim-contract";
 
 import { dropCameraSwitchBefore, noteCameraSwitchSent } from "./camera-switch-waiter.js";
 import { readSessionInfo } from "./lap-press.js";
-import { engineEnv, engineLogger } from "./replay-engine-env.js";
+import { isAtLiveEdge } from "./replay-car-arrays.js";
+import { engineEnv, engineLogger, engineReads } from "./replay-engine-env.js";
 import { NO_CAR_IDX } from "./replay-record-step.js";
 
 /** What of a marker's fields says whose moment it is. */
@@ -58,9 +59,12 @@ function carToStore(telemetry: TelemetryData, sessionInfo: unknown, inReplay: bo
   return carNumberRaw === null ? null : { carIdx, carNumberRaw };
 }
 
-/** The name of the camera group on screen in a replay. Live, the camera isn't one the user chose. */
+/**
+ * The name of the camera group on screen in a replay. Live, the camera isn't one
+ * the user chose, and in the garage iRacing reports a replay at its live end.
+ */
 function groupToStore(telemetry: TelemetryData, sessionInfo: unknown, inReplay: boolean): string | null {
-  if (!inReplay) return null;
+  if (!inReplay || (isAtLiveEdge(telemetry) && !engineReads().isSavedReplay())) return null;
 
   const groups = engineEnv().markerCamera.groups(sessionInfo);
   const at = groups?.numbers.indexOf(telemetry.CamGroupNumber ?? -1) ?? -1;
@@ -92,9 +96,10 @@ function lookUpGroup(marker: ReplayMarker, sessionInfo: unknown): MarkerGroupLoo
 
 /**
  * The camera step of a jump to `marker`, to hand to the jump as its
- * `afterLanding`; undefined for a jump that leaves the camera alone. Called at
- * the press: a camera switch still waiting from before it is the older choice,
- * and is dropped where the marker replaces what it would change.
+ * `afterLanding`; undefined for a jump that leaves the camera alone. Called as
+ * the jump starts, which for a press that waited for a search is after that has
+ * landed: a camera switch still waiting then is taken for the older choice, and
+ * is dropped where the marker replaces what it would change.
  */
 export function beginMarkerView(marker: ReplayMarker): ((landing: TelemetryData) => boolean) | undefined {
   const logger = engineLogger("ReplayMarkers");
@@ -122,7 +127,14 @@ export function beginMarkerView(marker: ReplayMarker): ((landing: TelemetryData)
   if (atPress.switches) dropCameraSwitchBefore("marker jump", atPress.groupNum === null ? "car" : "car and group");
 
   return (landing) => {
-    const decision = decide(landing);
+    const brought = decide(null);
+    // The director would move on from a car it happens to show, so then the switch goes out whatever is on screen.
+    const decision = engineEnv().markerCamera.isDirectorChoosing() ? brought : decide(landing);
+
+    // Auto Group's switch for a car change from before this must not replace the marker's camera, shown already or not.
+    if (decision.switches || (brought.switches && brought.groupNum !== null)) {
+      noteCameraSwitchSent("marker jump", landing.CamCarIdx === car.carIdx);
+    }
 
     if (!decision.switches) {
       logger.debug(`Marker view: ${decision.reason}; no camera switch`);
@@ -132,8 +144,6 @@ export function beginMarkerView(marker: ReplayMarker): ((landing: TelemetryData)
 
     const { groupNum } = decision;
     const ok = engineEnv().markerCamera.showView(decision.car.carNumberRaw, groupNum);
-
-    noteCameraSwitchSent("marker jump");
 
     if (!ok) logger.warn("Marker view: camera switch failed");
 

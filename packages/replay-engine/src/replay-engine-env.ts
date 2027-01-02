@@ -51,6 +51,8 @@ export interface ReplayMarkerCamera {
    * car pick, which Auto Group hears of, unlike {@link ReplayCameraSurface}'s.
    */
   showView(carNumberRaw: number, groupNum: number | null): boolean;
+  /** Whether the sim's director picks the cars, so that the one on camera may not stay. */
+  isDirectorChoosing(): boolean;
 }
 
 /** The part of the SDK controller the engine reads. */
@@ -120,7 +122,12 @@ const UNCONFIGURED: ReplayEngineEnv = {
   controller: null,
   replay: notConfigured,
   camera: notConfigured,
-  markerCamera: { setting: () => undefined, groups: () => null, showView: notConfigured },
+  markerCamera: {
+    setting: () => undefined,
+    groups: () => null,
+    showView: notConfigured,
+    isDirectorChoosing: () => false,
+  },
   now: () => Date.now(),
   logger: silentLogger,
   settings: { replayJumpPlayback: () => undefined, fastestLapSearchDelayMs: () => undefined },

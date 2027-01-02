@@ -92,6 +92,13 @@ describe("initReplay (#1467)", () => {
     expect(sessionCameraGroups).toHaveBeenCalledWith("a session");
     expect(markerCamera.showView(42, 11)).toBe(true);
     expect(sendMarkerView).toHaveBeenCalledWith(42, 11);
+
+    const focusModeInEffect = vi.fn((): number | null => null);
+
+    getCommands.mockReturnValue({ camera: { focusModeInEffect } });
+    expect(markerCamera.isDirectorChoosing()).toBe(false);
+    focusModeInEffect.mockReturnValue(-2);
+    expect(markerCamera.isDirectorChoosing()).toBe(true);
   });
 
   it("reaches the SDK commands only when the engine asks", () => {
