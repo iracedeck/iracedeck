@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import url from "node:url";
@@ -123,6 +123,10 @@ describe("website icon gallery", () => {
 
     expect(imported.length).toBeGreaterThan(300);
     expect([...new Set(imported)].filter((icon) => !hidden.test(icon) && !shown.has(icon))).toEqual([]);
+  });
+
+  it("names an existing source for every entry", () => {
+    expect(entries.filter((e) => !existsSync(path.join(repoRoot, e.path))).map((e) => e.path)).toEqual([]);
   });
 
   it("files every Pit Crew template under the Pit Crew action, one sample per mode", () => {

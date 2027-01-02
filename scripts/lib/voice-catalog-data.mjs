@@ -19,7 +19,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 // Imported straight from the voice-packs TS SOURCE, not a built copy — the same
-// choice generate-action-comms.mjs makes for comms-catalog.ts, and for the same
+// choice generate-action-comms.mjs makes for action-commands.ts, and for the same
 // reason: a second, restated copy of the schema could drift from the one the
 // plugin actually parses with, and drift here is exactly the failure this
 // validation exists to catch. Because this is a live TypeScript import, every

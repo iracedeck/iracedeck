@@ -1,12 +1,13 @@
-import { PitSvFlags, type PlayerCar, type TelemetryData } from "@iracedeck/iracing-sdk";
+import { EngineWarnings, PitSvFlags, type PlayerCar, type TelemetryData } from "@iracedeck/iracing-sdk";
 import { describe, expect, it } from "vitest";
 
 import type { FuelLap } from "./diff/fuel-laps.js";
 import { readDisplayState } from "./display-state.js";
-import { readCarState, readFuelState, readPitState } from "./state-groups.js";
+import { readCarState, readFuelState, readPitSpeedLimit, readPitState } from "./state-groups.js";
 
-const NO_CAR: PlayerCar = { path: null, tankCapacity: null, fuelDensity: null, tires: [] };
+const NO_CAR: PlayerCar = { number: null, path: null, tankCapacity: null, fuelDensity: null, tires: [] };
 const CAR: PlayerCar = {
+  number: "07",
   path: "mx5 mx52016",
   tankCapacity: 45,
   fuelDensity: 0.75,
@@ -18,11 +19,22 @@ const CAR: PlayerCar = {
 
 const NONE = {
   id: null,
+  number: null,
+  isDriverIn: null,
+  isInPitStall: null,
   speed: null,
   gear: null,
   engineSpeed: null,
+  engine: null,
+  ignitionOn: null,
   waterTemperature: null,
   oilTemperature: null,
+  pitLimiterOn: null,
+  pushToPassOn: null,
+  drs: null,
+  hasVisorTearoffs: null,
+  hasWiperSwitch: null,
+  hasSingleWipe: null,
   tractionControlOn: null,
   tractionControl1: null,
   tractionControl2: null,
@@ -49,6 +61,9 @@ const NONE = {
   frontAntiRollBar: null,
   rearAntiRollBar: null,
   powerSteering: null,
+  steeringMaxForce: null,
+  dashPage1: null,
+  dashPage2: null,
   leftWeightJacker: null,
   rightWeightJacker: null,
   hybridDeployMode: null,
@@ -69,6 +84,7 @@ describe("readCarState", () => {
 
     expect(readCarState(telemetry, false, NO_CAR)).toEqual({
       ...NONE,
+      isInPitStall: false,
       tractionControlOn: false,
       tractionControl1: 0,
       tractionControl2: 1.5,
@@ -82,8 +98,11 @@ describe("readCarState", () => {
   });
 
   it("is null for a control the car lacks, a reading that is no number, and no telemetry", () => {
-    expect(readCarState({} as TelemetryData, false, NO_CAR)).toEqual(NONE);
-    expect(readCarState({ dcTractionControl: Number.NaN } as TelemetryData, false, NO_CAR)).toEqual(NONE);
+    expect(readCarState({} as TelemetryData, false, NO_CAR)).toEqual({ ...NONE, isInPitStall: false });
+    expect(readCarState({ dcTractionControl: Number.NaN } as TelemetryData, false, NO_CAR)).toEqual({
+      ...NONE,
+      isInPitStall: false,
+    });
     expect(readCarState(null, false, NO_CAR)).toEqual(NONE);
   });
 
@@ -109,6 +128,9 @@ describe("readCarState", () => {
       dcAntiRollFront: 18,
       dcAntiRollRear: 19,
       dcPowerSteering: 20,
+      SteeringWheelMaxForceNm: 29.4,
+      dcDashPage: 3,
+      dcDashPage2: 4,
       dcWeightJackerLeft: 21,
       dcWeightJackerRight: 22,
       dcMGUKDeployMode: 23,
@@ -118,6 +140,7 @@ describe("readCarState", () => {
 
     expect(readCarState(settings, false, NO_CAR)).toEqual({
       ...NONE,
+      isInPitStall: false,
       absOn: true,
       absLevel: 1,
       brakeBias: 2,
@@ -139,6 +162,9 @@ describe("readCarState", () => {
       frontAntiRollBar: 18,
       rearAntiRollBar: 19,
       powerSteering: 20,
+      steeringMaxForce: 29.4,
+      dashPage1: 3,
+      dashPage2: 4,
       leftWeightJacker: 21,
       rightWeightJacker: 22,
       hybridDeployMode: 23,
@@ -155,7 +181,9 @@ describe("readCarState", () => {
   it("names the car and the tires on it", () => {
     expect(readCarState({ PlayerTireCompound: 2 } as TelemetryData, false, CAR)).toEqual({
       ...NONE,
+      isInPitStall: false,
       id: "mx5 mx52016",
+      number: "07",
       tireCompound: "Wet",
     });
     expect(readCarState({ PlayerTireCompound: 1 } as TelemetryData, false, CAR).tireCompound).toBeNull();
@@ -185,9 +213,93 @@ describe("readCarState while the driver is out in the car", () => {
   });
 
   it("has none of them outside the car, in a replay, or where iRacing gives none", () => {
-    expect(readCarState({ ...out, IsOnTrack: false }, false, NO_CAR)).toEqual(NONE);
-    expect(readCarState(out, true, NO_CAR)).toEqual(NONE);
-    expect(readCarState({ IsOnTrack: true } as TelemetryData, false, NO_CAR)).toEqual(NONE);
+    const nothing = { ...NONE, isInPitStall: false };
+
+    expect(readCarState({ ...out, IsOnTrack: false }, false, NO_CAR)).toEqual({ ...nothing, isDriverIn: false });
+    expect(readCarState(out, true, NO_CAR)).toEqual({ ...nothing, isDriverIn: true });
+    expect(readCarState({ IsOnTrack: true } as TelemetryData, false, NO_CAR)).toEqual({
+      ...nothing,
+      isDriverIn: true,
+      hasVisorTearoffs: false,
+      hasWiperSwitch: false,
+      hasSingleWipe: false,
+    });
+  });
+
+  it.each([
+    [{ EngineWarnings: EngineWarnings.EngineStalled, RPM: 300 }, "stopped"],
+    [{ EngineWarnings: 0, RPM: 420 }, "cranking"],
+    [{ EngineWarnings: 0, RPM: 500 }, "running"],
+    [{ EngineWarnings: 0 }, "running"],
+    [{ RPM: 900 }, "running"],
+    [{ RPM: 300 }, "stopped"],
+    [{}, null],
+  ])("reads the engine from %o", (values, expected) => {
+    const { RPM: _rpm, ...rest } = out;
+
+    expect(readCarState({ ...rest, ...values } as TelemetryData, false, NO_CAR).engine).toBe(expected);
+  });
+
+  it.each([
+    [13.4, true],
+    [6, true],
+    [5.9, false],
+    [undefined, null],
+  ])("reads the ignition from %s volts", (Voltage, expected) => {
+    expect(readCarState({ ...out, Voltage } as TelemetryData, false, NO_CAR).ignitionOn).toBe(expected);
+  });
+
+  it("tells a visor from wipers by the controls the car has, whatever they say", () => {
+    expect(readCarState({ ...out, dcTearOffVisor: false } as TelemetryData, false, NO_CAR)).toMatchObject({
+      hasVisorTearoffs: true,
+      hasWiperSwitch: false,
+      hasSingleWipe: false,
+    });
+    expect(readCarState({ ...out, dcToggleWindshieldWipers: false } as TelemetryData, false, NO_CAR)).toMatchObject({
+      hasVisorTearoffs: false,
+      hasWiperSwitch: true,
+      hasSingleWipe: false,
+    });
+    expect(readCarState({ ...out, dcTriggerWindshieldWipers: false } as TelemetryData, false, NO_CAR)).toMatchObject({
+      hasWiperSwitch: false,
+      hasSingleWipe: true,
+    });
+  });
+});
+
+describe("readCarState and what the car can use", () => {
+  it("has a pit limiter that is on or off, and none on a car without the control", () => {
+    const limiter = { dcPitSpeedLimiterToggle: false } as TelemetryData;
+
+    expect(
+      readCarState({ ...limiter, EngineWarnings: EngineWarnings.PitSpeedLimiter }, false, NO_CAR).pitLimiterOn,
+    ).toBe(true);
+    expect(readCarState(limiter, false, NO_CAR).pitLimiterOn).toBe(false);
+    expect(
+      readCarState({ EngineWarnings: EngineWarnings.PitSpeedLimiter } as TelemetryData, false, NO_CAR).pitLimiterOn,
+    ).toBeNull();
+  });
+
+  it("has push to pass on, off or absent", () => {
+    expect(readCarState({ P2P_Status: true } as TelemetryData, false, NO_CAR).pushToPassOn).toBe(true);
+    expect(readCarState({ P2P_Status: false } as TelemetryData, false, NO_CAR).pushToPassOn).toBe(false);
+    expect(readCarState({} as TelemetryData, false, NO_CAR).pushToPassOn).toBeNull();
+  });
+
+  it.each([
+    [0, "unavailable"],
+    [1, "next-zone"],
+    [2, "ready"],
+    [3, "active"],
+    [4, null],
+    [undefined, null],
+  ])("reads DRS_Status %s", (DRS_Status, expected) => {
+    expect(readCarState({ DRS_Status } as TelemetryData, false, NO_CAR).drs).toBe(expected);
+  });
+
+  it("stands in its stall by iRacing's own flag", () => {
+    expect(readCarState({ PlayerCarInPitStall: true } as TelemetryData, false, NO_CAR).isInPitStall).toBe(true);
+    expect(readCarState({ PlayerCarInPitStall: false } as TelemetryData, false, NO_CAR).isInPitStall).toBe(false);
   });
 });
 
@@ -236,7 +348,7 @@ describe("readPitState", () => {
     const zones = (inside: number) => ({ inside, middle: inside + 1, outside: inside + 2 });
     const corners = { lf: zones(60), rf: zones(70), lr: zones(80), rr: zones(90) };
 
-    expect(readPitState(null, { corners }, NO_CAR).lastStopTireTemperatures).toEqual({
+    expect(readPitState(null, { corners }, NO_CAR, null).lastStopTireTemperatures).toEqual({
       leftFront: zones(60),
       rightFront: zones(70),
       leftRear: zones(80),
@@ -245,20 +357,20 @@ describe("readPitState", () => {
   });
 
   it("has none before the first stop", () => {
-    expect(readPitState(null, null, NO_CAR).lastStopTireTemperatures).toBeNull();
+    expect(readPitState(null, null, NO_CAR, null).lastStopTireTemperatures).toBeNull();
   });
 
   it("has what the next stop changes on each rear spring, in metres, 0 included", () => {
     const telemetry = { dpWeightJackerLeft: 3.175, dpWeightJackerRight: 0 } as TelemetryData;
-    const { leftRearSpring, rightRearSpring } = readPitState(telemetry, null, NO_CAR);
+    const { leftRearSpring, rightRearSpring } = readPitState(telemetry, null, NO_CAR, null);
 
     expect(leftRearSpring).toBeCloseTo(0.003175, 9);
     expect(rightRearSpring).toBe(0);
   });
 
   it("has no spring change on a car without that spring", () => {
-    expect(readPitState({ dpWeightJackerRight: 2.5 } as TelemetryData, null, NO_CAR).leftRearSpring).toBeNull();
-    expect(readPitState(null, null, NO_CAR).rightRearSpring).toBeNull();
+    expect(readPitState({ dpWeightJackerRight: 2.5 } as TelemetryData, null, NO_CAR, null).leftRearSpring).toBeNull();
+    expect(readPitState(null, null, NO_CAR, null).rightRearSpring).toBeNull();
   });
 
   it("has what is asked for at the next stop", () => {
@@ -273,7 +385,7 @@ describe("readPitState", () => {
       FastRepairAvailable: 2,
     } as TelemetryData;
 
-    expect(readPitState(telemetry, null, CAR)).toMatchObject({
+    expect(readPitState(telemetry, null, CAR, null)).toMatchObject({
       isServicing: false,
       refuelRequested: true,
       refuelAmount: 31.5,
@@ -295,7 +407,7 @@ describe("readPitState", () => {
   it("tells right front from left rear, and a tearoff from a fast repair", () => {
     const flags = PitSvFlags.RFTireChange | PitSvFlags.LRTireChange | PitSvFlags.WindshieldTearoff;
 
-    expect(readPitState({ PitSvFlags: flags } as TelemetryData, null, NO_CAR)).toMatchObject({
+    expect(readPitState({ PitSvFlags: flags } as TelemetryData, null, NO_CAR, null)).toMatchObject({
       leftFrontTireRequested: false,
       rightFrontTireRequested: true,
       leftRearTireRequested: true,
@@ -306,15 +418,30 @@ describe("readPitState", () => {
   });
 
   it("has no count of fast repairs with no limit on them", () => {
-    expect(readPitState({ FastRepairAvailable: 255 } as TelemetryData, null, NO_CAR).fastRepairsLeft).toBeNull();
-    expect(readPitState({ FastRepairAvailable: 0 } as TelemetryData, null, NO_CAR).fastRepairsLeft).toBe(0);
+    expect(readPitState({ FastRepairAvailable: 255 } as TelemetryData, null, NO_CAR, null).fastRepairsLeft).toBeNull();
+    expect(readPitState({ FastRepairAvailable: 0 } as TelemetryData, null, NO_CAR, null).fastRepairsLeft).toBe(0);
   });
 
   it.each([null, {} as TelemetryData])("knows nothing of the next stop from %j", (telemetry) => {
-    const { lastStopTireTemperatures, tireCompounds, ...rest } = readPitState(telemetry, null, NO_CAR);
+    const { lastStopTireTemperatures, tireCompounds, ...rest } = readPitState(telemetry, null, NO_CAR, null);
 
     expect(lastStopTireTemperatures).toBeNull();
     expect(tireCompounds).toEqual([]);
     expect(new Set(Object.values(rest))).toEqual(new Set([null]));
+  });
+});
+
+describe("readPitSpeedLimit", () => {
+  const limit = (TrackPitSpeedLimit: unknown) => readPitSpeedLimit({ WeekendInfo: { TrackPitSpeedLimit } });
+
+  it("reads the track's limit in metres a second", () => {
+    expect(limit("80.00 kph")).toBeCloseTo(22.2222, 4);
+    expect(limit("45 mph")).toBeCloseTo(20.1168, 4);
+  });
+
+  it("is null where the track publishes none", () => {
+    expect(limit("fast")).toBeNull();
+    expect(readPitSpeedLimit({})).toBeNull();
+    expect(readPitSpeedLimit(null)).toBeNull();
   });
 });

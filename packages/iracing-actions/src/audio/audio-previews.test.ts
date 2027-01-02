@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => {
     playRaceEngineerVoiceTest: vi.fn<(onComplete?: () => void) => "playing" | "bus-busy" | "no-voice">(() => "playing"),
     setBusVolume: vi.fn(),
     readFrameOptions: vi.fn(() => ({ beeps: true, ambience: true })),
-    playPressSound: vi.fn(),
     getGlobalSettings: vi.fn(() => globalSettings),
     setGlobalSettings: (next: Record<string, unknown>): void => {
       globalSettings = next;
@@ -43,10 +42,6 @@ vi.mock("@iracedeck/settings", () => ({
 vi.mock("./audio-volume.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./audio-volume.js")>()),
   readFrameOptions: mocks.readFrameOptions,
-}));
-vi.mock("./volume-tick.js", () => ({ playVolumeTick: vi.fn() }));
-vi.mock("./press-sounds.js", () => ({
-  playPressSound: mocks.playPressSound,
 }));
 vi.mock("./voice-test.js", () => ({
   playRaceEngineerVoiceTest: mocks.playRaceEngineerVoiceTest,
@@ -209,34 +204,16 @@ describe("runAudioPreview", () => {
     expect(logger.debug).toHaveBeenLastCalledWith(expect.stringContaining("on the radio"));
   });
 
-  it.each([
-    ["press-tap", "tap"],
-    ["press-long", "long"],
-  ] as const)("%s: plays the %s press sound through the player (#269)", (kind, sound) => {
-    runAudioPreview(kind, logger);
-
-    expect(mocks.playPressSound.mock.calls).toEqual([[sound]]);
-    // No bus is forced and no other test sequence starts: the player plays on
-    // the Feedback channel, which belongs to no bus.
-    expect(mocks.setBusVolume).not.toHaveBeenCalled();
-    expect(mocks.playRadarTest).not.toHaveBeenCalled();
-    expect(mocks.playBackgroundTest).not.toHaveBeenCalled();
-    expect(mocks.playRaceEngineerVoiceTest).not.toHaveBeenCalled();
-  });
-
   it("exposes the kinds and a type guard so a page-supplied string can be validated", () => {
-    expect(AUDIO_PREVIEW_KINDS).toEqual(["radar", "voice", "background", "press-tap", "press-long"]);
+    expect(AUDIO_PREVIEW_KINDS).toEqual(["radar", "voice", "background"]);
 
     for (const kind of AUDIO_PREVIEW_KINDS) expect(isAudioPreviewKind(kind)).toBe(true);
 
     for (const value of [
       "nope",
-      "press",
-      "tap",
-      "long",
-      "press-",
-      "Press-Tap",
-      " press-tap",
+      "press-tap",
+      "Radar",
+      " radar",
       "",
       42,
       null,

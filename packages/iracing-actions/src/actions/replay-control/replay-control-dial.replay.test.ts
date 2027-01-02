@@ -13,7 +13,7 @@ import { dataUriToSvg } from "@iracedeck/deck-core";
 import { CAR_CYCLE_BINDING_KEYS } from "@iracedeck/deck-iracing/car-cycle-bindings";
 import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { silentLogger } from "@iracedeck/logger";
-import type { ReplaySpeed } from "@iracedeck/replay-engine";
+import type { ReplaySpeed } from "@iracedeck/replay-engine/testing";
 import { _resetReplaySessionStore, initializeReplaySessionStore } from "@iracedeck/replay-store";
 import { raceSessionInfo } from "@iracedeck/sim-events-iracing/testing";
 import { readFileSync, writeFileSync } from "node:fs";

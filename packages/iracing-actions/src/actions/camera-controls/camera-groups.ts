@@ -1,25 +1,18 @@
 /**
- * Shared camera-group selection logic (issue #803 rework).
- *
- * The keypad Cycle Camera preview and the dial camera-carousel strip both walk
- * the SAME enabled camera-group subset — this leaf module holds the pure
- * selection helpers so neither surface duplicates the other (and so the dial
- * surface can import them without a cycle back into `camera-controls.ts`, which
- * mounts `DialSettings` at module-eval time). It carries NO runtime imports
- * (only the `CameraGroup` type), so importing it pulls in no icon SVGs or
- * global-settings machinery — keeping the dial-surface test free of those mocks.
- *
- * `getEnabledGroupNames` (which reads the global settings cache) and the
- * icon→artwork resolution stay in `camera-controls.ts`; only the pure subset
- * math lives here.
+ * The camera groups the settings offer (#803), and the ones a session has.
+ * Everything here goes by a group's name, which is what the settings store:
+ * the sim numbers its groups per content (#958). How a name finds its group is
+ * the contract's (`matchCameraGroup`), one rule for the presses, the icons and
+ * Auto Group.
  */
-import {
-  type CameraGroup,
-  type CameraInGroup,
-  foldCameraGroupName,
-  isNameWithLostLetters,
-  normalizeCameraGroupName,
-} from "@iracedeck/iracing-sdk";
+import { normalizeCameraGroupName } from "@iracedeck/app-constants";
+import { matchCameraGroup, resolveCameraGroups } from "@iracedeck/sim-contract";
+
+/** A group with the number the sim gives it in this session. */
+export interface NumberedGroup {
+  readonly groupNum: number;
+  readonly groupName: string;
+}
 
 /**
  * @internal Exported for testing
@@ -110,129 +103,38 @@ export const CHANGE_CAMERA_GROUPS: Readonly<Record<number, string>> = {
 /**
  * @internal Exported for testing
  *
- * Canonical spelling of a camera group name — the ONE normalisation, applied to
- * saved subsets (`parseGroupSubset`), to the session's group list where it is
- * read (`normalizeSessionGroups`), and to a name looked up by a caller.
+ * The session's groups by the names the settings use, so that nobody after
+ * this sees another spelling.
  */
-export function normalizeGroupName(name: string): string {
-  return normalizeCameraGroupName(name);
+export function normalizeSessionGroups<Group extends NumberedGroup>(sessionGroups: readonly Group[]): Group[] {
+  return sessionGroups.map((group) => ({ ...group, groupName: normalizeCameraGroupName(group.groupName) }));
+}
+
+/** What a list of names comes to in one session. Expects `normalizeSessionGroups` output. */
+export interface ResolvedGroupSubset<Group extends NumberedGroup> {
+  /** The groups they name, each once and in the session's order. */
+  readonly groups: Group[];
+  /** Names the session has no group for. */
+  readonly missing: string[];
+  /** Names several groups differ from only in case, which are left out. */
+  readonly ambiguous: string[];
 }
 
 /**
  * @internal Exported for testing
- *
- * The session's camera groups with canonical names. Every reader of
- * `CameraInfo.Groups` goes through this once, so no consumer downstream — the
- * subset walk, the name lookup, an icon, a dial label — sees a variant spelling.
  */
-export function normalizeSessionGroups(sessionGroups: CameraGroup[]): CameraGroup[] {
-  return sessionGroups.map((g) => ({ ...g, groupName: normalizeGroupName(g.groupName) }));
-}
+export function resolveSessionGroups<Group extends NumberedGroup>(
+  names: readonly string[],
+  sessionGroups: readonly Group[],
+): ResolvedGroupSubset<Group> {
+  const inSession = sessionGroups.map(({ groupName }) => groupName);
+  const { indexes, ambiguous } = resolveCameraGroups(inSession, names);
 
-/**
- * @internal Exported for testing
- *
- * A name folded for the case-insensitive pass: lower case, legacy spellings
- * mapped in any case. Two names that fold alike name the same group unless the
- * session holds both, when only an exact match tells them apart.
- */
-export function foldGroupName(name: string): string {
-  return foldCameraGroupName(name);
-}
-
-/**
- * What looking a camera group name up in the session found (#1653, spec
- * decision 6): the one group it names, no group at all, or several groups that
- * differ from it only in case — which the lookup refuses to choose between.
- */
-export type SessionGroupMatch =
-  { kind: "found"; group: CameraGroup } | { kind: "absent" } | { kind: "ambiguous"; candidates: CameraGroup[] };
-
-/**
- * @internal Exported for testing
- *
- * The session's camera group a stored or typed name names. Matched after
- * `normalizeGroupName`, exactly first, then case-insensitively: a typed
- * `dynamictv` finds `DynamicTV` rather than being a dead press. When two groups
- * of one file differ only in case, the exact match decides; a case-insensitive
- * pass that finds more than one is `ambiguous`, and the caller skips it. A name
- * stored with its accented letters lost (#1916) is tried last.
- *
- * The caller must never fall back to a plugin-side number on `absent` or
- * `ambiguous`: the sim numbers its groups per content, so ours would pick an
- * unrelated camera (#958). Expects `normalizeSessionGroups` output.
- */
-export function matchSessionGroup(sessionGroups: CameraGroup[], name: string): SessionGroupMatch {
-  const target = normalizeGroupName(name);
-  const exact = sessionGroups.find((g) => g.groupName === target);
-
-  if (exact) return { kind: "found", group: exact };
-
-  const folded = foldGroupName(target);
-  const sameFold = sessionGroups.filter((g) => foldGroupName(g.groupName) === folded);
-  const candidates =
-    sameFold.length > 0 ? sameFold : sessionGroups.filter((g) => isNameWithLostLetters(target, g.groupName));
-
-  if (candidates.length === 1) return { kind: "found", group: candidates[0] };
-
-  return candidates.length === 0 ? { kind: "absent" } : { kind: "ambiguous", candidates };
-}
-
-/**
- * @internal Exported for testing
- *
- * The session's camera group carrying `name`, through {@link matchSessionGroup}:
- * undefined when the session has none, or more than one differing only in case.
- */
-export function findSessionGroupByName(sessionGroups: CameraGroup[], name: string): CameraGroup | undefined {
-  const match = matchSessionGroup(sessionGroups, name);
-
-  return match.kind === "found" ? match.group : undefined;
-}
-
-/** The enabled subset resolved against the session: the groups it names, and the names it could not resolve. */
-export interface ResolvedGroupSubset {
-  /** The session groups the enabled names resolve to, each once, in the session's order. */
-  groups: CameraGroup[];
-  /** Enabled names that matched several groups differing only in case, skipped. */
-  ambiguous: string[];
-}
-
-/**
- * @internal Exported for testing
- *
- * Cycle Camera's subset intersection (#1653): every enabled name looked up in
- * the session with the same {@link matchSessionGroup} Change Camera uses, so a
- * name ticked in another case still cycles. A name the session lacks is left
- * out silently — a subset routinely names groups one track has and another
- * does not — while an ambiguous one is reported so a press can log it. Two
- * names resolving to one group yield it once.
- */
-export function resolveEnabledSessionGroups(
-  enabledGroupNames: string[],
-  sessionGroups: CameraGroup[],
-): ResolvedGroupSubset {
-  const byNum = new Map<number, CameraGroup>();
-  const ambiguous: string[] = [];
-
-  for (const name of enabledGroupNames) {
-    const match = matchSessionGroup(sessionGroups, name);
-
-    if (match.kind === "found") byNum.set(match.group.groupNum, match.group);
-    else if (match.kind === "ambiguous") ambiguous.push(name);
-  }
-
-  return { groups: sessionGroups.filter((g) => byNum.get(g.groupNum) === g), ambiguous };
-}
-
-/**
- * @internal Exported for testing
- *
- * The session's camera group numbered `groupNum` (the sim's own number, as
- * telemetry's `CamGroupNumber` reports it), or null when the session lists none.
- */
-export function findSessionGroupByNum(sessionGroups: CameraGroup[], groupNum: number): CameraGroup | null {
-  return sessionGroups.find((g) => g.groupNum === groupNum) ?? null;
+  return {
+    groups: indexes.map((index) => sessionGroups[index]),
+    missing: names.filter((name) => matchCameraGroup(inSession, name).kind === "absent"),
+    ambiguous: [...ambiguous],
+  };
 }
 
 /**
@@ -268,148 +170,5 @@ export function parseGroupSubset(raw: string | Record<string, unknown> | undefin
 
   return Object.entries(groups)
     .filter(([, isEnabled]) => isEnabled === true)
-    .map(([name]) => normalizeGroupName(name));
-}
-
-/**
- * @internal Exported for testing
- *
- * Find the next camera group in the selected subset.
- */
-export function getNextSelectedGroup(
-  currentGroupNum: number,
-  enabledGroupNames: string[],
-  sessionGroups: CameraGroup[],
-  direction: 1 | -1,
-): number | null {
-  return getNextSelectedGroupEntry(currentGroupNum, enabledGroupNames, sessionGroups, direction)?.groupNum ?? null;
-}
-
-/**
- * @internal Exported for testing
- *
- * Find the next camera group entry in the selected subset.
- * Returns both groupNum and groupName, or null if no enabled groups exist.
- */
-export function getNextSelectedGroupEntry(
-  currentGroupNum: number,
-  enabledGroupNames: string[],
-  sessionGroups: CameraGroup[],
-  direction: 1 | -1,
-): CameraGroup | null {
-  const enabled = resolveEnabledSessionGroups(enabledGroupNames, sessionGroups).groups.sort(
-    (a, b) => a.groupNum - b.groupNum,
-  );
-
-  if (enabled.length === 0) return null;
-
-  const currentIndex = enabled.findIndex((g) => g.groupNum === currentGroupNum);
-
-  if (currentIndex === -1) {
-    if (direction === 1) {
-      return enabled.find((g) => g.groupNum > currentGroupNum) ?? enabled[0];
-    } else {
-      return [...enabled].reverse().find((g) => g.groupNum < currentGroupNum) ?? enabled[enabled.length - 1];
-    }
-  }
-
-  const nextIndex = (currentIndex + direction + enabled.length) % enabled.length;
-
-  return enabled[nextIndex];
-}
-
-/**
- * The three camera groups the dial carousel shows: the group the camera is
- * currently on (may sit outside the enabled subset), plus the enabled-subset
- * ORDERING neighbours one cycle step back (`prev`) and forward (`next`).
- * Which physical turn lands on which neighbour is not fixed here — the
- * consumer maps them to strip sides via `clockwiseDirection` (#884).
- */
-export interface CameraCarousel {
-  current: CameraGroup | null;
-  prev: CameraGroup | null;
-  next: CameraGroup | null;
-}
-
-/**
- * @internal Exported for testing
- *
- * Build the dial camera carousel from the current camera group and the ENABLED
- * subset. `prev` / `next` are the enabled-subset neighbours (wrapping at the
- * ends) that one detent would switch to — computed from the same subset walk
- * (`getNextSelectedGroupEntry`) the dial rotation uses, so the preview and the
- * behaviour can never diverge. `current` is resolved straight from the session
- * groups so it renders even when the active group is not in the enabled subset.
- */
-export function computeCameraCarousel(
-  currentGroupNum: number | null,
-  enabledGroupNames: string[],
-  sessionGroups: CameraGroup[],
-): CameraCarousel {
-  const current = currentGroupNum !== null ? findSessionGroupByNum(sessionGroups, currentGroupNum) : null;
-  const base = currentGroupNum ?? 0;
-
-  return {
-    current,
-    prev: getNextSelectedGroupEntry(base, enabledGroupNames, sessionGroups, -1),
-    next: getNextSelectedGroupEntry(base, enabledGroupNames, sessionGroups, 1),
-  };
-}
-
-/**
- * The three sub-cameras the dial sub-camera carousel shows: the camera the group
- * is currently on plus the ORDERING neighbours one cycle step back (`prev`) and
- * forward (`next`) within the SAME group. Which physical turn lands on which
- * neighbour is not fixed here — the consumer maps them to strip sides via
- * `clockwiseDirection` (#884). `null` slots when there is no camera to show
- * for that position.
- */
-export interface SubCameraCarousel {
-  current: CameraInGroup | null;
-  prev: CameraInGroup | null;
-  next: CameraInGroup | null;
-}
-
-/**
- * @internal Exported for testing
- *
- * Build the dial sub-camera carousel from the current sub-camera number and the
- * group's camera list (session YAML `CameraInfo.Groups[].Cameras[]`, via
- * `getCamerasInGroup`). The cameras are ordered by ascending `cameraNum`; `prev`
- * / `next` are the neighbours either side, wrapping at the ends.
- *
- * It feeds the dial PREVIEW only. Since #852 the sub-camera step itself is
- * iRacing's own Next / Previous Sub Camera binding — the switch broadcasts never
- * select a sub-camera — so the sim, not this list, decides which camera a detent
- * lands on, and the side names are a guide to the group's cameras rather than a
- * promise of the next one.
- *
- * A single-camera group can't cycle, so `prev` / `next` are `null` (current
- * only). When the current camera number isn't found in the list (the Scenic
- * reality — a large multi-camera group whose active `CamCameraNumber` the
- * carousel can't anchor on, issue #803), `current` is `null` but `prev` / `next`
- * still name the list ends (next → first, previous → last), so the strip shows
- * real cameras of the group rather than nothing.
- */
-export function computeSubCameraCarousel(currentCameraNum: number | null, cameras: CameraInGroup[]): SubCameraCarousel {
-  if (cameras.length === 0) return { current: null, prev: null, next: null };
-
-  const sorted = [...cameras].sort((a, b) => a.cameraNum - b.cameraNum);
-  const idx = currentCameraNum === null ? -1 : sorted.findIndex((c) => c.cameraNum === currentCameraNum);
-
-  // Current camera not located in the group's list — recover at the natural end
-  // (next → first, previous → last) so the dispatch targets a real group camera
-  // rather than a synthetic cameraNum ± 1 iRacing would reject (issue #803).
-  if (idx < 0) return { current: null, prev: sorted[sorted.length - 1], next: sorted[0] };
-
-  const current = sorted[idx];
-
-  // A single located camera has no neighbour to cycle to.
-  if (sorted.length === 1) return { current, prev: null, next: null };
-
-  return {
-    current,
-    prev: sorted[(idx - 1 + sorted.length) % sorted.length],
-    next: sorted[(idx + 1) % sorted.length],
-  };
+    .map(([name]) => normalizeCameraGroupName(name));
 }

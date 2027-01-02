@@ -4,9 +4,10 @@ import nextIncidentSvg from "@iracedeck/icons/replay-markers/next-incident.svg";
 import nextManualSvg from "@iracedeck/icons/replay-markers/next-manual.svg";
 import previousIncidentSvg from "@iracedeck/icons/replay-markers/previous-incident.svg";
 import previousManualSvg from "@iracedeck/icons/replay-markers/previous-manual.svg";
+import type { MarkerOrigin } from "@iracedeck/sim-contract";
 import { describe, expect, it } from "vitest";
 
-import { type MarkerOrigin, markerOriginCaption, originBadgeTemplateValues } from "./marker-origin.js";
+import { markerOriginCaption, originBadgeTemplateValues } from "./marker-origin.js";
 
 const incident: MarkerOrigin = { kind: "incident", count: 2 };
 const manual: MarkerOrigin = { kind: "manual" };

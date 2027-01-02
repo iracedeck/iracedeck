@@ -1,16 +1,15 @@
 /**
  * Auto Group on Car Change's pure half (#1656,
  * `docs/superpowers/specs/2026-11-08-issue-1656-auto-camera-group-on-car-change.md`):
- * the two settings fields a key and a dial store, the list they resolve to,
- * the candidates that list leaves in the current session, and the pick of the
- * next group. The run itself (ticks, the send) is in
+ * the two settings fields a key and a dial store, the list they resolve to and
+ * the pick of the next group. The run itself (ticks, the send) is in
  * `auto-group.ts`; this leaf reads no telemetry, settings or SDK, so the key,
  * the dial and the run share one answer.
  */
-import type { CameraGroup } from "@iracedeck/iracing-sdk";
+import { foldCameraGroupName } from "@iracedeck/app-constants";
 import z from "zod";
 
-import { foldGroupName, matchSessionGroup, parseGroupSubset, resolveEnabledSessionGroups } from "./camera-groups.js";
+import { type NumberedGroup, parseGroupSubset } from "./camera-groups.js";
 
 /**
  * The groups a fresh key or dial has ticked (spec decision 6): the three every
@@ -45,51 +44,19 @@ export function autoGroupNames(raw: string | Record<string, unknown> | undefined
   return parseGroupSubset(raw) ?? [...AUTO_GROUP_DEFAULT_GROUPS];
 }
 
-/** The list resolved against the session: what can be picked, and the names that could not be. */
-export interface AutoGroupCandidates {
-  /** The session groups the names resolve to, each once, in the session's order. */
-  readonly groups: CameraGroup[];
-  /** Ticked names the session has no group for, skipped silently (logged at debug). */
-  readonly missing: string[];
-  /** Ticked names matching several groups that differ only in case, skipped. */
-  readonly ambiguous: string[];
-}
-
-/**
- * The candidates for the next pick: the ticked names the session has, matched
- * with #1653's lookup (`resolveEnabledSessionGroups`), in the sim's group
- * order. Expects `normalizeSessionGroups` output.
- */
-export function autoGroupCandidates(names: readonly string[], sessionGroups: CameraGroup[]): AutoGroupCandidates {
-  const resolved = resolveEnabledSessionGroups([...names], sessionGroups);
-  const missing = names.filter((name) => matchSessionGroup(sessionGroups, name).kind === "absent");
-
-  return { groups: resolved.groups, missing, ambiguous: resolved.ambiguous };
-}
-
-/**
- * Whether an Auto Group key shows its N/A state (spec decision 5, the
- * tri-state toggle convention): a session's group list is loaded and the list leaves no
- * candidate in it, an empty list included. With no session there is nothing
- * to judge by, so never.
- */
-export function isAutoGroupUnavailable(names: readonly string[], sessionGroups: CameraGroup[]): boolean {
-  return sessionGroups.length > 0 && autoGroupCandidates(names, sessionGroups).groups.length === 0;
-}
-
 /**
  * Where `name` sits among the candidates: an exact match first, then the one
  * candidate differing from it only in case; -1 when gone, or when two or more
  * differ from it only in case, since which of them was picked cannot be told
- * (as `matchSessionGroup` refuses such a name), and In order starts over.
+ * (as `matchCameraGroup` refuses such a name), and In order starts over.
  */
-function indexOfName(candidates: CameraGroup[], name: string): number {
+function indexOfName(candidates: readonly NumberedGroup[], name: string): number {
   const exact = candidates.findIndex((g) => g.groupName === name);
 
   if (exact !== -1) return exact;
 
-  const folded = foldGroupName(name);
-  const matches = candidates.flatMap((g, index) => (foldGroupName(g.groupName) === folded ? [index] : []));
+  const folded = foldCameraGroupName(name);
+  const matches = candidates.flatMap((g, index) => (foldCameraGroupName(g.groupName) === folded ? [index] : []));
 
   return matches.length === 1 ? matches[0] : -1;
 }
@@ -109,13 +76,13 @@ function indexOfName(candidates: CameraGroup[], name: string): number {
  *
  * `currentGroupNum` is telemetry's `CamGroupNumber`, null when unknown.
  */
-export function pickAutoGroup(
-  candidates: CameraGroup[],
+export function pickAutoGroup<Group extends NumberedGroup>(
+  candidates: readonly Group[],
   currentGroupNum: number | null,
   pick: AutoGroupPick,
   lastPickedName: string | null,
   random: () => number = Math.random,
-): CameraGroup | null {
+): Group | null {
   if (candidates.length === 0) return null;
 
   if (pick === "random") {

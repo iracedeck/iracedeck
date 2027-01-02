@@ -8,6 +8,8 @@ import { type ReplayState, type StateGroupProvider, type StateSignal, UNKNOWN_RE
 
 import { getReplayGateRecord, subscribeReplayGate } from "./replay-command-gate.js";
 import { recordStepSource } from "./replay-key-presses.js";
+import { onMarkersChange } from "./replay-marker-presses.js";
+import { markersState } from "./replay-markers-view.js";
 import { createReplayMomentReader, isMidSeek, isMoving, isPausedReplay, type ReplayMoment } from "./replay-moment.js";
 import { type ReplayPlace, replayPlaceAt } from "./replay-place.js";
 import { onReplaySearchChange } from "./replay-search-queue.js";
@@ -36,7 +38,11 @@ const HOLD_LAPSED_MS = REPLAY_SPEED_HOLD_MS + 10;
 /** How often a paused replay and a move on its way are looked at (ms): no tick tells of either. */
 const FOLLOW_MS = 50;
 
-/** Whether what a button shows can differ between the two. Live, a tick changes nothing of the replay. */
+/**
+ * Whether what a button shows can differ between the two. Not asked of what
+ * moves with the live end of the recording, such as how far a marker is: the
+ * translator's own update brings that.
+ */
 function hasNews(before: ReplayMoment, after: ReplayMoment): boolean {
   return (
     before.isOnScreen ||
@@ -45,7 +51,8 @@ function hasNews(before: ReplayMoment, after: ReplayMoment): boolean {
     before.resumeSpeed !== after.resumeSpeed ||
     before.hasRace !== after.hasRace ||
     before.searchFor !== after.searchFor ||
-    before.searchStepsLeft !== after.searchStepsLeft
+    before.searchStepsLeft !== after.searchStepsLeft ||
+    before.markers?.markers !== after.markers?.markers
   );
 }
 
@@ -155,6 +162,7 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
           }),
           subscribeReplayGate(check),
           onReplaySearchChange(check),
+          onMarkersChange(check),
           onReplaySpeedChanged(() => {
             checkOnceLapsed();
             check();
@@ -190,6 +198,7 @@ export function createReplayStateGroup({ onTick }: ReplayStateReads): ReplayStat
         hasRace: at.hasRace,
         resumeSpeed: at.resumeSpeed,
         search: at.searchFor && { for: at.searchFor, stepsLeft: at.searchStepsLeft },
+        markers: at.markers && markersState(at.markers),
       });
     },
   };

@@ -3,7 +3,7 @@ title: Press Sounds
 description: Hear a single bleep when a key or dial press acts and a double bleep when a hold reaches the long-press threshold, so you know a press landed without looking at the deck.
 ---
 
-Press Sounds lets you hear your presses land. A short **single bleep** confirms a tap, and a **double bleep** — two of the same short notes — tells you a held key or dial has reached the long-press threshold. It is made for VR and for anyone who would rather keep their eyes on the track than check the deck.
+Press Sounds lets you hear your presses land. A short **single bleep** confirms a tap, and a **double bleep** — two of the same short notes — confirms a long press: on a key or a dial, let go when you hear it. It is made for VR and for anyone who would rather keep their eyes on the track than check the deck.
 
 **It is off by default.** Nothing plays until you choose a sound.
 
@@ -33,8 +33,14 @@ The single bleep plays at the moment the press acts. It tells you the deck took 
 The double bleep plays once, at the long-press threshold, and never again however long you keep holding:
 
 - **On a dual-press key or a Stream Deck+ dial**, the double bleep means "let go now and you get the long-press action". Hold until you hear it, then release.
-- **On the keys you hold down to keep a control engaged** — Car Control's Starter, Headlight Flash, Handbrake, Second Clutch, and Enter/Exit/Tow and Escape without auto-hold; Setup Hybrid's Boost and Regen; Splits & Reference's Active Reset Run — the press bleeps once as the control engages and twice once you have held it past the threshold. Look Direction is the exception: it bleeps once as the look starts and never twice, since a look is held on nearly every glance.
 - **A Long Touch on the touch strip** bleeps twice.
+
+**A key you hold down to keep something going never bleeps twice.** It bleeps once as you press, then stays silent until you let go, because a double bleep partway through would sound like the cue to release. These are:
+
+- Car Control's **Starter**, **Headlight Flash**, **Enter/Exit/Tow**, **Escape**, **Handbrake** and **Second Clutch**
+- Setup Hybrid's **Boost** and **Regen**
+- Splits & Reference's **Reset to Start Point**
+- **Look Direction**
 
 Keys whose hold just repeats, such as the setup **+ / −** keys, never bleep twice: letting go of a repeating key only stops it, so there is nothing for the double bleep to promise.
 

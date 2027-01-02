@@ -67,14 +67,14 @@ export interface DialGestures {
 
 /** The common case: the four `*Action` slots of a dial settings object, unresolved. */
 export function gestureSlots(dial: {
-  pressAction: string;
-  longPressAction: string;
+  pressAction?: string;
+  longPressAction?: string;
   tapAction: string;
   longTouchAction: string;
 }): DialGestures {
   return {
-    press: dial.pressAction,
-    longPress: dial.longPressAction,
+    press: dial.pressAction ?? null,
+    longPress: dial.longPressAction ?? null,
     tap: dial.tapAction,
     longTouch: dial.longTouchAction,
   };

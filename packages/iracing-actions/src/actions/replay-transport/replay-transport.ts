@@ -1,19 +1,9 @@
 import {
-  assembleIcon,
   CommonSettings,
   ConnectionStateAwareAction,
-  getGlobalBorderSettings,
-  getGlobalGraphicSettings,
-  getGlobalTitleSettings,
   type IDeckDialDownEvent,
   type IDeckDialRotateEvent,
-  type IDeckDidReceiveSettingsEvent,
   type IDeckKeyDownEvent,
-  type IDeckWillAppearEvent,
-  resolveBorderSettings,
-  resolveGraphicSettings,
-  resolveIconColors,
-  resolveTitleSettings,
 } from "@iracedeck/deck-core";
 import fastForwardIconSvg from "@iracedeck/icons/replay-transport/fast-forward.svg";
 import frameBackwardIconSvg from "@iracedeck/icons/replay-transport/frame-backward.svg";
@@ -25,10 +15,10 @@ import slowMotionIconSvg from "@iracedeck/icons/replay-transport/slow-motion.svg
 import stopIconSvg from "@iracedeck/icons/replay-transport/stop.svg";
 import { type ReplayCommand } from "@iracedeck/iracing-sdk";
 import { pressReplayCommand, type ReplayGateCommand } from "@iracedeck/replay-engine";
-import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+import { type KeyFace, staticKeyView } from "../../shared/static-key.js";
 
 type TransportAction =
   "play" | "pause" | "stop" | "fast-forward" | "rewind" | "slow-motion" | "frame-forward" | "frame-backward";
@@ -104,25 +94,9 @@ const TRANSPORT_LOG_NAMES: Record<TransportAction, string> = {
   "frame-backward": "Frame backward",
 };
 
-/**
- * @internal Exported for testing
- *
- * Generates an SVG data URI icon for the replay transport action.
- */
-export function generateReplayTransportSvg(settings: ReplayTransportSettings): string {
-  const { transport } = settings;
-
-  const iconSvg = REPLAY_TRANSPORT_ICONS[transport] || REPLAY_TRANSPORT_ICONS["play"];
-  const defaultTitle = REPLAY_TRANSPORT_TITLES[transport] || REPLAY_TRANSPORT_TITLES["play"];
-
-  const colors = resolveIconColors(iconSvg, getGlobalColors(), settings.colorOverrides);
-  const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, defaultTitle);
-
-  const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
-
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
-
-  return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic });
+/** @internal Exported for testing */
+export function replayTransportFace({ transport }: Pick<ReplayTransportSettings, "transport">): KeyFace {
+  return { iconSvg: REPLAY_TRANSPORT_ICONS[transport], title: REPLAY_TRANSPORT_TITLES[transport] };
 }
 
 /**
@@ -133,17 +107,11 @@ export function generateReplayTransportSvg(settings: ReplayTransportSettings): s
 export const REPLAY_TRANSPORT_UUID = "com.iracedeck.sd.core.replay-transport" as const;
 
 export class ReplayTransport extends ConnectionStateAwareAction<ReplayTransportSettings> {
-  override async onWillAppear(ev: IDeckWillAppearEvent<ReplayTransportSettings>): Promise<void> {
-    await super.onWillAppear(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.updateDisplay(ev, settings);
-  }
-
-  override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<ReplayTransportSettings>): Promise<void> {
-    await super.onDidReceiveSettings(ev);
-    const settings = this.parseSettings(ev.payload.settings);
-    await this.updateDisplay(ev, settings);
-  }
+  protected override readonly keyView = staticKeyView<ReplayTransportSettings>({
+    readSettings: (stored) => this.parseSettings(stored),
+    needs: () => null,
+    face: replayTransportFace,
+  });
 
   override async onKeyDown(ev: IDeckKeyDownEvent<ReplayTransportSettings>): Promise<void> {
     this.logger.info("Key down received");
@@ -189,15 +157,5 @@ export class ReplayTransport extends ConnectionStateAwareAction<ReplayTransportS
 
     this.logger.info(`${TRANSPORT_LOG_NAMES[transport]} executed`);
     this.logger.debug(`Result: ${success}`);
-  }
-
-  private async updateDisplay(
-    ev: IDeckWillAppearEvent<ReplayTransportSettings> | IDeckDidReceiveSettingsEvent<ReplayTransportSettings>,
-    settings: ReplayTransportSettings,
-  ): Promise<void> {
-    const svgDataUri = generateReplayTransportSvg(settings);
-    await ev.action.setTitle("");
-    await this.setKeyImage(ev, svgDataUri);
-    this.setRegenerateCallback(ev.action.id, () => generateReplayTransportSvg(settings));
   }
 }

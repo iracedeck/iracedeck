@@ -13,6 +13,12 @@
  */
 import type { RaceFlag, UnitSystem } from "@iracedeck/app-constants";
 
+/** What the engine is doing: standing still, turned by the starter, or running by itself. */
+export type EngineState = "stopped" | "cranking" | "running";
+
+/** How near DRS is to use: not at all, from the next zone on, now, or in use. */
+export type DrsState = "unavailable" | "next-zone" | "ready" | "active";
+
 /**
  * The driver's own car. What moves with it (its speed, gear, engine, heading)
  * is `null` while the driver isn't out in it, a replay on screen included.
@@ -23,16 +29,37 @@ export interface CarState {
    * keep something under, not to show. `null` when the sim doesn't say.
    */
   readonly id: string | null;
+  /** The number on it, without a `#`. `null` when the sim doesn't say. */
+  readonly number: string | null;
+  /** Whether the driver is in the car, on the track or in the pits. Watching a replay from there doesn't change it. */
+  readonly isDriverIn: boolean | null;
+  /** Whether it stands in its own pit stall. */
+  readonly isInPitStall: boolean | null;
   /** m/s. */
   readonly speed: number | null;
   /** -1 in reverse, 0 in neutral, then the gear's number. */
   readonly gear: number | null;
   /** Revolutions a minute. */
   readonly engineSpeed: number | null;
+  /** `null` while the driver isn't out in the car, as with the ignition. */
+  readonly engine: EngineState | null;
+  readonly ignitionOn: boolean | null;
   /** °C. */
   readonly waterTemperature: number | null;
   /** °C. */
   readonly oilTemperature: number | null;
+  /** Whether the pit limiter holds the car back, or `null` when the car has none. */
+  readonly pitLimiterOn: boolean | null;
+  /** Whether push to pass is in use, or `null` when the car has none. */
+  readonly pushToPassOn: boolean | null;
+  /** `null` when the car has none. */
+  readonly drs: DrsState | null;
+  /** Whether the driver can tear a film off a visor. `null` while the driver isn't out in the car, as with the wipers. */
+  readonly hasVisorTearoffs: boolean | null;
+  /** Whether the wipers can be switched on and off. */
+  readonly hasWiperSwitch: boolean | null;
+  /** Whether the wipers can be asked for a single wipe. */
+  readonly hasSingleWipe: boolean | null;
   /** Whether traction control is on, or `null` when the car has none or doesn't say. */
   readonly tractionControlOn: boolean | null;
   /** Traction control 1 as the car shows it, or `null` when the car has none. */
@@ -85,6 +112,15 @@ export interface CarState {
   readonly rearAntiRollBar: number | null;
   /** The power steering setting, as the car shows it, or `null` when the car has none. */
   readonly powerSteering: number | null;
+  /**
+   * The force the wheel's feedback tops out at, in newton metres: a lower one is
+   * a stronger wheel, since the feedback reaches its full strength sooner.
+   */
+  readonly steeringMaxForce: number | null;
+  /** The page the car's first dash display is on. */
+  readonly dashPage1: number | null;
+  /** The page the car's second dash display is on. */
+  readonly dashPage2: number | null;
   /** How far the left weight jacker is moved from its middle, -1 to 1, or `null` when the car has none. */
   readonly leftWeightJacker: number | null;
   /** How far the right weight jacker is moved from its middle, -1 to 1, or `null` when the car has none. */
@@ -157,8 +193,27 @@ export interface RaceState {
 export type TrackWetnessLevel =
   "dry" | "mostly-dry" | "very-lightly-wet" | "lightly-wet" | "moderately-wet" | "very-wet" | "extremely-wet";
 
+/** What a session is for. One of a sort the sim has no name for here counts as a race. */
+export type SessionKind = "test" | "practice" | "qualifying" | "warmup" | "race";
+
+/** One car entered in the session. */
+export interface SessionEntry {
+  /** What the sim tells its cars apart by, the same for as long as the session lasts. */
+  readonly id: number;
+  /** Its number as it is written. */
+  readonly number: string;
+  /** Its driver's last name, `null` when the sim gives none. */
+  readonly lastName: string | null;
+}
+
 /** The session the driver is in. */
 export interface SessionState {
+  /** `null` when the sim doesn't say. */
+  readonly kind: SessionKind | null;
+  /** Whether it has gone green: `false` while the cars get in, line up and follow the pace car. */
+  readonly hasStarted: boolean | null;
+  /** Every car entered, by number, without the pace car and those who only watch; `null` when the sim gives no list. */
+  readonly entries: readonly SessionEntry[] | null;
   /** The lap the driver is on, or `null` when the sim has no count for them. */
   readonly lap: number | null;
   /** Seconds the lap under way has taken, or `null` while the driver isn't out in the car. */
@@ -253,6 +308,8 @@ export interface PitState {
   readonly leftRearSpring: number | null;
   /** The same for the right rear spring. */
   readonly rightRearSpring: number | null;
+  /** The speed limit on the pit road, in m/s, or `null` when the sim doesn't say. */
+  readonly speedLimit: number | null;
   /** Whether the crew is at work on the car now, or `null` when the sim doesn't say. */
   readonly isServicing: boolean | null;
   /** Whether fuel is asked for, or `null` when the sim doesn't say, as with all that is asked for below. */
@@ -291,6 +348,54 @@ export interface StepsEitherWay {
   readonly forward: boolean;
 }
 
+/**
+ * Where a marker came from: one the driver placed, or one added at an incident
+ * of theirs, with how many incidents they had by then (`null` when that isn't
+ * known).
+ */
+export type MarkerOrigin = { readonly kind: "manual" } | { readonly kind: "incident"; readonly count: number | null };
+
+/** One of the markers. */
+export interface MarkerPick {
+  /** Which of them it is, 1 the first of the recording. */
+  readonly number: number;
+  /** `null` for a marker of a kind this version doesn't know. */
+  readonly origin: MarkerOrigin | null;
+}
+
+/** A marker, and how far from it the driver is. */
+export interface NearMarker extends MarkerPick {
+  /**
+   * Whole seconds of the recording to it, rounded up, or to where the driver
+   * was when they placed it if that is nearer.
+   */
+  readonly within: number;
+}
+
+/**
+ * The moments of the session's recording that were marked, to jump back to. They
+ * are iRaceDeck's own: no sim knows of them.
+ */
+export interface ReplayMarkersState {
+  /** Where each is, in seconds into the recording, the first of the recording first. */
+  readonly places: readonly number[];
+  /** How far into the recording what is on screen is, in seconds: its end when that is the live session. */
+  readonly at: number;
+  /** Whether another can be added: not while the session isn't recorded. */
+  readonly canAdd: boolean;
+  /** The number of the one whose moment plays now, or `null`. */
+  readonly playing: number | null;
+  /** Where the one being reviewed came from, up to ten seconds past it, or `null` with none. */
+  readonly reviewed: MarkerOrigin | null;
+  /** Where a step either way leads, or `null` when it leads nowhere: never outside a replay. */
+  readonly next: MarkerPick | null;
+  readonly previous: MarkerPick | null;
+  /** The nearest one, or `null` with none. */
+  readonly nearest: NearMarker | null;
+  /** The nearest one that wasn't added at an incident, or `null` with none. */
+  readonly nearestOwn: NearMarker | null;
+}
+
 /** The replay on screen. Where a jump is under way, its place is where the jump leads. */
 export interface ReplayState {
   /** Whether there is one on screen, rather than the live session. */
@@ -317,9 +422,11 @@ export interface ReplayState {
   readonly canStep: { readonly lap: StepsEitherWay; readonly session: StepsEitherWay };
   /** The steps the sim is still looking for, one after the other: how many are left, negative backwards. `null` with none. */
   readonly search: { readonly for: "lap" | "session" | "incident"; readonly stepsLeft: number } | null;
+  /** The markers of the session, in a replay and live alike; `null` while they or the place on screen can't be told. */
+  readonly markers: ReplayMarkersState | null;
 }
 
-/** The car on camera, in a replay and live alike. */
+/** The car on camera and the camera it is seen from, in a replay and live alike. */
 export interface CameraState {
   /** Its number as it is written, or `null` with no car on camera. */
   readonly carNumber: string | null;
@@ -331,6 +438,17 @@ export interface CameraState {
   readonly position: number | null;
   /** Whether the driver has a car the camera can go to. */
   readonly canShowMyCar: boolean;
+  /** The camera group in use, by name, or `null` while the sim names none. */
+  readonly group: string | null;
+  /** Every camera group of this session by name, in the order they are stepped through; `null` while that isn't known. */
+  readonly groups: readonly string[] | null;
+  /** The camera of the group in use, by name, or `null` while the sim names none. */
+  readonly subCamera: string | null;
+  /**
+   * The cameras of the group either side of the one in use, `null` in a group of
+   * one. A guide only: the sim itself picks where a step goes.
+   */
+  readonly subCamerasBeside: { readonly previous: string; readonly next: string } | null;
   /**
    * The cars the camera would go to one step either way, each `null` while that
    * can't be told: the numbers of those behind and ahead on the track, and of

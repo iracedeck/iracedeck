@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  * global setting, so the key and the four stored values are a contract with
  * `GlobalSettingsSchema`: a renamed option value would be written by the
  * window, caught by the schema's `.catch`, and silently read back as "none".
- * The two Test buttons name preview kinds that `runAudioPreview` must accept;
+ * The two Test buttons name preview kinds that `runPressSoundPreview` must accept;
  * both sides are literals that cannot import each other, so they are pinned here.
  */
 const partialsDir = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), "../../partials");

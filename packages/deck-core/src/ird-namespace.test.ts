@@ -62,6 +62,17 @@ describe("the ird template variables", () => {
 
     expect(shown).toMatchInlineSnapshot(`
       {
+        "car.drs": [
+          "Unavailable",
+          "Next zone",
+          "Ready",
+          "Active",
+        ],
+        "car.engine": [
+          "Stopped",
+          "Cranking",
+          "Running",
+        ],
         "display.unitSystem": [
           "Metric",
           "Imperial",
@@ -84,6 +95,13 @@ describe("the ird template variables", () => {
           "White",
           "Checkered",
           "Green",
+        ],
+        "session.kind": [
+          "Test",
+          "Practice",
+          "Qualifying",
+          "Warmup",
+          "Race",
         ],
         "session.trackWetness": [
           "Dry",

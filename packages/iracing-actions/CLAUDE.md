@@ -4,10 +4,9 @@ The platform-agnostic iRaceDeck action classes, one folder per action under `src
 
 - `@iracedeck/deck-core` — the deck abstraction.
 - `@iracedeck/deck-iracing` — the iRacing side (#1351): `SimIRacingAction`, `getCommands()`, the fuel helpers the `DisplayUnits`-taking unit helpers, and the car picks (`/car-picks`, #1806).
-- `@iracedeck/sim-contract` — the neutral state and intents of an action that has moved (#714): the setup actions, Session Info and Replay Control so far. How one moves: that package's `CLAUDE.md`.
+- `@iracedeck/sim-contract` — the neutral state and intents every action reads and sends (#714). How: that package's `CLAUDE.md`. What still uses iRacing directly, and why, is listed in `scripts/lib/sim-use-list.mjs`.
 - `@iracedeck/app-constants` — shared constants and their pure helpers (#1364), the sim-neutral display units among them (#1662).
-- `@iracedeck/replay-store` — the per-session replay store, for Replay Markers.
-- `@iracedeck/replay-engine` — every replay command an action that has not moved sends (#1467).
+- `@iracedeck/replay-engine` — the replay commands of the three old replay actions, and Auto Group's camera switch (#1467).
 - `@iracedeck/diagnostics` — Telemetry Control's Capture Profile (#1367) and Take Snapshot (#1387). The telemetry a snapshot writes is the tick its plugin state was computed from; `selectSnapshotTelemetry` has the rule and why.
 
 ## Package Structure
@@ -25,12 +24,6 @@ src/
     race-admin/                          # Same layout plus non-action helper modules
                                          # (commands, modes, #732 selector slot math + icon,
                                          # #491 useViewedCar settings migration)
-    replay-markers/                      # Same layout plus the dial split (#1230): the schema
-                                         # both surfaces parse (replay-markers-settings.ts), the
-                                         # store operations both share (replay-markers-ops.ts),
-                                         # the manual / incident caption and band
-                                         # (marker-origin.ts, #1854), and the dial
-                                         # surface (replay-markers-dial-surface.ts)
     replay-control/                      # Same layout plus the dial on the neutral contract
                                          # (#1316, #2143): its schema (replay-control-dial-settings.ts),
                                          # what each mode turns and reads (-dial-modes.ts), its
@@ -41,10 +34,10 @@ src/
                                          # (replay-switch-target-value.ts, #1806); the
                                          # replay engine they drive is @iracedeck/replay-engine
                                          # (#1467)
-    comms-catalog.ts                     # Authoritative per-(action, mode) comms source (#612)
+    action-commands.ts                   # What every (action, mode) asks for (#612, #714)
     usage-catalog.ts                     # Each action's usage descriptor: schema + mode paths (#1814)
     data/                                # Shared template data
-      action-comms.json                  # GENERATED from comms-catalog.ts
+      action-comms.json                  # GENERATED from action-commands.ts and iRacing's routes
       docs-urls.json
       icon-defaults.json
       key-bindings.json
@@ -61,11 +54,9 @@ src/
   audio/                                 # Shared audio helpers: Race Engineer/Radar master gates and
                                          # the side effects of a gate change (feature-gates, #1007),
                                          # voice-sequence player + key-press acknowledgments
-                                         # (audio-toggles, playKeyAck, #1698), bus volume steppers (audio-volume) over the
-                                         # level readers (audio-levels), the volume step tick
-                                         # (volume-tick, #1455), the press sound player (press-sounds,
-                                         # #269), the audio session hold that keeps the device open
-                                         # while iRacing runs and a gate is on (audio-session-hold, #1347)
+                                         # (audio-toggles, playKeyAck, #1698), bus volume steppers (audio-volume).
+                                         # Level readers, volume tick, press sounds and the session
+                                         # hold are @iracedeck/audio-feedback's (#2293)
   icons/                                 # status-bar: tri-state (on/off/na) toggle indication shared
                                          # by status bars, state borders, and dial bar styling
   shared/                                # Cross-action utilities (see below)
@@ -75,9 +66,9 @@ icons/                                   # Dynamic SVG templates (telemetry-driv
 `src/shared/` holds cross-action utilities:
 
 - `adjust-styles.ts` — paired +/− key styles: style catalog, shared settings fields, the fresh-key seed (`freshKeyStyleFields`, #1928), repeat constants, value-source gating over VIEW_DEFS and the SVG renderer (spec: docs/superpowers/specs/2026-07-07-paired-adjust-key-styles-design.md). Used by the seven setup actions and, through `volume-key-styles.ts`, by the volume keys
-- `legacy-dial-seed.ts` — `legacyDialSettingSeed`: a dial surface's `seedDialFromLegacySetting` answer as the add-only `dial.setting` seed for `seedSettings` (#799, #1794)
-- `volume-key-styles.ts` — the same styles on the volume keys of Audio Controls and AI Spotter Controls (#1453). Each action keeps its own `RepeatController`, and every volume step, the first press and each repeat, goes through its `performVolumeStep`. An iRacing volume step ticks there (`tickIRacingVolumeStep`, #1455); a Race Engineer or Radar step ticks inside `audio-volume.ts`' step helper instead, so no surface ticks it a second time
-- `black-box.ts` — canonical black-box id↔global-key maps (boxes, the group's non-box controls, and Selected Control's press→key map, #1585), also consumed by `comms-catalog.ts`, plus `showBlackBox()`: it presses a different box first, then the target, because a black-box hotkey toggles and telemetry never reports the shown box (#818). Never tap a black-box key alone. How the two presses leave, keyboard or SimHub, is in its header (#962)
+- `legacy-dial-seed.ts` — `seedDialFromLegacySetting` and `legacyDialSettingSeed`: an old dial's setting as the add-only `dial.setting` seed for `seedSettings` (#799, #1794)
+- `volume-key-styles.ts` — the same styles on the volume keys of Audio Controls and AI Spotter Controls (#1453). Each action keeps its own `RepeatController`, and every volume step, the first press and each repeat, goes through its `performVolumeStep`. An iRacing volume step ticks there (`tickSimVolumeStep`, #1455); a Race Engineer or Radar step ticks inside `audio-volume.ts`' step helper instead, so no surface ticks it a second time
+- `black-box.ts` — canonical black-box id↔global-key maps (boxes, the group's non-box controls, and Selected Control's press→key map, #1585), which the commands of the black box modes read, plus `showBlackBox()`: it presses a different box first, then the target, because a black-box hotkey toggles and telemetry never reports the shown box (#818). Never tap a black-box key alone. How the two presses leave, keyboard or SimHub, is in its header (#962)
 - `car-pick-settings.ts` — the car picks' settings fields (#1806): `carPickFields`, spread into both actions' schemas so the stored names and their coercion are one definition. A car number keeps its leading zeros (#1353); a junk position reads as 1, and one too large is kept and refused at the press, never rewritten. Sim-free
 - `car-select-intent.ts` — per-device intent deciding what a selector car-key press means (admin target vs camera focus, #790). Armed pending and confirmed when a `select-car` key appears; an unconfirmed one is dropped after `SELECT_INTENT_CONFIRM_MS` (#1840; `profiles-and-devices.md`)
 - `dial-box.ts` — the dial "dash box" dispatcher + `dialAppearanceFields` settings fragment: `renderDialBox(canvas, args)` dispatches by the context's `DialCanvasProfile` to `renderStripBox` or `renderKnobBox` (#1013); an exhaustive switch, so a new profile stops compiling until it gets a drawing. Fourteen surfaces render through it, with colours from `resolveDialBoxColors` (#811). `DialBoxArgs`' optional slots (side markers, caption, caption mark, neighbours, `dimmed`) are additive: a surface that passes none draws exactly as before, which `dial-box-baseline.test.ts` pins on both canvases. Fuel Service, Audio Controls, Camera Controls and Black Box Selector draw their own strip/knob pairs over the same colours.
@@ -98,21 +89,24 @@ icons/                                   # Dynamic SVG templates (telemetry-driv
 - `dial-name-icon.ts` — plain two-line action-name image for dial contexts (#775). The surface sends it with `this.host.setDialNameCard(action, …)`, which sends it only where the profile has a name card (the strip): on a Stream Dock knob `setImage` IS the live screen (#1013, #1670). The `shared/dial-*` modules import deck-core, zod and each other only; `dial-sim-agnostic.test.ts` holds them to it (#1437)
 - `ffb-readout.ts` — the FFB force readout the Force Feedback dial shows (#1451): Nm, or iRacing's Strength derived from `SteeringWheelMaxForceNm`
 - `profile-entries.ts` — the one reader of the generated `actions/data/profiles.json` (#1375): the bundled profiles for a device type and the `_deviceProfiles` PI-dropdown updaters (#790, #1761), shared by Switch Profile, Race Admin's select-car and the focus-select-car mode of Replay Control and Camera Controls, which lists the device's selector grids only (#1840)
-- `repeat-controller.ts` — long-press hold-to-repeat timing. A repeating key arms it with `onKeyDown` and hands its first press to `runFirstPress` right after, with nothing awaited in between, so a repeat that comes due while that press is still in flight waits for it (#1693)
+- `dual-surface-action.ts` — the base of an action with a key and a dial (#2146): dial events to its surface, stored settings rewritten once, what either asks for sent. `command-action.ts` is it for keys with one look per mode and a dial that steps, whose whole definition is tables
+- `command-dial-surface.ts` — `CommandDialSurface`, turns, gestures and hold preview from a table of commands; every dial but Audio Controls', Fuel Service's and Replay Control's extends it
+- `press.ts` — what one press or step sends, read from the action's table of commands: an intent, or a binding only iRacing has
+- `static-key.ts` — `staticKeyView` and `drawKeyFace`: a key with one icon and title per mode, whatever the sim says
+- `repeat-controller.ts` — long-press hold-to-repeat timing. A repeating key arms it with `onKeyDown` and hands its first press to `runFirstPress` right after, with nothing awaited in between, so a repeat that comes due while that press is still in flight waits for it (#1693). `hold-to-repeat.ts` is a whole such key over it
 - `replay-busy-indicator.ts` — what the pressed replay key or dial shows while its press is worked on (#1437): working, waiting or not done, read only from the commander's progress (#2141) and sending nothing. A key or dial registers its context id as the token (`registerReplayBusySurface`) and draws from `getReplayBusyLook` (mapped to a mark in `replay-busy-mark.ts`). This package has no registration entry point, so `plugin-runtime`'s `registerActions` sets its logger (#1467)
 - `focus-select-car.ts` — Focus Car's press, for Replay Control and Camera Controls: it arms the device's focus intent and opens its selector grid (#790, #1806)
 - `replay-engine-deck.test-support.ts` — test-only: `engineOverDeck(base)` and `replayControlScopeOn(logger)` (*Tests*, below)
 - `setup-view.ts` — registry, formatters, and render helper for the setup actions' "View …" sub-modes (#541), drawn from a neutral `ViewReading`
 - `setup-action.ts` — the base of the seven setup actions (#714), with `setup-key-view.ts` and `setup-dial-surface.ts`. An action hands it two tables: its adjustments in `setup-<x>-modes.ts` (`setup-modes.ts`) and its dial in `setup-<x>-dial.ts`. `actions/setup-actions.test.ts` covers every mode, dial setting and gesture of all seven, so an action's own tests hold only what is special to it
-- `spotter-bindings.ts` — canonical AI Spotter control↔global-key map (`SPOTTER_GLOBAL_KEYS`, also consumed by `comms-catalog.ts`): the spotter has no SDK surface, and both AI Spotter Controls and the Audio Controls dial's Spotter mode dispatch its bindings (#809, #1015)
 - `switch-target-value.ts` — what a Switch by Car Number / Switch by Position key draws in its artwork (#1352, #1806): the value text and its fit to a frame, while each action's icons give the frame. Sim-free, so the website's icon gallery fills its samples through the same functions
 - `unavailable-look.ts` — `unavailableLook(colors, border)`, the grey look of a key whose press would do nothing right now, spread into the `assembleIcon` call in place of the resolved colours and border. A new "this key cannot act now" state uses it too, so the look stays one; the one exception is a tri-state toggle key, whose grey N/A status bar is its answer (`.claude/rules/icons.md`). It is not the disconnected look (#1599), which `deck-core`'s `BaseAction` draws over every key whose mode needs the sim: the two stack, and no action draws the disconnected look itself. An action whose mode works without the sim overrides `needsSim(settings)` (`.claude/rules/stream-deck-actions.md`).
 
 ### Replay and camera switches
 
-The replay engine is `@iracedeck/replay-engine` (#1467; `packages/replay-engine/CLAUDE.md` has its module map and rules). What stays here is the deck side: the busy indicator, what Replay Control's dial turns and shows, Replay Markers and its ops, and the legacy Replay Navigation, Replay Speed and Replay Transport actions. Replay Control's keys and dial name an intent (`replay-control-commands.ts`) and draw from `ird.replay` and `ird.camera`.
+The replay engine is `@iracedeck/replay-engine` (#1467; `packages/replay-engine/CLAUDE.md` has its module map and rules). What stays here is the deck side: the busy indicator, what Replay Control's dial turns and shows, Replay Markers' dial and keys, and the legacy Replay Navigation, Replay Speed and Replay Transport actions. Replay Control and Replay Markers name an intent and draw from `ird.replay` and `ird.camera`.
 
-Every action's camera switch goes through `requestCameraSwitch` (the engine's *One camera policy*): Camera Controls' keypad and dial (at their shared dispatch, `requestSwitch`) and Race Admin's Car Selector focus press; Replay Control reaches it through `deck-iracing`'s commander. What a caller here does:
+Every camera switch goes through `requestCameraSwitch` (the engine's *One camera policy*), which an intent reaches through `deck-iracing`'s commander (`camera-senders.ts`); only Auto Group calls it here. What a caller does:
 
 - **Pass a `stillValid`** that drops a switch whose context has left the screen or whose sim has gone (no telemetry). A replay left while it waited does not drop it, since iRacing takes a camera switch live too (#1840).
 - **Build the target inside `send`**, from the camera when the switch goes out; for a car pick, by calling the named send in `deck-iracing/src/car-picks/car-picks.ts` there.
@@ -130,15 +124,15 @@ The top-level `icons/` directory holds one 144x144 runtime template per dynamic-
 
 A Race Engineer line the plugin plays by path on the Voice channel (a key-press acknowledgment, the Settings window's voice Test, the radio check) goes through `playVoiceLine` in `audio/audio-toggles.ts`, never straight onto the channel: a direct play over a callout takes the scheduler's one completion callback and leaves the engineer silent until `stopAll` (#1698). Key-press acks call `playKeyAck` (`whenBusy: "interrupt"`), the Race Engineer on/off acks and the voice Test pass `"interrupt"` too, and the radio check passes `"skip"` (#1696). The Test and the on/off acks keep Voice audible past the master gate with `claimRaceEngineerBypass` in `audio-volume.ts`, whose release clears only its own claim; a caller runs the release itself on `"bus-busy"`. The engine side is in `packages/audio-scenarios/CLAUDE.md` (`scheduler.ts`).
 
-Press sounds (#269) are decided by `@iracedeck/deck-core`'s `withPressSounds`, which `plugin-runtime`'s `registerActions` wraps around every action; an action only declares its press shape (`keyPressShape`, `dialPressShape`, `touchPressShape`, the ones its surfaces need) and never plays a press sound itself. What plays is `audio/press-sounds.ts`, which reads neither the mode nor the connection, since the wrapper owns those gates. A Press sound other than `none` is the third gate of the audio session hold. Spec: docs/superpowers/specs/2026-10-28-issue-269-press-sounds.md.
+Press sounds (#269) are decided by `@iracedeck/deck-core`'s `withPressSounds`, which `plugin-runtime`'s `registerActions` wraps around every action; an action only declares its press shape (`keyPressShape`, `dialPressShape`, `touchPressShape`, the ones its surfaces need) and never plays a press sound itself. What plays is `@iracedeck/audio-feedback`'s `playPressSound`, which reads neither the mode nor the connection, since the wrapper owns those gates. Spec: docs/superpowers/specs/2026-10-28-issue-269-press-sounds.md.
 
 ## Action Pattern
 
-See `.claude/rules/stream-deck-actions.md` for the full requirements. An action that reads iRacing directly through `this.sdkController` (telemetry, session info, its own telemetry subscription) extends `@iracedeck/deck-iracing`'s `SimIRacingAction` instead, which adds the typed controller; one that only calls `getCommands()` does not need it. An action on the neutral contract (#714) reads no telemetry itself: it extends `ConnectionStateAwareAction`, draws from `keyView` / `dialView` and sends with `sendIntent`.
+See `.claude/rules/stream-deck-actions.md` for the full requirements. An action reads no telemetry itself (#714): it extends `ConnectionStateAwareAction`, or one of the bases in `shared/`, draws from `keyView` / `dialView` and sends with `sendIntent`. Only one that works with something iRacing alone has extends `@iracedeck/deck-iracing`'s `SimIRacingAction`, which adds the typed `sdkController`.
 
 ## Dial surfaces
 
-A dial-capable action routes its dial events to a `*-dial-surface.ts` module beside it; `fuel-service/fuel-dial-surface.ts` is the reference and `.claude/rules/encoders-and-touchscreen.md` holds the rules. Every surface extends `shared/dial-surface-base.ts` (#1589): `ReleaseDialSurfaceBase`, or `DialSurfaceBase` for Audio Controls, whose presses fire at `dialDown`. The base owns the per-context map, created only by the lifecycle events (`willAppear`, `didReceiveSettings`, through `ensureContext`) while the input events go through `inputContext` and never create one (#1329), the release press shapes (#269), and the timing of a press: `beginPress` reads the long-press threshold once and `endPress` classifies by that value, which the hold preview also gets (#1912). A surface writes `createContext`, `refreshContext` and `dialGestures`, and keeps its own `willDisappear` (which calls `forgetContext` where its teardown order requires), input members, rendering and throttling; one whose action has a `dialView` (#714) draws only its name card. Where `__FEATURE_DIAL_EXTENDED_GESTURES__` is off the hold preview is deck-core's one `NOOP_HOLD_PREVIEW`, never a local copy (#1329). A test that drives dial input makes the dial appear first, and every surface's test file runs `describeLateInput`.
+A dial-capable action routes its dial events to a `*-dial-surface.ts` module beside it; `fuel-service/fuel-dial-surface.ts` is the reference and `.claude/rules/encoders-and-touchscreen.md` holds the rules. Every surface extends `shared/dial-surface-base.ts` (#1589): `ReleaseDialSurfaceBase`, or `DialSurfaceBase` for Audio Controls, whose presses fire at `dialDown`. The base owns the per-context map, created only by the lifecycle events (`willAppear`, `didReceiveSettings`, through `ensureContext`) while the input events go through `inputContext` and never create one (#1329), the release press shapes (#269), and the timing of a press: `beginPress` reads the long-press threshold once and `endPress` classifies by that value, which the hold preview also gets (#1912). A surface writes `createContext`, `refreshContext` and `dialGestures`, and keeps its own `willDisappear` (which calls `forgetContext` where its teardown order requires), input members, rendering and throttling; the action's `dialView` (#714) draws the screen, so a surface draws only its name card. Where `__FEATURE_DIAL_EXTENDED_GESTURES__` is off the hold preview is deck-core's one `NOOP_HOLD_PREVIEW`, never a local copy (#1329). A test that drives dial input makes the dial appear first, and every surface's test file runs `describeLateInput`.
 
 Replay Control's dial keeps its rotation and its gestures in two tables, `DIAL_MODES` (`replay-control/replay-control-dial-modes.ts`) and `GESTURES` (`-dial-gestures.ts`): what a turn or gesture asks for, what the box reads and what a long press would lead to. A new one is one row there, plus its settings value, PI option and command.
 
@@ -146,9 +140,9 @@ Replay Control's dial keeps its rotation and its gestures in two tables, `DIAL_M
 
 Dial PIs switch between keypad and dial views through `@iracedeck/pi-components`' `dial-controller` partial; never a local `resolveController` / `applyDialView` (#1329).
 
-## Comms Catalog (#612)
+## Action commands (#612, #714)
 
-`src/actions/comms-catalog.ts` (in this package) is the authoritative record of how every (action, mode) talks to iRacing — API, key binding, or chat. An action that has moved (#714) declares its commands itself, and its entry is `describeModes(<commands>, IRACING_ROUTES)`. Editing it in a Claude Code session regenerates `data/action-comms.json` through the post-edit hook; run `pnpm generate:action-comms` from the repo root otherwise. A freshness test (`comms-catalog.test.ts`) fails when the committed JSON drifts from the catalog, and a cross-check verifies every keybind key exists in `key-bindings.json`. The full wiring (PI status line, icon overlay) is in `.claude/rules/stream-deck-actions.md` §"Per-Mode Communication Method & Binding Status".
+`src/actions/action-commands.ts` lists what every (action, mode) asks for: neutral intents, declared in the action's own `*-commands.ts` or `*-modes.ts`, or a descriptor of its own for something only iRacing has. `pnpm generate:action-comms` (the post-edit hook in a Claude Code session) joins it with `deck-iracing`'s routes into `data/action-comms.json`, and `action-commands.test.ts` guards both. The full wiring (PI status line, icon overlay) is in `.claude/rules/stream-deck-actions.md` §"Per-Mode Communication Method & Binding Status".
 
 ## Usage Catalog (#1814)
 

@@ -25,6 +25,9 @@ vi.mock("@iracedeck/event-bus", async (io) => (await import("../test-support/mod
 vi.mock("@iracedeck/sim-events-iracing", async (io) =>
   (await import("../test-support/module-mocks.js")).recordedModule(io),
 );
+vi.mock("@iracedeck/audio-feedback", async (io) =>
+  (await import("../test-support/module-mocks.js")).recordedModule(io),
+);
 vi.mock("@iracedeck/audio-service", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/audio-scenarios", async (io) =>
   (await import("../test-support/module-mocks.js")).recordedModule(io),
@@ -146,6 +149,23 @@ describe("initSettings", () => {
     (handlerDeps[0].switchProfile as (d: string, p: string) => void)("dev", "Default");
 
     expect(callLog).toContain("extension.switchProfile");
+  });
+
+  it("asks the deck's own sounds for a preview first, then the Race Engineer, and plays nothing for a kind neither knows (#2293)", () => {
+    implement("isPressSoundPreviewKind", (kind) => kind === "press-tap");
+    implement("isAudioPreviewKind", (kind) => kind === "radar");
+    const { handlerDeps } = boot();
+    const preview = handlerDeps[0].previewAudio as (kind: string) => void;
+    const played = (kind: string): string[] => {
+      callLog.length = 0;
+      preview(kind);
+
+      return callLog.filter((name) => name.startsWith("run"));
+    };
+
+    expect(played("press-tap")).toEqual(["runPressSoundPreview"]);
+    expect(played("radar")).toEqual(["runAudioPreview"]);
+    expect(played("nope")).toEqual([]);
   });
 
   it("routes the window's Capture CPU profile button to the shared capture service (#1338)", () => {

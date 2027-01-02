@@ -6,7 +6,6 @@
  * without importing the action that owns the surface.
  */
 import { CommonSettings } from "@iracedeck/deck-core";
-import { MARKER_DELETE_WINDOW_FRAMES } from "@iracedeck/replay-store";
 import z from "zod";
 
 import { dialAppearanceFields } from "../../shared/dial-box.js";
@@ -29,10 +28,9 @@ export const SECONDS_BACK_MAX = 60;
 /**
  * @internal Exported for testing
  *
- * The Delete Window's default in whole seconds (#1454): the store's 10 s
- * window, so the number lives in one place and an existing key keeps it.
+ * The Delete Window's default in whole seconds (#1454).
  */
-export const DELETE_WINDOW_DEFAULT = MARKER_DELETE_WINDOW_FRAMES / 60;
+export const DELETE_WINDOW_DEFAULT = 10;
 const DELETE_WINDOW_MIN = 1;
 const DELETE_WINDOW_MAX = 60;
 

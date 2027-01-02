@@ -48,9 +48,10 @@ const hoisted = vi.hoisted(() => {
   };
 });
 
-// The tick module is its own unit (volume-tick.test.ts); here only what the
+// The tick module is its own unit (audio-feedback's volume-tick.test.ts); here only what the
 // step helpers ask of it is checked: one tick per applied step, at the new level.
-vi.mock("./volume-tick.js", () => ({
+vi.mock("@iracedeck/audio-feedback", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@iracedeck/audio-feedback")>()),
   playVolumeTick: hoisted.playVolumeTick,
 }));
 

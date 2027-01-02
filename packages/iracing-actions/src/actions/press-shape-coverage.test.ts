@@ -18,8 +18,8 @@ import { describe, expect, it } from "vitest";
  * handles a touch must declare `touchPressShape`, or every touch clicks, a
  * gesture set to None included, and a Long Touch clicks instead of bleeping.
  *
- * The setup actions have all of these from their base, `shared/setup-action.ts`
- * (#714), which is scanned like an action's own source.
+ * An action may have any of these from a base in `shared/` (#714), which is
+ * scanned like an action's own source.
  */
 
 const ACTIONS_DIR = import.meta.dirname;
@@ -30,11 +30,10 @@ interface ActionSource {
   text: string;
 }
 
-/** The base of the setup actions: what it declares, each of them has. */
-const SETUP_BASE: ActionSource = {
-  file: "shared/setup-action.ts",
-  text: readFileSync(join(ACTIONS_DIR, "../shared/setup-action.ts"), "utf8"),
-};
+/** The bases in `shared/`: what one declares, every action on it has. */
+const SHARED_BASES: readonly ActionSource[] = ["dual-surface-action.ts", "command-action.ts", "setup-action.ts"].map(
+  (name) => ({ file: `shared/${name}`, text: readFileSync(join(ACTIONS_DIR, "../shared", name), "utf8") }),
+);
 
 function actionSources(): ActionSource[] {
   const found: ActionSource[] = [];
@@ -49,7 +48,7 @@ function actionSources(): ActionSource[] {
     }
   }
 
-  return [...found, SETUP_BASE];
+  return [...found, ...SHARED_BASES];
 }
 
 /** A `<name>(` member declared on a class: indented, optionally `override`, followed by its parameter list. */
@@ -72,9 +71,14 @@ function sourceDeclaringUuid(uuid: string): ActionSource | undefined {
   return sources.find((s) => new RegExp(`_UUID\\s*=\\s*"${uuid.replace(/\./g, "\\.")}"`).test(s.text));
 }
 
-/** Whether an action declares a member, itself or through the setup actions' base. */
+/** Whether an action declares a member, itself or through a base in `shared/`. */
 function hasMember({ text }: ActionSource, name: Parameters<typeof declaresMember>[1]): boolean {
-  return declaresMember(text, name) || (/\bextends SetupAction</.test(text) && declaresMember(SETUP_BASE.text, name));
+  if (declaresMember(text, name)) return true;
+
+  const parent = /\bclass \w+[^{]*?\bextends (\w+)</s.exec(text)?.[1];
+  const base = SHARED_BASES.find((candidate) => candidate.text.includes(`abstract class ${parent}<`));
+
+  return base !== undefined && hasMember(base, name);
 }
 
 const encoders = encoderUuids();
@@ -131,7 +135,7 @@ describe("press shape coverage (#269)", () => {
 
   it("finds the actions that handle a touch", () => {
     expect(touchSources.map((s) => s.file)).toEqual(
-      expect.arrayContaining(["shared/setup-action.ts", "fuel-service/fuel-service.ts"]),
+      expect.arrayContaining(["shared/dual-surface-action.ts", "fuel-service/fuel-service.ts"]),
     );
   });
 

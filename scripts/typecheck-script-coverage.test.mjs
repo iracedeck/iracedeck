@@ -490,7 +490,7 @@ describe("every package with TypeScript is covered by pnpm typecheck", () => {
     const found = testFilesOnDisk(join(repoRoot, "packages", "iracing-actions"));
     expect(found.length).toBeGreaterThan(0);
     expect(found).toContain(
-      toPosix(join(repoRoot, "packages", "iracing-actions", "src", "actions", "comms-catalog.test.ts")),
+      toPosix(join(repoRoot, "packages", "iracing-actions", "src", "actions", "action-commands.test.ts")),
     );
     expect(found.filter((f) => f.includes("/node_modules/") || f.includes("/dist/") || f.includes("/build/"))).toEqual(
       [],

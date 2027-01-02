@@ -18,6 +18,7 @@
  */
 import { SETTINGS_WINDOW_HTML } from "@iracedeck/app-constants";
 import { createUpdateCheckService } from "@iracedeck/app-updates";
+import { isPressSoundPreviewKind, runPressSoundPreview } from "@iracedeck/audio-feedback";
 import { getPluginVersion, getSimHub, isSimHubReachable } from "@iracedeck/deck-core";
 import { readCurrentCameraGroups } from "@iracedeck/deck-iracing";
 import { getCpuProfileCapture, initializeCpuProfileCapture } from "@iracedeck/diagnostics";
@@ -130,7 +131,10 @@ export function initSettingsWindow({
       readSettings: () => getGlobalSettings(),
       // The window's Race Engineer Test buttons — same runner as the Pit Crew action.
       previewAudio: (kind) => {
-        if (isAudioPreviewKind(kind)) runAudioPreview(kind, core.adapter.createLogger("AudioPreview"));
+        const logger = core.adapter.createLogger("AudioPreview");
+
+        if (isPressSoundPreviewKind(kind)) runPressSoundPreview(kind, logger);
+        else if (isAudioPreviewKind(kind)) runAudioPreview(kind, logger);
       },
       // Unlike a PI, the window has no implicit device: it names one. Same
       // dispatch as the PI's accordion buttons (suffix per #753, history per #762).

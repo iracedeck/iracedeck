@@ -11,7 +11,8 @@ import { AudioControlsSettings } from "./audio-controls/audio-controls-settings.
 import { AudioControls } from "./audio-controls/audio-controls.js";
 import { BINDING_SETTING_KEYS } from "./binding-setting-keys.js";
 import { BlackBoxSelector, BlackBoxSelectorSettings } from "./black-box-selector/black-box-selector.js";
-import { CameraControls, CameraControlsSettings } from "./camera-controls/camera-controls.js";
+import { CameraControlsSettings } from "./camera-controls/camera-controls-settings.js";
+import { CameraControls } from "./camera-controls/camera-controls.js";
 import {
   CameraEditorAdjustments,
   CameraEditorAdjustmentsSettings,

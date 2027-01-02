@@ -12,6 +12,7 @@
 export { currentReplaySpeed } from "./replay-speed-view.js";
 export { lastListedSessionNum } from "./green-flag-target.js";
 export { _configureReplayEngine } from "./replay-engine-env.js";
+export { beginReplayJump, type ReplayJumpOutcome, runReplayJump } from "./replay-jump-playback.js";
 export {
   _resetReplayCursor,
   cancelReplayCursorOwner,
@@ -38,6 +39,8 @@ export { cancelLapWalks, FASTEST_LAP_WALK_OWNER, RACE_START_WALK_OWNER } from ".
 export { _activeLapPress, holdLapPressSlot } from "./lap-press.js";
 export { _getFastestLapSessionCache } from "./lap-walk.js";
 export { jumpToRecordedLapStart } from "./fastest-lap-press.js";
+export { jumpToMarkerFrame } from "./replay-markers.js";
+export type { ReplaySpeed } from "./replay-jump-speed.js";
 export {
   getReplayGateRecord,
   isReplayJumpSequenceOpen,
