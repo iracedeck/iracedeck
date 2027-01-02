@@ -7,7 +7,15 @@ import type {
 } from "@iracedeck/replay-store";
 import { describe, expect, it } from "vitest";
 
-import { findRecordStep, RECORD_STEPS, type RecordStepSource } from "./replay-record-step.js";
+import { incidentsAt, MY_CAR_IDX, recordSource } from "./replay-place.test-support.js";
+import {
+  findRecordStep,
+  type IncidentTarget,
+  listIncidents,
+  RECORD_STEPS,
+  type RecordStepSource,
+  stepRecordListing,
+} from "./replay-record-step.js";
 
 const CAR = 4;
 
@@ -42,6 +50,7 @@ function source(
     } as unknown as ReplaySessionStore,
     scope: undefined,
     camCarIdx: CAR,
+    myCarIdx: null,
     carNumberRaw: () => 104,
     lapApproachFrames: 60,
     lastSessionNum,
@@ -355,5 +364,61 @@ describe("findRecordStep: several steps at once (#801, a dial turn of several de
       frame: 53_000 - 60,
       steps: 1,
     });
+  });
+});
+
+describe("one car's incidents (#1641)", () => {
+  /** A jump to an incident recorded at `frame` lands five seconds before it, in replay numbering. */
+  const landing = (frame: number): number => frame + 59 - 300;
+  const incidents = [...incidentsAt(CAR, [20_000, 80_000, 160_000]), ...incidentsAt(MY_CAR_IDX, [50_000])];
+  const recorded = recordSource(null, null, CAR, incidents);
+  const step = (
+    from: number,
+    direction: "next" | "previous",
+    { steps = 1, target = "viewed-car" as IncidentTarget, source: of = recorded } = {},
+  ) => stepRecordListing(listIncidents(target, of), from, direction, steps);
+
+  it("goes to the nearest one of that car each way, past the other cars'", () => {
+    expect(step(30_000, "next")).toMatchObject({ hit: true, frame: landing(80_000) });
+    expect(step(70_000, "previous")).toMatchObject({ hit: true, frame: landing(20_000) });
+    expect(step(30_000, "next", { target: "my-car" })).toMatchObject({ hit: true, frame: landing(50_000) });
+  });
+
+  it("goes on from a landing, never to the same one again", () => {
+    expect(step(landing(20_000), "next")).toMatchObject({ hit: true, frame: landing(80_000) });
+    expect(step(landing(80_000), "previous")).toMatchObject({ hit: true, frame: landing(20_000) });
+  });
+
+  it("takes as many as asked, or as many as there are", () => {
+    expect(step(0, "next", { steps: 2 })).toMatchObject({ hit: true, frame: landing(80_000), steps: 2 });
+    expect(step(0, "next", { steps: 9 })).toMatchObject({ hit: true, frame: landing(160_000), steps: 3 });
+  });
+
+  it("never lands before the tape", () => {
+    const early = recordSource(null, null, CAR, incidentsAt(CAR, [100]));
+
+    expect(step(5_000, "previous", { source: early })).toMatchObject({ hit: true, frame: 0 });
+  });
+
+  it.each<[string, RecordStepSource, IncidentTarget, string]>([
+    ["past the last one", recorded, "viewed-car", "nothing that way"],
+    ["with no store", { ...recorded, store: null }, "viewed-car", "no store"],
+    ["with no record of the session", recordSource(null, null), "viewed-car", "no file"],
+    ["with no car on camera", { ...recorded, camCarIdx: 255 }, "viewed-car", "no car on camera (CamCarIdx 255)"],
+    [
+      "with no car of the driver's",
+      { ...recorded, myCarIdx: null },
+      "my-car",
+      "no car of the driver's in the session info",
+    ],
+    ["with no number for the car", { ...recorded, camCarIdx: 9 }, "viewed-car", "no car number for carIdx 9"],
+  ])("finds none %s", (_when, from, target, reason) => {
+    expect(step(200_000, "next", { target, source: from })).toMatchObject({ hit: false, reason });
+  });
+
+  it("finds none of a car that had the index before", () => {
+    const another = recordSource(null, null, CAR, incidentsAt(CAR, [80_000], 7));
+
+    expect(step(0, "next", { source: another }).hit).toBe(false);
   });
 });

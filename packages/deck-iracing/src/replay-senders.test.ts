@@ -100,6 +100,10 @@ describe("REPLAY_SENDERS", () => {
       "prev-lap",
       "next-incident",
       "prev-incident",
+      "next-viewed-car-incident",
+      "prev-viewed-car-incident",
+      "next-my-incident",
+      "prev-my-incident",
       "jump-to-beginning",
       "jump-to-live",
     ]);
@@ -134,6 +138,33 @@ describe("REPLAY_SENDERS", () => {
     vi.mocked(pressJumpToFastestLap).mockReturnValueOnce({ kind: "ignored" });
     expect(REPLAY_SENDERS[intent]({ origin })).toBe("not-sent");
     expect(reportFailedPress).toHaveBeenCalledExactlyOnceWith("key-1");
+  });
+});
+
+describe("one car's incidents", () => {
+  const INCIDENT_INTENTS = [
+    ["replay.focused.incident.next", "next-viewed-car-incident"],
+    ["replay.focused.incident.previous", "prev-viewed-car-incident"],
+    ["replay.self.incident.next", "next-my-incident"],
+    ["replay.self.incident.previous", "prev-my-incident"],
+  ] as const;
+
+  it.each(INCIDENT_INTENTS)("%s presses %s", async (intent, command) => {
+    expect(await REPLAY_SENDERS[intent]({ origin, steps: 2 })).toBe("sent");
+    expect(pressReplay).toHaveBeenCalledWith(command, expect.objectContaining({ origin: "key-1", steps: 2 }));
+    expect(reportFailedPress).not.toHaveBeenCalled();
+  });
+
+  it.each(INCIDENT_INTENTS)("%s with none to go to shows on its key, and not on a dial", async (intent) => {
+    vi.mocked(pressReplay).mockResolvedValue({ kind: "not-sent", reason: "nothing that way" });
+
+    expect(await REPLAY_SENDERS[intent]({ origin: { ...origin, isDial: true } })).toBe("not-sent");
+    expect(reportFailedPress).not.toHaveBeenCalled();
+
+    expect(await REPLAY_SENDERS[intent]({ origin })).toBe("not-sent");
+    expect(reportFailedPress).toHaveBeenCalledExactlyOnceWith("key-1");
+
+    vi.mocked(pressReplay).mockResolvedValue({ kind: "sent", ok: true });
   });
 });
 

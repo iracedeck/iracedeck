@@ -64,7 +64,12 @@ export const UNKNOWN_REPLAY: ReplayState = {
   sessionName: null,
   lap: null,
   lapsTotal: null,
-  canStep: { lap: { back: true, forward: true }, session: { back: true, forward: true } },
+  canStep: {
+    lap: { back: true, forward: true },
+    session: { back: true, forward: true },
+    focused: { incident: { back: false, forward: false } },
+    self: { incident: { back: false, forward: false } },
+  },
   search: null,
   markers: null,
 };

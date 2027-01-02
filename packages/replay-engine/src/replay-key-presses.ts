@@ -23,10 +23,10 @@ import { observeIncidentSearch } from "./replay-incident-observer.js";
 import { beginReplayJump, describeReplayJump, type ReplayJump } from "./replay-jump-playback.js";
 import { PAUSED, type ReplaySpeed, speedFromMultiplier } from "./replay-jump-speed.js";
 import { findRecordStep, RECORD_STEPS, type RecordStepMode, type RecordStepSource } from "./replay-record-step.js";
-import { awaitReplayWalkStart, type SettledReplayWalkStart } from "./replay-record-walk.js";
 import { formatSpeedDisplay } from "./replay-speed-format.js";
 import { keepDialPendingSpeed, reverseRememberedSpeed } from "./replay-speed-state.js";
 import { currentReplaySpeed } from "./replay-speed-view.js";
+import { awaitReplayWalkStart, type SettledReplayWalkStart } from "./replay-walk-start.js";
 
 /** Who pressed, and how. */
 export interface ReplayKeyPress {
@@ -252,12 +252,18 @@ function pressIncidentSearch(command: keyof typeof INCIDENT_COMMANDS, by: Replay
   return result;
 }
 
+function myCarIdxOf(sessionInfo: unknown): number | null {
+  const carIdx = (sessionInfo as { DriverInfo?: { DriverCarIdx?: unknown } } | null)?.DriverInfo?.DriverCarIdx;
+
+  return typeof carIdx === "number" ? carIdx : null;
+}
+
 /**
  * What a record step reads (#1426) besides its anchor, with the camera car
  * from `telemetry`: the store, the SubSessionID scope, the car numbers, the
  * lap approach and the event's last session, from the session info the SDK
- * holds now. The one source behind the lap and session keys and the dial's
- * Lap and Session modes (#801).
+ * holds now. The one source behind the lap, session and one car's incident
+ * steps, a key's and a dial's (#801), and what the neutral state says of them.
  */
 export function recordStepSource(telemetry: TelemetryData | null): RecordStepSource {
   const sessionInfo = readSessionInfo();
@@ -267,6 +273,7 @@ export function recordStepSource(telemetry: TelemetryData | null): RecordStepSou
     store: isReplaySessionStoreInitialized() ? getReplaySessionStore() : null,
     scope: subSessionId === null ? undefined : { subSessionId },
     camCarIdx: telemetry?.CamCarIdx,
+    myCarIdx: myCarIdxOf(sessionInfo),
     carNumberRaw: (carIdx) => getCarNumberRawFromSessionInfo(sessionInfo, carIdx),
     lapApproachFrames: LAP_START_APPROACH_FRAMES,
     lastSessionNum: lastListedSessionNum(sessionInfo),
@@ -276,7 +283,7 @@ export function recordStepSource(telemetry: TelemetryData | null): RecordStepSou
 /**
  * One lap or session press (#1426): a step through the record
  * (`replay-record-step.ts`), measured from where the replay is headed, else
- * the cursor (`replay-record-walk.ts`).
+ * the cursor (`replay-walk-start.ts`).
  *
  * The start is `awaitReplayWalkStart`'s (#1660): the pending target while one
  * stands; while a search of the plugin's is still on its way, its landing,
@@ -368,11 +375,14 @@ function stepFromRecordStart(
   return { kind: "sent", ok: true };
 }
 
-/** Lets a jump to a recorded frame run on in the background to its end, logged under `label`. */
-export function followRecordJump(jump: ReplayJump, frame: number, label: string): void {
+/**
+ * Lets a jump to a recorded frame run on in the background to its end, logged
+ * under `label`. `afterLanding` is what the jump was begun with.
+ */
+export function followRecordJump(jump: ReplayJump, frame: number, label: string, afterLanding?: () => boolean): void {
   void (async () => {
     try {
-      const outcome = await runJumpToFrame(jump, { frame, label });
+      const outcome = await runJumpToFrame(jump, { frame, label, afterLanding });
 
       // A jump that stopped short was logged by `runJumpToFrame`.
       if (outcome.kind !== "stopped") {

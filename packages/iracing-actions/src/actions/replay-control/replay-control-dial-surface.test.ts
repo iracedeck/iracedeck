@@ -6,7 +6,7 @@
  */
 import { dataUriToSvg, type DeckTriggerDescription } from "@iracedeck/deck-core";
 import { silentLogger } from "@iracedeck/logger";
-import type { SimIntent, SimState } from "@iracedeck/sim-contract";
+import { type SimIntent, type SimState, UNKNOWN_REPLAY } from "@iracedeck/sim-contract";
 import { createFakeCommander, type FakeCommander, simState } from "@iracedeck/sim-contract/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -23,6 +23,7 @@ import { REPLAY_DIAL_GESTURE_COMMANDS } from "./replay-control-commands.js";
 import { type ActiveGesture, GESTURES, resolveDialGesture } from "./replay-control-dial-gestures.js";
 import { DIAL_MODES, REPLAY_DIAL_MODE_LABELS } from "./replay-control-dial-modes.js";
 import {
+  type IncidentTarget,
   REPLAY_DIAL_GESTURES,
   REPLAY_DIAL_MODES,
   type ReplayControlDialMode,
@@ -84,6 +85,15 @@ describe("what a turn asks for", () => {
     expect(turn(mode, 37)).toEqual({ intent: clockwise, steps: 37 });
     expect(turn(mode, -3)).toEqual({ intent: counterClockwise, steps: 3 });
   });
+
+  it.each<[IncidentTarget, SimIntent, SimIntent]>([
+    ["all-cars", "replay.nextIncident", "replay.previousIncident"],
+    ["viewed-car", "replay.focused.incident.next", "replay.focused.incident.previous"],
+    ["always-my-car", "replay.self.incident.next", "replay.self.incident.previous"],
+  ])("Incident goes through those of %s (#1641)", (incidentTarget, clockwise, counterClockwise) => {
+    expect(turn("incident", 2, inReplay(), { incidentTarget })).toEqual({ intent: clockwise, steps: 2 });
+    expect(turn("incident", -1, inReplay(), { incidentTarget })).toEqual({ intent: counterClockwise, steps: 1 });
+  });
 });
 
 describe("what each mode reads", () => {
@@ -121,7 +131,7 @@ describe("what each mode reads", () => {
   });
 
   it("Lap: the lap of the laps, over the time; its marks follow where there is one to go to", () => {
-    const canStep = { lap: { back: false, forward: true }, session: { back: true, forward: true } };
+    const canStep = { ...UNKNOWN_REPLAY.canStep, lap: { back: false, forward: true } };
 
     expect(read("lap", inReplay({ lap: 12, lapsTotal: 25, time: 83.4, canStep }))).toMatchObject({
       value: "12/25",
@@ -131,7 +141,7 @@ describe("what each mode reads", () => {
   });
 
   it("Session: its name in capitals, over the lap; its marks follow where there is one to go to", () => {
-    const canStep = { lap: { back: true, forward: true }, session: { back: true, forward: false } };
+    const canStep = { ...UNKNOWN_REPLAY.canStep, session: { back: true, forward: false } };
 
     expect(read("session", inReplay({ sessionName: "Lone Qualify", lap: 2, canStep }))).toMatchObject({
       value: "LONE QUALIFY",
@@ -143,6 +153,27 @@ describe("what each mode reads", () => {
 
   it("Incident: the time", () => {
     expect(read("incident", inReplay({ time: 83.4 }))).toMatchObject({ value: "1:23", caption: "" });
+  });
+
+  it("Incident of one car (#1641): that car's number, and its marks follow where there is one to go to", () => {
+    const canStep = {
+      ...UNKNOWN_REPLAY.canStep,
+      focused: { incident: { back: true, forward: false } },
+      self: { incident: { back: false, forward: true } },
+    };
+    const state = { ...inReplay({ time: 83.4, canStep }), car: { number: "7" } };
+
+    expect(read("incident", state, { incidentTarget: "viewed-car" })).toMatchObject({
+      value: "1:23",
+      caption: "#42",
+      sides: { left: true, right: false },
+    });
+    expect(read("incident", state, { incidentTarget: "always-my-car" })).toMatchObject({
+      value: "1:23",
+      caption: "#7",
+      sides: { left: false, right: true },
+    });
+    expect(read("incident", { ...state, car: { number: null } }, { incidentTarget: "always-my-car" }).caption).toBe("");
   });
 
   it.each(["lap", "session", "incident"] as const)(

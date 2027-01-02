@@ -421,8 +421,16 @@
             { "value": "prev-session", "label": "Previous Session" },
             { "value": "next-lap", "label": "Next Lap" },
             { "value": "prev-lap", "label": "Previous Lap" },
-            { "value": "next-incident", "label": "Next Incident" },
-            { "value": "prev-incident", "label": "Previous Incident" },
+            {
+              "value": "next-incident",
+              "label": "Next Incident",
+              "description": "Jump to the next incident. Target: All cars (iRacing's search), Viewed car or Always my car (the recorded incidents; greyed out while there is none to go to) (#1641)"
+            },
+            {
+              "value": "prev-incident",
+              "label": "Previous Incident",
+              "description": "Jump to the previous incident, by the same Target (#1641)"
+            },
             { "value": "jump-to-beginning", "label": "Jump to Beginning" },
             { "value": "jump-to-live", "label": "Jump to Live" },
             { "value": "jump-to-my-car", "label": "Jump to My Car" },

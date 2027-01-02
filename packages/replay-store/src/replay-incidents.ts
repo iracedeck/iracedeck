@@ -1,9 +1,9 @@
 /**
  * The `incidents` section of the per-session replay file (issue #1426): each
  * incident at the frame it happened, the driver's own from his counter and
- * other cars' from the session YAML. Not read for a jump:
- * Next / Previous Incident keeps sending iRacing's search, and the replay
- * engine compares where that search lands with the nearest recorded entry.
+ * other cars' from the session YAML. The replay engine steps through one car's
+ * by it (#1641), and compares where iRacing's own search, which Next /
+ * Previous Incident of all cars sends, lands with the nearest entry.
  * A rise is answered with the entry it went into ({@link RecordedIncidentRise},
  * #1854), from which plugin-runtime decides whether to add a replay marker.
  * Pure functions over the section; the store (`replay-session-store.ts`) owns
@@ -14,7 +14,7 @@
  * Per `(sessionNum, sessionUniqueId)`, like the greens, with no join-by-frame
  * rule. Keyed by `carIdx` and VERIFIED by `carNumberRaw`, like the lap record:
  * an index handed to another car is another car. An entry is stored at the
- * incident's own frame; the later consumer applies its lead-in at the jump.
+ * incident's own frame; a jump adds the lead-in (`replay-landing.ts`).
  */
 
 /** The section's own version; the file's envelope version does not move for it. */

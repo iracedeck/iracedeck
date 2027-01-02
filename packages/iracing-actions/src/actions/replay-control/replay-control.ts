@@ -74,7 +74,12 @@ import { getReplayBusyLook, registerReplayBusySurface } from "../../shared/repla
 import { replayBusyKeyMark } from "../../shared/replay-busy-mark.js";
 import { unavailableLook } from "../../shared/unavailable-look.js";
 import { REPLAY_CONTROL_COMMANDS } from "./replay-control-commands.js";
-import { replayControlDialField, type ReplayControlDialSettings } from "./replay-control-dial-settings.js";
+import {
+  INCIDENT_TARGETS,
+  type IncidentTarget,
+  replayControlDialField,
+  type ReplayControlDialSettings,
+} from "./replay-control-dial-settings.js";
 import { ReplayControlDialSurface, type ReplayDialRequest } from "./replay-control-dial-surface.js";
 import { type ReplayDialLocal, type ReplayDialShown, replayDialView } from "./replay-control-dial-view.js";
 import { replaySwitchTargetTemplateValues } from "./replay-switch-target-value.js";
@@ -262,6 +267,7 @@ export const ReplayControlSettings = CommonSettings.extend({
   speed: z.string().default("1"),
   stepRate: z.coerce.number().int().min(1).max(15).default(1),
   fastestLapTarget: z.enum(["viewed-car", "always-my-car"]).default("viewed-car"),
+  incidentTarget: z.enum(INCIDENT_TARGETS).default("all-cars"),
   // The car picks' fields — Switch by Position's `position`, Switch by Car
   // Number's `carNumber`, Focus Select Car's profile and its runtime list —
   // are one definition with Camera Controls' (#1806), so a key's stored names
@@ -279,18 +285,40 @@ export interface KeyShown {
   /** The speed it plays at, for Speed Display. */
   readonly speedText?: string;
   /**
-   * Whether a press would do nothing, for Jump to Race Start: only a replay
-   * with no race. Not a missing record of the green, which the jump does
-   * without, nor being in the car, where every jump here does nothing and a
-   * key grey all race would read as broken.
+   * Whether a press would do nothing. For Jump to Race Start, only in a replay
+   * with no race: not for a missing record of the green, which the jump does
+   * without, nor in the car, where every jump here does nothing and a key grey
+   * all race would read as broken. For one car's incidents (#1641), always
+   * while none is known to step to, in the car too: nothing else says that the
+   * record lacks them, since no search goes out instead.
    */
   readonly isUnavailable?: boolean;
   /** How far the key's own press has come (#1437). */
   readonly busy: BusyMark | undefined;
 }
 
-export function showKey(ird: SimState | null, { mode }: ReplayControlSettings, busy: BusyMark | undefined): KeyShown {
+/** Whether a step to an incident of `target`'s leads anywhere that way. iRacing's search may always find one. */
+function leadsToIncident(ird: SimState | null, target: IncidentTarget, way: "back" | "forward"): boolean {
+  switch (target) {
+    case "all-cars":
+      return true;
+    case "viewed-car":
+      return ird?.replay.canStep.focused.incident[way] ?? false;
+    case "always-my-car":
+      return ird?.replay.canStep.self.incident[way] ?? false;
+  }
+}
+
+export function showKey(
+  ird: SimState | null,
+  { mode, incidentTarget }: ReplayControlSettings,
+  busy: BusyMark | undefined,
+): KeyShown {
   switch (mode) {
+    case "next-incident":
+      return { busy, isUnavailable: !leadsToIncident(ird, incidentTarget, "forward") };
+    case "prev-incident":
+      return { busy, isUnavailable: !leadsToIncident(ird, incidentTarget, "back") };
     case "play-pause":
     case "play-backward":
       return { busy, isPlaying: (ird?.replay.speed ?? 0) !== 0 };
@@ -606,6 +634,11 @@ export class ReplayControl extends ConnectionStateAwareAction<ReplayControlSetti
         return;
       case "jump-to-fastest-lap":
         await this.sendIntent(REPLAY_CONTROL_COMMANDS[mode].intents[settings.fastestLapTarget], { origin });
+
+        return;
+      case "next-incident":
+      case "prev-incident":
+        await this.sendIntent(REPLAY_CONTROL_COMMANDS[mode].intents[settings.incidentTarget], { origin });
 
         return;
       case "switch-by-position":

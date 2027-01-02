@@ -49,7 +49,7 @@
  *   sends the same commands in the same order with and without a listener.
  *   A press may also wait outside the slot, for a search of the gate's to
  *   land before it reads where a replay step starts (#1660,
- *   `replay-record-walk.ts`): {@link openReplayGateWait} puts that up as the
+ *   `replay-walk-start.ts`): {@link openReplayGateWait} puts that up as the
  *   token's waiting fact, which fills no slot and sends nothing.
  * - **Every speed it sends is the speed state's** (#1467, #1427): a speed, a
  *   pause or a playback step that went out is recorded in
@@ -566,7 +566,7 @@ function startWaitsBefore(order: number): boolean {
 /**
  * Whether a command waits in the gate's slot (#1660): every command there
  * was pressed before a press made now, so a step pressed now waits for it
- * (`replay-record-walk.ts`'s `awaitReplayWalkStart`) rather than replacing
+ * (`replay-walk-start.ts`'s `awaitReplayWalkStart`) rather than replacing
  * the target it waits behind and dropping it.
  */
 export function isReplaySlotHeld(): boolean {
@@ -889,7 +889,7 @@ export interface ReplayPositionSend {
 /**
  * The last position command the gate sent, wherever from (#1660): what the
  * spacing between two position commands counts its ticks from, the step
- * starts' queue (`replay-record-walk.ts`) and the slot's held release alike.
+ * starts' queue (`replay-walk-start.ts`) and the slot's held release alike.
  */
 export function replayLastPositionSend(): ReplayPositionSend | null {
   return lastPositionSend === null ? null : { count: lastPositionSend.count, tick: lastPositionSend.tick };
@@ -2925,7 +2925,7 @@ export function replaySearchOnItsWay(): ReplaySearchOnItsWay | null {
 /**
  * Puts up a waiting fact for `origin` (#1660): a press that waits for a
  * search of the gate's to land before it reads where its replay step
- * starts (`replay-record-walk.ts`'s `awaitReplayWalkStart`). It is a fact in
+ * starts (`replay-walk-start.ts`'s `awaitReplayWalkStart`). It is a fact in
  * the state seam only: it neither fills nor empties the slot, the table is
  * unchanged, and nothing is sent by it, so the busy indicator shows the
  * press's still mark as it does for a command waiting in the slot. Returns

@@ -1,11 +1,14 @@
 import { REPLAY_EXIT_GRACE_MS } from "@iracedeck/iracing-sdk";
-import { MARKER_ORIGIN_INCIDENT, type ReplayMarker } from "@iracedeck/replay-store";
+import { MARKER_ORIGIN_INCIDENT, REPLAY_FILE_FRAME_LAG, type ReplayMarker } from "@iracedeck/replay-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { pressAddMarker, pressMarkerStep } from "./replay-marker-presses.js";
 import { endMarkersSim, type MarkersSim, startMarkersSim } from "./replay-markers-deck.test-support.js";
 import { createMarkersReader, markersState } from "./replay-markers-view.js";
 import { createReplayStateGroup } from "./replay-state-group.js";
+
+/** How much later than stored one added at an incident is in the replay, in seconds. */
+const LAG = REPLAY_FILE_FRAME_LAG / 60;
 
 /** The frame looked at, 200 s into the recording. */
 const FRAME = 12_000;
@@ -51,7 +54,7 @@ describe("the markers as the state has them", () => {
     pausedWith(at(-90), incident(-1, 4), incident(30), at(90));
 
     expect(read()).toMatchObject({
-      places: [110, 199, 230, 290],
+      places: [110, 199 + LAG, 230 + LAG, 290],
       playing: 2,
       reviewed: { kind: "incident", count: 4 },
       next: { number: 3, origin: { kind: "incident", count: null } },
@@ -90,6 +93,16 @@ describe("the markers as the state has them", () => {
 
     expect(read()).toMatchObject({ playing: null, reviewed: null, next: null, previous: null });
     expect(read().nearest).not.toBeNull();
+  });
+
+  it("has one added at an incident where it is stored from the car, and where a jump to it lands in a replay (#1641)", async () => {
+    const deck = pausedWith(incident(-20));
+
+    expect(read().places).toEqual([180 + LAG]);
+
+    await goLive(deck);
+
+    expect(read().places).toEqual([180]);
   });
 
   it("is where a jump under way leads", async () => {

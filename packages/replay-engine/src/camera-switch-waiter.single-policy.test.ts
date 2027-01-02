@@ -96,6 +96,8 @@ const EXCEPTIONS: Readonly<Record<string, string>> = {};
 const ENGINE_CAMERA_USERS: Readonly<Record<string, string>> = {
   "fastest-lap-press.ts":
     "Jump to Fastest Lap's own camera step, inside the press that holds the cursor: onto the lap's car after the record jump lands, and back to the viewed car.",
+  "replay-incident-step.ts":
+    "Next / Previous Incident of the driver's own car (#1641): onto that car after the jump lands, inside the jump, which holds the cursor.",
   "race-start-press.ts":
     "Jump to Race Start's walk borrows the camera for the pole car and puts it back, inside the press that holds the cursor.",
 };

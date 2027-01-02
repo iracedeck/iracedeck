@@ -19,10 +19,9 @@ import {
   readReplayContext,
   type ReplayContext,
   type ReplayContextResult,
-  resolveJumpTarget,
-  walkMarkers,
+  resolveStepTarget,
 } from "./replay-markers.js";
-import type { SettledReplayWalkStart } from "./replay-record-walk.js";
+import type { SettledReplayWalkStart } from "./replay-walk-start.js";
 
 /** What wants to know that a marker came or went, which no tick tells of. */
 const listeners = new Set<() => void>();
@@ -85,11 +84,11 @@ function step(
 
   if (start.frame === null) return notSent(what, start.reason);
 
-  const first = resolveJumpTarget(direction, context, start.frame);
+  const target = resolveStepTarget(direction, context, start.frame, steps);
 
-  if (!first) return notSent(what, `none that way from ${start.frame}`);
+  if (!target) return notSent(what, `none that way from ${start.frame}`);
 
-  const { frame } = walkMarkers(context.store.markers.list(context.scope), first, direction, steps);
+  const { frame } = target;
   const jump = jumpToMarkerFrame(
     isDial ? `dial-${direction}` : direction,
     frame,

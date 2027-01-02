@@ -4,11 +4,12 @@
  * asks for its turns.
  */
 import { formatPlaybackSpeed } from "@iracedeck/app-constants";
-import type { ReplayState, SimState } from "@iracedeck/sim-contract";
+import type { ReplayState, SimState, SteppedIntent, StepsEitherWay } from "@iracedeck/sim-contract";
 
 import type { DialNeighbours, DialSideMarks } from "../../shared/dial-box.js";
-import { REPLAY_DIAL_STEPS } from "./replay-control-commands.js";
+import { REPLAY_DIAL_INCIDENT_STEPS, REPLAY_DIAL_STEPS, type TurnSteps } from "./replay-control-commands.js";
 import {
+  type IncidentTarget,
   REPLAY_DIAL_MODES,
   type ReplayControlDialMode,
   type ReplayControlDialSettings,
@@ -20,8 +21,10 @@ import { buildLadder, canStep, walkLadder } from "./replay-speed-ladder.js";
 type StepMode = keyof typeof REPLAY_DIAL_STEPS;
 type StepIntent<Mode extends StepMode> = (typeof REPLAY_DIAL_STEPS)[Mode]["clockwise" | "counterClockwise"];
 
+type IncidentStep = (typeof REPLAY_DIAL_INCIDENT_STEPS)[IncidentTarget]["clockwise" | "counterClockwise"];
+
 /** An intent of the dial's that steps the replay. */
-export type ReplayStep = Extract<StepIntent<StepMode>, `replay.${string}`>;
+export type ReplayStep = Extract<StepIntent<StepMode>, `replay.${string}`> | IncidentStep;
 /** An intent of the dial's that steps the camera from car to car. */
 export type CameraStep = Extract<StepIntent<StepMode>, `camera.${string}`>;
 
@@ -61,6 +64,8 @@ export interface ReplayDialMode {
 
 const BOTH_WAYS: DialSideMarks = { left: true, right: true };
 
+const sidesOf = ({ back, forward }: StepsEitherWay): DialSideMarks => ({ left: back, right: forward });
+
 /** Built ladders, by the settings object each was made from: the box is worked out at every change of the replay. */
 const ladders = new WeakMap<SpeedStops, readonly number[]>();
 
@@ -81,17 +86,19 @@ export const speedOf = ({ replay }: SimState): number => replay.speed ?? 0;
 /** The speed it would be resumed at. */
 export const resumeSpeedOf = ({ replay }: SimState): number => replay.resumeSpeed ?? 1;
 
-/** A turn that takes one step a detent, with no limit and nothing sent for each. */
-function steps<Mode extends StepMode>(
-  mode: Mode,
-): (ticks: number) => { readonly intent: StepIntent<Mode>; readonly steps: number } {
-  const { clockwise, counterClockwise } = REPLAY_DIAL_STEPS[mode];
-
-  return (ticks) => ({
-    intent: (ticks > 0 ? clockwise : counterClockwise) as StepIntent<Mode>,
-    steps: Math.abs(ticks),
-  });
+/** One step a detent of `turn`'s, with no limit and nothing sent for each. */
+function stepsOf<Intent extends SteppedIntent>(
+  { clockwise, counterClockwise }: TurnSteps<Intent>,
+  ticks: number,
+): { readonly intent: Intent; readonly steps: number } {
+  return { intent: ticks > 0 ? clockwise : counterClockwise, steps: Math.abs(ticks) };
 }
+
+/** A turn that takes the steps of its mode. */
+const steps =
+  <Mode extends StepMode>(mode: Mode) =>
+  (ticks: number): { readonly intent: StepIntent<Mode>; readonly steps: number } =>
+    stepsOf(REPLAY_DIAL_STEPS[mode] as TurnSteps<StepIntent<Mode>>, ticks);
 
 /** What the search has left while it looks for `target`, `+3` or `-2`; otherwise what `otherwise` says. */
 function searchCaption(
@@ -108,6 +115,22 @@ const replayStep = { worksLive: false, turnIsJump: true, captionMakesWay: false 
 const cameraStep = { worksLive: true, turnIsJump: false, captionMakesWay: false } as const;
 
 const numbered = (carNumber: string | null): string => (carNumber === null ? "" : `#${carNumber}`);
+
+/** Whose incidents a turn goes through, and which way it leads to one. */
+function incidentsOf(
+  { replay, camera, car }: SimState,
+  target: IncidentTarget,
+): { readonly caption: string; readonly sides: DialSideMarks } {
+  switch (target) {
+    // By search, which finds whichever there is: nothing says beforehand.
+    case "all-cars":
+      return { caption: searchCaption(replay, "incident", () => ""), sides: BOTH_WAYS };
+    case "viewed-car":
+      return { caption: numbered(camera.carNumber), sides: sidesOf(replay.canStep.focused.incident) };
+    case "always-my-car":
+      return { caption: numbered(car.number), sides: sidesOf(replay.canStep.self.incident) };
+  }
+}
 
 export const DIAL_MODES: Readonly<Record<ReplayControlDialMode, ReplayDialMode>> = {
   speed: {
@@ -158,7 +181,7 @@ export const DIAL_MODES: Readonly<Record<ReplayControlDialMode, ReplayDialMode>>
       value: formatLapOfLaps(replay.lap, replay.lapsTotal),
       caption: searchCaption(replay, "lap", () => formatReplayClock(replay.time)),
       keepsCaptionLine: true,
-      sides: { left: replay.canStep.lap.back, right: replay.canStep.lap.forward },
+      sides: sidesOf(replay.canStep.lap),
       neighbours: null,
     }),
   },
@@ -171,7 +194,7 @@ export const DIAL_MODES: Readonly<Record<ReplayControlDialMode, ReplayDialMode>>
       value: (replay.sessionName ?? "").toUpperCase(),
       caption: searchCaption(replay, "session", () => formatLapOfLaps(replay.lap, replay.lapsTotal)),
       keepsCaptionLine: true,
-      sides: { left: replay.canStep.session.back, right: replay.canStep.session.forward },
+      sides: sidesOf(replay.canStep.session),
       neighbours: null,
     }),
   },
@@ -179,12 +202,11 @@ export const DIAL_MODES: Readonly<Record<ReplayControlDialMode, ReplayDialMode>>
     ...replayStep,
     label: "INCIDENT",
     rotateDescription: "Next / previous incident",
-    turn: steps("incident"),
-    read: ({ replay }) => ({
-      value: formatReplayClock(replay.time),
-      caption: searchCaption(replay, "incident", () => ""),
+    turn: (ticks, _ird, { incidentTarget }) => stepsOf<ReplayStep>(REPLAY_DIAL_INCIDENT_STEPS[incidentTarget], ticks),
+    read: (ird, { incidentTarget }) => ({
+      ...incidentsOf(ird, incidentTarget),
+      value: formatReplayClock(ird.replay.time),
       keepsCaptionLine: true,
-      sides: BOTH_WAYS,
       neighbours: null,
     }),
   },

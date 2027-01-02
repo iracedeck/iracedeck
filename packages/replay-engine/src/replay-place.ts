@@ -25,14 +25,16 @@
  * in the session are `replay-lap-count.ts`'s.
  */
 import type { LapStartListEntry, ReplaySessionStart } from "@iracedeck/replay-store";
-import type { StepsEitherWay } from "@iracedeck/sim-contract";
+import type { ReplayState, StepsEitherWay } from "@iracedeck/sim-contract";
 
 import { areCarArraysOnScreen } from "./replay-car-arrays.js";
 import { findSession, sessionLapCount } from "./replay-lap-count.js";
 import type { SimReading } from "./replay-moment.js";
 import type { ReplayPosition } from "./replay-position-state.js";
 import {
+  type IncidentTarget,
   LAP_SPANS,
+  listIncidents,
   listRecord,
   NO_CAR_IDX,
   type RecordListing,
@@ -240,7 +242,7 @@ export interface ReplayPlace {
   readonly sessionName: string | null;
   readonly lap: number | null;
   readonly lapsTotal: number | null;
-  readonly canStep: { readonly lap: StepsEitherWay; readonly session: StepsEitherWay };
+  readonly canStep: ReplayState["canStep"];
 }
 
 /** The name the session info gives session `sessionNum`, or `S2` when it lists none. */
@@ -267,6 +269,18 @@ function canStepFrom(frame: number, listing: RecordListing): StepsEitherWay {
 }
 
 /**
+ * Whether a step each way leads to an incident of `target`'s car from `frame`
+ * (#1641). Every miss is a no, unlike {@link canStepFrom}'s: nothing searches
+ * for one car's incidents.
+ */
+function canStepToIncident(frame: number, target: IncidentTarget, source: RecordStepSource): StepsEitherWay {
+  const listing = listIncidents(target, source);
+  const leads = (direction: "next" | "previous"): boolean => stepRecordListing(listing, frame, direction).hit;
+
+  return { back: leads("previous"), forward: leads("next") };
+}
+
+/**
  * Where the replay is at `position`, or is headed while a jump is under way,
  * by the record `source` holds and by telemetry.
  * `last` is what it said before: the session's name is kept from it while the
@@ -284,7 +298,12 @@ export function replayPlaceAt(
   const session = sessionOnScreen(reading, position, sessions);
   const place = {
     time: position.time ?? null,
-    canStep: { lap: canStepFrom(position.frame, laps), session: canStepFrom(position.frame, sessions) },
+    canStep: {
+      lap: canStepFrom(position.frame, laps),
+      session: canStepFrom(position.frame, sessions),
+      focused: { incident: canStepToIncident(position.frame, "viewed-car", source) },
+      self: { incident: canStepToIncident(position.frame, "my-car", source) },
+    },
   };
 
   if (session === null) {

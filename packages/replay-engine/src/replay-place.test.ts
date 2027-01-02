@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SimReading } from "./replay-moment.js";
 import { recordedLapAt, recordedMaxLap, recordedSessionAt, replayPlaceAt, telemetryLapAt } from "./replay-place.js";
-import { lapsAt, recordSource, sessionsAt } from "./replay-place.test-support.js";
+import { incidentsAt, lapsAt, MY_CAR_IDX, recordSource, sessionsAt } from "./replay-place.test-support.js";
 import type { ReplayPosition } from "./replay-position-state.js";
 import { listRecord, type RecordStepSource } from "./replay-record-step.js";
 
@@ -264,14 +264,29 @@ describe("whether there is a step to take", () => {
   it("is yes with no record, since iRacing's search may still move", () => {
     const both = { back: true, forward: true };
 
-    expect(canStep(5_000, recordSource(null, null))).toEqual({ lap: both, session: both });
-    expect(canStep(5_000, { ...recordSource(null, null), store: null })).toEqual({ lap: both, session: both });
+    expect(canStep(5_000, recordSource(null, null))).toMatchObject({ lap: both, session: both });
+    expect(canStep(5_000, { ...recordSource(null, null), store: null })).toMatchObject({ lap: both, session: both });
   });
 
   it("is yes at the last recorded lap, whose end the record does not hold", () => {
     expect(canStep(57_000, recordSource(lapsAt([50_000, 53_000, 56_000]), null)).lap).toEqual({
       back: true,
       forward: true,
+    });
+  });
+
+  it("is yes to one car's incident only where the record holds one that way (#1641)", () => {
+    const incidents = [...incidentsAt(4, [20_000]), ...incidentsAt(MY_CAR_IDX, [90_000])];
+    const source = recordSource(null, null, 4, incidents);
+    const none = { back: false, forward: false };
+
+    expect(canStep(50_000, source)).toMatchObject({
+      focused: { incident: { back: true, forward: false } },
+      self: { incident: { back: false, forward: true } },
+    });
+    expect(canStep(50_000, recordSource(null, null))).toMatchObject({
+      focused: { incident: none },
+      self: { incident: none },
     });
   });
 });
