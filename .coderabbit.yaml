@@ -1,9 +1,10 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
-# CodeRabbit counts reviews per author. PRs are opened as niklam, or as the
-# iRaceDeck app (#2289), so many share each allowance. Nothing is reviewed on its
-# own, a new PR included: every review is asked for with `@coderabbitai review`,
-# and a `no-coderabbit` PR (Claude-facing prose or specs only) never is. The
-# rules: `.claude/skills/review-process/SKILL.md` (#1648, #1649).
+# CodeRabbit counts a review against the account that asks for it, not the PR's
+# author. niklam or the iRaceDeck app asks (#2289), so many PRs share each
+# allowance. Nothing is reviewed on its own, a new PR included: every review is
+# asked for with `@coderabbitai review`, and a `no-coderabbit` PR (Claude-facing
+# prose or specs only) never is. The rules:
+# `.claude/skills/review-process/SKILL.md` (#1648, #1649).
 reviews:
   poem: true
   auto_review:
