@@ -1198,7 +1198,7 @@ export function getSessionKind(): SessionKind | null {
  * rules). `null` when the translator has no telemetry yet (before the first
  * tick, after a disconnect) or session info names no track. The same frozen
  * object while the session info and the session number are unchanged
- * (`sessionDescriptorMemo`). What usage data reads through `plugin-runtime`'s
+ * (`sessionDescriptorMemo`). What usage data reads through `iracing-runtime`'s
  * `UsageSim`; never published on the bus.
  */
 export function getSessionDescriptor(): SessionDescriptor | null {

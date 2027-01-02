@@ -90,7 +90,7 @@ export { TIRE_SERVICE_UUID, TireService } from "./actions/tire-service/tire-serv
 export { TOGGLE_UI_ELEMENTS_UUID, ToggleUiElements } from "./actions/toggle-ui-elements/toggle-ui-elements.js";
 export { VIEW_ADJUSTMENT_UUID, ViewAdjustment } from "./actions/view-adjustment/view-adjustment.js";
 // Usage data (#1814): each registered action's settings schema and mode
-// paths, which plugin-runtime's registrations carry as their usage descriptor.
+// paths, which iracing-runtime's registrations carry as their usage descriptor.
 // The whole catalog and its lookups by UUID are test support, on `./testing`.
 export { type UsageCatalogKey, usageDescriptor } from "./actions/usage-catalog.js";
 // The binding keys the settings window renders, which usage data reports the state of.

@@ -20,7 +20,7 @@ import {
   type VoicePackService,
 } from "@iracedeck/voice-packs";
 
-import { stopRaceEngineerPlayback } from "../../actions.js";
+import type { RaceEngineerModule } from "../../product.js";
 import type { Core, VoicePackState } from "../../types.js";
 import type { VoicePackScan } from "./scan.js";
 
@@ -34,6 +34,7 @@ export function buildVoicePackInstaller(
   core: Pick<Core, "adapter">,
   scan: InstallerScanView,
   bundled: readonly BundledVoicePack[],
+  stopPlayback: RaceEngineerModule["stopPlayback"],
 ): VoicePackInstaller {
   const { state, logger: voicePacksLogger, voicePacksRoot, fs: voicePackFs, service } = scan;
 
@@ -108,7 +109,7 @@ export function buildVoicePackInstaller(
     // `playOnChannel`, and `stopChannel` also cancels a native voice sequence.
     // One call: stopping the engineer is three coupled facts about audio state,
     // and it lives with that state rather than being restated in three plugins.
-    stopPlayback: stopRaceEngineerPlayback,
+    stopPlayback,
     // `_voicePackStatus` is run-scoped (#1014). Deduped by content like the
     // scan step's sibling pushes, so the re-assertion on every Property Inspector
     // appearance costs a write only when the payload actually moved — the cache

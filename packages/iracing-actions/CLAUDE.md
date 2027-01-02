@@ -1,6 +1,6 @@
 # @iracedeck/iracing-actions
 
-The platform-agnostic iRaceDeck action classes, one folder per action under `src/actions/`, registered for all three plugins through `@iracedeck/plugin-runtime`'s shared action list (`src/actions.ts`, #1349). Actions contain no platform-specific code. What comes from where:
+The platform-agnostic iRaceDeck action classes, one folder per action under `src/actions/`, registered for all three plugins through `@iracedeck/iracing-runtime`'s shared action list (`src/actions.ts`, #1349). Actions contain no platform-specific code. What comes from where:
 
 - `@iracedeck/deck-core` — the deck abstraction.
 - `@iracedeck/deck-iracing` — the iRacing side (#1351): `SimIRacingAction`, `getCommands()`, the fuel helpers the `DisplayUnits`-taking unit helpers, and the car picks (`/car-picks`, #1806).
@@ -94,7 +94,7 @@ icons/                                   # Dynamic SVG templates (telemetry-driv
 - `press.ts` — what one press or step sends, read from the action's table of commands: an intent, or a binding only iRacing has
 - `static-key.ts` — `staticKeyView` and `drawKeyFace`: a key with one icon and title per mode, whatever the sim says
 - `repeat-controller.ts` — long-press hold-to-repeat timing. A repeating key arms it with `onKeyDown` and hands its first press to `runFirstPress` right after, with nothing awaited in between, so a repeat that comes due while that press is still in flight waits for it (#1693). `hold-to-repeat.ts` is a whole such key over it
-- `replay-busy-indicator.ts` — what the pressed replay key or dial shows while its press is worked on (#1437): working, waiting or not done, read only from the commander's progress (#2141) and sending nothing. A key or dial registers its context id as the token (`registerReplayBusySurface`) and draws from `getReplayBusyLook` (mapped to a mark in `replay-busy-mark.ts`). This package has no registration entry point, so `plugin-runtime`'s `registerActions` sets its logger (#1467)
+- `replay-busy-indicator.ts` — what the pressed replay key or dial shows while its press is worked on (#1437): working, waiting or not done, read only from the commander's progress (#2141) and sending nothing. A key or dial registers its context id as the token (`registerReplayBusySurface`) and draws from `getReplayBusyLook` (mapped to a mark in `replay-busy-mark.ts`). This package has no registration entry point, so `iracing-runtime`'s `beforeRegister` sets its logger (#1467)
 - `focus-select-car.ts` — Focus Car's press, for Replay Control and Camera Controls: it arms the device's focus intent and opens its selector grid (#790, #1806)
 - `replay-engine-deck.test-support.ts` — test-only: `engineOverDeck(base)` and `replayControlScopeOn(logger)` (*Tests*, below)
 - `setup-view.ts` — registry, formatters, and render helper for the setup actions' "View …" sub-modes (#541), drawn from a neutral `ViewReading`
@@ -176,4 +176,4 @@ The mocks are in `.claude/rules/action-tests.md`: one import path per name, so t
 
 ## Adding a New Action
 
-See `packages/iracing-plugin-stream-deck/CLAUDE.md` for the full step-by-step guide. The action source file and PI template (`<name>.ejs`) stay in this package alongside the action code; action registration goes in `@iracedeck/plugin-runtime`'s shared action list (`src/actions.ts`), once for all three plugins, and the `manifest.json` entries in every plugin package.
+See `packages/iracing-plugin-stream-deck/CLAUDE.md` for the full step-by-step guide. The action source file and PI template (`<name>.ejs`) stay in this package alongside the action code; action registration goes in `@iracedeck/iracing-runtime`'s shared action list (`src/actions.ts`), once for all three plugins, and the `manifest.json` entries in every plugin package.

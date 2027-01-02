@@ -158,7 +158,8 @@ packages/
   deck-adapter-mirabox/        Mirabox VSD Craft adapter (WebSocket protocol to deck-core)
   deck-adapter-ulanzi/         Ulanzi Deck adapter (UlanziStudio WebSocket protocol to deck-core)
   iracing-actions/             Platform-agnostic iRacing action implementations
-  plugin-runtime/              Shared plugin bootstrap: startup phases, shared action list
+  plugin-runtime/              Shared plugin bootstrap: the startup phases, for whatever sim a plugin passes in
+  iracing-runtime/             iRacing as what the plugins start: its sim, the shared action list, Race Engineer, replay
   plugin-build/                Shared Rollup config factory for the three plugins (build-only)
   pi-components/               Property Inspector components, EJS partials, Rollup plugins, bridges
   iracing-plugin-stream-deck/  Elgato Stream Deck plugin
@@ -219,7 +220,8 @@ packages/
 | `@iracedeck/deck-adapter-mirabox` | Bridges the Mirabox VSD Craft WebSocket protocol to deck-core |
 | `@iracedeck/deck-adapter-ulanzi` | Bridges the UlanziStudio WebSocket protocol to deck-core |
 | `@iracedeck/iracing-actions` | Every action implementation, platform-agnostic |
-| `@iracedeck/plugin-runtime` | The composition root all three plugins share: startup phases and the shared action list |
+| `@iracedeck/plugin-runtime` | The composition root all three plugins share: the startup phases, given a deck host and a product; names no sim |
+| `@iracedeck/iracing-runtime` | iRacing as the product the plugins start: its sim, the shared action list, its Race Engineer and its replay |
 | `@iracedeck/plugin-build` | Build-only: `createPluginRollupConfig`, the one Rollup config the three plugins share |
 | `@iracedeck/pi-components` | Shared PI web components, EJS partials, Rollup EJS plugin, and the Ulanzi + settings-window bridges |
 | `@iracedeck/iracing-plugin-stream-deck` | Elgato Stream Deck plugin: shell over `plugin-runtime`, manifest, bundled profiles |
@@ -235,11 +237,12 @@ packages/
 ### How it fits together
 
 ```text
-Plugin start (each plugin's plugin.ts is a shell: build the adapter, call startPlugin)
+Plugin start (each plugin's plugin.ts is a shell: build the adapter, pass it and
+iRacing's product from iracing-runtime to startPlugin)
   -> plugin-runtime (thirteen startup phases: core, track store, sim, input, audio,
      voice packs, Race Engineer, usage data, settings, replay, actions, services, connect)
-    -> initSim starts the sim translator (sim-events-iracing) and returns its query side
-      -> race-engineer-wiring builds the Race Engineer's dependencies from it
+    -> initSim starts the product's sim (iracing-runtime: the sim-events-iracing translator)
+      -> race-engineer-wiring builds the Race Engineer's dependencies from its query side
 
 Button press (Stream Deck, Mirabox, or Ulanzi Deck)
   -> adapter (deck-adapter-elgato / deck-adapter-mirabox / deck-adapter-ulanzi)

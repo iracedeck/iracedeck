@@ -77,7 +77,7 @@ export interface UsageRaceFacts {
 
 /**
  * The one interface usage data reads the sim through (spec §5.4). Built by
- * `plugin-runtime`'s `initSim` beside `HostSim`; a separate interface per
+ * the sim (`iracing-runtime`'s `usage-sim.ts`) beside `HostSim`; a separate interface per
  * reader, never members added to another's surface.
  */
 export interface UsageSim {

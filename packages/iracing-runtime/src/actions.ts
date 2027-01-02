@@ -1,7 +1,7 @@
 /**
- * Everything the bootstrap takes from `@iracedeck/iracing-actions`: the
+ * Everything the product takes from `@iracedeck/iracing-actions`: the
  * plugin-level hooks, and the actions every plugin registers. The only importer
- * of that package in plugin-runtime, so tests mock one file.
+ * of that package in this package, so tests mock one file.
  */
 import {
   AI_SPOTTER_CONTROLS_UUID,
@@ -78,8 +78,7 @@ import {
   VIEW_ADJUSTMENT_UUID,
   ViewAdjustment,
 } from "@iracedeck/iracing-actions";
-
-import type { ActionRegistration } from "./types.js";
+import type { ActionRegistration } from "@iracedeck/plugin-runtime";
 
 export {
   applyRaceEngineerAudio,

@@ -1,6 +1,6 @@
 /**
  * @iracedeck/replay-engine (#1467): the iRacing replay engine, injected once
- * by plugin-runtime's `initReplay` phase.
+ * by iracing-runtime's replay module, in `initReplay`.
  *
  * The production surface (#1502): only what a production source outside the
  * engine imports, and the types those functions take or return. The test

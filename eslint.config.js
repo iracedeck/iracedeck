@@ -120,10 +120,26 @@ export const NON_NEUTRAL_PACKAGES = Object.freeze(
     .map(([, name]) => name),
 );
 
+// What plugin-runtime may not import (#2293): the sim packages and every other
+// package that is not sim-neutral, so a sim-side package added later is refused
+// the day it exists. `@iracedeck/audio-scenarios` is the one exception: its root
+// is the scenario engine and brings in no sim, which the runtime walk in
+// scripts/cross-package-reach.test.mjs and the scan in
+// scripts/plugin-runtime-sim-boundary.test.mjs hold; its `/pit-crew` subpath is
+// iRacing's catalog and is refused below.
+export const COMPOSITION_ROOT_REFUSED = Object.freeze([
+  ...SIM_PACKAGES,
+  ...NON_NEUTRAL_PACKAGES.filter(
+    (name) => name !== '@iracedeck/audio-scenarios' && name !== '@iracedeck/plugin-runtime',
+  ),
+]);
+
 const SIM_NEUTRAL_MESSAGE =
   'A sim-neutral package (SIM_NEUTRAL_PACKAGES in eslint.config.js) must not depend on a simulator: reach the sim through deck-core\'s SimConnection interface, the event-bus catalog or an injected delegate, and put iRacing code in an iRacing package such as @iracedeck/deck-iracing (#1351, #1367, #1375).';
 const NEUTRAL_DEPENDS_ON_NEUTRAL_MESSAGE =
   'A sim-neutral package (SIM_NEUTRAL_PACKAGES in eslint.config.js) depends only on sim-neutral packages: this one is not, so importing it, even for its types, can carry a simulator in at one remove. Move what you need into a sim-neutral package, or take it through an injected delegate (#1662).';
+const COMPOSITION_ROOT_MESSAGE =
+  'plugin-runtime starts any sim: take what this package brings through the PluginProduct it is handed (packages/plugin-runtime/src/product.ts), and put iRacing\'s half in @iracedeck/iracing-runtime (#2293).';
 const PI_COMPONENTS_MESSAGE =
   'iracing-actions is bundled into every plugin, and @iracedeck/pi-components (with ./testing, which loads ejs and node:fs, and ./build) is only its tests\' devDependency: import it from a *.test.ts or *.test-support.ts file (or its .mts or .mjs twin) only (#1375).';
 const SHELL_SIM_MESSAGE =
@@ -382,7 +398,7 @@ export default [
   },
   {
     // The replay engine is iRacing's, not the deck's (#1467): what it needs from the deck
-    // layer and the settings is injected by plugin-runtime's initReplay phase.
+    // layer and the settings is injected by iracing-runtime's replay module.
     // scripts/replay-engine-boundary.test.mjs proves this rule fires.
     files: sources('packages/replay-engine/src/**/*'),
     rules: {
@@ -437,7 +453,7 @@ export default [
   {
     // A device shell names its host and calls startPlugin; it reaches no sim
     // package (#1500). What a host extension reads of the sim arrives in its
-    // start context, PluginExtensionContext.sim, which plugin-runtime's initSim
+    // start context, PluginExtensionContext.sim, which the product's sim
     // builds. Type-only imports and tests included: neither needs one. The
     // subpath pattern closes a deep import, which iracing-sdk and iracing-native
     // allow because they declare no `exports`.
@@ -449,6 +465,31 @@ export default [
         {
           paths: SIM_PACKAGES.map((name) => ({ name, message: SHELL_SIM_MESSAGE })),
           patterns: [{ group: SIM_PACKAGES.map((name) => `${name}/*`), message: SHELL_SIM_MESSAGE }],
+        },
+      ],
+    },
+  },
+  {
+    // The composition root starts whatever sim its product brings (#2293), so it
+    // reaches no sim package and nothing written for iRacing above one, types and
+    // tests included. It has a block of its own rather than a place in
+    // SIM_NEUTRAL_PACKAGES, because that list refuses `@iracedeck/audio-scenarios`
+    // as a whole. What a package in between carries in is held by the runtime
+    // walk in scripts/cross-package-reach.test.mjs.
+    // scripts/plugin-runtime-sim-boundary.test.mjs proves this rule fires, and
+    // finds what it can't see: an import(), an import type and a vi.mock.
+    files: sources('packages/plugin-runtime/src/**/*'),
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: COMPOSITION_ROOT_REFUSED.map((name) => ({ name, message: COMPOSITION_ROOT_MESSAGE })),
+          patterns: [
+            {
+              group: [...COMPOSITION_ROOT_REFUSED.map((name) => `${name}/*`), '@iracedeck/audio-scenarios/*'],
+              message: COMPOSITION_ROOT_MESSAGE,
+            },
+          ],
         },
       ],
     },

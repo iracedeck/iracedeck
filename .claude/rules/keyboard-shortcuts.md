@@ -8,6 +8,7 @@ paths:
   - "packages/iracing-actions/src/actions/**"
   - "packages/iracing-plugin-*/src/**"
   - "packages/plugin-runtime/src/phases/**"
+  - "packages/iracing-runtime/src/sim.ts"
   - "docs/keyboard-shortcuts.md"
 ---
 
@@ -158,10 +159,10 @@ A direct send focuses iRacing exactly like any other keystroke: since #977 the f
 
 ## Plugin Setup for Keyboard Support
 
-Keyboard support is wired once for all three plugins by `@iracedeck/plugin-runtime` (#1349): `initInput` (`src/phases/input.ts`) creates the keyboard over `IRacingNative`, and `registerActions` (`src/phases/register-actions.ts`) sets up window focus before the first action registers and wraps every action for it. What it must keep doing:
+Keyboard support is wired once for all three plugins by `@iracedeck/plugin-runtime` (#1349): `initInput` (`src/phases/input.ts`) creates the keyboard over the product's `SimInput` (#2293), which `iracing-runtime`'s `createInput` (`src/sim.ts`) builds over `IRacingNative`, and `registerActions` (`src/phases/register-actions.ts`) sets up window focus before the first action registers and wraps every action for it. What it must keep doing:
 1. Import `initializeKeyboard`, `initWindowFocus`, `withWindowFocus`, and `initMousePointer` from `@iracedeck/deck-core` (the window focus service moved there in #930 and the mouse pointer service arrived in #926; both delegates are injected, so deck-core never imports `@iracedeck/iracing-native`)
 2. Call `initializeKeyboard()` before registering actions
-3. Call `initWindowFocus()` to set up window focusing — passing `@iracedeck/deck-iracing`'s `isIRacingActive` (the app monitor) as its third argument (#1176) and its `hasElevationMismatch` as its fourth (#1351), see below — and `initMousePointer()` for mouse-pointer placement
+3. Call `initWindowFocus()` to set up window focusing — passing the sim's `process.isRunning` as its third argument (#1176; the app monitor's `isIRacingActive`) and `process.hasElevationMismatch` as its fourth (#1351), see below — and `initMousePointer()` for mouse-pointer placement
 4. Register every action wrapped as `withWindowFocus(withPressSounds(handler))` — the host's extras too, and in that order: the focus is synchronous and can block for up to a second on a timeout, and `withPressSounds` stamps the press's start and arms its long-press timer before it calls the handler, so a focus inside it would count against the 500 ms dial long-press threshold and turn a tap into a long press. No focus listener goes on the adapter (#1654): it receives no event, so it cannot see the key's own setting
 
 ```typescript
@@ -173,36 +174,34 @@ import {
   withPressSounds,
   withWindowFocus,
 } from "@iracedeck/deck-core";
-import { hasElevationMismatch, isIRacingActive } from "@iracedeck/deck-iracing";
-import { IRacingNative } from "@iracedeck/iracing-native";
 
-const native = new IRacingNative();
+const input = core.sim.createInput(); // iRacing's: iracing-runtime/src/sim.ts, over IRacingNative
 
 const keyboard = initializeKeyboard(
   adapter.createLogger("Keyboard"),
-  (scanCodes) => native.sendScanKeyDown(scanCodes),    // press
-  (scanCodes) => native.sendScanKeyUp(scanCodes),      // release; a tap is both, held on a timer (#1911)
-  (chords) => native.sendScanKeySequence(chords),      // atomic multi-chord sequence (#818)
+  (scanCodes) => input.sendKeyDown(scanCodes),         // press
+  (scanCodes) => input.sendKeyUp(scanCodes),           // release; a tap is both, held on a timer (#1911)
+  (chords) => input.sendKeySequence(chords),           // atomic multi-chord sequence (#818)
 );
 process.on("exit", () => keyboard.releaseAll());       // lets up every key still down (#1911)
 
-// plugin-runtime/src/phases/register-actions.ts — registerActions(core, input); `native` is input.native
-// isIRacingActive picks warn vs debug for a missing window; hasElevationMismatch
+// plugin-runtime/src/phases/register-actions.ts — registerActions(core, actions, input, usage)
+// isRunning picks warn vs debug for a missing window; hasElevationMismatch
 // skips a focus that cannot succeed (#976). Both injected, never imported inside
 // deck-core, which imports no sim package (#1176, #1351).
 initWindowFocus(
   adapter.createLogger("WindowFocus"),
-  () => native.focusIRacingWindow(),
-  isIRacingActive,
-  hasElevationMismatch,
+  () => input.focusWindow(),
+  core.sim.process.isRunning,
+  core.sim.process.hasElevationMismatch,
 );
 
 // Mouse pointer placement for the View Adjustment Mouse to Sim mode (#926)
-initMousePointer(adapter.createLogger("MousePointer"), (x, y) => native.moveMouseToIRacingWindow(x, y));
+initMousePointer(adapter.createLogger("MousePointer"), (x, y) => input.movePointer(x, y));
 
 // Every action, wrapped: the press-time focus and the per-key scope (#1654),
 // outside the press sounds, so a focus that blocks comes before they stamp the press
-for (const action of [...SHARED_ACTIONS, ...(core.host.extension?.extraActions ?? [])]) {
+for (const action of [...actions.registrations, ...(core.host.extension?.extraActions ?? [])]) {
   adapter.registerAction(
     action.uuid,
     withWindowFocus(withPressSounds(action.create(adapter.createLogger(action.scope)))),

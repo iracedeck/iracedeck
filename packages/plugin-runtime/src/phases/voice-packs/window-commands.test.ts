@@ -1,5 +1,4 @@
 import { silentLogger } from "@iracedeck/logger";
-import { openDirectoryInExplorer } from "@iracedeck/settings-window";
 import type { VoicePackInstaller } from "@iracedeck/voice-packs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -77,10 +76,9 @@ describe("buildVoicePackWindowCommands (#1377)", () => {
     expect(installer.remove).toHaveBeenCalledExactlyOnceWith("other");
   });
 
-  it("opens the packs folder the scan named, with the directory opener", () => {
+  it("names the packs folder the scan read, for the Open folder button", () => {
     const { commands } = setup();
 
-    expect(commands.openDirectory).toBe(openDirectoryInExplorer);
     expect(commands.voicePacksPath).toBe("C:/Users/test/AppData/Roaming/iRaceDeck/Voices");
   });
 });

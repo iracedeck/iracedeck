@@ -3,7 +3,7 @@
  * Node, wrote a log or a snapshot.
  *
  * One reader for both consumers — the `Build:` info line the core phase writes
- * at start and at every iRacing session start, and the Telemetry Snapshot's
+ * at start and at every session start of the sim, and the Telemetry Snapshot's
  * `environment` section — so a log and a snapshot from the same run can never
  * name different builds. No file path, keeping `state-sections.ts`' rule.
  *
