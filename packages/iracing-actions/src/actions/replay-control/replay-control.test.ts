@@ -12,13 +12,11 @@ import {
   TrkLoc,
 } from "@iracedeck/iracing-sdk";
 import {
-  beginReplayJump,
   getReplayGateView,
   pressJumpToFastestLap,
   pressReplayCommand,
   type ReplayGateNotice,
   requestCameraSwitch,
-  runReplayJump,
   subscribeReplayGate,
 } from "@iracedeck/replay-engine";
 import {
@@ -27,6 +25,7 @@ import {
   _resetCameraSwitchWaiter,
   _resetReplayCursor,
   _resetReplaySpeedState,
+  beginReplayJump,
   claimReplayCursor,
   currentReplaySpeed,
   type FakeReplay,
@@ -43,6 +42,7 @@ import {
   type ReplaySettledOutcome,
   replayTargetGiveUpMs,
   resolveLiveSpeed,
+  runReplayJump,
   withSteppedReplayState,
 } from "@iracedeck/replay-engine/testing";
 import {

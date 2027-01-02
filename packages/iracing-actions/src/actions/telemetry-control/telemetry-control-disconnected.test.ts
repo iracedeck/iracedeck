@@ -5,36 +5,17 @@
  *
  * Runs over the REAL deck-core — `BaseAction`'s image funnel, the real
  * `ConnectionStateAwareAction` and the real sim-presence signal — with real
- * zod settings, so the per-key decision is the one a deck sees. The canonical
- * action-test mock of deck-core in `telemetry-control.test.ts` replaces
- * `ConnectionStateAwareAction` with a stub that has no funnel, no presence and
- * no `showsDisconnected`, so these tests cannot live there.
+ * zod settings, so the per-key decision is the one a deck sees.
  */
-import {
-  _resetBindingDispatcher,
-  _resetSimConnection,
-  initializeBindingDispatcher,
-  initializeSimConnection,
-  isSimAbsent,
-} from "@iracedeck/deck-core";
+import { _resetSimConnection, initializeSimConnection, isSimAbsent } from "@iracedeck/deck-core";
 import { createFakeSimConnection, type FakeSimConnection } from "@iracedeck/deck-core/testing";
 import { applyDisconnectedLook } from "@iracedeck/icon-composer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { TelemetryControl } from "./telemetry-control.js";
 
 const ABSENT_DELAY_MS = 1000;
-
-const { mockGetGlobalSettings } = vi.hoisted(() => ({
-  mockGetGlobalSettings: vi.fn((): Record<string, unknown> => ({ showDisconnectedState: true })),
-}));
-
-vi.mock("@iracedeck/settings", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/settings")>()),
-  getGlobalSettings: mockGetGlobalSettings,
-  getGlobalColors: () => ({}),
-  onGlobalSettingsChange: vi.fn(() => () => {}),
-}));
 
 function keyAction(id: string) {
   return {
@@ -66,21 +47,21 @@ function lastImage(action: KeyAction): string {
 }
 
 describe("Telemetry Control and the disconnected look (#1599)", () => {
+  let deck: NeutralDeck;
   let sim: FakeSimConnection;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers();
-    mockGetGlobalSettings.mockReturnValue({ showDisconnectedState: true });
     _resetSimConnection();
-    _resetBindingDispatcher();
-    initializeBindingDispatcher();
+    deck = await NeutralDeck.start();
+    deck.set({ showDisconnectedState: true });
     sim = createFakeSimConnection({ connected: false });
     initializeSimConnection(sim.connection, { absentDelayMs: ABSENT_DELAY_MS });
   });
 
   afterEach(() => {
     _resetSimConnection();
-    _resetBindingDispatcher();
+    deck.stop();
     vi.useRealTimers();
   });
 

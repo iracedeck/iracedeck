@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { normalizeCameraGroupName } from "@iracedeck/app-constants";
 import { CAMERA_CATALOG_KEY, type CameraCatalogView, STANDARD_CAMERA_GROUP_OPTIONS } from "@iracedeck/app-constants";
 import { CAMERA_GROUP_NAME_MAX_LENGTH as RECORDED_NAME_MAX_LENGTH } from "@iracedeck/deck-iracing";
 import { MAX_SWITCH_POSITION } from "@iracedeck/deck-iracing/car-picks";
@@ -15,12 +16,11 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AUTO_GROUP_DEFAULT_GROUPS } from "../camera-controls/auto-group-pick.js";
 import { CAMERA_DIAL_DEFAULT_SINCE, defaultDialMode, storedDialMode } from "../camera-controls/camera-dial-default.js";
-import { DIAL_MODES } from "../camera-controls/camera-dial-surface.js";
+import { DIAL_MODES } from "../camera-controls/camera-dial-settings.js";
 import {
   CHANGE_CAMERA_GROUPS,
   DEFAULT_CAMERA_GROUPS,
   DEFAULT_ENABLED_GROUPS,
-  normalizeGroupName,
 } from "../camera-controls/camera-groups.js";
 
 /**
@@ -107,7 +107,7 @@ describe("camera-focus PI camera-group lists", () => {
     expect(Object.keys(legacy).length).toBeGreaterThan(0);
 
     for (const [variant, canonical] of Object.entries(legacy)) {
-      expect(normalizeGroupName(variant)).toBe(canonical);
+      expect(normalizeCameraGroupName(variant)).toBe(canonical);
     }
   });
 
@@ -175,7 +175,7 @@ describe("the picker's standard groups (STANDARD_CAMERA_GROUP_OPTIONS, #1653)", 
     expect(LEGACY_CAMERA_GROUP_NAMES.size).toBeGreaterThan(0);
 
     for (const [variant, canonical] of LEGACY_CAMERA_GROUP_NAMES) {
-      expect(normalizeGroupName(variant)).toBe(canonical);
+      expect(normalizeCameraGroupName(variant)).toBe(canonical);
     }
   });
 

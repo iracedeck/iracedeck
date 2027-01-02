@@ -534,7 +534,6 @@
       },
       "held": {
         "sent": [
-          "no key for audioVoiceChatVolumeUp",
           "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOICE #94afa9708fa2",
@@ -551,7 +550,6 @@
       },
       "held": {
         "sent": [
-          "no key for audioVoiceChatVolumeUp",
           "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "+ | VOICE #2db53d58edb0",
@@ -568,7 +566,6 @@
       },
       "held": {
         "sent": [
-          "no key for audioVoiceChatVolumeUp",
           "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "+ | VOICE #5aa679c6f774",
@@ -585,7 +582,6 @@
       },
       "held": {
         "sent": [
-          "no key for audioVoiceChatVolumeUp",
           "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "+ | VOICE #2db53d58edb0",
@@ -602,7 +598,6 @@
       },
       "held": {
         "sent": [
-          "no key for audioVoiceChatVolumeUp",
           "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOICE #94afa9708fa2",
@@ -619,7 +614,6 @@
       },
       "held": {
         "sent": [
-          "no key for audioVoiceChatVolumeUp",
           "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "+ | VOICE #5aa679c6f774",
@@ -1838,7 +1832,6 @@
       },
       "held": {
         "sent": [
-          "no key for audioMasterVolumeDown",
           "no key for audioMasterVolumeDown"
         ],
         "soon": "− | MASTER #0754b9a3ae73",
@@ -1855,7 +1848,6 @@
       },
       "held": {
         "sent": [
-          "no key for audioMasterVolumeDown",
           "no key for audioMasterVolumeDown"
         ],
         "soon": "− | MASTER #c185a9edbdea",
@@ -2240,7 +2232,9 @@
     },
     "{\"dial\":{}} in the race": {
       "turned 1": {
-        "sent": [],
+        "sent": [
+          "no key for audioVoiceChatVolumeUp"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
@@ -2254,7 +2248,9 @@
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "turned 1 while down": {
-        "sent": [],
+        "sent": [
+          "no key for audioVoiceChatVolumeUp"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
@@ -2285,7 +2281,9 @@
     },
     "{\"dial\":{\"category\":\"voice-chat\"}} in the race": {
       "turned 1": {
-        "sent": [],
+        "sent": [
+          "no key for audioVoiceChatVolumeUp"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
@@ -2299,7 +2297,9 @@
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "turned 1 while down": {
-        "sent": [],
+        "sent": [
+          "no key for audioVoiceChatVolumeUp"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
@@ -2337,7 +2337,11 @@
         "atRest": "MASTER | Turn to adjust volume #722472e620e5"
       },
       "turned -3": {
-        "sent": [],
+        "sent": [
+          "no key for audioMasterVolumeDown",
+          "no key for audioMasterVolumeDown",
+          "no key for audioMasterVolumeDown"
+        ],
         "soon": "MASTER | Turn to adjust volume #722472e620e5",
         "atRest": "MASTER | Turn to adjust volume #722472e620e5"
       },
@@ -2506,7 +2510,9 @@
     },
     "{\"dial\":{\"pressAction\":\"push-to-talk\"}} in the race": {
       "turned 1": {
-        "sent": [],
+        "sent": [
+          "no key for audioVoiceChatVolumeUp"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
@@ -2522,6 +2528,7 @@
       "turned 1 while down": {
         "sent": [
           "hold audioControlsPushToTalk",
+          "no key for audioVoiceChatVolumeUp",
           "release audioControlsPushToTalk"
         ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
@@ -2560,7 +2567,9 @@
     },
     "{\"dial\":{\"pressAction\":\"mute-unmute\"}} in the race": {
       "turned 1": {
-        "sent": [],
+        "sent": [
+          "no key for audioVoiceChatVolumeUp"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
@@ -2576,7 +2585,8 @@
       "turned 1 while down": {
         "sent": [
           "tap audioVoiceChatMute",
-          "press sound tap"
+          "press sound tap",
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
@@ -2614,7 +2624,9 @@
     },
     "{\"dial\":{\"pressAction\":\"mute-driver\"}} in the race": {
       "turned 1": {
-        "sent": [],
+        "sent": [
+          "no key for audioVoiceChatVolumeUp"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
@@ -2630,7 +2642,8 @@
       "turned 1 while down": {
         "sent": [
           "tap audioVoiceChatMuteDriver",
-          "press sound tap"
+          "press sound tap",
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
@@ -2668,7 +2681,9 @@
     },
     "{\"dial\":{\"pressAction\":\"skip-call\"}} in the race": {
       "turned 1": {
-        "sent": [],
+        "sent": [
+          "no key for audioVoiceChatVolumeUp"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
@@ -2682,7 +2697,9 @@
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "turned 1 while down": {
-        "sent": [],
+        "sent": [
+          "no key for audioVoiceChatVolumeUp"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
@@ -2713,7 +2730,9 @@
     },
     "{\"dial\":{\"pressAction\":\"none\"}} in the race": {
       "turned 1": {
-        "sent": [],
+        "sent": [
+          "no key for audioVoiceChatVolumeUp"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
@@ -2727,7 +2746,9 @@
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "turned 1 while down": {
-        "sent": [],
+        "sent": [
+          "no key for audioVoiceChatVolumeUp"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
@@ -2758,7 +2779,9 @@
     },
     "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}} in the race": {
       "turned 1": {
-        "sent": [],
+        "sent": [
+          "no key for audioVoiceChatVolumeUp"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
@@ -2772,7 +2795,9 @@
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "turned 1 while down": {
-        "sent": [],
+        "sent": [
+          "no key for audioVoiceChatVolumeUp"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },

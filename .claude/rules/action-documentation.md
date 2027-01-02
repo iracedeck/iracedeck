@@ -41,7 +41,7 @@ Every mode that talks to iRacing does so through exactly one of three mechanisms
 
 A mode that sends nothing to iRacing (Replay Markers' Add Marker, Delete Marker and Add / Delete Marker, Telemetry Control's snapshot) states what it does instead, ending `— no iRacing command`, and has no `action-comms.json` entry.
 
-The value is sourced from the generated `packages/iracing-actions/src/actions/data/action-comms.json` (authored in `comms-catalog.ts`): `"api"` → iRacing API, `"keybind"` → Key binding, `"chat"` → Chat command. For a single-behavior doc page use the **Communication Method** row above. For a multi-mode action, state the method **per mode** (a row in the modes table or a line in each mode's section) — an action can mix methods (e.g. Fuel Service: API for every fuel value since #759, Key binding for autofuel/lap-margin; Tire Service: API for clear/compound, Chat for the `#t` tire macros).
+The value is sourced from the generated `packages/iracing-actions/src/actions/data/action-comms.json` (from what each action declares, `action-commands.ts`, and iRacing's routes): `"api"` → iRacing API, `"keybind"` → Key binding, `"chat"` → Chat command. For a single-behavior doc page use the **Communication Method** row above. For a multi-mode action, state the method **per mode** (a row in the modes table or a line in each mode's section) — an action can mix methods (e.g. Fuel Service: API for every fuel value since #759, Key binding for autofuel/lap-margin; Tire Service: API for clear/compound, Chat for the `#t` tire macros).
 
 ## Settings Section
 

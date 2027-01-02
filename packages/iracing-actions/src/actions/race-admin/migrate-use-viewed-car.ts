@@ -161,32 +161,3 @@ export function unstampedLegacyDriverTargetFields(delivered: unknown): FirstAppe
         : undefined,
   };
 }
-
-/**
- * The settings an unstamped legacy key reads as, for parsing only (#1817,
- * #1928): {@link migrateUseViewedCarToDriverTarget} where that changes the
- * settings, else {@link unstampedLegacyDriverTargetFields}' backfill of
- * `driverTarget: "viewed-car"` while neither `driverTarget` nor `useViewedCar`
- * is decided. It reads no stamp: the record it is applied to already holds
- * this appearance's, at the current version, which reads as a new key, so the
- * payload predicate is what chose it.
- *
- * Never written: the backfill rides the stamp's write. Race Admin's
- * `onWillAppear` parses through it because that write can be parked behind
- * newer settings, leaving the record without the field while the handler
- * reads it. Safe on non-object inputs.
- */
-export function migrateUnstampedLegacyKey(raw: unknown): {
-  migrated: Record<string, unknown>;
-  changed: boolean;
-} {
-  const result = migrateUseViewedCarToDriverTarget(raw);
-
-  if (result.changed || !raw || typeof raw !== "object") return result;
-
-  const record = raw as Record<string, unknown>;
-
-  if (record.driverTarget !== undefined || record.useViewedCar !== undefined) return result;
-
-  return { migrated: { ...record, driverTarget: "viewed-car" }, changed: true };
-}

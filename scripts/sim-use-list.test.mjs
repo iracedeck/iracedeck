@@ -44,8 +44,8 @@ describe("the files that use iRacing directly", () => {
 
   // Never update this hash: a new file goes in ADDED, with its reason, and one that leaves EXISTING goes in LEFT.
   // A hash and not a count, which one file could enter as another leaves, and which two PRs would both lower by one.
-  it("only ever leave the list of files that need no reason", () => {
-    const made = [...EXISTING, ...LEFT].sort().join("\n");
+  it("only ever leave the list as it was made", () => {
+    const made = [...Object.keys(EXISTING), ...LEFT].sort().join("\n");
     expect(createHash("sha256").update(made).digest("hex")).toBe(
       "06b251b4c229a951fffc345bd588bd5c3e4751f9b793c519ba4c9b5b085ee01b",
     );
@@ -54,7 +54,7 @@ describe("the files that use iRacing directly", () => {
 
 describe("the check itself", () => {
   const FILE = "packages/iracing-actions/src/actions/planted/planted.ts";
-  const NONE = { existing: [], added: {} };
+  const NONE = { existing: {}, added: {} };
   const problems = (text, lists = NONE, file = FILE) => listProblems(new Map([[file, text]]), lists);
 
   it("fails a new file that imports any of iRacing's packages, however it does", () => {
@@ -88,18 +88,23 @@ describe("the check itself", () => {
 
   it("passes a file listed in either list, but not in both or without a reason", () => {
     const text = `import "@iracedeck/iracing-sdk";`;
-    expect(problems(text, { existing: [FILE], added: {} })).toEqual([]);
-    expect(problems(text, { existing: [], added: { [FILE]: "Black boxes are iRacing's own." } })).toEqual([]);
-    expect(problems(text, { existing: [], added: { [FILE]: " " } })).toEqual([
-      expect.stringMatching(/without a reason/),
+    expect(problems(text, { existing: { [FILE]: "x" }, added: {} })).toEqual([]);
+    expect(problems(text, { existing: {}, added: { [FILE]: "Black boxes are iRacing's own." } })).toEqual([]);
+    expect(problems(text, { existing: {}, added: { [FILE]: " " } })).toEqual([
+      expect.stringMatching(/in ADDED without a reason/),
     ]);
-    expect(problems(text, { existing: [FILE], added: { [FILE]: "x" } })).toEqual([expect.stringMatching(/in both/)]);
+    expect(problems(text, { existing: { [FILE]: "" }, added: {} })).toEqual([
+      expect.stringMatching(/in EXISTING without a reason/),
+    ]);
+    expect(problems(text, { existing: { [FILE]: "x" }, added: { [FILE]: "x" } })).toEqual([
+      expect.stringMatching(/in both/),
+    ]);
   });
 
   it("fails an entry whose file is gone or no longer uses iRacing", () => {
     for (const lists of [
-      { existing: [FILE], added: {} },
-      { existing: [], added: { [FILE]: "x" } },
+      { existing: { [FILE]: "x" }, added: {} },
+      { existing: {}, added: { [FILE]: "x" } },
     ]) {
       expect(problems("export {};", lists)).toEqual([expect.stringMatching(/no longer uses iRacing directly/)]);
       expect(listProblems(new Map(), lists)).toEqual([expect.stringMatching(/does not exist/)]);

@@ -210,8 +210,8 @@
     "{\"control\":\"escape\"} on the track": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -219,8 +219,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -1005,8 +1005,8 @@
     "{\"control\":\"escape\"} with all of it on": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -1014,8 +1014,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -1800,8 +1800,8 @@
     "{\"control\":\"escape\"} with DRS to use, in a car with wipers": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -1809,8 +1809,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -2589,8 +2589,8 @@
     "{\"control\":\"escape\"} with the engine off": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -2598,8 +2598,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -3420,8 +3420,8 @@
     "{\"control\":\"escape\"} in the pit stall": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -3429,8 +3429,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -4209,8 +4209,8 @@
     "{\"control\":\"escape\"} out of the car": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -4218,8 +4218,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -5405,8 +5405,8 @@
     "{\"control\":\"escape\",\"wipersOnTap\":\"trigger\"} on the track": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -5414,8 +5414,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -5426,8 +5426,8 @@
     "{\"control\":\"escape\",\"wipersOnTap\":\"toggle\"} on the track": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -5435,8 +5435,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -5447,8 +5447,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"auto\"} on the track": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -5456,8 +5456,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -5468,8 +5468,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"kmh\"} on the track": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -5477,8 +5477,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -5489,8 +5489,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"mph\"} on the track": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -5498,8 +5498,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -6242,8 +6242,8 @@
     "{\"control\":\"escape\",\"wipersOnTap\":\"trigger\"} with all of it on": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -6251,8 +6251,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -6263,8 +6263,8 @@
     "{\"control\":\"escape\",\"wipersOnTap\":\"toggle\"} with all of it on": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -6272,8 +6272,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -6284,8 +6284,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"auto\"} with all of it on": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -6293,8 +6293,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -6305,8 +6305,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"kmh\"} with all of it on": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -6314,8 +6314,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -6326,8 +6326,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"mph\"} with all of it on": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -6335,8 +6335,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -7079,8 +7079,8 @@
     "{\"control\":\"escape\",\"wipersOnTap\":\"trigger\"} with DRS to use, in a car with wipers": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7088,8 +7088,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -7100,8 +7100,8 @@
     "{\"control\":\"escape\",\"wipersOnTap\":\"toggle\"} with DRS to use, in a car with wipers": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7109,8 +7109,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -7121,8 +7121,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"auto\"} with DRS to use, in a car with wipers": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7130,8 +7130,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -7142,8 +7142,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"kmh\"} with DRS to use, in a car with wipers": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7151,8 +7151,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -7163,8 +7163,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"mph\"} with DRS to use, in a car with wipers": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7172,8 +7172,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -7886,8 +7886,8 @@
     "{\"control\":\"escape\",\"wipersOnTap\":\"trigger\"} with the engine off": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7895,8 +7895,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -7907,8 +7907,8 @@
     "{\"control\":\"escape\",\"wipersOnTap\":\"toggle\"} with the engine off": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7916,8 +7916,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -7928,8 +7928,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"auto\"} with the engine off": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7937,8 +7937,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -7949,8 +7949,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"kmh\"} with the engine off": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7958,8 +7958,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -7970,8 +7970,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"mph\"} with the engine off": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7979,8 +7979,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -8735,8 +8735,8 @@
     "{\"control\":\"escape\",\"wipersOnTap\":\"trigger\"} in the pit stall": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -8744,8 +8744,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -8756,8 +8756,8 @@
     "{\"control\":\"escape\",\"wipersOnTap\":\"toggle\"} in the pit stall": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -8765,8 +8765,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -8777,8 +8777,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"auto\"} in the pit stall": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -8786,8 +8786,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -8798,8 +8798,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"kmh\"} in the pit stall": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -8807,8 +8807,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -8819,8 +8819,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"mph\"} in the pit stall": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -8828,8 +8828,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -9542,8 +9542,8 @@
     "{\"control\":\"escape\",\"wipersOnTap\":\"trigger\"} out of the car": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -9551,8 +9551,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -9563,8 +9563,8 @@
     "{\"control\":\"escape\",\"wipersOnTap\":\"toggle\"} out of the car": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -9572,8 +9572,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -9584,8 +9584,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"auto\"} out of the car": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -9593,8 +9593,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -9605,8 +9605,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"kmh\"} out of the car": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -9614,8 +9614,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
@@ -9626,8 +9626,8 @@
     "{\"control\":\"escape\",\"pitSpeedUnit\":\"mph\"} out of the car": {
       "tapped": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -9635,8 +9635,8 @@
       },
       "held": {
         "sent": [
-          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound tap",
+          "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
           "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],

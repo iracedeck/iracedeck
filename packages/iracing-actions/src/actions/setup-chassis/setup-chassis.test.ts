@@ -5,10 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { freshKeyStyleSeed } from "../../shared/adjust-styles.js";
 import { resetBlackBoxDispatchQueue } from "../../shared/black-box.js";
-import { legacyDialSettingSeed } from "../../shared/legacy-dial-seed.js";
+import { legacyDialSettingSeed, seedDialFromLegacySetting } from "../../shared/legacy-dial-seed.js";
 import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
-import { seedDialFromLegacySetting } from "../../shared/setup-dial-surface.js";
 import { setupKeyView } from "../../shared/setup-key-view.js";
 import { SETUP_CHASSIS_DIAL_MODES } from "./setup-chassis-modes.js";
 import {

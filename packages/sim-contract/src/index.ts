@@ -5,6 +5,13 @@
  * commands a driver can give, and how a sim says it carries each one out.
  */
 export {
+  type CameraGroupMatch,
+  matchCameraGroup,
+  resolveCameraGroups,
+  type ResolvedCameraGroups,
+  stepCameraGroup,
+} from "./camera-groups.js";
+export {
   type CommandOrigin,
   type CommandProgress,
   type IntentRoute,
@@ -19,6 +26,7 @@ export {
 export {
   type IntentValues,
   type PlainIntent,
+  type PlainSteppedIntent,
   type ReplayIntent,
   SIM_INTENTS,
   type SimIntent,
@@ -36,18 +44,26 @@ export {
   type OneIntent,
 } from "./mode-commands.js";
 export type {
+  DrsState,
+  EngineState,
   CameraState,
   CarState,
   DisplayState,
   FuelState,
   GapToCar,
+  MarkerOrigin,
+  MarkerPick,
+  NearMarker,
   PitState,
   RaceState,
+  ReplayMarkersState,
   ReplayState,
   SessionState,
   SimState,
   SimStateGroup,
   StepsEitherWay,
+  SessionEntry,
+  SessionKind,
   TireChangeGranularity,
   TireTreadTemperatures,
   TrackWetnessLevel,

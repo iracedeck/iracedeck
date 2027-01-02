@@ -2,9 +2,8 @@
  * Car Control's Wipers and Visor mode (#1463): one key that becomes whichever
  * of Tear Off Visor, Trigger Wipers and Toggle Wipers the current car has.
  *
- * The pure rules live here — which kind of car the user is in, which binding a
- * press sends, what the key shows, and which binding its missing-binding
- * warning checks — so `car-control.ts` only wires them in.
+ * The pure rules live here — which kind of car the user is in, what a press
+ * sends, what the key shows, and what its missing-binding warning checks — so `car-control.ts` only wires them in.
  *
  * Spec: docs/superpowers/specs/2026-10-20-issue-1463-car-control-wipers-and-visor.md
  */
@@ -13,12 +12,10 @@ import tearOffVisorIcon from "@iracedeck/icons/car-control/tear-off-visor.svg";
 import wipersAndVisorIcon from "@iracedeck/icons/car-control/wipers-and-visor.svg";
 import toggleWipersIcon from "@iracedeck/icons/cockpit-misc/toggle-wipers.svg";
 import triggerWipersIcon from "@iracedeck/icons/cockpit-misc/trigger-wipers.svg";
-import { hasVisor, hasWipers, isLiveOnTrack, type TelemetryData } from "@iracedeck/iracing-sdk";
+import type { PlainIntent, SimState } from "@iracedeck/sim-contract";
 import z from "zod";
 
-import { WIPERS_AND_VISOR_BINDINGS } from "./wipers-and-visor-bindings.js";
-
-export { WIPERS_AND_VISOR_BINDING_KEYS, WIPERS_AND_VISOR_BINDINGS } from "./wipers-and-visor-bindings.js";
+import type { KeyFace } from "../../shared/static-key.js";
 
 /** What a tap does on a wiper car; a long press does the other. */
 export const WIPERS_ON_TAP_OPTIONS = ["trigger", "toggle"] as const;
@@ -32,74 +29,60 @@ export type WipersOnTap = (typeof WIPERS_ON_TAP_OPTIONS)[number];
 export const WipersOnTapField = z.enum(WIPERS_ON_TAP_OPTIONS).default("trigger").catch("trigger");
 
 /**
- * The resolved car, with which wiper variables a wiper car exposes:
- * - `visor` — an open-cockpit car with a tear-off visor;
- * - `wipers` — a car with windshield wipers;
- * - `unknown` — anything but a driver live in their own car (menus, garage,
- *   spectating, a replay, no sim), so the car cannot be told;
- * - `neither` — live in their own car, and the car exposes neither.
+ * The resolved car:
+ * - `visor`: one with a visor to tear a film off;
+ * - `wipers`: one with wipers, and which of the two a press can ask of them;
+ * - `unknown`: the driver isn't out in a car, so it can't be told;
+ * - `neither`: a car with neither.
  */
 export type WipersAndVisorCar =
   { kind: "visor" } | { kind: "wipers"; trigger: boolean; toggle: boolean } | { kind: "unknown" } | { kind: "neither" };
 
-/**
- * Resolve the car from a telemetry frame. Gated on `isLiveOnTrack` like the
- * Ignition and Starter keys: a replay publishes a full frame for the car being
- * watched, which is not the user's.
- *
- * #637 calls the visor and the wipers mutually exclusive; if a car ever
- * exposed both, the visor wins, since it is the variable iRacing names for
- * the one action an open cockpit has.
- */
-export function resolveWipersAndVisorCar(telemetry: TelemetryData | null | undefined): WipersAndVisorCar {
-  if (!telemetry || !isLiveOnTrack(telemetry)) return { kind: "unknown" };
+/** No car has been seen with both; one that had would tear off a film, the one thing an open cockpit has. */
+export function resolveWipersAndVisorCar(ird: SimState | null): WipersAndVisorCar {
+  if (!ird || ird.car.hasVisorTearoffs === null) return { kind: "unknown" };
 
-  if (hasVisor(telemetry)) return { kind: "visor" };
+  if (ird.car.hasVisorTearoffs) return { kind: "visor" };
 
-  if (hasWipers(telemetry)) {
-    return {
-      kind: "wipers",
-      trigger: telemetry.dcTriggerWindshieldWipers !== undefined,
-      toggle: telemetry.dcToggleWindshieldWipers !== undefined,
-    };
-  }
+  const trigger = ird.car.hasSingleWipe === true;
+  const toggle = ird.car.hasWiperSwitch === true;
 
-  return { kind: "neither" };
+  return trigger || toggle ? { kind: "wipers", trigger, toggle } : { kind: "neither" };
 }
 
-/** The press a binding is chosen for: the key going down, or a release classified as a tap or a long press. */
+/** The press a command is chosen for: the key going down, or a release classified as a tap or a long press. */
 export type WipersAndVisorPress = "down" | "tap" | "long";
 
 /**
- * The binding a press sends, or null when it sends nothing.
+ * What a press asks for, or `null` for nothing.
  *
  * - A visor car tears off on key-down; its release sends nothing.
  * - A wiper car sends nothing on key-down. On release a tap sends the Wipers
  *   on tap choice (Trigger by default) and a long press the other. A car that
- *   exposes only one wiper variable gets that one's binding for both, so the
- *   key is never dead on a wiper car.
+ *   can do only one of the two gets that one for both, so the key is never
+ *   dead on a wiper car.
  * - An unknown car, or one with neither, sends nothing: a guess could tear
  *   off a visor on a car that turns out to have wipers.
  *
  * A `wipersOnTap` that is not `"toggle"` (including a missing one) reads as Trigger.
  */
-export function wipersAndVisorBinding(
+export function wipersAndVisorIntent(
   car: WipersAndVisorCar,
   press: WipersAndVisorPress,
   wipersOnTap: WipersOnTap | undefined,
-): string | null {
-  if (car.kind === "visor") return press === "down" ? WIPERS_AND_VISOR_BINDINGS.visor : null;
+): PlainIntent | null {
+  if (car.kind === "visor") return press === "down" ? "controls.tearOffVisor" : null;
 
   if (car.kind !== "wipers" || press === "down") return null;
 
   if (car.trigger !== car.toggle) {
-    return car.trigger ? WIPERS_AND_VISOR_BINDINGS.trigger : WIPERS_AND_VISOR_BINDINGS.toggle;
+    return car.trigger ? "controls.triggerWipers" : "controls.toggleWipers";
   }
 
   const tapToggles = wipersOnTap === "toggle";
   const sendsToggle = press === "tap" ? tapToggles : !tapToggles;
 
-  return sendsToggle ? WIPERS_AND_VISOR_BINDINGS.toggle : WIPERS_AND_VISOR_BINDINGS.trigger;
+  return sendsToggle ? "controls.toggleWipers" : "controls.triggerWipers";
 }
 
 /**
@@ -107,25 +90,25 @@ export function wipersAndVisorBinding(
  * (#269) both read, so the two cannot disagree:
  * - `classify` — a wiper car: the press is only timed, and its release is
  *   classified as a tap or a long press;
- * - `send` — a visor car: `binding` is sent at once;
+ * - `send` — a visor car: `intent` is sent at once;
  * - `ignore` — an unknown car, or one with neither: nothing is sent.
  */
-export type WipersAndVisorDown = { kind: "classify" } | { kind: "send"; binding: string } | { kind: "ignore" };
+export type WipersAndVisorDown = { kind: "classify" } | { kind: "send"; intent: PlainIntent } | { kind: "ignore" };
 
 /** The key-down decision for a car; see {@link WipersAndVisorDown}. */
 export function wipersAndVisorDown(car: WipersAndVisorCar, wipersOnTap: WipersOnTap | undefined): WipersAndVisorDown {
   if (car.kind === "wipers") return { kind: "classify" };
 
-  const binding = wipersAndVisorBinding(car, "down", wipersOnTap);
+  const intent = wipersAndVisorIntent(car, "down", wipersOnTap);
 
-  return binding ? { kind: "send", binding } : { kind: "ignore" };
+  return intent ? { kind: "send", intent } : { kind: "ignore" };
 }
 
 /**
  * The press shape a key-down has, for the press sounds (#269), from
  * {@link wipersAndVisorDown}: a wiper car's press is decided at release
  * against `thresholdMs` (the threshold its classification reads), and each
- * outcome sounds when it sends a binding; a visor car's tears off now, a tap;
+ * outcome sounds when it sends something; a visor car's tears off now, a tap;
  * an unknown car or one with neither makes no sound, since the press does
  * nothing.
  */
@@ -141,8 +124,8 @@ export function wipersAndVisorPressShape(
       return {
         kind: "release",
         thresholdMs,
-        short: wipersAndVisorBinding(car, "tap", wipersOnTap) !== null,
-        long: wipersAndVisorBinding(car, "long", wipersOnTap) !== null,
+        short: wipersAndVisorIntent(car, "tap", wipersOnTap) !== null,
+        long: wipersAndVisorIntent(car, "long", wipersOnTap) !== null,
       };
     case "send":
       return { kind: "tap" };
@@ -152,28 +135,18 @@ export function wipersAndVisorPressShape(
 }
 
 /**
- * The binding the key's missing-binding warning checks, or null for none. It
+ * What the key's missing-binding warning checks, or `null` for nothing. It
  * follows the resolved car so the warning never nags a driver about the side
- * they never bind: a visor car checks the visor binding, a wiper car the
- * binding its tap sends (deck-core's warning is one flag, so the long press is
+ * they never bind: a visor car checks the visor, a wiper car what its tap
+ * sends (deck-core's warning is one flag, so the long press is
  * not checked), and an unknown car or one with neither checks nothing.
  */
-export function wipersAndVisorRequiredBinding(
-  car: WipersAndVisorCar,
-  wipersOnTap: WipersOnTap | undefined,
-): string | null {
-  if (car.kind === "visor") return wipersAndVisorBinding(car, "down", wipersOnTap);
+export function wipersAndVisorNeeded(car: WipersAndVisorCar, wipersOnTap: WipersOnTap | undefined): PlainIntent | null {
+  if (car.kind === "visor") return wipersAndVisorIntent(car, "down", wipersOnTap);
 
-  if (car.kind === "wipers") return wipersAndVisorBinding(car, "tap", wipersOnTap);
+  if (car.kind === "wipers") return wipersAndVisorIntent(car, "tap", wipersOnTap);
 
   return null;
-}
-
-/** What the key shows: its artwork, default title, and whether it is drawn in the unavailable look. */
-export interface WipersAndVisorAppearance {
-  iconSvg: string;
-  title: string;
-  unavailable: boolean;
 }
 
 /** Whether a wiper car's tap sends Toggle Wipers, which is what its key shows. */
@@ -181,41 +154,27 @@ function tapToggles(
   car: Extract<WipersAndVisorCar, { kind: "wipers" }>,
   wipersOnTap: WipersOnTap | undefined,
 ): boolean {
-  return wipersAndVisorBinding(car, "tap", wipersOnTap) === WIPERS_AND_VISOR_BINDINGS.toggle;
+  return wipersAndVisorIntent(car, "tap", wipersOnTap) === "controls.toggleWipers";
 }
 
 /**
  * The key's appearance for a car and the Wipers on tap choice. A known car
  * shows the existing artwork of what a tap does (the visor, or the wiper
- * action a tap actually sends — on a car with only one wiper variable that is
+ * action a tap actually sends — on a car with only one of them that is
  * the one it has, whatever the swap); an unknown car shows the combined icon;
  * a car with neither shows it in the unavailable look.
  */
-export function wipersAndVisorAppearance(
-  car: WipersAndVisorCar,
-  wipersOnTap: WipersOnTap | undefined,
-): WipersAndVisorAppearance {
+export function wipersAndVisorFace(car: WipersAndVisorCar, wipersOnTap: WipersOnTap | undefined): KeyFace {
   switch (car.kind) {
     case "visor":
-      return { iconSvg: tearOffVisorIcon, title: "VISOR\nTEAR OFF", unavailable: false };
+      return { iconSvg: tearOffVisorIcon, title: "VISOR\nTEAR OFF" };
     case "wipers":
       return tapToggles(car, wipersOnTap)
-        ? { iconSvg: toggleWipersIcon, title: "TOGGLE\nWIPERS", unavailable: false }
-        : { iconSvg: triggerWipersIcon, title: "TRIGGER\nWIPERS", unavailable: false };
+        ? { iconSvg: toggleWipersIcon, title: "TOGGLE\nWIPERS" }
+        : { iconSvg: triggerWipersIcon, title: "TRIGGER\nWIPERS" };
     case "neither":
-      return { iconSvg: wipersAndVisorIcon, title: "WIPERS\nVISOR", unavailable: true };
+      return { iconSvg: wipersAndVisorIcon, title: "WIPERS\nVISOR", isUnavailable: true };
     case "unknown":
-      return { iconSvg: wipersAndVisorIcon, title: "WIPERS\nVISOR", unavailable: false };
+      return { iconSvg: wipersAndVisorIcon, title: "WIPERS\nVISOR" };
   }
-}
-
-/**
- * The part of the render key this mode owns: the resolved kind and, on a wiper
- * car, which wiper action a tap sends, so the key is redrawn only when what it
- * shows changes.
- */
-export function wipersAndVisorRenderKey(car: WipersAndVisorCar, wipersOnTap: WipersOnTap | undefined): string {
-  if (car.kind !== "wipers") return car.kind;
-
-  return `wipers|${tapToggles(car, wipersOnTap) ? "toggle" : "trigger"}`;
 }

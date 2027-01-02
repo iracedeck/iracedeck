@@ -1,22 +1,16 @@
+/** AI Spotter Controls: asks the sim's own spotter for a report, sets how loud it is and skips its call. */
 import {
-  assembleIcon,
   CommonSettings,
   ConnectionStateAwareAction,
   type FirstAppearanceFields,
-  getDualPressThresholdMs,
-  getGlobalBorderSettings,
-  getGlobalGraphicSettings,
-  getGlobalTitleSettings,
   type IDeckDidReceiveSettingsEvent,
   type IDeckKeyDownEvent,
   type IDeckKeyUpEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
+  type KeyLook,
   type PressShape,
-  resolveBorderSettings,
-  resolveGraphicSettings,
-  resolveIconColors,
-  resolveTitleSettings,
+  type SimKeyView,
 } from "@iracedeck/deck-core";
 import announceLeaderIconSvg from "@iracedeck/icons/ai-spotter-controls/announce-leader.svg";
 import damageReportIconSvg from "@iracedeck/icons/ai-spotter-controls/damage-report.svg";
@@ -25,238 +19,77 @@ import quieterIconSvg from "@iracedeck/icons/ai-spotter-controls/quieter.svg";
 import silenceIconSvg from "@iracedeck/icons/ai-spotter-controls/silence.svg";
 import toggleReportLapsIconSvg from "@iracedeck/icons/ai-spotter-controls/toggle-report-laps.svg";
 import weatherReportIconSvg from "@iracedeck/icons/ai-spotter-controls/weather-report.svg";
-import { getGlobalColors } from "@iracedeck/settings";
 import z from "zod";
 
 import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
-import {
-  ADJUST_REPEAT_INTERVAL_MS,
-  ADJUST_REPEAT_SAFETY_MS,
-  adjustStyleSettingsFields,
-  freshKeyStyleFields,
-} from "../../shared/adjust-styles.js";
+import { adjustStyleSettingsFields, freshKeyStyleFields } from "../../shared/adjust-styles.js";
+import { stepWhileHeld } from "../../shared/hold-to-repeat.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { RepeatController } from "../../shared/repeat-controller.js";
-import { SPOTTER_CONTROLS, SPOTTER_GLOBAL_KEYS, type SpotterControl } from "../../shared/spotter-bindings.js";
-import {
-  renderVolumeKeyIconOrNull,
-  type VolumeKeyDescription,
-  volumeKeyRepeats,
-} from "../../shared/volume-key-styles.js";
+import { drawKeyFace, type KeyFace } from "../../shared/static-key.js";
+import { renderVolumeKeyIconOrNull, volumeKeyRepeats } from "../../shared/volume-key-styles.js";
+import { AI_SPOTTER_COMMANDS } from "./ai-spotter-controls-commands.js";
 
-// The spotter id↔global-key map lives in `shared/spotter-bindings.ts` (also
-// consumed by the Audio Controls dial's Spotter mode, #809); re-exported here
-// so tests and callers keep importing it from the action.
-export { SPOTTER_GLOBAL_KEYS };
+type SpotterControl = keyof typeof AI_SPOTTER_COMMANDS;
 
-/**
- * @internal Exported for testing
- *
- * Flat record mapping control keys to imported SVGs.
- */
-export const SPOTTER_ICONS: Record<SpotterControl, string> = {
-  "damage-report": damageReportIconSvg,
-  "weather-report": weatherReportIconSvg,
-  "toggle-report-laps": toggleReportLapsIconSvg,
-  "announce-leader": announceLeaderIconSvg,
-  louder: louderIconSvg,
-  quieter: quieterIconSvg,
-  silence: silenceIconSvg,
+const CONTROLS = Object.keys(AI_SPOTTER_COMMANDS) as [SpotterControl, ...SpotterControl[]];
+
+const FACES: Readonly<Record<SpotterControl, KeyFace>> = {
+  "damage-report": { iconSvg: damageReportIconSvg, title: "REPORT\nDAMAGE" },
+  "weather-report": { iconSvg: weatherReportIconSvg, title: "REPORT\nWEATHER" },
+  "toggle-report-laps": { iconSvg: toggleReportLapsIconSvg, title: "REPORT\nLAPS" },
+  "announce-leader": { iconSvg: announceLeaderIconSvg, title: "SPOTTER\nLEADER" },
+  louder: { iconSvg: louderIconSvg, title: "VOL UP\nSPOTTER" },
+  quieter: { iconSvg: quieterIconSvg, title: "VOL DOWN\nSPOTTER" },
+  silence: { iconSvg: silenceIconSvg, title: "SKIP CALL\nSPOTTER" },
 };
 
-/**
- * @internal Exported for testing
- *
- * Title text for each spotter control (format: "subLabel\nmainLabel")
- */
-export const SPOTTER_TITLES: Record<SpotterControl, string> = {
-  "damage-report": "REPORT\nDAMAGE",
-  "weather-report": "REPORT\nWEATHER",
-  "toggle-report-laps": "REPORT\nLAPS",
-  "announce-leader": "SPOTTER\nLEADER",
-  louder: "VOL UP\nSPOTTER",
-  quieter: "VOL DOWN\nSPOTTER",
-  silence: "SKIP CALL\nSPOTTER",
-};
+/** The controls that step the volume, and which way: a pair of keys can be drawn as one (#1453). */
+const VOLUME_STEPS: Readonly<Partial<Record<SpotterControl, "up" | "down">>> = { louder: "up", quieter: "down" };
 
-/**
- * @internal Exported for testing
- */
+/** @internal Exported for testing */
 export const AiSpotterControlsSettings = CommonSettings.extend({
-  // .catch (#1453): an unknown stored control still lands on Damage Report,
-  // but no longer fails the whole parse and resets the key's other fields
-  // (its key style among them) along with it.
-  control: z.enum(SPOTTER_CONTROLS).default("damage-report").catch("damage-report"),
-  // Paired +/- key styles on Spotter Louder / Quieter (#1453): `keyStyle` and
-  // `pairPosition`, both with `.catch`. The other controls keep the stored
-  // value and ignore it.
+  // A control this version doesn't know leaves the key's other settings as they are (#1453).
+  control: z.enum(CONTROLS).default("damage-report").catch("damage-report"),
   ...adjustStyleSettingsFields,
 });
 
 export type AiSpotterControlsSettings = z.infer<typeof AiSpotterControlsSettings>;
 
-/**
- * @internal Exported for testing
- *
- * Generates an SVG data URI icon for the AI spotter controls action.
- */
-export function generateAiSpotterControlsSvg(settings: AiSpotterControlsSettings, bindingMissing = false): string {
-  const { control } = settings;
-  const iconSvg = SPOTTER_ICONS[control] || SPOTTER_ICONS["damage-report"];
-  const defaultTitle = SPOTTER_TITLES[control] || SPOTTER_TITLES["damage-report"];
-
-  const colors = resolveIconColors(iconSvg, getGlobalColors(), settings.colorOverrides);
-  const title = resolveTitleSettings(iconSvg, getGlobalTitleSettings(), settings.titleOverrides, defaultTitle);
-
-  const border = resolveBorderSettings(iconSvg, getGlobalBorderSettings(), settings.borderOverrides);
-
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
-
-  return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic, bindingMissing });
-}
-
-/** The spotter controls that form a volume pair (#1453). */
-type SpotterVolumeControl = Extract<SpotterControl, "louder" | "quieter">;
-
-function isSpotterVolumeControl(control: SpotterControl): control is SpotterVolumeControl {
-  return control === "louder" || control === "quieter";
-}
-
-/**
- * @internal Exported for testing
- *
- * The shape of a spotter key press, for the press sounds (#269): Spotter
- * Louder / Quieter make none, since their #1455 tick is the press sound (a
- * repeating style's hold changes nothing to double-bleep for); every other control
- * taps its binding once on key-down.
- */
-export function spotterPressShape(control: SpotterControl): PressShape {
-  return isSpotterVolumeControl(control) ? { kind: "none" } : { kind: "tap" };
-}
-
-/**
- * @internal Exported for testing
- *
- * The volume key a spotter control is, for its paired +/− style (#1453), or
- * null for a control that is not a volume key. iRacing reports no spotter
- * volume, so the key has no level: a value style draws its no-value form.
- */
-export function describeSpotterVolumeKey(control: SpotterControl): VolumeKeyDescription | null {
-  if (!isSpotterVolumeControl(control)) return null;
-
-  return { label: "SPOTTER", direction: control === "louder" ? "increase" : "decrease" };
-}
-
-/**
- * @internal Exported for testing
- *
- * The key icon: Spotter Louder / Quieter in a paired style draws through the
- * shared volume module (#1453); every other control, and a volume key on
- * Legacy, draws {@link generateAiSpotterControlsSvg} as before.
- */
-export function renderAiSpotterControlsIcon(settings: AiSpotterControlsSettings, bindingMissing = false): string {
-  const description = describeSpotterVolumeKey(settings.control);
-
-  if (description) {
-    const styled = renderVolumeKeyIconOrNull({
-      description,
-      keyStyle: settings.keyStyle,
-      pairPosition: settings.pairPosition,
-      colorSourceSvg: SPOTTER_ICONS[settings.control],
-      colorOverrides: settings.colorOverrides,
-      titleOverrides: settings.titleOverrides,
-      borderOverrides: settings.borderOverrides,
-      bindingMissing,
+/** A volume key in one of the paired styles, or the control's own icon. No sim reports the volume, so none is shown. */
+function drawSpotterKey({ control, keyStyle, pairPosition }: AiSpotterControlsSettings, look: KeyLook): string {
+  const face = FACES[control];
+  const way = VOLUME_STEPS[control];
+  const paired =
+    way &&
+    renderVolumeKeyIconOrNull({
+      description: { label: "SPOTTER", direction: way === "up" ? "increase" : "decrease" },
+      keyStyle,
+      pairPosition,
+      colorSourceSvg: face.iconSvg,
+      ...look,
     });
 
-    if (styled) return styled;
-  }
-
-  return generateAiSpotterControlsSvg(settings, bindingMissing);
+  return paired || drawKeyFace(face, look);
 }
 
-/**
- * AI Spotter Controls Action
- * Provides controls for the iRacing AI spotter: damage/weather reports, lap reporting,
- * leader announcements, volume controls, and skipping the spotter call currently playing.
- */
 export const AI_SPOTTER_CONTROLS_UUID = "com.iracedeck.sd.core.ai-spotter-controls" as const;
 
 export class AiSpotterControls extends ConnectionStateAwareAction<AiSpotterControlsSettings> {
-  /** Hold-to-repeat for Spotter Louder / Quieter in a paired style (#1453); Legacy keys step once per press. */
+  protected override readonly keyView: SimKeyView = {
+    readSettings: (stored: unknown) => this.parseSettings(stored),
+    needs: ({ control }: AiSpotterControlsSettings) => AI_SPOTTER_COMMANDS[control],
+    view: () => null,
+    draw: (_shown: null, settings: AiSpotterControlsSettings, look: KeyLook) => drawSpotterKey(settings, look),
+  } satisfies SimKeyView<AiSpotterControlsSettings, null>;
+
   private readonly repeat = new RepeatController(this.logger);
 
-  /**
-   * A fresh key's Split style (#1453), in the `addedWithVersion` stamp's own
-   * write (#1928): written apart, it is lost when the appearance ends while
-   * the stamp's send is awaited, and the key stays Legacy for good (see
-   * `freshKeyStyleSeed`). The action is keypad-only.
-   */
+  /** The style a new key starts with (#1453), stored in the same write as its version stamp (#1928). */
   protected override firstAppearanceUpdate(
     ev: IDeckWillAppearEvent<AiSpotterControlsSettings>,
   ): FirstAppearanceFields | undefined {
     return freshKeyStyleFields(ev.payload.settings);
-  }
-
-  override async onWillAppear(ev: IDeckWillAppearEvent<AiSpotterControlsSettings>): Promise<void> {
-    await super.onWillAppear(ev);
-
-    // A fresh key's Split style went in the stamp's write (firstAppearanceUpdate).
-    await this.updateDisplay(ev, this.recordSettings(ev));
-  }
-
-  override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<AiSpotterControlsSettings>): Promise<void> {
-    await super.onDidReceiveSettings(ev);
-    // The record, after `super` re-ran any parked write and re-offered the held seeds (#1794).
-    const settings = this.recordSettings(ev);
-    this.repeat.clear(ev.action.id);
-    await this.updateDisplay(ev, settings);
-  }
-
-  /** The press sounds' shape of a key press (#269); see {@link spotterPressShape}. */
-  keyPressShape(ev: IDeckKeyDownEvent<AiSpotterControlsSettings>): PressShape {
-    return spotterPressShape(this.parseSettings(ev.payload.settings).control);
-  }
-
-  override async onKeyDown(ev: IDeckKeyDownEvent<AiSpotterControlsSettings>): Promise<void> {
-    this.logger.info("Key down received");
-    const settings = this.parseSettings(ev.payload.settings);
-    const { control } = settings;
-
-    if (isSpotterVolumeControl(control)) {
-      // Hold-to-repeat in every paired style (#1453): armed SYNCHRONOUSLY,
-      // before the first step's await, so a racing keyUp always finds the
-      // timers to clear. Every step, the first and each repeat, goes through
-      // performVolumeStep; a tap that did not send ends the repeat. The first
-      // goes through the repeat controller, so the first repeat waits for it
-      // however slow it is (#1693).
-      if (volumeKeyRepeats(settings.keyStyle)) {
-        this.repeat.onKeyDown(ev.action.id, {
-          holdMs: getDualPressThresholdMs(),
-          intervalMs: ADJUST_REPEAT_INTERVAL_MS,
-          safetyMs: ADJUST_REPEAT_SAFETY_MS,
-          execute: () => this.performVolumeStep(control),
-        });
-      }
-
-      await this.repeat.runFirstPress(ev.action.id, () => this.performVolumeStep(control));
-
-      return;
-    }
-
-    const settingKey = SPOTTER_GLOBAL_KEYS[control];
-
-    if (!settingKey) {
-      this.logger.warn(`No global key mapping for ${settings.control}`);
-
-      return;
-    }
-
-    await this.tapBinding(settingKey);
-  }
-
-  override async onKeyUp(ev: IDeckKeyUpEvent<AiSpotterControlsSettings>): Promise<void> {
-    this.repeat.onKeyUp(ev.action.id);
   }
 
   override async onWillDisappear(ev: IDeckWillDisappearEvent<AiSpotterControlsSettings>): Promise<void> {
@@ -264,44 +97,46 @@ export class AiSpotterControls extends ConnectionStateAwareAction<AiSpotterContr
     await super.onWillDisappear(ev);
   }
 
-  /**
-   * One spotter volume step — the first press and every hold-to-repeat step
-   * alike (#1453): a tap of the Spotter Louder / Quieter key binding. Returns
-   * whether the press was sent, and a sent press ticks (#1455) while the sim
-   * is connected. The other controls are not steps and never tick.
-   */
-  private async performVolumeStep(control: SpotterVolumeControl): Promise<boolean> {
-    const sent = await this.tapBinding(SPOTTER_GLOBAL_KEYS[control]);
+  override async onDidReceiveSettings(ev: IDeckDidReceiveSettingsEvent<AiSpotterControlsSettings>): Promise<void> {
+    await super.onDidReceiveSettings(ev);
+    this.repeat.clear(ev.action.id);
+  }
 
-    if (sent) tickIRacingVolumeStep(control === "louder" ? "up" : "down");
+  /** The press sounds' shape of a key press (#269): a volume key's own tick is its sound (#1455). */
+  keyPressShape(ev: IDeckKeyDownEvent<AiSpotterControlsSettings>): PressShape {
+    return VOLUME_STEPS[this.parseSettings(ev.payload.settings).control] ? { kind: "none" } : { kind: "tap" };
+  }
 
-    return sent;
+  override async onKeyDown(ev: IDeckKeyDownEvent<AiSpotterControlsSettings>): Promise<void> {
+    this.logger.info("Key down received");
+
+    const { id } = ev.action;
+    const { control, keyStyle } = this.parseSettings(ev.payload.settings);
+
+    if (VOLUME_STEPS[control] && volumeKeyRepeats(keyStyle)) {
+      await stepWhileHeld(this.repeat, id, (isRepeat) => this.press(control, id, isRepeat));
+    } else {
+      await this.press(control, id, false);
+    }
+  }
+
+  override async onKeyUp(ev: IDeckKeyUpEvent<AiSpotterControlsSettings>): Promise<void> {
+    this.repeat.onKeyUp(ev.action.id);
+  }
+
+  /** Asks for the control once, and ticks for a step of the volume that went out (#1455). Whether it did. */
+  private async press(control: SpotterControl, contextId: string, isRepeat: boolean): Promise<boolean> {
+    const outcome = await this.sendIntent(AI_SPOTTER_COMMANDS[control].intent, {
+      origin: isRepeat ? { contextId, isRepeat } : { contextId },
+    });
+    const way = VOLUME_STEPS[control];
+
+    if (outcome === "sent" && way) tickIRacingVolumeStep(way);
+
+    return outcome === "sent";
   }
 
   private parseSettings(settings: unknown): AiSpotterControlsSettings {
     return parseKeepingValidFields(AiSpotterControlsSettings, settings, debugDroppedFields(this.logger));
-  }
-
-  /**
-   * The context's settings after the lifecycle writes (#1794): the newest
-   * settings the plugin holds, the delivered ones with the stamp and the seed
-   * written onto them, never the event's own payload, which lacks those
-   * writes; the payload only for a context with no record.
-   */
-  private recordSettings(
-    ev: IDeckWillAppearEvent<AiSpotterControlsSettings> | IDeckDidReceiveSettingsEvent<AiSpotterControlsSettings>,
-  ): AiSpotterControlsSettings {
-    return this.parseSettings(this.getContextSettings(ev.action.id) ?? ev.payload.settings);
-  }
-
-  private async updateDisplay(
-    ev: IDeckWillAppearEvent<AiSpotterControlsSettings> | IDeckDidReceiveSettingsEvent<AiSpotterControlsSettings>,
-    settings: AiSpotterControlsSettings,
-  ): Promise<void> {
-    const render = () =>
-      renderAiSpotterControlsIcon(settings, this.isBindingMissing(SPOTTER_GLOBAL_KEYS[settings.control]));
-    await ev.action.setTitle("");
-    await this.setKeyImage(ev, render());
-    this.setRegenerateCallback(ev.action.id, render);
   }
 }

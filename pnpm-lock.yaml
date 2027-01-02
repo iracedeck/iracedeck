@@ -779,15 +779,9 @@ importers:
       '@iracedeck/logger':
         specifier: workspace:*
         version: link:../logger
-      '@iracedeck/race-model':
-        specifier: workspace:*
-        version: link:../race-model
       '@iracedeck/replay-engine':
         specifier: workspace:*
         version: link:../replay-engine
-      '@iracedeck/replay-store':
-        specifier: workspace:*
-        version: link:../replay-store
       '@iracedeck/settings':
         specifier: workspace:*
         version: link:../settings
@@ -819,6 +813,9 @@ importers:
       '@iracedeck/pi-components':
         specifier: workspace:*
         version: link:../pi-components
+      '@iracedeck/replay-store':
+        specifier: workspace:*
+        version: link:../replay-store
       '@iracedeck/usage-report':
         specifier: workspace:*
         version: link:../usage-report
