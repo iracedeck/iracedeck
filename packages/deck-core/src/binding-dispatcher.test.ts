@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   _resetBindingDispatcher,
@@ -821,22 +821,28 @@ describe("BindingDispatcher", () => {
         expect(callOrder).toEqual(["release", "press"]);
 
         // Verify keyA was released (the first press call's combination)
-        expect(mockReleaseKeyCombination).toHaveBeenCalledWith({
-          key: "f1",
-          modifiers: undefined,
-          code: "F1",
-        });
+        expect(mockReleaseKeyCombination).toHaveBeenCalledWith(
+          {
+            key: "f1",
+            modifiers: undefined,
+            code: "F1",
+          },
+          expect.any(Number),
+        );
 
         vi.clearAllMocks();
 
         // Release should now release keyB, not keyA
         await getBindingDispatcher().release("ctx-1");
 
-        expect(mockReleaseKeyCombination).toHaveBeenCalledWith({
-          key: "f2",
-          modifiers: undefined,
-          code: "F2",
-        });
+        expect(mockReleaseKeyCombination).toHaveBeenCalledWith(
+          {
+            key: "f2",
+            modifiers: undefined,
+            code: "F2",
+          },
+          expect.any(Number),
+        );
       });
     });
   });
@@ -859,11 +865,14 @@ describe("BindingDispatcher", () => {
 
         await getBindingDispatcher().release("ctx-1");
 
-        expect(mockReleaseKeyCombination).toHaveBeenCalledWith({
-          key: "f1",
-          modifiers: ["shift"],
-          code: "F1",
-        });
+        expect(mockReleaseKeyCombination).toHaveBeenCalledWith(
+          {
+            key: "f1",
+            modifiers: ["shift"],
+            code: "F1",
+          },
+          expect.any(Number),
+        );
       });
 
       it("should not call releaseKeyCombination twice for same context", async () => {
@@ -921,6 +930,96 @@ describe("BindingDispatcher", () => {
       });
     });
 
+    describe("a hold that must last a while (#2097)", () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+        mockGetGlobalSettings.mockReturnValue({
+          key: JSON.stringify({ key: "d", modifiers: ["ctrl"], code: "KeyD" }),
+          role: JSON.stringify({ type: "simhub", role: "R" }),
+        });
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      const hold = (binding: string) => getBindingDispatcher().hold("ctx-1", binding, undefined, 100);
+
+      it("tells the keyboard when its key may go up, counted from when the press went out", async () => {
+        mockPressKeyCombination.mockImplementationOnce(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 500));
+
+          return true;
+        });
+
+        const held = hold("key");
+
+        await vi.advanceTimersByTimeAsync(500);
+        await held;
+
+        const pressedAt = performance.now();
+
+        await vi.advanceTimersByTimeAsync(40);
+        await getBindingDispatcher().release("ctx-1");
+
+        expect(mockReleaseKeyCombination).toHaveBeenCalledExactlyOnceWith(expect.anything(), pressedAt + 100);
+      });
+
+      it("stops a role only then, and keeps its next start waiting", async () => {
+        await hold("role");
+        await vi.advanceTimersByTimeAsync(40);
+
+        const all = [getBindingDispatcher().release("ctx-1"), getBindingDispatcher().tap("role")];
+
+        await vi.advanceTimersByTimeAsync(59);
+        expect(mockStopRole).not.toHaveBeenCalled();
+        expect(mockStartRole).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(1);
+        await Promise.all(all);
+        expect(mockStopRole).toHaveBeenCalledTimes(2);
+      });
+
+      it("counts from the start of a role that was let go while it was on its way", async () => {
+        let started!: (isSent: boolean) => void;
+        mockStartRole.mockImplementationOnce(() => new Promise<boolean>((resolve) => (started = resolve)));
+
+        const held = hold("role");
+
+        await vi.advanceTimersByTimeAsync(0);
+        await getBindingDispatcher().release("ctx-1");
+        await vi.advanceTimersByTimeAsync(500);
+        started(true);
+        await vi.advanceTimersByTimeAsync(99);
+        expect(mockStopRole).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(mockStopRole).toHaveBeenCalledOnce();
+        await held;
+      });
+
+      it("is let go once, before the next press, when a release is still on its way", async () => {
+        const order: string[] = [];
+
+        mockPressKeyCombination.mockImplementation(async () => {
+          order.push("press");
+
+          return true;
+        });
+        mockReleaseKeyCombination.mockImplementation(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 60));
+          order.push("release");
+
+          return true;
+        });
+        await hold("key");
+
+        const all = [getBindingDispatcher().release("ctx-1"), getBindingDispatcher().release("ctx-1"), hold("key")];
+
+        await vi.advanceTimersByTimeAsync(500);
+        await Promise.all(all);
+
+        expect(order).toEqual(["press", "release", "press"]);
+      });
+    });
+
     describe("concurrent contexts", () => {
       it("should track and release multiple contexts independently", async () => {
         mockGetGlobalSettings.mockReturnValue({
@@ -935,11 +1034,14 @@ describe("BindingDispatcher", () => {
 
         await getBindingDispatcher().release("ctx-1");
 
-        expect(mockReleaseKeyCombination).toHaveBeenCalledWith({
-          key: "f1",
-          modifiers: undefined,
-          code: "F1",
-        });
+        expect(mockReleaseKeyCombination).toHaveBeenCalledWith(
+          {
+            key: "f1",
+            modifiers: undefined,
+            code: "F1",
+          },
+          expect.any(Number),
+        );
         expect(mockStopRole).not.toHaveBeenCalled();
 
         vi.clearAllMocks();

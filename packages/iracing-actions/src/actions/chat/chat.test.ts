@@ -130,7 +130,6 @@ vi.mock("@iracedeck/deck-core", async () => ({
     updateKeyImage = vi.fn().mockResolvedValue(true);
     tapBinding = mockTapBinding;
     holdBinding = vi.fn().mockResolvedValue(undefined);
-    releaseBinding = vi.fn().mockResolvedValue(undefined);
     isBindingMissing = vi.fn(() => false);
   },
   formatKeyBinding: vi.fn((b: { key: string; modifiers: string[] }) => {

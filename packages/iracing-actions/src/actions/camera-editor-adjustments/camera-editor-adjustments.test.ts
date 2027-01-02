@@ -22,12 +22,14 @@ describe("a key", () => {
   it.each([
     ["increase", "camEditPitchIncrease"],
     ["decrease", "camEditPitchDecrease"],
-  ])("steps its parameter: %s", async (direction, binding) => {
-    await new CameraEditorAdjustments(silentLogger).onKeyDown(
-      eventOf(keyContext(), { adjustment: "pitch", direction }),
-    );
+  ])("holds its parameter's key: %s (#2097)", async (direction, binding) => {
+    const key = keyContext();
 
-    expect(deck.tap.mock.calls).toEqual([[binding]]);
+    await new CameraEditorAdjustments(silentLogger).onKeyDown(eventOf(key, { adjustment: "pitch", direction }));
+
+    expect(deck.hold.mock.calls).toEqual([[key.id, binding]]);
+    expect(deck.minHoldMs()).toBe(100);
+    expect(deck.tap).not.toHaveBeenCalled();
   });
 
   it("sends and shows the same either way where there is no direction", async () => {
