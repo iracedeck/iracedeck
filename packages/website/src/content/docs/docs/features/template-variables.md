@@ -69,6 +69,8 @@ The tables have a column for each. A value that is not available, such as tracti
 |----------|-------------|-------|------------------|
 | `{{ird.fuel.level}}` | Fuel in the tank | liters or US gallons | liters |
 | `{{ird.fuel.levelShare}}` | How full the tank is | % | 0 to 1 |
+| `{{ird.fuel.capacity}}` | Fuel the tank may hold in the session | liters or US gallons | liters |
+| `{{ird.fuel.density}}` | What the car's fuel weighs | kg/liter | kg/liter |
 
 ### Next pit stop
 
@@ -76,11 +78,26 @@ The tables have a column for each. A value that is not available, such as tracti
 |----------|-------------|-------|------------------|
 | `{{ird.pit.leftRearSpring}}` | Left rear spring setting for the next stop | mm or inches | meters |
 | `{{ird.pit.rightRearSpring}}` | Right rear spring setting for the next stop | mm or inches | meters |
+| `{{ird.pit.isServicing}}` | Whether the pit crew is at work on your car | Yes or No | true or false |
+| `{{ird.pit.refuelRequested}}` | Whether the next stop adds fuel | Yes or No | true or false |
+| `{{ird.pit.refuelAmount}}` | Fuel to add at the next stop | liters or US gallons | liters |
+| `{{ird.pit.autofuelOn}}` | Whether the sim works out the fuel to add | Yes or No | true or false |
+| `{{ird.pit.autofuelAvailable}}` | Whether the sim can work out the fuel to add for your car | Yes or No | true or false |
+| `{{ird.pit.leftFrontTireRequested}}` | Whether the next stop changes the left front tire | Yes or No | true or false |
+| `{{ird.pit.rightFrontTireRequested}}` | Whether the next stop changes the right front tire | Yes or No | true or false |
+| `{{ird.pit.leftRearTireRequested}}` | Whether the next stop changes the left rear tire | Yes or No | true or false |
+| `{{ird.pit.rightRearTireRequested}}` | Whether the next stop changes the right rear tire | Yes or No | true or false |
+| `{{ird.pit.tireChangeGranularity}}` | What the pit crew can change on its own | a word, such as `Corner` | `'corner'`, `'side'`, `'all'` |
+| `{{ird.pit.tireCompound}}` | The tires a change at the next stop puts on | a text | a text |
+| `{{ird.pit.tearoffRequested}}` | Whether the next stop pulls a windshield tearoff | Yes or No | true or false |
+| `{{ird.pit.fastRepairRequested}}` | Whether the next stop makes a fast repair | Yes or No | true or false |
+| `{{ird.pit.fastRepairsLeft}}` | Fast repairs left, empty with no limit on them | a whole number | a whole number |
 
 ### Your car
 
 | Variable | Description | Shows | In an expression |
 |----------|-------------|-------|------------------|
+| `{{ird.car.id}}` | The sim's own name for the model of your car | a text | a text |
 | `{{ird.car.speed}}` | How fast your car goes | km/h or mph | m/s |
 | `{{ird.car.gear}}` | The gear your car is in | R, N, 1 and up | -1, 0, 1 and up |
 | `{{ird.car.engineSpeed}}` | How fast the engine turns | rpm | rpm |
@@ -118,6 +135,7 @@ The tables have a column for each. A value that is not available, such as tracti
 | `{{ird.car.hybridDeployMode}}` | Hybrid deploy mode, as the car shows it | the number | a number |
 | `{{ird.car.hybridRegenGain}}` | Hybrid regeneration gain, as the car shows it | the number | a number |
 | `{{ird.car.hybridFixedDeploy}}` | Hybrid fixed deploy, as the car shows it | the number | a number |
+| `{{ird.car.tireCompound}}` | The tires on your car | a text | a text |
 
 ### Replay
 

@@ -1,0 +1,4440 @@
+{
+  "keys 0": {
+    "shown in the race": {
+      "{\"mode\":\"direct\"}": "1:23.4 | LAP TIMING #484780d57b2b",
+      "{\"mode\":\"next\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"previous\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"toggle-size\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"selected-control\"}": "NEXT CTRL #8c4b0d605f96",
+      "{\"mode\":\"direct\",\"blackBox\":\"lap-timing\"}": "1:23.4 | LAP TIMING #484780d57b2b",
+      "{\"mode\":\"direct\",\"blackBox\":\"standings\"}": "1 | STANDINGS #9ff4f759c861",
+      "{\"mode\":\"direct\",\"blackBox\":\"relative\"}": "RELATIVE #2f491901b539",
+      "{\"mode\":\"direct\",\"blackBox\":\"fuel\"}": "12.5 | FUEL #9a03458b03cc",
+      "{\"mode\":\"direct\",\"blackBox\":\"tires\"}": "TIRES #5d75235edff6",
+      "{\"mode\":\"direct\",\"blackBox\":\"tire-info\"}": "TIRE INFO #47236e0dca62",
+      "{\"mode\":\"direct\",\"blackBox\":\"pit-stop\"}": "PIT-STOP #1b4c0316737b",
+      "{\"mode\":\"direct\",\"blackBox\":\"in-car\"}": "IN-CAR #d06b0a69dc96",
+      "{\"mode\":\"direct\",\"blackBox\":\"mirror\"}": "QUICK ACCESS #edcb96e600ac",
+      "{\"mode\":\"direct\",\"blackBox\":\"radio\"}": "RADIO #3faea82c2dcf",
+      "{\"mode\":\"direct\",\"blackBox\":\"weather\"}": "WEATHER #dcec219d0aae",
+      "{\"mode\":\"direct\",\"control\":\"next\"}": "1:23.4 | LAP TIMING #484780d57b2b",
+      "{\"mode\":\"direct\",\"control\":\"previous\"}": "1:23.4 | LAP TIMING #484780d57b2b",
+      "{\"mode\":\"direct\",\"control\":\"increment\"}": "1:23.4 | LAP TIMING #484780d57b2b",
+      "{\"mode\":\"direct\",\"control\":\"decrement\"}": "1:23.4 | LAP TIMING #484780d57b2b",
+      "{\"mode\":\"direct\",\"control\":\"toggle\"}": "1:23.4 | LAP TIMING #484780d57b2b",
+      "{\"mode\":\"next\",\"blackBox\":\"lap-timing\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"blackBox\":\"standings\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"blackBox\":\"relative\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"blackBox\":\"fuel\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"blackBox\":\"tires\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"blackBox\":\"tire-info\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"blackBox\":\"pit-stop\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"blackBox\":\"in-car\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"blackBox\":\"mirror\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"blackBox\":\"radio\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"blackBox\":\"weather\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"control\":\"next\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"control\":\"previous\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"control\":\"increment\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"control\":\"decrement\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"next\",\"control\":\"toggle\"}": "NEXT #c0cdf55ce0d2",
+      "{\"mode\":\"previous\",\"blackBox\":\"lap-timing\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"blackBox\":\"standings\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"blackBox\":\"relative\"}": "PREVIOUS #ce1577a40a38"
+    },
+    "{\"mode\":\"direct\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      }
+    },
+    "{\"mode\":\"next\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"previous\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"toggle-size\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"selected-control\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      }
+    },
+    "{\"mode\":\"direct\",\"blackBox\":\"lap-timing\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      }
+    },
+    "{\"mode\":\"direct\",\"blackBox\":\"standings\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxStandings",
+          "press sound tap"
+        ],
+        "soon": "1 | STANDINGS #9ff4f759c861",
+        "atRest": "1 | STANDINGS #9ff4f759c861"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxStandings",
+          "press sound tap"
+        ],
+        "soon": "1 | STANDINGS #9ff4f759c861",
+        "atRest": "1 | STANDINGS #9ff4f759c861"
+      }
+    },
+    "{\"mode\":\"direct\",\"blackBox\":\"relative\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxRelative",
+          "press sound tap"
+        ],
+        "soon": "RELATIVE #2f491901b539",
+        "atRest": "RELATIVE #2f491901b539"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxRelative",
+          "press sound tap"
+        ],
+        "soon": "RELATIVE #2f491901b539",
+        "atRest": "RELATIVE #2f491901b539"
+      }
+    },
+    "{\"mode\":\"direct\",\"blackBox\":\"fuel\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxFuel",
+          "press sound tap"
+        ],
+        "soon": "12.5 | FUEL #9a03458b03cc",
+        "atRest": "12.5 | FUEL #9a03458b03cc"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxFuel",
+          "press sound tap"
+        ],
+        "soon": "12.5 | FUEL #9a03458b03cc",
+        "atRest": "12.5 | FUEL #9a03458b03cc"
+      }
+    },
+    "{\"mode\":\"direct\",\"blackBox\":\"tires\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxTires",
+          "press sound tap"
+        ],
+        "soon": "TIRES #5d75235edff6",
+        "atRest": "TIRES #5d75235edff6"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxTires",
+          "press sound tap"
+        ],
+        "soon": "TIRES #5d75235edff6",
+        "atRest": "TIRES #5d75235edff6"
+      }
+    },
+    "{\"mode\":\"direct\",\"blackBox\":\"tire-info\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxTireInfo",
+          "press sound tap"
+        ],
+        "soon": "TIRE INFO #47236e0dca62",
+        "atRest": "TIRE INFO #47236e0dca62"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxTireInfo",
+          "press sound tap"
+        ],
+        "soon": "TIRE INFO #47236e0dca62",
+        "atRest": "TIRE INFO #47236e0dca62"
+      }
+    },
+    "{\"mode\":\"direct\",\"blackBox\":\"pit-stop\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxPitStop",
+          "press sound tap"
+        ],
+        "soon": "PIT-STOP #1b4c0316737b",
+        "atRest": "PIT-STOP #1b4c0316737b"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxPitStop",
+          "press sound tap"
+        ],
+        "soon": "PIT-STOP #1b4c0316737b",
+        "atRest": "PIT-STOP #1b4c0316737b"
+      }
+    },
+    "{\"mode\":\"direct\",\"blackBox\":\"in-car\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxInCar",
+          "press sound tap"
+        ],
+        "soon": "IN-CAR #d06b0a69dc96",
+        "atRest": "IN-CAR #d06b0a69dc96"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxInCar",
+          "press sound tap"
+        ],
+        "soon": "IN-CAR #d06b0a69dc96",
+        "atRest": "IN-CAR #d06b0a69dc96"
+      }
+    },
+    "{\"mode\":\"direct\",\"blackBox\":\"mirror\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxMirror",
+          "press sound tap"
+        ],
+        "soon": "QUICK ACCESS #edcb96e600ac",
+        "atRest": "QUICK ACCESS #edcb96e600ac"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxMirror",
+          "press sound tap"
+        ],
+        "soon": "QUICK ACCESS #edcb96e600ac",
+        "atRest": "QUICK ACCESS #edcb96e600ac"
+      }
+    },
+    "{\"mode\":\"direct\",\"blackBox\":\"radio\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxRadio",
+          "press sound tap"
+        ],
+        "soon": "RADIO #3faea82c2dcf",
+        "atRest": "RADIO #3faea82c2dcf"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxRadio",
+          "press sound tap"
+        ],
+        "soon": "RADIO #3faea82c2dcf",
+        "atRest": "RADIO #3faea82c2dcf"
+      }
+    },
+    "{\"mode\":\"direct\",\"blackBox\":\"weather\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxWeather",
+          "press sound tap"
+        ],
+        "soon": "WEATHER #dcec219d0aae",
+        "atRest": "WEATHER #dcec219d0aae"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxWeather",
+          "press sound tap"
+        ],
+        "soon": "WEATHER #dcec219d0aae",
+        "atRest": "WEATHER #dcec219d0aae"
+      }
+    },
+    "{\"mode\":\"direct\",\"control\":\"next\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      }
+    },
+    "{\"mode\":\"direct\",\"control\":\"previous\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      }
+    },
+    "{\"mode\":\"direct\",\"control\":\"increment\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      }
+    },
+    "{\"mode\":\"direct\",\"control\":\"decrement\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      }
+    },
+    "{\"mode\":\"direct\",\"control\":\"toggle\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP TIMING #484780d57b2b",
+        "atRest": "1:23.4 | LAP TIMING #484780d57b2b"
+      }
+    },
+    "{\"mode\":\"next\",\"blackBox\":\"lap-timing\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"blackBox\":\"standings\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"blackBox\":\"relative\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"blackBox\":\"fuel\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"blackBox\":\"tires\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"blackBox\":\"tire-info\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"blackBox\":\"pit-stop\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"blackBox\":\"in-car\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"blackBox\":\"mirror\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"blackBox\":\"radio\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"blackBox\":\"weather\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"control\":\"next\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"control\":\"previous\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"control\":\"increment\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"control\":\"decrement\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"next\",\"control\":\"toggle\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCycleNext",
+          "press sound tap"
+        ],
+        "soon": "NEXT #c0cdf55ce0d2",
+        "atRest": "NEXT #c0cdf55ce0d2"
+      }
+    },
+    "{\"mode\":\"previous\",\"blackBox\":\"lap-timing\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"blackBox\":\"standings\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"blackBox\":\"relative\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"direct\"}": "1:23.4 | LAP TIMING #4c92658681be",
+      "{\"mode\":\"next\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"previous\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"toggle-size\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"selected-control\"}": "NEXT CTRL #e0848ae610d5",
+      "{\"mode\":\"direct\",\"blackBox\":\"lap-timing\"}": "1:23.4 | LAP TIMING #4c92658681be",
+      "{\"mode\":\"direct\",\"blackBox\":\"standings\"}": "1 | STANDINGS #23253c4c790f",
+      "{\"mode\":\"direct\",\"blackBox\":\"relative\"}": "RELATIVE #0b05fcc0864f",
+      "{\"mode\":\"direct\",\"blackBox\":\"fuel\"}": "12.5 | FUEL #8841cee1e53f",
+      "{\"mode\":\"direct\",\"blackBox\":\"tires\"}": "TIRES #fa60f54b2222",
+      "{\"mode\":\"direct\",\"blackBox\":\"tire-info\"}": "TIRE INFO #ef67d8762654",
+      "{\"mode\":\"direct\",\"blackBox\":\"pit-stop\"}": "PIT-STOP #95b7ea1da020",
+      "{\"mode\":\"direct\",\"blackBox\":\"in-car\"}": "IN-CAR #2e8bf04d07bc",
+      "{\"mode\":\"direct\",\"blackBox\":\"mirror\"}": "QUICK ACCESS #ca767c56ac89",
+      "{\"mode\":\"direct\",\"blackBox\":\"radio\"}": "RADIO #bdd87de76eef",
+      "{\"mode\":\"direct\",\"blackBox\":\"weather\"}": "WEATHER #64a27524c60e",
+      "{\"mode\":\"direct\",\"control\":\"next\"}": "1:23.4 | LAP TIMING #4c92658681be",
+      "{\"mode\":\"direct\",\"control\":\"previous\"}": "1:23.4 | LAP TIMING #4c92658681be",
+      "{\"mode\":\"direct\",\"control\":\"increment\"}": "1:23.4 | LAP TIMING #4c92658681be",
+      "{\"mode\":\"direct\",\"control\":\"decrement\"}": "1:23.4 | LAP TIMING #4c92658681be",
+      "{\"mode\":\"direct\",\"control\":\"toggle\"}": "1:23.4 | LAP TIMING #4c92658681be",
+      "{\"mode\":\"next\",\"blackBox\":\"lap-timing\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"blackBox\":\"standings\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"blackBox\":\"relative\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"blackBox\":\"fuel\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"blackBox\":\"tires\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"blackBox\":\"tire-info\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"blackBox\":\"pit-stop\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"blackBox\":\"in-car\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"blackBox\":\"mirror\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"blackBox\":\"radio\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"blackBox\":\"weather\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"control\":\"next\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"control\":\"previous\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"control\":\"increment\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"control\":\"decrement\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"next\",\"control\":\"toggle\"}": "NEXT #0f880371b59f",
+      "{\"mode\":\"previous\",\"blackBox\":\"lap-timing\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"blackBox\":\"standings\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"blackBox\":\"relative\"}": "PREVIOUS #e796e3777cda"
+    }
+  },
+  "keys 1": {
+    "shown in the race": {
+      "{\"mode\":\"previous\",\"blackBox\":\"fuel\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"blackBox\":\"tires\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"blackBox\":\"tire-info\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"blackBox\":\"pit-stop\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"blackBox\":\"in-car\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"blackBox\":\"mirror\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"blackBox\":\"radio\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"blackBox\":\"weather\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"control\":\"next\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"control\":\"previous\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"control\":\"increment\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"control\":\"decrement\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"previous\",\"control\":\"toggle\"}": "PREVIOUS #ce1577a40a38",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"lap-timing\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"standings\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"relative\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"fuel\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"tires\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"tire-info\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"pit-stop\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"in-car\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"mirror\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"radio\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"weather\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"control\":\"next\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"control\":\"previous\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"control\":\"increment\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"control\":\"decrement\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"toggle-size\",\"control\":\"toggle\"}": "BOX SIZE #601ddcafd41a",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"lap-timing\"}": "NEXT CTRL #8c4b0d605f96",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"standings\"}": "NEXT CTRL #8c4b0d605f96",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"relative\"}": "NEXT CTRL #8c4b0d605f96",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"fuel\"}": "NEXT CTRL #8c4b0d605f96",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"tires\"}": "NEXT CTRL #8c4b0d605f96",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"tire-info\"}": "NEXT CTRL #8c4b0d605f96",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"pit-stop\"}": "NEXT CTRL #8c4b0d605f96",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"in-car\"}": "NEXT CTRL #8c4b0d605f96",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"mirror\"}": "NEXT CTRL #8c4b0d605f96",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"radio\"}": "NEXT CTRL #8c4b0d605f96",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"weather\"}": "NEXT CTRL #8c4b0d605f96"
+    },
+    "{\"mode\":\"previous\",\"blackBox\":\"fuel\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"blackBox\":\"tires\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"blackBox\":\"tire-info\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"blackBox\":\"pit-stop\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"blackBox\":\"in-car\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"blackBox\":\"mirror\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"blackBox\":\"radio\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"blackBox\":\"weather\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"control\":\"next\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"control\":\"previous\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"control\":\"increment\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"control\":\"decrement\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"previous\",\"control\":\"toggle\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "press sound tap"
+        ],
+        "soon": "PREVIOUS #ce1577a40a38",
+        "atRest": "PREVIOUS #ce1577a40a38"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"blackBox\":\"lap-timing\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"blackBox\":\"standings\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"blackBox\":\"relative\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"blackBox\":\"fuel\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"blackBox\":\"tires\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"blackBox\":\"tire-info\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"blackBox\":\"pit-stop\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"blackBox\":\"in-car\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"blackBox\":\"mirror\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"blackBox\":\"radio\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"blackBox\":\"weather\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"control\":\"next\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"control\":\"previous\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"control\":\"increment\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"control\":\"decrement\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"toggle-size\",\"control\":\"toggle\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BOX SIZE #601ddcafd41a",
+        "atRest": "BOX SIZE #601ddcafd41a"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"blackBox\":\"lap-timing\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"blackBox\":\"standings\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"blackBox\":\"relative\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"blackBox\":\"fuel\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"blackBox\":\"tires\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"blackBox\":\"tire-info\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"blackBox\":\"pit-stop\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"blackBox\":\"in-car\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"blackBox\":\"mirror\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"blackBox\":\"radio\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"blackBox\":\"weather\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"previous\",\"blackBox\":\"fuel\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"blackBox\":\"tires\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"blackBox\":\"tire-info\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"blackBox\":\"pit-stop\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"blackBox\":\"in-car\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"blackBox\":\"mirror\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"blackBox\":\"radio\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"blackBox\":\"weather\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"control\":\"next\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"control\":\"previous\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"control\":\"increment\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"control\":\"decrement\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"previous\",\"control\":\"toggle\"}": "PREVIOUS #e796e3777cda",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"lap-timing\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"standings\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"relative\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"fuel\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"tires\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"tire-info\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"pit-stop\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"in-car\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"mirror\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"radio\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"blackBox\":\"weather\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"control\":\"next\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"control\":\"previous\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"control\":\"increment\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"control\":\"decrement\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"toggle-size\",\"control\":\"toggle\"}": "BOX SIZE #87a9e3515e9f",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"lap-timing\"}": "NEXT CTRL #e0848ae610d5",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"standings\"}": "NEXT CTRL #e0848ae610d5",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"relative\"}": "NEXT CTRL #e0848ae610d5",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"fuel\"}": "NEXT CTRL #e0848ae610d5",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"tires\"}": "NEXT CTRL #e0848ae610d5",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"tire-info\"}": "NEXT CTRL #e0848ae610d5",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"pit-stop\"}": "NEXT CTRL #e0848ae610d5",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"in-car\"}": "NEXT CTRL #e0848ae610d5",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"mirror\"}": "NEXT CTRL #e0848ae610d5",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"radio\"}": "NEXT CTRL #e0848ae610d5",
+      "{\"mode\":\"selected-control\",\"blackBox\":\"weather\"}": "NEXT CTRL #e0848ae610d5"
+    }
+  },
+  "keys 2": {
+    "shown in the race": {
+      "{\"mode\":\"selected-control\",\"control\":\"next\"}": "NEXT CTRL #8c4b0d605f96",
+      "{\"mode\":\"selected-control\",\"control\":\"previous\"}": "PREV CTRL #c31fb3e46950",
+      "{\"mode\":\"selected-control\",\"control\":\"increment\"}": "CTRL + #d1ca72b62250",
+      "{\"mode\":\"selected-control\",\"control\":\"decrement\"}": "CTRL - #2d348098e8c6",
+      "{\"mode\":\"selected-control\",\"control\":\"toggle\"}": "CTRL TOGGLE #ef2989b2d6a7",
+      "{\"mode\":\"direct\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "1:23.4 | LAP 2 #e19117883f5c"
+    },
+    "{\"mode\":\"selected-control\",\"control\":\"next\"} in the race": {
+      "tapped": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      },
+      "held": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "NEXT CTRL #8c4b0d605f96",
+        "atRest": "NEXT CTRL #8c4b0d605f96"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"control\":\"previous\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "press sound tap"
+        ],
+        "soon": "PREV CTRL #c31fb3e46950",
+        "atRest": "PREV CTRL #c31fb3e46950"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "press sound tap"
+        ],
+        "soon": "PREV CTRL #c31fb3e46950",
+        "atRest": "PREV CTRL #c31fb3e46950"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"control\":\"increment\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxIncrementControl",
+          "press sound tap"
+        ],
+        "soon": "CTRL + #d1ca72b62250",
+        "atRest": "CTRL + #d1ca72b62250"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxIncrementControl",
+          "press sound tap",
+          "tap blackBoxIncrementControl",
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": "CTRL + #d1ca72b62250",
+        "atRest": "CTRL + #d1ca72b62250"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"control\":\"decrement\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "press sound tap"
+        ],
+        "soon": "CTRL - #2d348098e8c6",
+        "atRest": "CTRL - #2d348098e8c6"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "press sound tap",
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl"
+        ],
+        "soon": "CTRL - #2d348098e8c6",
+        "atRest": "CTRL - #2d348098e8c6"
+      }
+    },
+    "{\"mode\":\"selected-control\",\"control\":\"toggle\"} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": "CTRL TOGGLE #ef2989b2d6a7",
+        "atRest": "CTRL TOGGLE #ef2989b2d6a7"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": "CTRL TOGGLE #ef2989b2d6a7",
+        "atRest": "CTRL TOGGLE #ef2989b2d6a7"
+      }
+    },
+    "{\"mode\":\"direct\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
+      "tapped": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP 2 #e19117883f5c",
+        "atRest": "1:23.4 | LAP 2 #e19117883f5c"
+      },
+      "held": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "1:23.4 | LAP 2 #e19117883f5c",
+        "atRest": "1:23.4 | LAP 2 #e19117883f5c"
+      }
+    },
+    "shown without the sim": {
+      "{\"mode\":\"selected-control\",\"control\":\"next\"}": "NEXT CTRL #e0848ae610d5",
+      "{\"mode\":\"selected-control\",\"control\":\"previous\"}": "PREV CTRL #d238b5729863",
+      "{\"mode\":\"selected-control\",\"control\":\"increment\"}": "CTRL + #ac92f51ebeca",
+      "{\"mode\":\"selected-control\",\"control\":\"decrement\"}": "CTRL - #76772c1286a4",
+      "{\"mode\":\"selected-control\",\"control\":\"toggle\"}": "CTRL TOGGLE #c9b69995ea12",
+      "{\"mode\":\"direct\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "1:23.4 | LAP  #d17aa4cc8b22"
+    }
+  },
+  "dials 0": {
+    "shown in the race": {
+      "{\"dial\":{}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"select-control\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"adjust-control\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"lap-timing\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"standings\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"relative\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"fuel\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"tires\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"tire-info\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"pit-stop\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"in-car\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"mirror\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"radio\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"weather\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"lap-timing\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"standings\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"relative\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"fuel\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"tires\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"tire-info\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"pit-stop\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"in-car\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"mirror\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"radio\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"weather\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"lap-timing\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"standings\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"relative\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"fuel\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"tires\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"tire-info\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"pit-stop\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"in-car\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"mirror\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"radio\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"weather\"}}": " #67282d6e0607",
+      "{\"dial\":{\"pressAction\":\"open-selected-box\",\"longPressAction\":\"open-selected-box\",\"tapAction\":\"open-selected-box\",\"longTouchAction\":\"open-selected-box\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"toggle-size\",\"longPressAction\":\"toggle-size\",\"tapAction\":\"toggle-size\",\"longTouchAction\":\"toggle-size\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"toggle-control\",\"longPressAction\":\"toggle-control\",\"tapAction\":\"toggle-control\",\"longTouchAction\":\"toggle-control\"}}": "BB | BLACK BOX #b63cc7dc38f0"
+    },
+    "{\"dial\":{}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"boxes\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"select-control\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"adjust-control\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"lap-timing\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"standings\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"relative\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"fuel\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"tires\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"tire-info\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"pit-stop\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"in-car\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"mirror\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"radio\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"weather\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"lap-timing\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"standings\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"relative\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"fuel\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"tires\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"tire-info\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"pit-stop\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"in-car\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"mirror\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"radio\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"weather\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"lap-timing\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"standings\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"relative\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"fuel\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"tires\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"tire-info\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"pit-stop\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"in-car\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"mirror\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"radio\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      }
+    },
+    "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"weather\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl",
+          "tap blackBoxDecrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxIncrementControl"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": " #67282d6e0607",
+        "atRest": " #67282d6e0607"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": " #c19b30e37187",
+        "atRest": " #c19b30e37187"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"open-selected-box\",\"longPressAction\":\"open-selected-box\",\"tapAction\":\"open-selected-box\",\"longTouchAction\":\"open-selected-box\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap blackBoxLapTiming"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound long"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"toggle-size\",\"longPressAction\":\"toggle-size\",\"tapAction\":\"toggle-size\",\"longTouchAction\":\"toggle-size\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap blackBoxToggleSize"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound long"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"toggle-control\",\"longPressAction\":\"toggle-control\",\"tapAction\":\"toggle-control\",\"longTouchAction\":\"toggle-control\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap blackBoxToggleControl"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound long"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "shown without the sim": {
+      "{\"dial\":{}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"select-control\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"adjust-control\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"lap-timing\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"standings\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"relative\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"fuel\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"tires\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"tire-info\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"pit-stop\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"in-car\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"mirror\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"radio\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"boxes\",\"pressBox\":\"weather\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"lap-timing\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"standings\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"relative\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"fuel\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"tires\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"tire-info\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"pit-stop\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"in-car\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"mirror\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"radio\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"select-control\",\"pressBox\":\"weather\"}}": " #67282d6e0607",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"lap-timing\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"standings\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"relative\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"fuel\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"tires\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"tire-info\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"pit-stop\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"in-car\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"mirror\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"radio\"}}": " #c19b30e37187",
+      "{\"dial\":{\"rotation\":\"adjust-control\",\"pressBox\":\"weather\"}}": " #c19b30e37187",
+      "{\"dial\":{\"pressAction\":\"open-selected-box\",\"longPressAction\":\"open-selected-box\",\"tapAction\":\"open-selected-box\",\"longTouchAction\":\"open-selected-box\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"toggle-size\",\"longPressAction\":\"toggle-size\",\"tapAction\":\"toggle-size\",\"longTouchAction\":\"toggle-size\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"toggle-control\",\"longPressAction\":\"toggle-control\",\"tapAction\":\"toggle-control\",\"longTouchAction\":\"toggle-control\"}}": "BB | BLACK BOX #b63cc7dc38f0"
+    }
+  },
+  "dials 1": {
+    "shown in the race": {
+      "{\"dial\":{\"pressAction\":\"next-control\",\"longPressAction\":\"next-control\",\"tapAction\":\"next-control\",\"longTouchAction\":\"next-control\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"previous-control\",\"longPressAction\":\"previous-control\",\"tapAction\":\"previous-control\",\"longTouchAction\":\"previous-control\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"switch-rotation\",\"longPressAction\":\"switch-rotation\",\"tapAction\":\"switch-rotation\",\"longTouchAction\":\"switch-rotation\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"open-selected-box\",\"longPressAction\":\"toggle-size\",\"tapAction\":\"toggle-control\",\"longTouchAction\":\"next-control\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"toggle-size\",\"longPressAction\":\"toggle-control\",\"tapAction\":\"next-control\",\"longTouchAction\":\"previous-control\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"toggle-control\",\"longPressAction\":\"next-control\",\"tapAction\":\"previous-control\",\"longTouchAction\":\"switch-rotation\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"next-control\",\"longPressAction\":\"previous-control\",\"tapAction\":\"switch-rotation\",\"longTouchAction\":\"none\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"previous-control\",\"longPressAction\":\"switch-rotation\",\"tapAction\":\"none\",\"longTouchAction\":\"open-selected-box\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"switch-rotation\",\"longPressAction\":\"none\",\"tapAction\":\"open-selected-box\",\"longTouchAction\":\"toggle-size\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"open-selected-box\",\"tapAction\":\"toggle-size\",\"longTouchAction\":\"toggle-control\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "BB | BLACK BOX #995b3205dd53"
+    },
+    "{\"dial\":{\"pressAction\":\"next-control\",\"longPressAction\":\"next-control\",\"tapAction\":\"next-control\",\"longTouchAction\":\"next-control\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound long"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"previous-control\",\"longPressAction\":\"previous-control\",\"tapAction\":\"previous-control\",\"longTouchAction\":\"previous-control\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "press sound long"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"switch-rotation\",\"longPressAction\":\"switch-rotation\",\"tapAction\":\"switch-rotation\",\"longTouchAction\":\"switch-rotation\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"open-selected-box\",\"longPressAction\":\"toggle-size\",\"tapAction\":\"toggle-control\",\"longTouchAction\":\"next-control\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap blackBoxToggleSize"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound long"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"toggle-size\",\"longPressAction\":\"toggle-control\",\"tapAction\":\"next-control\",\"longTouchAction\":\"previous-control\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap blackBoxToggleControl"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "press sound long"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"toggle-control\",\"longPressAction\":\"next-control\",\"tapAction\":\"previous-control\",\"longTouchAction\":\"switch-rotation\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "no key for blackBoxSelectNextControl"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"next-control\",\"longPressAction\":\"previous-control\",\"tapAction\":\"switch-rotation\",\"longTouchAction\":\"none\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [
+          "no key for blackBoxSelectNextControl",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap blackBoxSelectPreviousControl"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"previous-control\",\"longPressAction\":\"switch-rotation\",\"tapAction\":\"none\",\"longTouchAction\":\"open-selected-box\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [
+          "tap blackBoxSelectPreviousControl",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound long"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"switch-rotation\",\"longPressAction\":\"none\",\"tapAction\":\"open-selected-box\",\"longTouchAction\":\"toggle-size\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [
+          "tap blackBoxLapTiming",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound long"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"open-selected-box\",\"tapAction\":\"toggle-size\",\"longTouchAction\":\"toggle-control\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap blackBoxLapTiming"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched": {
+        "sent": [
+          "tap blackBoxToggleSize",
+          "press sound tap"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      },
+      "touched long": {
+        "sent": [
+          "tap blackBoxToggleControl",
+          "press sound long"
+        ],
+        "soon": "BB | BLACK BOX #b63cc7dc38f0",
+        "atRest": "BB | BLACK BOX #b63cc7dc38f0"
+      }
+    },
+    "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #995b3205dd53",
+        "atRest": "BB | BLACK BOX #995b3205dd53"
+      },
+      "turned -3": {
+        "sent": [
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious",
+          "tap blackBoxCyclePrevious"
+        ],
+        "soon": "BB | BLACK BOX #995b3205dd53",
+        "atRest": "BB | BLACK BOX #995b3205dd53"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap blackBoxCycleNext"
+        ],
+        "soon": "BB | BLACK BOX #995b3205dd53",
+        "atRest": "BB | BLACK BOX #995b3205dd53"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #995b3205dd53",
+        "atRest": "BB | BLACK BOX #995b3205dd53"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #995b3205dd53",
+        "atRest": "BB | BLACK BOX #995b3205dd53"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #995b3205dd53",
+        "atRest": "BB | BLACK BOX #995b3205dd53"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "BB | BLACK BOX #995b3205dd53",
+        "atRest": "BB | BLACK BOX #995b3205dd53"
+      }
+    },
+    "shown without the sim": {
+      "{\"dial\":{\"pressAction\":\"next-control\",\"longPressAction\":\"next-control\",\"tapAction\":\"next-control\",\"longTouchAction\":\"next-control\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"previous-control\",\"longPressAction\":\"previous-control\",\"tapAction\":\"previous-control\",\"longTouchAction\":\"previous-control\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"switch-rotation\",\"longPressAction\":\"switch-rotation\",\"tapAction\":\"switch-rotation\",\"longTouchAction\":\"switch-rotation\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"open-selected-box\",\"longPressAction\":\"toggle-size\",\"tapAction\":\"toggle-control\",\"longTouchAction\":\"next-control\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"toggle-size\",\"longPressAction\":\"toggle-control\",\"tapAction\":\"next-control\",\"longTouchAction\":\"previous-control\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"toggle-control\",\"longPressAction\":\"next-control\",\"tapAction\":\"previous-control\",\"longTouchAction\":\"switch-rotation\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"next-control\",\"longPressAction\":\"previous-control\",\"tapAction\":\"switch-rotation\",\"longTouchAction\":\"none\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"previous-control\",\"longPressAction\":\"switch-rotation\",\"tapAction\":\"none\",\"longTouchAction\":\"open-selected-box\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"switch-rotation\",\"longPressAction\":\"none\",\"tapAction\":\"open-selected-box\",\"longTouchAction\":\"toggle-size\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"open-selected-box\",\"tapAction\":\"toggle-size\",\"longTouchAction\":\"toggle-control\"}}": "BB | BLACK BOX #b63cc7dc38f0",
+      "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "BB | BLACK BOX #995b3205dd53"
+    }
+  }
+}

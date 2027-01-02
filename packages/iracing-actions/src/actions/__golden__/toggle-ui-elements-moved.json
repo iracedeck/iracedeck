@@ -1,0 +1,478 @@
+{
+  "keys 0": {
+    "shown with the UI": {
+      "{\"element\":\"dash-box\"}": "TOGGLE | DASH BOX #d0d527a88811",
+      "{\"element\":\"speed-gear-pedals\"}": "3 | TOGGLE | INPUTS #9c10a07ad012",
+      "{\"element\":\"radio-display\"}": "CH 01 | DISPLAY | RADIO #f1748b5032e8",
+      "{\"element\":\"fps-network-display\"}": "FPS | 60 | PING | 42ms | Q | 100% | METERS | SYSTEM #e65470ea4d82",
+      "{\"element\":\"weather-radar\"}": "RADAR | WEATHER #18db37c5d14b",
+      "{\"element\":\"virtual-mirror\"}": "MIRROR | VIRTUAL #550420c71094",
+      "{\"element\":\"ui-edit-mode\"}": "MODE | UI EDIT #ad8f6424a8f0",
+      "{\"element\":\"driving-line\"}": "TOGGLE | DRIVING LINE #d6ff3e6330e0",
+      "{\"element\":\"minimal-drive-ui\"}": "MINIMAL | DRIVE UI #2ef7a785fac8",
+      "{\"element\":\"display-ref-car\"}": "REF | CAR | REFERENCE #805e857b3144",
+      "{\"element\":\"replay-ui\"}": "TOGGLE | REPLAY UI #7c93c059db24",
+      "{\"element\":\"dash-box\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 #20439d064096"
+    },
+    "{\"element\":\"dash-box\"} with the UI": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiDashBox",
+          "press sound tap"
+        ],
+        "soon": "TOGGLE | DASH BOX #d0d527a88811",
+        "atRest": "TOGGLE | DASH BOX #d0d527a88811"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiDashBox",
+          "press sound tap"
+        ],
+        "soon": "TOGGLE | DASH BOX #d0d527a88811",
+        "atRest": "TOGGLE | DASH BOX #d0d527a88811"
+      }
+    },
+    "{\"element\":\"speed-gear-pedals\"} with the UI": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiSpeedGearPedals",
+          "press sound tap"
+        ],
+        "soon": "3 | TOGGLE | INPUTS #9c10a07ad012",
+        "atRest": "3 | TOGGLE | INPUTS #9c10a07ad012"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiSpeedGearPedals",
+          "press sound tap"
+        ],
+        "soon": "3 | TOGGLE | INPUTS #9c10a07ad012",
+        "atRest": "3 | TOGGLE | INPUTS #9c10a07ad012"
+      }
+    },
+    "{\"element\":\"radio-display\"} with the UI": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiRadioDisplay",
+          "press sound tap"
+        ],
+        "soon": "CH 01 | DISPLAY | RADIO #f1748b5032e8",
+        "atRest": "CH 01 | DISPLAY | RADIO #f1748b5032e8"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiRadioDisplay",
+          "press sound tap"
+        ],
+        "soon": "CH 01 | DISPLAY | RADIO #f1748b5032e8",
+        "atRest": "CH 01 | DISPLAY | RADIO #f1748b5032e8"
+      }
+    },
+    "{\"element\":\"fps-network-display\"} with the UI": {
+      "tapped": {
+        "sent": [
+          "no key for toggleUiFpsNetworkDisplay",
+          "press sound tap"
+        ],
+        "soon": "FPS | 60 | PING | 42ms | Q | 100% | METERS | SYSTEM #e65470ea4d82",
+        "atRest": "FPS | 60 | PING | 42ms | Q | 100% | METERS | SYSTEM #e65470ea4d82"
+      },
+      "held": {
+        "sent": [
+          "no key for toggleUiFpsNetworkDisplay",
+          "press sound tap"
+        ],
+        "soon": "FPS | 60 | PING | 42ms | Q | 100% | METERS | SYSTEM #e65470ea4d82",
+        "atRest": "FPS | 60 | PING | 42ms | Q | 100% | METERS | SYSTEM #e65470ea4d82"
+      }
+    },
+    "{\"element\":\"weather-radar\"} with the UI": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiWeatherRadar",
+          "press sound tap"
+        ],
+        "soon": "RADAR | WEATHER #18db37c5d14b",
+        "atRest": "RADAR | WEATHER #18db37c5d14b"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiWeatherRadar",
+          "press sound tap"
+        ],
+        "soon": "RADAR | WEATHER #18db37c5d14b",
+        "atRest": "RADAR | WEATHER #18db37c5d14b"
+      }
+    },
+    "{\"element\":\"virtual-mirror\"} with the UI": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiVirtualMirror",
+          "press sound tap"
+        ],
+        "soon": "MIRROR | VIRTUAL #550420c71094",
+        "atRest": "MIRROR | VIRTUAL #550420c71094"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiVirtualMirror",
+          "press sound tap"
+        ],
+        "soon": "MIRROR | VIRTUAL #550420c71094",
+        "atRest": "MIRROR | VIRTUAL #550420c71094"
+      }
+    },
+    "{\"element\":\"ui-edit-mode\"} with the UI": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiEditMode",
+          "press sound tap"
+        ],
+        "soon": "MODE | UI EDIT #ad8f6424a8f0",
+        "atRest": "MODE | UI EDIT #ad8f6424a8f0"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiEditMode",
+          "press sound tap"
+        ],
+        "soon": "MODE | UI EDIT #ad8f6424a8f0",
+        "atRest": "MODE | UI EDIT #ad8f6424a8f0"
+      }
+    },
+    "{\"element\":\"driving-line\"} with the UI": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiDrivingLine",
+          "press sound tap"
+        ],
+        "soon": "TOGGLE | DRIVING LINE #d6ff3e6330e0",
+        "atRest": "TOGGLE | DRIVING LINE #d6ff3e6330e0"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiDrivingLine",
+          "press sound tap"
+        ],
+        "soon": "TOGGLE | DRIVING LINE #d6ff3e6330e0",
+        "atRest": "TOGGLE | DRIVING LINE #d6ff3e6330e0"
+      }
+    },
+    "{\"element\":\"minimal-drive-ui\"} with the UI": {
+      "tapped": {
+        "sent": [
+          "no key for toggleUiMinimalDriveUi",
+          "press sound tap"
+        ],
+        "soon": "MINIMAL | DRIVE UI #2ef7a785fac8",
+        "atRest": "MINIMAL | DRIVE UI #2ef7a785fac8"
+      },
+      "held": {
+        "sent": [
+          "no key for toggleUiMinimalDriveUi",
+          "press sound tap"
+        ],
+        "soon": "MINIMAL | DRIVE UI #2ef7a785fac8",
+        "atRest": "MINIMAL | DRIVE UI #2ef7a785fac8"
+      }
+    },
+    "{\"element\":\"display-ref-car\"} with the UI": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "REF | CAR | REFERENCE #805e857b3144",
+        "atRest": "REF | CAR | REFERENCE #805e857b3144"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "REF | CAR | REFERENCE #805e857b3144",
+        "atRest": "REF | CAR | REFERENCE #805e857b3144"
+      }
+    },
+    "{\"element\":\"replay-ui\"} with the UI": {
+      "tapped": {
+        "sent": [
+          "camera.hideUI 0",
+          "press sound tap"
+        ],
+        "soon": "TOGGLE | REPLAY UI #7c93c059db24",
+        "atRest": "TOGGLE | REPLAY UI #7c93c059db24"
+      },
+      "held": {
+        "sent": [
+          "camera.hideUI 0",
+          "press sound tap"
+        ],
+        "soon": "TOGGLE | REPLAY UI #7c93c059db24",
+        "atRest": "TOGGLE | REPLAY UI #7c93c059db24"
+      }
+    },
+    "{\"element\":\"dash-box\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} with the UI": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiDashBox",
+          "press sound tap"
+        ],
+        "soon": "LAP 2 #20439d064096",
+        "atRest": "LAP 2 #20439d064096"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiDashBox",
+          "press sound tap"
+        ],
+        "soon": "LAP 2 #20439d064096",
+        "atRest": "LAP 2 #20439d064096"
+      }
+    },
+    "shown without it": {
+      "{\"element\":\"dash-box\"}": "TOGGLE | DASH BOX #d0d527a88811",
+      "{\"element\":\"speed-gear-pedals\"}": "3 | TOGGLE | INPUTS #9c10a07ad012",
+      "{\"element\":\"radio-display\"}": "CH 01 | DISPLAY | RADIO #f1748b5032e8",
+      "{\"element\":\"fps-network-display\"}": "FPS | 60 | PING | 42ms | Q | 100% | METERS | SYSTEM #e65470ea4d82",
+      "{\"element\":\"weather-radar\"}": "RADAR | WEATHER #18db37c5d14b",
+      "{\"element\":\"virtual-mirror\"}": "MIRROR | VIRTUAL #550420c71094",
+      "{\"element\":\"ui-edit-mode\"}": "MODE | UI EDIT #ad8f6424a8f0",
+      "{\"element\":\"driving-line\"}": "TOGGLE | DRIVING LINE #d6ff3e6330e0",
+      "{\"element\":\"minimal-drive-ui\"}": "MINIMAL | DRIVE UI #2ef7a785fac8",
+      "{\"element\":\"display-ref-car\"}": "REF | CAR | REFERENCE #805e857b3144",
+      "{\"element\":\"replay-ui\"}": "TOGGLE | REPLAY UI #7c93c059db24",
+      "{\"element\":\"dash-box\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP 2 #20439d064096"
+    },
+    "{\"element\":\"dash-box\"} without it": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiDashBox",
+          "press sound tap"
+        ],
+        "soon": "TOGGLE | DASH BOX #d0d527a88811",
+        "atRest": "TOGGLE | DASH BOX #d0d527a88811"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiDashBox",
+          "press sound tap"
+        ],
+        "soon": "TOGGLE | DASH BOX #d0d527a88811",
+        "atRest": "TOGGLE | DASH BOX #d0d527a88811"
+      }
+    },
+    "{\"element\":\"speed-gear-pedals\"} without it": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiSpeedGearPedals",
+          "press sound tap"
+        ],
+        "soon": "3 | TOGGLE | INPUTS #9c10a07ad012",
+        "atRest": "3 | TOGGLE | INPUTS #9c10a07ad012"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiSpeedGearPedals",
+          "press sound tap"
+        ],
+        "soon": "3 | TOGGLE | INPUTS #9c10a07ad012",
+        "atRest": "3 | TOGGLE | INPUTS #9c10a07ad012"
+      }
+    },
+    "{\"element\":\"radio-display\"} without it": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiRadioDisplay",
+          "press sound tap"
+        ],
+        "soon": "CH 01 | DISPLAY | RADIO #f1748b5032e8",
+        "atRest": "CH 01 | DISPLAY | RADIO #f1748b5032e8"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiRadioDisplay",
+          "press sound tap"
+        ],
+        "soon": "CH 01 | DISPLAY | RADIO #f1748b5032e8",
+        "atRest": "CH 01 | DISPLAY | RADIO #f1748b5032e8"
+      }
+    },
+    "{\"element\":\"fps-network-display\"} without it": {
+      "tapped": {
+        "sent": [
+          "no key for toggleUiFpsNetworkDisplay",
+          "press sound tap"
+        ],
+        "soon": "FPS | 60 | PING | 42ms | Q | 100% | METERS | SYSTEM #e65470ea4d82",
+        "atRest": "FPS | 60 | PING | 42ms | Q | 100% | METERS | SYSTEM #e65470ea4d82"
+      },
+      "held": {
+        "sent": [
+          "no key for toggleUiFpsNetworkDisplay",
+          "press sound tap"
+        ],
+        "soon": "FPS | 60 | PING | 42ms | Q | 100% | METERS | SYSTEM #e65470ea4d82",
+        "atRest": "FPS | 60 | PING | 42ms | Q | 100% | METERS | SYSTEM #e65470ea4d82"
+      }
+    },
+    "{\"element\":\"weather-radar\"} without it": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiWeatherRadar",
+          "press sound tap"
+        ],
+        "soon": "RADAR | WEATHER #18db37c5d14b",
+        "atRest": "RADAR | WEATHER #18db37c5d14b"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiWeatherRadar",
+          "press sound tap"
+        ],
+        "soon": "RADAR | WEATHER #18db37c5d14b",
+        "atRest": "RADAR | WEATHER #18db37c5d14b"
+      }
+    },
+    "{\"element\":\"virtual-mirror\"} without it": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiVirtualMirror",
+          "press sound tap"
+        ],
+        "soon": "MIRROR | VIRTUAL #550420c71094",
+        "atRest": "MIRROR | VIRTUAL #550420c71094"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiVirtualMirror",
+          "press sound tap"
+        ],
+        "soon": "MIRROR | VIRTUAL #550420c71094",
+        "atRest": "MIRROR | VIRTUAL #550420c71094"
+      }
+    },
+    "{\"element\":\"ui-edit-mode\"} without it": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiEditMode",
+          "press sound tap"
+        ],
+        "soon": "MODE | UI EDIT #ad8f6424a8f0",
+        "atRest": "MODE | UI EDIT #ad8f6424a8f0"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiEditMode",
+          "press sound tap"
+        ],
+        "soon": "MODE | UI EDIT #ad8f6424a8f0",
+        "atRest": "MODE | UI EDIT #ad8f6424a8f0"
+      }
+    },
+    "{\"element\":\"driving-line\"} without it": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiDrivingLine",
+          "press sound tap"
+        ],
+        "soon": "TOGGLE | DRIVING LINE #d6ff3e6330e0",
+        "atRest": "TOGGLE | DRIVING LINE #d6ff3e6330e0"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiDrivingLine",
+          "press sound tap"
+        ],
+        "soon": "TOGGLE | DRIVING LINE #d6ff3e6330e0",
+        "atRest": "TOGGLE | DRIVING LINE #d6ff3e6330e0"
+      }
+    },
+    "{\"element\":\"minimal-drive-ui\"} without it": {
+      "tapped": {
+        "sent": [
+          "no key for toggleUiMinimalDriveUi",
+          "press sound tap"
+        ],
+        "soon": "MINIMAL | DRIVE UI #2ef7a785fac8",
+        "atRest": "MINIMAL | DRIVE UI #2ef7a785fac8"
+      },
+      "held": {
+        "sent": [
+          "no key for toggleUiMinimalDriveUi",
+          "press sound tap"
+        ],
+        "soon": "MINIMAL | DRIVE UI #2ef7a785fac8",
+        "atRest": "MINIMAL | DRIVE UI #2ef7a785fac8"
+      }
+    },
+    "{\"element\":\"display-ref-car\"} without it": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "REF | CAR | REFERENCE #805e857b3144",
+        "atRest": "REF | CAR | REFERENCE #805e857b3144"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiDisplayRefCar",
+          "press sound tap"
+        ],
+        "soon": "REF | CAR | REFERENCE #805e857b3144",
+        "atRest": "REF | CAR | REFERENCE #805e857b3144"
+      }
+    },
+    "{\"element\":\"replay-ui\"} without it": {
+      "tapped": {
+        "sent": [
+          "camera.showUI 8",
+          "press sound tap"
+        ],
+        "soon": "TOGGLE | REPLAY UI #7c93c059db24",
+        "atRest": "TOGGLE | REPLAY UI #7c93c059db24"
+      },
+      "held": {
+        "sent": [
+          "camera.showUI 8",
+          "press sound tap"
+        ],
+        "soon": "TOGGLE | REPLAY UI #7c93c059db24",
+        "atRest": "TOGGLE | REPLAY UI #7c93c059db24"
+      }
+    },
+    "{\"element\":\"dash-box\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} without it": {
+      "tapped": {
+        "sent": [
+          "tap toggleUiDashBox",
+          "press sound tap"
+        ],
+        "soon": "LAP 2 #20439d064096",
+        "atRest": "LAP 2 #20439d064096"
+      },
+      "held": {
+        "sent": [
+          "tap toggleUiDashBox",
+          "press sound tap"
+        ],
+        "soon": "LAP 2 #20439d064096",
+        "atRest": "LAP 2 #20439d064096"
+      }
+    },
+    "shown without the sim": {
+      "{\"element\":\"dash-box\"}": "TOGGLE | DASH BOX #2904e2dc579f",
+      "{\"element\":\"speed-gear-pedals\"}": "3 | TOGGLE | INPUTS #33719bc37e08",
+      "{\"element\":\"radio-display\"}": "CH 01 | DISPLAY | RADIO #565dfb04fd10",
+      "{\"element\":\"fps-network-display\"}": "FPS | 60 | PING | 42ms | Q | 100% | METERS | SYSTEM #2d3d86dae6f0",
+      "{\"element\":\"weather-radar\"}": "RADAR | WEATHER #2e6f15cf2199",
+      "{\"element\":\"virtual-mirror\"}": "MIRROR | VIRTUAL #839d9af3ae61",
+      "{\"element\":\"ui-edit-mode\"}": "MODE | UI EDIT #5e3f3396f26a",
+      "{\"element\":\"driving-line\"}": "TOGGLE | DRIVING LINE #2455a7682e4c",
+      "{\"element\":\"minimal-drive-ui\"}": "MINIMAL | DRIVE UI #c26612b31510",
+      "{\"element\":\"display-ref-car\"}": "REF | CAR | REFERENCE #6d9c5aeb0012",
+      "{\"element\":\"replay-ui\"}": "TOGGLE | REPLAY UI #87a7ee1d6fde",
+      "{\"element\":\"dash-box\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}}": "LAP  #f87d74911e34"
+    }
+  }
+}
