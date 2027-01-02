@@ -117,7 +117,7 @@ override async onWillDisappear(ev: IDeckWillDisappearEvent<Settings>): Promise<v
 
 ## One queue, and no hold on the main thread (#1911)
 
-A tap is the native press, a `TAP_HOLD_MS` (100 ms) timer and the native release. Modifiers are one shared state, so **one FIFO queue** runs every tap, press, release and sequence as a unit, its focus step and Alt+F24 inside.
+A tap is the native press, a `TAP_HOLD_MS` (100 ms) timer and the native release. Modifiers are one shared state, so **one FIFO queue** runs every tap, press, release and sequence as a unit, its focus step and Alt+F24 inside. A Print Screen chord keeps its modifiers down 100 ms before and after the key (`PRINT_SCREEN_MODIFIER_MS`, #2279): Windows reports only that key's release, and iRacing missed modifiers that went up with it.
 
 - **A promise settles when its unit has finished**: awaiting a tap waits for its release. `true` means the press went out; what fails afterwards is only logged.
 - **A press may wait its turn.** Time a hold from when `holdBinding` resolves, not from the key-down, and mark it as under way before (`runAutoHold`). One released before its turn is tapped.
