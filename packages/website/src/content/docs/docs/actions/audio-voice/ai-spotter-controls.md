@@ -17,7 +17,7 @@ Select the mode from the **Mode** dropdown in the Property Inspector. Spotter Lo
 
 Ask the spotter to read the current damage status.
 
-**The Race Engineer waits while you listen.** For 5 seconds after the press, iRaceDeck's own engineer stays quiet, so the two don't talk over each other. If he is in the middle of a line, he stops. Only the calls about cars beside you (*"Car left."*, *"Three wide."*, *"Clear."*) still play. Flags and other calls wait, and you hear them afterwards if they are still worth saying. Another press starts the 5 seconds again, and a press that couldn't be sent to iRacing keeps nobody quiet.
+**The Race Engineer waits while you listen.** For 5 seconds after the press, iRaceDeck's own engineer stays quiet, so the two don't talk over each other. If he is in the middle of a line, he stops. If that line was about your damage, he doesn't repeat it, because the report tells you. Only the calls about cars beside you (*"Car left."*, *"Three wide."*, *"Clear."*) still play. Flags and other calls wait, and you hear them afterwards if they are still worth saying. Another press starts the 5 seconds again, and a press that couldn't be sent to iRacing keeps nobody quiet.
 
 It is on by default for every Damage Report key. To turn it off, clear **Quiet during Damage Report** in the [Settings window](/docs/getting-started/settings/#race-engineer), on the **Race Engineer** tab.
 

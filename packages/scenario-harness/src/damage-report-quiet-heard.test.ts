@@ -9,10 +9,12 @@ import { CarLeftRight, TrkLoc } from "@iracedeck/iracing-sdk";
 import { describe, expect, it, vi } from "vitest";
 
 import { type ClipDurations, useHeardRig } from "./heard-rig.test-util.js";
+import { SCENARIO_SHORTCUTS, type ScenarioShortcut } from "./scenario-shortcuts.js";
 
 const CLIP_MS: ClipDurations = [
   [/\/opponent-pit\//, 1500],
   [/\/flags\//, 1500],
+  [/\/damage\//, 1500],
   [/\/spotter\//, 600],
 ];
 
@@ -28,6 +30,8 @@ const radar = (carLeftRight: CarLeftRight) => ({
   },
   tick: true,
 });
+
+const shortcutById = (id: string): ScenarioShortcut => SCENARIO_SHORTCUTS.find((s) => s.id === id)!;
 
 describe("the engineer during a Damage Report (issue #1996)", () => {
   const { apply, boot, heard, heardAndCleared, openQuietWindow, playingOn, press, publish } = useHeardRig(CLIP_MS);
@@ -60,6 +64,24 @@ describe("the engineer during a Damage Report (issue #1996)", () => {
     expect(heard()).toEqual([YELLOW]);
 
     vi.advanceTimersByTime(3000);
+    expect(heardAndCleared()).toEqual([YELLOW, YELLOW]);
+  });
+
+  it("the engineer's own damage line is over with the press, said halfway or still waiting", () => {
+    boot("race");
+    // The repair light first, which the line checks before it speaks.
+    apply(shortcutById("damage-repair-needed").telemetrySequence);
+    publish("damage.repairNeeded.raised", {});
+    vi.advanceTimersByTime(700);
+    openQuietWindow();
+    vi.advanceTimersByTime(SPOTTER_REPORT_QUIET_MS + 3000);
+    expect(heardAndCleared()).toEqual(["damage/repair-needed"]);
+
+    publish("flag.yellow.raised", { scope: "local" });
+    publish("damage.repairNeeded.raised", {});
+    vi.advanceTimersByTime(700);
+    openQuietWindow();
+    vi.advanceTimersByTime(SPOTTER_REPORT_QUIET_MS + 3000);
     expect(heardAndCleared()).toEqual([YELLOW, YELLOW]);
   });
 
