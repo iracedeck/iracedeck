@@ -4,6 +4,7 @@ paths:
   - "packages/deck-iracing/src/**"
   - "packages/deck-core/src/**/*.test.ts"
   - "packages/plugin-runtime/src/**/*.test.ts"
+  - "packages/iracing-runtime/src/**/*.test.ts"
   - "packages/race-engineer-wiring/src/**/*.test.ts"
   - "packages/iracing-plugin-*/src/**/*.test.ts"
 ---

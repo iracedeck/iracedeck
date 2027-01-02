@@ -23,7 +23,7 @@ import { REPLAY_TRANSPORT_UUID, ReplayTransportSettings } from "./replay-transpo
  * the plugin's schemas; a stale entry would badge the wrong keys or name a
  * choice the dropdown does not offer, with nothing red. Only this package sees
  * both the registry and the actions, so the checks live here. The UUID and
- * manifest-name checks live in `plugin-runtime`'s `actions.test.ts`, which can
+ * manifest-name checks live in `iracing-runtime`'s `actions.test.ts`, which can
  * see the registration list.
  *
  * Every check is a function returning its problems, run over every entry and,

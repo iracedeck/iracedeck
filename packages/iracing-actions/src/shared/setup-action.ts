@@ -191,16 +191,12 @@ export abstract class SetupAction<S extends SetupActionSettings> extends DualSur
   }
 
   /**
-   * The press shape of a key press (#269): one that lasts while the key is held
-   * is a hold, a View key's comes from its dual-press state
-   * (`setupKeyPressShape`), and every other key is a tap.
+   * The press shape of a key press (#269): a View key's comes from its
+   * dual-press state (`setupKeyPressShape`), and every other key is a tap, one
+   * that lasts while the key is held too (#2267).
    */
   keyPressShape(ev: IDeckKeyDownEvent<S>): PressShape {
-    const settings = this.parseSettings(ev.payload.settings);
-
-    return this.isHeld(settings.setting)
-      ? { kind: "hold", thresholdMs: getDualPressThresholdMs() }
-      : setupKeyPressShape(settings);
+    return setupKeyPressShape(this.parseSettings(ev.payload.settings));
   }
 
   /** Runs before a press or a View key's step, not before the repeats of a held key. */

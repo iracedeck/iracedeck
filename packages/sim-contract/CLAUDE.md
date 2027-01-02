@@ -13,7 +13,7 @@ What is here:
 - **What a mode asks for** (`mode-commands.ts`): `one`, `all`, `any` or `bySetting` over intents.
 - **Test support** (`testing.ts`, the `./testing` entry): the checks every sim must pass, and `createFakeStateSource`, `createFakeCommander`, `simState` and a factory per group (`carState`, `raceState`, …) for a test that plays the sim.
 
-The two ends are elsewhere. `deck-core` holds the installed source and commander and draws from them (*Neutral state and commands* in its `CLAUDE.md`). iRacing's side is `sim-events-iracing`'s `state-groups.ts` (how a field is read) and `state-source.ts` (`createIracingStateSource`, the groups put together), `replay-engine`'s `replay-state-group.ts` (the `replay` group), `deck-iracing`'s `camera-state-group.ts` (the `camera` group), and its `intent-routes.ts` and `iracing-commander.ts` (how an intent is sent). `plugin-runtime`'s `initSim` installs both.
+The two ends are elsewhere. `deck-core` holds the installed source and commander and draws from them (*Neutral state and commands* in its `CLAUDE.md`). iRacing's side is `sim-events-iracing`'s `state-groups.ts` (how a field is read) and `state-source.ts` (`createIracingStateSource`, the groups put together), `replay-engine`'s `replay-state-group.ts` (the `replay` group), `deck-iracing`'s `camera-state-group.ts` (the `camera` group), and its `intent-routes.ts` and `iracing-commander.ts` (how an intent is sent). `iracing-runtime` makes both and `plugin-runtime`'s `initSim` installs them.
 
 ## Rules
 

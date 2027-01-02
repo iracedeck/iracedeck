@@ -1,10 +1,10 @@
+import { tickSimVolumeStep } from "@iracedeck/audio-feedback";
 import { _resetAudio } from "@iracedeck/audio-service";
 import { BINDING_WARNING_GLYPH } from "@iracedeck/deck-core";
 import { silentLogger } from "@iracedeck/logger";
 import { getGlobalSettings } from "@iracedeck/settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
 import {
   dialContext,
   eventOf,
@@ -20,7 +20,11 @@ import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { initializeSilentAudio } from "../../shared/silent-audio.test-support.js";
 import { AudioControls } from "./audio-controls.js";
 
-vi.mock("../../audio/volume-tick.js", () => ({ tickIRacingVolumeStep: vi.fn(), playVolumeTick: vi.fn() }));
+vi.mock("@iracedeck/audio-feedback", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@iracedeck/audio-feedback")>()),
+  tickSimVolumeStep: vi.fn(),
+  playVolumeTick: vi.fn(),
+}));
 
 // What every turn and press sends is in `moved-actions.replay.test.ts` too, and what is stored in `audio-controls.test.ts`.
 
@@ -34,7 +38,7 @@ let action: AudioControls;
 beforeEach(async () => {
   vi.stubGlobal("__FEATURE_DIAL_EXTENDED_GESTURES__", true);
   vi.useFakeTimers();
-  vi.mocked(tickIRacingVolumeStep).mockClear();
+  vi.mocked(tickSimVolumeStep).mockClear();
   deck = await NeutralDeck.start();
   deck.set({ radarVolume: 40, raceEngineerVolume: 60, pitCrewRadarEnabled: true, pitCrewRaceEngineerEnabled: true });
   initializeSilentAudio();
@@ -99,11 +103,11 @@ describe("a turn", () => {
 
     await action.onDialRotate(turnOf(dial, settings, -9));
     expect(deck.tap.mock.calls).toEqual(Array.from({ length: 5 }, () => ["spotterQuieter"]));
-    expect(vi.mocked(tickIRacingVolumeStep).mock.calls).toEqual(Array.from({ length: 5 }, () => ["down"]));
+    expect(vi.mocked(tickSimVolumeStep).mock.calls).toEqual(Array.from({ length: 5 }, () => ["down"]));
 
     deck.tap.mockResolvedValueOnce(false);
     await action.onDialRotate(turnOf(dial, settings, 2));
-    expect(vi.mocked(tickIRacingVolumeStep).mock.calls.slice(5)).toEqual([["up"]]);
+    expect(vi.mocked(tickSimVolumeStep).mock.calls.slice(5)).toEqual([["up"]]);
   });
 
   it("moves the level of one of iRaceDeck's own sounds by every detent, and shows it", async () => {
@@ -116,7 +120,7 @@ describe("a turn", () => {
 
     expect(await shownOn(dial)).toEqual(["RACE ENGINEER", "95"]);
     expect(deck.tap).not.toHaveBeenCalled();
-    expect(tickIRacingVolumeStep).not.toHaveBeenCalled();
+    expect(tickSimVolumeStep).not.toHaveBeenCalled();
   });
 });
 

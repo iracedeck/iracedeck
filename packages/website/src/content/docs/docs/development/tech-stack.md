@@ -16,7 +16,8 @@ For a visual walkthrough of how these packages fit together and how data flows f
 | `@iracedeck/iracing-plugin-stream-deck` | The main Stream Deck plugin — all 33 actions, Property Inspector UI, and icon rendering |
 | `@iracedeck/iracing-plugin-mirabox`     | The Mirabox plugin — the same actions for Mirabox / VSD Craft devices                   |
 | `@iracedeck/iracing-plugin-ulanzi`      | The Ulanzi Deck plugin — the same actions for Ulanzi Deck devices                       |
-| `@iracedeck/plugin-runtime`             | The startup code the three plugins share — one composition root for the sim, audio, Race Engineer, settings and actions |
+| `@iracedeck/plugin-runtime`             | The startup code the three plugins share — one composition root, given a deck host and a product |
+| `@iracedeck/iracing-runtime`            | iRacing as that product — its sim, the shared action list, its Race Engineer and its replay |
 | `@iracedeck/iracing-sdk`                | TypeScript SDK for reading iRacing telemetry and session data via shared memory         |
 | `@iracedeck/iracing-native`             | Native C++ addon for Windows keyboard simulation and window management                  |
 | `@iracedeck/icons`                      | SVG icon library for all Stream Deck button icons                                       |

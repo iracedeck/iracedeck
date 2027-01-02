@@ -2,6 +2,7 @@ import { VOICE_LABELS_KEY, VOICE_PACKS_KEY } from "@iracedeck/app-constants";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanupTempBinDirs, createHost } from "../test-support/fake-host.js";
+import { createFakeProduct } from "../test-support/fake-product.js";
 import { callLog, implement, resetRecorder } from "../test-support/recorder.js";
 import { initAudio } from "./audio.js";
 import { initCore } from "./core.js";
@@ -14,24 +15,13 @@ vi.mock("@iracedeck/settings-window", async (io) =>
 );
 vi.mock("@iracedeck/voice-packs", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/settings", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/deck-iracing", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/event-bus", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/sim-events-iracing", async (io) =>
-  (await import("../test-support/module-mocks.js")).recordedModule(io),
-);
 vi.mock("@iracedeck/audio-service", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/audio-scenarios", async (io) =>
   (await import("../test-support/module-mocks.js")).recordedModule(io),
 );
-vi.mock("@iracedeck/iracing-native", async (io) =>
-  (await import("../test-support/module-mocks.js")).recordedModule(io),
-);
 vi.mock("@iracedeck/audio-native", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/rasterizer", async () => (await import("../test-support/module-mocks.js")).rasterizerMock());
-vi.mock("@iracedeck/race-engineer-wiring", async () =>
-  (await import("../test-support/module-mocks.js")).raceEngineerWiringMock(),
-);
-vi.mock("../actions.js", async () => (await import("../test-support/module-mocks.js")).actionsMock());
 vi.mock("../smart-app-control.js", async () => (await import("../test-support/module-mocks.js")).smartAppControlMock());
 
 type ServiceDeps = { onPacksChanged: () => void; applyManifest: (fragments: unknown) => void };
@@ -86,11 +76,11 @@ function setup(initialised: boolean) {
     };
   });
   const host = createHost();
-  const core = initCore(host);
-  const audio = initAudio(core);
+  const core = initCore(host, createFakeProduct());
+  const audio = initAudio(core, undefined);
   host.adapter.scopes.length = 0;
   callLog.length = 0;
-  const voicePacks = initVoicePacks(core, audio);
+  const voicePacks = initVoicePacks(core, audio, { stopPlayback: () => undefined });
 
   return { settings, writes, voicePacks, host, refresh, rescan: () => voicePacks.service.refresh() };
 }

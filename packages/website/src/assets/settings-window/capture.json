@@ -1,18 +1,18 @@
 {
-  "version": "3.12.0",
+  "version": "3.13.0",
   "files": {
-    "appearance.png": "738505f6e46955fe68eb9628b0f7d76ad3a4225134ba6ceb1f9ec3f69f7614cd",
-    "cameras.png": "2691231f59a4e866169482401144d06d53fea5cf1da453fa689dd9a2e9c16222",
-    "diagnostics.png": "84aa61e943ec11a73fd435ed854968edd9209a4af94d7a22163b2d9032e202a4",
-    "general.png": "9830dd18fd63a9fc97bb71602d2f7237a0ac008a272a8d0e38c2f91552cb9b0f",
-    "getting-started.png": "5a45f154b5737ed2b7aba5bd18fd8d348a82e97388cd57976f4dd6b37c72183e",
-    "key-bindings.png": "39660e10c729548190ccf7d03c5a9d6fbb3b331af0417b400ac72ddf0a8854e7",
-    "license.png": "12b9c684daf109e93277e1fa0966de489f1df227d340758d729b5071df61be3d",
-    "privacy.png": "76dec6160a7cf36a651ee1a446efa503598f6e1ddf2c70f2e0768254075b6fdf",
-    "profiles.png": "a85c5c768411011483e720de0d3ac25c4c6455aada5e67944c94a0d0dbe9ff07",
-    "race-engineer.png": "7c6aba4521a0eee8b042569d83ef8068d4e515ff715c824168c5ba506ad03626",
-    "simhub.png": "4c31a4ff751ac07d8dbf719dd78338535dc242ad5404bdceba93c55884f22796",
-    "support.png": "169e77a7daf3a2c0a34b06ff6c959f6ab2f432ad30a3fc62878cc7dfe91e280c",
-    "whats-new.png": "485f9c62b0bf2a1995509bd1177641c293487d47b09f397262b31de5efadce17"
+    "appearance.png": "840e87e980efef3ef0b76188c6cf81eae521ec0d36d060774552aa604159e334",
+    "cameras.png": "af8636b7d7394fb592d704c6c92979c143ad5d3071259da609fe168426073711",
+    "diagnostics.png": "920356747f797380fd02914387e81efa6e3fcc3ffbab10263aedad04e4869c5d",
+    "general.png": "a9c8e7b4ccf3b2dd1c99a6b11ea6494bcfd00bcaa2846e6dceda127e821fd4b8",
+    "getting-started.png": "f705265946b06a12c64be14a6b1fad44184aa6c0e0c5cd9f2384aebf79436529",
+    "key-bindings.png": "f66e5bf850eba9bd91c4aa5a455044b2933b2ba3fe33542c97f071ccdc44e2ea",
+    "license.png": "38741ae093ceaefcaf67ee9abdf78fbaf9dbdf5817d43911621c5f0a54e39e96",
+    "privacy.png": "662320bfc77c49877deaaa22949b72c920350c41d9dd95610c3585a7fc9d38f3",
+    "profiles.png": "d51466dfffa36b1bf85769a6cc7321fb0f352315fb842df68f17b6d2668c9b8c",
+    "race-engineer.png": "99e78b2021e14adb118024f0edcba95c94e1d9da4360bc9d0e17aff27d4e2d8f",
+    "simhub.png": "1f27b50d9270c19e4c624855cc34574981f0bbac42cb0a61702c07dd5b213ff6",
+    "support.png": "1777fda03e9d9b531f8aff0264a4007ebbe9d8674c7a719045d46fb2fdf19622",
+    "whats-new.png": "8a7785a2ec0fe66affc903c35c0db8946bf9ffa709124ae199a2c4f2c404590c"
   }
 }

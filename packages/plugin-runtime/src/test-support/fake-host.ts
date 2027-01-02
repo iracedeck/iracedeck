@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { Core, PluginExtension, PluginHost } from "../types.js";
+import { createFakeSim } from "./fake-product.js";
 import { fakeActionInstance, fakeUsageDescriptor } from "./module-mocks.js";
 import { callLog, stub } from "./recorder.js";
 
@@ -158,8 +159,8 @@ export function createHost(
 
 /**
  * A whole `Core` over `createHost`, for a step test whose step takes one (#1377):
- * the bus and controller are recorder stubs, the log location a daily folder in
- * the temp dir, both native addons and the rasterizer loaded, and their load
+ * the bus is a recorder stub, the sim the fake product's, the log location a daily folder in
+ * the temp dir, both native add-ons and the rasterizer loaded, and their load
  * diagnosis settled with nothing to report. `adapter` is the same fake adapter,
  * typed for its `scopes` and listeners.
  */
@@ -171,8 +172,8 @@ export function createFakeCore(extension?: PluginExtension): { core: Core; adapt
     binDir: host.binDir,
     logLocation: { kind: "daily", dir: tmpdir() },
     bus: stub("bus"),
-    controller: stub("controller"),
-    nativeAddons: { iracing: { kind: "native" }, audio: { kind: "native" }, rasterizer: { kind: "native" } },
+    sim: createFakeSim(),
+    nativeAddons: { sim: { kind: "native" }, audio: { kind: "native" }, rasterizer: { kind: "native" } },
     nativeLoadDiagnosis: { textCauses: {}, causes: {}, settled: Promise.resolve({}) },
     features: {},
   };

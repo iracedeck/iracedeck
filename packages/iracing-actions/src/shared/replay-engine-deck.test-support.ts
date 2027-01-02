@@ -1,5 +1,5 @@
 /**
- * The replay engine wired to deck-iracing as plugin-runtime's `initReplay`
+ * The replay engine wired to deck-iracing as iracing-runtime's replay module
  * wires it (#1467), for the tests of the actions that drive the engine. Every
  * read goes to `getController()` and every send to `getCommands()` at the time
  * of use, so a test file's `vi.mock("@iracedeck/deck-iracing")` reaches the

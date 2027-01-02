@@ -127,10 +127,8 @@ export class CarControl extends ConnectionStateAwareAction<CarControlSettings> {
       );
     }
 
-    // A timer, not the finger, ends an auto-hold.
-    return HELD_CONTROLS.has(control) && !this.isAutoHeld(settings)
-      ? { kind: "hold", thresholdMs: getDualPressThresholdMs() }
-      : { kind: "tap" };
+    // A held control too: a long-press sound during the hold would read as "let go now" (#2267).
+    return { kind: "tap" };
   }
 
   /** Getting into the car takes no hold, so it has no auto-hold either. */

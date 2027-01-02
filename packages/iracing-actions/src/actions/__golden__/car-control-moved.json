@@ -110,7 +110,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -179,7 +178,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -200,7 +198,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -221,7 +218,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -260,7 +256,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -281,7 +276,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -608,7 +602,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -629,7 +622,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -650,7 +642,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -671,7 +662,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -692,7 +682,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -899,7 +888,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -974,7 +962,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -995,7 +982,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -1016,7 +1002,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -1055,7 +1040,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -1076,7 +1060,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -1403,7 +1386,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -1424,7 +1406,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -1445,7 +1426,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -1466,7 +1446,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -1487,7 +1466,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -1694,7 +1672,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -1769,7 +1746,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -1790,7 +1766,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -1811,7 +1786,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -1850,7 +1824,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -1871,7 +1844,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -2198,7 +2170,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -2219,7 +2190,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -2240,7 +2210,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -2261,7 +2230,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -2282,7 +2250,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -2489,7 +2456,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -2558,7 +2524,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | OFF #c529d2df066b",
@@ -2579,7 +2544,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -2600,7 +2564,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -2639,7 +2602,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -2660,7 +2622,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -2987,7 +2948,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -3008,7 +2968,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -3029,7 +2988,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -3050,7 +3008,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -3071,7 +3028,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -3320,7 +3276,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -3389,7 +3344,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -3410,7 +3364,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "EXIT #a81c84043f3a",
@@ -3431,7 +3384,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -3470,7 +3422,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -3491,7 +3442,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -3818,7 +3768,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -3839,7 +3788,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -3860,7 +3808,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -3881,7 +3828,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -3902,7 +3848,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -4109,7 +4054,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -4178,7 +4122,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | N/A #c1faa9dd9ea3",
@@ -4199,7 +4142,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "RACE #c403da9111e3",
@@ -4220,7 +4162,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -4259,7 +4200,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -4280,7 +4220,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -4607,7 +4546,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -4628,7 +4566,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -4649,7 +4586,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -4670,7 +4606,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -4691,7 +4626,6 @@
         "sent": [
           "hold carControlHeadlightFlash",
           "press sound tap",
-          "press sound long",
           "release carControlHeadlightFlash"
         ],
         "soon": "FLASH | HEADLIGHT #4c7f49fd7c4f",
@@ -5206,7 +5140,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -5227,7 +5160,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -5248,7 +5180,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -5269,7 +5200,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -5290,7 +5220,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -5311,7 +5240,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -5332,7 +5260,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -5353,7 +5280,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -5374,7 +5300,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -5395,7 +5320,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -5416,7 +5340,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -5437,7 +5360,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -5458,7 +5380,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -5479,7 +5400,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -5500,7 +5420,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -5611,7 +5530,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -5632,7 +5550,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -5653,7 +5570,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -5674,7 +5590,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -5695,7 +5610,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -5716,7 +5630,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -5737,7 +5650,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -5758,7 +5670,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -5779,7 +5690,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -5800,7 +5710,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -6043,7 +5952,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -6064,7 +5972,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -6085,7 +5992,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -6106,7 +6012,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -6127,7 +6032,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -6148,7 +6052,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -6169,7 +6072,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -6190,7 +6092,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -6211,7 +6112,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -6232,7 +6132,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -6253,7 +6152,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -6274,7 +6172,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -6295,7 +6192,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -6316,7 +6212,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -6337,7 +6232,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -6448,7 +6342,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -6469,7 +6362,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -6490,7 +6382,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -6511,7 +6402,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -6532,7 +6422,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -6553,7 +6442,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -6574,7 +6462,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -6595,7 +6482,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -6616,7 +6502,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -6637,7 +6522,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -6880,7 +6764,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -6901,7 +6784,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -6922,7 +6804,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -6943,7 +6824,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -6964,7 +6844,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -6985,7 +6864,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -7006,7 +6884,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -7027,7 +6904,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -7048,7 +6924,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -7069,7 +6944,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -7090,7 +6964,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7111,7 +6984,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7132,7 +7004,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7153,7 +7024,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7174,7 +7044,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7285,7 +7154,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -7306,7 +7174,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -7327,7 +7194,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -7348,7 +7214,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -7369,7 +7234,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -7390,7 +7254,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -7411,7 +7274,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -7432,7 +7294,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -7453,7 +7314,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -7474,7 +7334,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -7687,7 +7546,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | OFF #c529d2df066b",
@@ -7708,7 +7566,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | OFF #c529d2df066b",
@@ -7729,7 +7586,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | OFF #c529d2df066b",
@@ -7750,7 +7606,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | OFF #c529d2df066b",
@@ -7771,7 +7626,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | OFF #c529d2df066b",
@@ -7792,7 +7646,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -7813,7 +7666,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -7834,7 +7686,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -7855,7 +7706,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -7876,7 +7726,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -7897,7 +7746,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7918,7 +7766,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7939,7 +7786,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7960,7 +7806,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -7981,7 +7826,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -8092,7 +7936,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -8113,7 +7956,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -8134,7 +7976,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -8155,7 +7996,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -8176,7 +8016,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -8197,7 +8036,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -8218,7 +8056,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -8239,7 +8076,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -8260,7 +8096,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -8281,7 +8116,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -8536,7 +8370,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -8557,7 +8390,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -8578,7 +8410,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -8599,7 +8430,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -8620,7 +8450,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | ON #f728a279a9ef",
@@ -8641,7 +8470,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "EXIT #a81c84043f3a",
@@ -8662,7 +8490,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "EXIT #a81c84043f3a",
@@ -8683,7 +8510,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "EXIT #a81c84043f3a",
@@ -8704,7 +8530,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "EXIT #a81c84043f3a",
@@ -8725,7 +8550,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "EXIT #a81c84043f3a",
@@ -8746,7 +8570,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -8767,7 +8590,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -8788,7 +8610,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -8809,7 +8630,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -8830,7 +8650,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -8941,7 +8760,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -8962,7 +8780,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -8983,7 +8800,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -9004,7 +8820,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -9025,7 +8840,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -9046,7 +8860,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -9067,7 +8880,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -9088,7 +8900,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -9109,7 +8920,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -9130,7 +8940,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -9343,7 +9152,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | N/A #c1faa9dd9ea3",
@@ -9364,7 +9172,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | N/A #c1faa9dd9ea3",
@@ -9385,7 +9192,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | N/A #c1faa9dd9ea3",
@@ -9406,7 +9212,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | N/A #c1faa9dd9ea3",
@@ -9427,7 +9232,6 @@
         "sent": [
           "hold carControlStarter",
           "press sound tap",
-          "press sound long",
           "release carControlStarter"
         ],
         "soon": "START | N/A #c1faa9dd9ea3",
@@ -9448,7 +9252,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "RACE #c403da9111e3",
@@ -9469,7 +9272,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "RACE #c403da9111e3",
@@ -9490,7 +9292,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "RACE #c403da9111e3",
@@ -9511,7 +9312,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "RACE #c403da9111e3",
@@ -9532,7 +9332,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "RACE #c403da9111e3",
@@ -9553,7 +9352,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -9574,7 +9372,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -9595,7 +9392,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -9616,7 +9412,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -9637,7 +9432,6 @@
         "sent": [
           "press sound tap",
           "pressKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}",
-          "press sound long",
           "releaseKeyCombination {\"key\":\"escape\",\"code\":\"Escape\"}"
         ],
         "soon": "ESCAPE #c5b07f8bc334",
@@ -9748,7 +9542,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -9769,7 +9562,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -9790,7 +9582,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -9811,7 +9602,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -9832,7 +9622,6 @@
         "sent": [
           "hold carControlHandbrake",
           "press sound tap",
-          "press sound long",
           "release carControlHandbrake"
         ],
         "soon": "HANDBRAKE #a22d71a219c3",
@@ -9853,7 +9642,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -9874,7 +9662,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -9895,7 +9682,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -9916,7 +9702,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -9937,7 +9722,6 @@
         "sent": [
           "hold carControlSecondClutch",
           "press sound tap",
-          "press sound long",
           "release carControlSecondClutch"
         ],
         "soon": "CLUTCH #ade58cf943ba",
@@ -10383,7 +10167,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -10637,7 +10420,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -10891,7 +10673,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -11145,7 +10926,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "TOW #1002a39ef721",
@@ -11414,7 +11194,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "EXIT #a81c84043f3a",
@@ -11668,7 +11447,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "RACE #c403da9111e3",
@@ -11689,7 +11467,6 @@
         "sent": [
           "hold carControlEnterExitTow",
           "press sound tap",
-          "press sound long",
           "release carControlEnterExitTow"
         ],
         "soon": "RACE #c403da9111e3",

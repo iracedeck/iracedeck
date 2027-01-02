@@ -62,15 +62,15 @@ describe("state sections (#1387)", () => {
 
       const { state, headline, failed } = collectStateSections(logger, AT);
 
-      expect(state).toStrictEqual({ schema: 1, collectedAt: 1234, b: { second: true }, a: { first: [1, 2] } });
+      expect(state).toStrictEqual({ schema: 2, collectedAt: 1234, b: { second: true }, a: { first: [1, 2] } });
       expect(Object.keys(state)).toEqual(["schema", "collectedAt", "b", "a"]);
       expect(headline).toEqual([]);
       expect(failed).toEqual([]);
       expect(logger.warn).not.toHaveBeenCalled();
     });
 
-    it("stamps the schema constant, which is 1", () => {
-      expect(PLUGIN_STATE_SCHEMA).toBe(1);
+    it("stamps the schema constant, which is 2", () => {
+      expect(PLUGIN_STATE_SCHEMA).toBe(2);
       expect(collectStateSections(logger, AT).state).toStrictEqual({ schema: PLUGIN_STATE_SCHEMA, collectedAt: 1234 });
     });
 
@@ -119,7 +119,7 @@ describe("state sections (#1387)", () => {
       const { state, failed } = collectStateSections(logger, AT);
 
       expect(state).toStrictEqual({
-        schema: 1,
+        schema: 2,
         collectedAt: 1234,
         before: { ok: 1 },
         broken: { error: "translator not ready" },
@@ -165,7 +165,7 @@ describe("state sections (#1387)", () => {
       const collected = collectStateSections(logger, AT);
 
       expect(collected.state).toStrictEqual({
-        schema: 1,
+        schema: 2,
         collectedAt: 1234,
         before: { ok: 1 },
         getter: { error: "boom" },
@@ -277,7 +277,7 @@ describe("state sections (#1387)", () => {
       const collected = collectStateSections(logger, AT);
 
       expect(collected.state).toStrictEqual({
-        schema: 1,
+        schema: 2,
         collectedAt: 1234,
         before: { ok: 1 },
         async: { error: NOT_SYNCHRONOUS },
@@ -554,7 +554,7 @@ describe("state sections (#1387)", () => {
       registerStateSection("a", { read: () => 1 });
       _resetStateSections();
 
-      expect(collectStateSections(logger, AT).state).toStrictEqual({ schema: 1, collectedAt: 1234 });
+      expect(collectStateSections(logger, AT).state).toStrictEqual({ schema: 2, collectedAt: 1234 });
       expect(() => registerStateSection("a", { read: () => 2 })).not.toThrow();
     });
   });

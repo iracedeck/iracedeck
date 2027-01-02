@@ -1,10 +1,10 @@
+import { tickSimVolumeStep } from "@iracedeck/audio-feedback";
 import { _resetAudio } from "@iracedeck/audio-service";
 import { BINDING_WARNING_GLYPH } from "@iracedeck/deck-core";
 import { silentLogger } from "@iracedeck/logger";
 import { getGlobalSettings } from "@iracedeck/settings";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
 import { eventOf, keyContext, lastImage, textsOf } from "../../shared/deck-events.test-support.js";
 import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
@@ -12,7 +12,11 @@ import { initializeSilentAudio } from "../../shared/silent-audio.test-support.js
 import { AudioControls } from "./audio-controls.js";
 import { migrateSpotterMuteToSkipCall } from "./migrate-spotter-mute-to-skip-call.js";
 
-vi.mock("../../audio/volume-tick.js", () => ({ tickIRacingVolumeStep: vi.fn(), playVolumeTick: vi.fn() }));
+vi.mock("@iracedeck/audio-feedback", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@iracedeck/audio-feedback")>()),
+  tickSimVolumeStep: vi.fn(),
+  playVolumeTick: vi.fn(),
+}));
 
 // What every key and dial draws and sends is in `moved-actions.replay.test.ts`, the dial's own in `audio-dial-surface.test.ts`.
 
@@ -25,7 +29,7 @@ let deck: NeutralDeck;
 let action: AudioControls;
 
 beforeEach(async () => {
-  vi.mocked(tickIRacingVolumeStep).mockClear();
+  vi.mocked(tickSimVolumeStep).mockClear();
   deck = await NeutralDeck.start({ version: VERSION });
   initializeSilentAudio();
   action = new AudioControls(silentLogger);
@@ -57,7 +61,7 @@ describe("a volume step", () => {
   ])("%j ticks once, %s, when it went out (#1455)", async (settings, way) => {
     await press(settings);
 
-    expect(vi.mocked(tickIRacingVolumeStep).mock.calls).toEqual([[way]]);
+    expect(vi.mocked(tickSimVolumeStep).mock.calls).toEqual([[way]]);
   });
 
   it("is silent when it did not, and when it is no step", async () => {
@@ -66,7 +70,7 @@ describe("a volume step", () => {
     await press(UP);
 
     expect(deck.tap).toHaveBeenCalledTimes(2);
-    expect(tickIRacingVolumeStep).not.toHaveBeenCalled();
+    expect(tickSimVolumeStep).not.toHaveBeenCalled();
   });
 
   it("of iRaceDeck's own sounds sends nothing, and leaves the tick to the level (#590)", async () => {
@@ -77,7 +81,7 @@ describe("a volume step", () => {
 
     expect(getGlobalSettings()).toMatchObject({ radarVolume: 45, raceEngineerVolume: 55 });
     expect(deck.tap).not.toHaveBeenCalled();
-    expect(tickIRacingVolumeStep).not.toHaveBeenCalled();
+    expect(tickSimVolumeStep).not.toHaveBeenCalled();
   });
 });
 
@@ -154,7 +158,7 @@ describe("holding a key (#1453)", () => {
 
   it("repeats a step, with a tick for each, in every style but Legacy", async () => {
     expect(await stepsInTwoSeconds({ ...VOICE_UP, keyStyle: "edge-chevrons" })).toBeGreaterThan(2);
-    expect(vi.mocked(tickIRacingVolumeStep).mock.calls).toHaveLength(deck.tap.mock.calls.length);
+    expect(vi.mocked(tickSimVolumeStep).mock.calls).toHaveLength(deck.tap.mock.calls.length);
   });
 
   it.each([

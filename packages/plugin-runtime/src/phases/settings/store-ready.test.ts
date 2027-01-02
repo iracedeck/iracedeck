@@ -1,8 +1,9 @@
 import { VERSION_CHECK_STARTUP_GRACE_MS } from "@iracedeck/app-updates";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createFakeActions } from "../../test-support/fake-product.js";
 import { callLog, implement, resetRecorder, stub } from "../../test-support/recorder.js";
-import { createStoreReadyStep } from "./store-ready.js";
+import { createStoreReadyStep, type StoreReadyDeps } from "./store-ready.js";
 
 vi.mock("@iracedeck/deck-core", async (io) => (await import("../../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/diagnostics", async (io) =>
@@ -18,25 +19,20 @@ vi.mock("@iracedeck/voice-packs", async (io) =>
   (await import("../../test-support/module-mocks.js")).recordedModule(io),
 );
 vi.mock("@iracedeck/settings", async (io) => (await import("../../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/deck-iracing", async (io) =>
-  (await import("../../test-support/module-mocks.js")).recordedModule(io),
-);
-vi.mock("@iracedeck/iracing-native", async (io) =>
-  (await import("../../test-support/module-mocks.js")).recordedModule(io),
-);
 vi.mock("@iracedeck/audio-native", async (io) =>
   (await import("../../test-support/module-mocks.js")).recordedModule(io),
 );
-vi.mock("../../actions.js", async () => (await import("../../test-support/module-mocks.js")).actionsMock());
 
 const STORE_PATH = "C:/plugin/settings.json";
 const TRACK_DATA_PATH = "C:/data/Track Data";
 
 /** The step over recorded stand-ins: each collaborator's calls land in `callLog` under its own name. */
-function build() {
+function build(
+  parts: Pick<StoreReadyDeps, "audio" | "voicePacks"> = { audio: stub("audio"), voicePacks: stub("voicePacks") },
+) {
   return createStoreReadyStep({
-    audio: stub("audio"),
-    voicePacks: stub("voicePacks"),
+    actions: createFakeActions(),
+    ...parts,
     store: { path: STORE_PATH },
     trackDataPath: TRACK_DATA_PATH,
     settingsWindow: stub("settingsWindow"),
@@ -73,7 +69,7 @@ describe("createStoreReadyStep (#1377)", () => {
 
     ready = true;
     step.runIfReady();
-    expect(callLog).toContain("audio.armFeatureGateSync");
+    expect(callLog).toContain("audio.featureGates.arm");
   });
 
   it("runs its calls in today's order", () => {
@@ -86,13 +82,29 @@ describe("createStoreReadyStep (#1377)", () => {
       "notices.arm", // with the one-shot flag, as the shared flag was set
       "deleteGlobalSettings", // #515
       "deleteGlobalSettings", // #657
-      "migrateLfeIntensityBindingKeys",
+      "actions.migrateRetiredBindings",
       "migrateStartupPolicies",
       "applyStartupFeatureGates",
-      "audio.armFeatureGateSync",
+      "audio.featureGates.arm",
       "updateGlobalSettings", // _settingsStorePath, _trackDataPath (#1112)
       "settingsWindow.controller.ensureStarted",
       "getGlobalSettings", // the catalog-override warning
+    ]);
+  });
+
+  it("skips the gates and the voice catalog warning for a product without a Race Engineer (#2293)", () => {
+    implement("isSettingsStoreReady", () => true);
+
+    build({ audio: { rootDir: "C:/plugin/assets/audio" }, voicePacks: undefined }).runIfReady();
+
+    expect(callLog).toEqual([
+      "isSettingsStoreReady",
+      "notices.arm",
+      "deleteGlobalSettings",
+      "deleteGlobalSettings",
+      "actions.migrateRetiredBindings",
+      "updateGlobalSettings",
+      "settingsWindow.controller.ensureStarted",
     ]);
   });
 

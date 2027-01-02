@@ -1,6 +1,6 @@
 /**
  * Phase 5 (#1349; 4 until #1112): the audio engine, rooted at the plugin's own assets, and
- * the plugin-level syncers that keep its buses and the Race Engineer / Radar
+ * the syncers that keep the Race Engineer's buses and the Race Engineer / Radar
  * gates in step with global settings.
  */
 import { AudioNative } from "@iracedeck/audio-native";
@@ -8,17 +8,11 @@ import { getAudio, initializeAudio } from "@iracedeck/audio-service";
 import { onGlobalSettingsChange } from "@iracedeck/settings";
 import { join } from "node:path";
 
-import {
-  applyRaceEngineerAudio,
-  applyRadarEnabled,
-  applyRadarVolume,
-  armFeatureGateSync,
-  syncFeatureGates,
-} from "../actions.js";
 import { pluginAudioSessionIdentity } from "../audio-session-identity.js";
+import type { RaceEngineerModule } from "../product.js";
 import type { Audio, Core } from "../types.js";
 
-export function initAudio(core: Core): Audio {
+export function initAudio(core: Core, raceEngineer: Omit<RaceEngineerModule, "wire"> | undefined): Audio {
   // Initialize audio engine for pit crew voice playback.
   // Base path lets scenarios emit manifest-relative clip paths (e.g.
   // "sfx/IRD-tick-open.mp3") that audio-service prepends with the plugin's
@@ -41,6 +35,9 @@ export function initAudio(core: Core): Audio {
   );
   getAudio().init();
 
+  // The mixer starts either way: press sounds play through it.
+  if (!raceEngineer) return { rootDir: audioRootDir };
+
   const featureGateLogger = core.adapter.createLogger("FeatureGates");
 
   // Plugin-level audio-state syncer (issue #515). The Pit Crew action also
@@ -56,13 +53,7 @@ export function initAudio(core: Core): Audio {
   // invocation below uses the in-memory schema-default cache (master
   // toggles `false`, buses muted to 0). When the host echo arrives later,
   // the listener re-fires with the persisted values.
-  const applyAudioState = (): void => {
-    applyRadarVolume();
-    applyRadarEnabled();
-    applyRaceEngineerAudio();
-  };
-
-  onGlobalSettingsChange(applyAudioState);
+  onGlobalSettingsChange(() => raceEngineer.applyAudioState());
 
   // Live Race Engineer / Radar gate changes (#1007). `applyAudioState` above
   // re-applies the bus volumes on every settings arrival; this listener adds the
@@ -71,8 +62,8 @@ export function initAudio(core: Core): Audio {
   // behave exactly like a Pit Crew toggle key. Dormant until
   // `armFeatureGateSync()` runs in the first-arrival block of the settings
   // phase, so applying the startup policies is silent.
-  onGlobalSettingsChange(() => syncFeatureGates(featureGateLogger));
-  applyAudioState();
+  onGlobalSettingsChange(() => raceEngineer.syncFeatureGates(featureGateLogger));
+  raceEngineer.applyAudioState();
 
-  return { rootDir: audioRootDir, featureGateLogger, armFeatureGateSync };
+  return { rootDir: audioRootDir, featureGates: { logger: featureGateLogger, arm: raceEngineer.armFeatureGateSync } };
 }
