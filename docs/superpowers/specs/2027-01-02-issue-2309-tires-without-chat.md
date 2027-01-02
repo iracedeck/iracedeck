@@ -8,9 +8,9 @@ Toggle Tires and Change All Tires type iRacing's pit macros into the text chat. 
 
 ## What is known, and what is not
 
-- iRacing's API has a command for each tire (`LF`, `RF`, `LR`, `RR`), where a pressure of 0 keeps the existing one, and one that clears all tires. None of them flips a tire or clears a single one.
+- iRacing's API has a command for each tire (`LF`, `RF`, `LR`, `RR`), where a pressure of 0 keeps the existing one, and one that clears all tires. None of them clears a single tire.
 - `PitSvFlags` says which tires the next stop changes, so the result of a press can be read back.
-- The tire keys used the API until 2026-02-25 (`9f2158e8d`). The commit gives no reason for leaving it. Niklas remembers it as unreliable for some combinations (2027-01-02). Nothing recorded says which.
+- The tire keys used the API until 2026-02-25 (`9f2158e8d`). The commit gives no reason for leaving it. Niklas remembers it as unreliable for some combinations (2027-01-02). His likely explanation: on a car that changes all four tires together, each tire command flips all four, so `LF` and then `RF` puts them back as they were. The first version sent all four commands for "all tires", an even number of flips. The test in iRacing confirms it.
 - iRacing's SDK header says pit commands work only with the driver in the car. The macros were reported to work out of the car.
 - iRacing says nowhere whether its chat is shown.
 
@@ -38,7 +38,7 @@ A second press before iRacing has reported the first reads the same state and as
 
 In `deck-iracing`, one owner carries everything that changes the tire selection: `pit.setTires`, `pit.clearTires` and `pit.clearAll`. It is made by `createIracingCommander`, as the camera senders are. For `pit.setTires` it does this:
 
-1. **API.** When no selected tire has to go, it sends only the missing ones. Otherwise it clears all tires and sends the whole set.
+1. **API, one command for each group the car changes together.** `pit.tireChangeGranularity` says what a group is: a single tire, a side, or all four. A group that is already selected gets no command, and no group gets two, so a command that flips its group and one that selects it come to the same. When a selected tire has to go, it clears all tires first and then sends one command for each group in the set. With an unknown granularity each tire counts as a group of its own.
 2. **Check.** It waits until iRacing reports exactly the set, for at most 500 ms.
 3. **Chat.** If that time passes, it clears again when a tire has to go, and types the macro that selects: `#t`, `#l`, `#r`, or the corners one by one. Never the `!` forms, which flip. An empty set has no macro and skips this step.
 4. **Check again**, for at most 500 ms after the macro was sent.
@@ -67,6 +67,7 @@ Both modes' method becomes `api`, in `action-comms.json`, the Property Inspector
 
 - **Show the chat, send, hide it again.** The only control is a key with no default binding, and iRacing doesn't report whether the chat is shown, so the key could hide a chat that was open.
 - **Only a warning.** The key would still not work, and the driver would find out in the car.
+- **One command for each tire on every car.** Where the tires go together, the second command can undo the first.
 - **API with no fallback.** It trusts what was once left as unreliable, and may lose use out of the car.
 - **Keep chat first, API as the fallback.** Every press with a hidden chat would wait about a second, and the clipboard and the window focus stay involved for everyone.
 - **A new send outcome, `not-taken`.** The progress already says it, and every sim and action would have two ways to hear of a failure.
@@ -88,12 +89,12 @@ Both modes' method becomes `api`, in `action-comms.json`, the Property Inspector
 **In iRacing, before the code**, with the chat shown and hidden:
 
 - On a car that changes single tires: one tire, a side, the fronts, the rears, a diagonal and all four, each from nothing selected and right after a clear. Note what iRacing selects and how long the report takes.
-- The same on ARCA (a side at a time) and Super Formula Lights (all four).
+- On Super Formula Lights (all four) and ARCA (a side at a time): one tire command from nothing selected, the same command again, and two different ones in a row. That shows whether a command flips its group or selects it. Then the sets the design sends, as above.
 - The same out of the car.
 - That tire pressures stay as they were.
 
 A combination the API gets wrong changes nothing in the design, since the fallback covers it. If the API drops a tire command sent right after the clear, the sender waits for the clear to be reported first.
 
-**Unit tests:** the set for every combination of selected and configured tires, in both operations and at each granularity; the sender with an API that takes everything, part of it and nothing; a newer request and a clear during a check, and during a macro; iRacing closing during a check; no macro for an empty set; the alert on a reported failure and on `not-sent`, and Race Admin's alert unchanged.
+**Unit tests:** the set for every combination of selected and configured tires, in both operations and at each granularity; never two commands for one group, and none for a selected one, with an API that flips and with one that selects; the sender with an API that takes everything, part of it and nothing; a newer request and a clear during a check, and during a macro; iRacing closing during a check; no macro for an empty set; the alert on a reported failure and on `not-sent`, and Race Admin's alert unchanged.
 
 **By hand, by Niklas:** each operation with the chat hidden and shown, in and out of the car.
