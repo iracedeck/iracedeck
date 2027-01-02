@@ -3,7 +3,7 @@ title: Press Sounds
 description: Hear a single bleep when a key or dial press acts and a double bleep when a hold reaches the long-press threshold, so you know a press landed without looking at the deck.
 ---
 
-Press Sounds lets you hear your presses land. A short **single bleep** confirms a tap, and a **double bleep** — two of the same short notes — tells you that letting go now gives you the long press. It is made for VR and for anyone who would rather keep their eyes on the track than check the deck.
+Press Sounds lets you hear your presses land. A short **single bleep** confirms a tap, and a **double bleep** — two of the same short notes — confirms a long press: on a key or a dial, let go when you hear it. It is made for VR and for anyone who would rather keep their eyes on the track than check the deck.
 
 **It is off by default.** Nothing plays until you choose a sound.
 
