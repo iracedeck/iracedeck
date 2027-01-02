@@ -9,8 +9,8 @@
 // an import(), an `import("…")` type, a require and a `vi.mock` or
 // `vi.importActual`.
 import { ESLint } from "eslint";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join, posix } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { COMPOSITION_ROOT_REFUSED } from "../eslint.config.js";
@@ -93,6 +93,31 @@ const isRefused = (specifier) =>
 const refusedIn = (file, source) =>
   [...new Set(named(source).filter(isRefused))].map((name) => `${file} names ${name}`);
 
+const SCENARIOS = "packages/audio-scenarios/src/index.ts";
+const readSource = (file) => {
+  const path = join(repoRoot, file);
+
+  return existsSync(path) ? readFileSync(path, "utf-8") : undefined;
+};
+
+/** `entry` and every file it reaches by a relative path, in any form, a type's included. */
+function filesBehind(entry, read) {
+  const files = [entry];
+
+  // The list grows while it is walked.
+  for (const file of files) {
+    for (const specifier of named(read(file)).filter((name) => name.startsWith("."))) {
+      const target = posix.join(posix.dirname(file), specifier).replace(/\.js$/, ".ts");
+
+      if (read(target) === undefined) throw new Error(`${file} names ${specifier}, which is no file`);
+
+      if (!files.includes(target)) files.push(target);
+    }
+  }
+
+  return files;
+}
+
 describe("plugin-runtime names no sim package in a form lint can't see (#2293)", () => {
   const sources = trackedPackageSources(repoRoot).filter((file) => file.startsWith("packages/plugin-runtime/"));
 
@@ -102,13 +127,30 @@ describe("plugin-runtime names no sim package in a form lint can't see (#2293)",
     expect(sources.flatMap((file) => refusedIn(file, readFileSync(join(repoRoot, file), "utf-8")))).toEqual([]);
   });
 
-  // plugin-runtime may take types from the scenario engine's root, so that root may not pass a sim's on.
-  it("finds none in the root of audio-scenarios, the one package it may import that is not sim-neutral", () => {
-    const root = "packages/audio-scenarios/src/index.ts";
-    const specifiers = named(readFileSync(join(repoRoot, root), "utf-8"));
+  // plugin-runtime may take types from the scenario engine's root, so neither
+  // that root nor a file it takes from, for a type or a value, may name a sim.
+  it("finds none behind the root of audio-scenarios, the one package it may import that is not sim-neutral", () => {
+    const files = filesBehind(SCENARIOS, readSource);
 
-    expect(specifiers.length).toBeGreaterThan(5);
-    expect(specifiers.filter((name) => isRefused(name) || name.includes("pit-crew"))).toEqual([]);
+    expect(files.length).toBeGreaterThan(5);
+    expect(files.flatMap((file) => refusedIn(file, readSource(file)))).toEqual([]);
+    expect(files.filter((file) => file.includes("pit-crew"))).toEqual([]);
+  });
+
+  it("follows a type passed on through a file of the package", () => {
+    const planted = {
+      "a/index.ts": 'export type { Flags } from "./sdk-types.js";',
+      "a/sdk-types.ts": 'export type { Flags } from "@iracedeck/iracing-sdk";',
+    };
+    const files = filesBehind("a/index.ts", (file) => planted[file]);
+
+    expect(files).toEqual(["a/index.ts", "a/sdk-types.ts"]);
+    expect(files.flatMap((file) => refusedIn(file, planted[file]))).toEqual([
+      "a/sdk-types.ts names @iracedeck/iracing-sdk",
+    ]);
+    expect(() => filesBehind("a/index.ts", (file) => (file === "a/index.ts" ? planted[file] : undefined))).toThrow(
+      "a/index.ts names ./sdk-types.js, which is no file",
+    );
   });
 
   it.each([
