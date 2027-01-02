@@ -3475,7 +3475,8 @@ const LIMITER_ENTRY_PIT_CALL_WAITING_SHORTCUT: BusEventShortcut = {
   category: "Pit Limiter",
   label: "Pit entry, limiter off, another car's pit call waiting",
   description:
-    'You head into the pits with the limiter off while a blue flag is being called and "The car ahead is pitting." waits behind it. Expect the blue flag, then the limiter reminder, then the car ahead, then the pit readback.',
+    'You head into the pits with the limiter off while a blue flag is being called and "The car ahead is pitting." waits behind it. Expect the blue flag, then the limiter reminder, then the car ahead, then the pit readback. Needs the mock SDK CONNECTED.',
+  requires: ["sdk-connected"],
   precedingEvents: [
     { event: "flag.blue.raised", data: {} },
     CAR_AHEAD_PITS,
