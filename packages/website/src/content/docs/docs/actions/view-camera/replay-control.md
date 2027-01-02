@@ -368,7 +368,11 @@ Jump to the previous incident, by the same **Target** and the same record as [Ne
 
 #### Setting: Target
 
-The choices of [Next Incident](#next-incident): **All cars** (default), **Viewed car** or **Always my car**.
+- **All cars** (default) — the previous incident of any car, by iRacing's own search. The camera moves to the car iRacing finds.
+- **Viewed car** — the previous incident of the car the camera is on. The camera stays on it.
+- **Always my car** — your own previous incident, whichever car you are watching. The camera moves to your car once the jump has landed.
+
+**Viewed car** and **Always my car** go only to incidents iRaceDeck recorded while the session ran, and land five seconds before them. [Next Incident](#next-incident) says what gets recorded.
 
 ---
 
