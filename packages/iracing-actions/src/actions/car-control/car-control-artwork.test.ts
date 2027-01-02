@@ -89,8 +89,13 @@ describe("ignition and starter artwork (issue #561)", () => {
 
     expect(arcBottom(ignitionArtwork("on", true))).toBeLessThan(100);
     expect(arcBottom(ignitionArtwork("on", false))).toBeLessThan(100);
-    expect(53 + 39).toBeLessThan(100); // untitled starter badge, cy + r
-    expect(62 + 32).toBeLessThan(100); // titled starter badge
+
+    for (const showTitle of [true, false]) {
+      // The outer circle of the badge is the first one.
+      const [, cy, r] = starterArtwork("on", showTitle).match(/<circle cx="72" cy="([\d.]+)" r="([\d.]+)"/)!;
+
+      expect(Number(cy) + Number(r)).toBeLessThan(100);
+    }
   });
 });
 

@@ -1,4 +1,3 @@
-import { HOLDS_FOR_A_COMING_CALL, WEIGHT } from "@iracedeck/audio-scenarios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
 
@@ -11,7 +10,6 @@ import { borderColorForState, statusBarSplit } from "../../icons/status-bar.js";
 // statements. Vitest transforms `vi.mock(...)` to run before any import at
 // module init, so the mocks still apply to the action import below.
 import {
-  _setLastTelemetryConnectedForTests,
   _setRaceEngineerTestInFlightForTests,
   _setRaceEngineerToggleInFlightForTests,
   applyRaceEngineerAudio,
@@ -23,7 +21,6 @@ import {
   PIT_CREW_UUID,
   PitCrew,
   playVoiceLineDirect,
-  RADIO_CHECK_CLIPS_ID,
   sectorCallsPathContent,
   Settings,
   trackCallsPathContent,
@@ -78,10 +75,6 @@ const hoisted = vi.hoisted(() => {
     };
   });
 
-  // What tells a key on screen whether the sim is there, by its context.
-  const viewers = new Map<string, (connected: boolean) => void>();
-  let sdkConnected = true;
-
   return {
     setBusVolume,
     playOnChannel,
@@ -104,19 +97,6 @@ const hoisted = vi.hoisted(() => {
     onGlobalSettingsChange,
     setGlobalSettings: (next: Record<string, unknown>) => {
       globalSettings = next;
-    },
-    viewers,
-    setSdkConnected: (val: boolean) => {
-      sdkConnected = val;
-    },
-    fireAllSdkTicks: (): void => {
-      for (const look of viewers.values()) {
-        look(sdkConnected);
-      }
-    },
-    resetSdk: (): void => {
-      viewers.clear();
-      sdkConnected = true;
     },
   };
 });
@@ -152,31 +132,6 @@ vi.mock("@iracedeck/audio-scenarios/pit-crew", () => ({
   playRadarTest: hoisted.playRadarTest,
   setRadarEnabled: hoisted.setRadarEnabled,
   stopRaceEngineerScenarios: hoisted.stopRaceEngineerScenarios,
-}));
-
-// The scenario engine the radio check plays through (#1696). Uninitialised by
-// default, so a test that does not opt in plays as before the engine existed;
-// `WEIGHT` and the rest of the package stay real.
-const scenarios = vi.hoisted(() => {
-  let initialized = false;
-  const playClips = vi.fn<
-    (id: string, paths: readonly string[], options: { weight: number; whenBusy: "skip" }) => "playing" | "bus-busy"
-  >(() => "playing");
-
-  return {
-    playClips,
-    isAudioScenariosInitialized: vi.fn(() => initialized),
-    getScenarioEngine: vi.fn(() => ({ playClips })),
-    setInitialized: (value: boolean): void => {
-      initialized = value;
-    },
-  };
-});
-
-vi.mock("@iracedeck/audio-scenarios", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@iracedeck/audio-scenarios")>()),
-  getScenarioEngine: scenarios.getScenarioEngine,
-  isAudioScenariosInitialized: scenarios.isAudioScenariosInitialized,
 }));
 
 vi.mock("@iracedeck/audio-service", () => ({
@@ -215,15 +170,8 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => {
       warn: vi.fn(),
       error: vi.fn(),
     };
-    declare keyView: { onState(ird: object | null, previous: object | null, settings: object, key: object): void };
-    async onWillAppear(ev: { action: { id: string } }): Promise<void> {
-      hoisted.viewers.set(ev.action.id, (connected) => {
-        this.keyView.onState(connected ? {} : null, null, {}, {});
-      });
-    }
-    async onWillDisappear(ev: { action: { id: string } }): Promise<void> {
-      hoisted.viewers.delete(ev.action.id);
-    }
+    async onWillAppear(): Promise<void> {}
+    async onWillDisappear(): Promise<void> {}
     async onDidReceiveSettings(): Promise<void> {}
   }
 
@@ -326,7 +274,6 @@ beforeEach(() => {
   _resetVolumeTicks();
   hoisted.setGlobalSettings({ pitCrewRaceEngineerEnabled: true, pitCrewRadarEnabled: true, radarVolume: 100 });
   hoisted.globalSettingsListeners.clear();
-  hoisted.resetSdk();
   // Reset module-scope in-flight flags so a test that triggers the
   // toggle-ack or voice-test path (where the mocked playOnChannel returns
   // true and the channel-complete callback never fires in-test) doesn't
@@ -340,11 +287,6 @@ beforeEach(() => {
   // so a tracker left over from the previous test would make the applier
   // short-circuit and skip the bus mute / radar-engine push under test.
   _resetFeatureGateSync();
-  // Cold start for the telemetry-connect tracker — every radio-check test
-  // can rely on null → first true firing the ack (no prior observation).
-  _setLastTelemetryConnectedForTests(null);
-  scenarios.setInitialized(false);
-  scenarios.playClips.mockReturnValue("playing");
 });
 
 describe("PIT_CREW_UUID", () => {
@@ -950,234 +892,6 @@ describe("PitCrew action", () => {
       // The final setBusVolume call for the Voice bus must be 0, not 0.8.
       const voiceCalls = hoisted.setBusVolume.mock.calls.filter(([bus]) => bus === 0);
       expect(voiceCalls.at(-1)).toEqual([0, 0]);
-    });
-  });
-
-  describe("telemetry-connect radio check (#554 follow-up)", () => {
-    const NAME_CLIP = "voice/default/names/niklas.mp3";
-    const RADIO_CHECK_CLIP = "voice/default/toggle/radio-check-01.mp3";
-
-    function setVoice(voice: string | null): void {
-      voiceResolvers.resolveActiveRaceEngineerVoice.mockReturnValue(voice);
-    }
-
-    function setName(name: string | null): void {
-      voiceResolvers.resolveActiveDriverName.mockReturnValue(name);
-    }
-
-    /** Mounts one Pit Crew key with the given connection state and clears the mount's calls. */
-    async function mount(connected: boolean, contextId = "ctx-1"): Promise<PitCrew> {
-      hoisted.setSdkConnected(connected);
-      const action = new PitCrew();
-      await action.onWillAppear(buildAppearEvent({}, contextId) as never);
-      vi.clearAllMocks();
-
-      return action;
-    }
-
-    beforeEach(() => {
-      // The plugin runs the radio check through the Race Engineer's scheduler (#1696);
-      // the direct play is the fallback for an engine that is not up, tested below.
-      scenarios.setInitialized(true);
-    });
-
-    afterEach(() => {
-      voiceResolvers.resolveActiveRaceEngineerVoice.mockReturnValue(null);
-      voiceResolvers.resolveActiveDriverName.mockReturnValue(null);
-    });
-
-    it("plays the name + radio-check clips through the scheduler on the first false→true tick (#1696)", async () => {
-      setVoice("default");
-      setName("niklas");
-      hoisted.setGlobalSettings({ pitCrewRaceEngineerEnabled: true });
-      const action = await mount(false);
-
-      // Tick 1 — still disconnected, no fire.
-      hoisted.fireAllSdkTicks();
-      expect(scenarios.playClips).not.toHaveBeenCalled();
-
-      // Tick 2 — connected (first false → true), should fire.
-      hoisted.setSdkConnected(true);
-      hoisted.fireAllSdkTicks();
-
-      expect(scenarios.playClips).toHaveBeenCalledTimes(1);
-      expect(scenarios.playClips).toHaveBeenCalledWith(RADIO_CHECK_CLIPS_ID, [NAME_CLIP, RADIO_CHECK_CLIP], {
-        weight: WEIGHT.NORMAL,
-        whenBusy: "skip",
-        // Nor does the hold before a pit-exit call keep it back (#1999).
-        passes: HOLDS_FOR_A_COMING_CALL,
-      });
-      expect(hoisted.playOnChannel).not.toHaveBeenCalled();
-      expect(action["logger"].info).toHaveBeenCalledWith("Telemetry connected — playing radio check");
-    });
-
-    it("skips with a debug line when the engineer holds the radio (#1696)", async () => {
-      setVoice("default");
-      setName("niklas");
-      hoisted.setGlobalSettings({ pitCrewRaceEngineerEnabled: true });
-      scenarios.playClips.mockReturnValue("bus-busy");
-      const action = await mount(true);
-
-      hoisted.fireAllSdkTicks();
-
-      expect(scenarios.playClips).toHaveBeenCalledTimes(1);
-      expect(hoisted.playOnChannel).not.toHaveBeenCalled();
-      expect(action["logger"].debug).toHaveBeenCalledWith("Radio check skipped — the engineer holds the radio");
-      // Nothing played, so nothing claims it did.
-      expect(action["logger"].info).not.toHaveBeenCalledWith("Telemetry connected — playing radio check");
-    });
-
-    it("opens with the name clip the voice actually has, a take included (#1173)", async () => {
-      // A pack that records names only as takes has no `names/niklas.mp3`;
-      // `driverNameClipPath` finds `names/niklas-01.mp3` in its place.
-      setVoice("snoop");
-      setName("niklas");
-      hoisted.setGlobalSettings({ pitCrewRaceEngineerEnabled: true });
-      await mount(true);
-      hoisted.driverNameClipPath.mockReturnValueOnce("voice/snoop/names/niklas-01.mp3");
-
-      hoisted.fireAllSdkTicks();
-
-      expect(hoisted.driverNameClipPath).toHaveBeenCalledWith("snoop", "niklas");
-      expect(scenarios.playClips.mock.calls[0]?.[1]).toEqual([
-        "voice/snoop/names/niklas-01.mp3",
-        "voice/snoop/toggle/radio-check-01.mp3",
-      ]);
-    });
-
-    it("does not fire again on subsequent connected ticks (module-level dedup)", async () => {
-      setVoice("default");
-      setName("niklas");
-      hoisted.setGlobalSettings({ pitCrewRaceEngineerEnabled: true });
-      await mount(true);
-
-      hoisted.fireAllSdkTicks(); // first true tick — fires
-      hoisted.fireAllSdkTicks(); // second true tick — no-op
-      hoisted.fireAllSdkTicks(); // third true tick — no-op
-
-      expect(scenarios.playClips).toHaveBeenCalledTimes(1);
-    });
-
-    it("dedups across multiple Pit Crew instances — only the first observer fires", async () => {
-      setVoice("default");
-      setName("niklas");
-      hoisted.setGlobalSettings({ pitCrewRaceEngineerEnabled: true });
-      hoisted.setSdkConnected(true);
-
-      const a = new PitCrew();
-      const b = new PitCrew();
-      await a.onWillAppear(buildAppearEvent({}, "ctx-A") as never);
-      await b.onWillAppear(buildAppearEvent({}, "ctx-B") as never);
-      vi.clearAllMocks();
-
-      // One tick — both keys see the sim in turn. The
-      // module-level `lastTelemetryConnected` flag flips on the first
-      // observation, so the second observer's branch is a no-op.
-      hoisted.fireAllSdkTicks();
-
-      expect(hoisted.viewers.size).toBe(2);
-      expect(scenarios.playClips).toHaveBeenCalledTimes(1);
-    });
-
-    it("re-fires after a disconnect/reconnect (true→false→true)", async () => {
-      setVoice("default");
-      setName("niklas");
-      hoisted.setGlobalSettings({ pitCrewRaceEngineerEnabled: true });
-      await mount(true);
-
-      hoisted.fireAllSdkTicks(); // first connect → fires
-      expect(scenarios.playClips).toHaveBeenCalledTimes(1);
-
-      hoisted.setSdkConnected(false);
-      hoisted.fireAllSdkTicks(); // disconnect tick — tracker flips back
-
-      hoisted.setSdkConnected(true);
-      hoisted.fireAllSdkTicks(); // reconnect → fires again
-
-      expect(scenarios.playClips).toHaveBeenCalledTimes(2);
-    });
-
-    it("skips when Race Engineer is disabled but still updates the tracker", async () => {
-      setVoice("default");
-      setName("niklas");
-      hoisted.setGlobalSettings({ pitCrewRaceEngineerEnabled: false });
-      await mount(true);
-
-      hoisted.fireAllSdkTicks();
-      expect(scenarios.playClips).not.toHaveBeenCalled();
-
-      // Tracker still flipped — re-enabling RE without a real disconnect
-      // doesn't retroactively fire the radio check.
-      hoisted.setGlobalSettings({ pitCrewRaceEngineerEnabled: true });
-      hoisted.fireAllSdkTicks();
-      expect(scenarios.playClips).not.toHaveBeenCalled();
-      expect(hoisted.playOnChannel).not.toHaveBeenCalled();
-    });
-
-    it("skips when the radio-check opt-in is disabled but still updates the tracker", async () => {
-      setVoice("default");
-      setName("niklas");
-      hoisted.setGlobalSettings({
-        pitCrewRaceEngineerEnabled: true,
-        calloutEnabledTelemetryConnectRadioCheck: false,
-      });
-      await mount(true);
-
-      hoisted.fireAllSdkTicks();
-      expect(scenarios.playClips).not.toHaveBeenCalled();
-      expect(hoisted.playOnChannel).not.toHaveBeenCalled();
-    });
-
-    it("skips silently when no voice is available (fresh install)", async () => {
-      setVoice(null);
-      setName("niklas");
-      hoisted.setGlobalSettings({ pitCrewRaceEngineerEnabled: true });
-      await mount(true);
-
-      hoisted.fireAllSdkTicks();
-      expect(scenarios.playClips).not.toHaveBeenCalled();
-      expect(hoisted.playOnChannel).not.toHaveBeenCalled();
-    });
-
-    it("skips silently when no driver name is available", async () => {
-      setVoice("default");
-      setName(null);
-      hoisted.setGlobalSettings({ pitCrewRaceEngineerEnabled: true });
-      await mount(true);
-
-      hoisted.fireAllSdkTicks();
-      expect(scenarios.playClips).not.toHaveBeenCalled();
-      expect(hoisted.playOnChannel).not.toHaveBeenCalled();
-    });
-
-    describe("with the scenario engine not initialised", () => {
-      beforeEach(() => {
-        scenarios.setInitialized(false);
-      });
-
-      it("plays the sequence directly on the Voice channel, as before #1696", async () => {
-        setVoice("default");
-        setName("niklas");
-        hoisted.setGlobalSettings({ pitCrewRaceEngineerEnabled: true });
-        const action = await mount(true);
-
-        hoisted.fireAllSdkTicks();
-
-        // First clip in the sequence — playVoiceLineDirect plays the second
-        // clip on the channel-complete callback.
-        expect(hoisted.playOnChannel).toHaveBeenCalledTimes(1);
-        expect(hoisted.playOnChannel).toHaveBeenCalledWith(2, NAME_CLIP);
-        expect(scenarios.getScenarioEngine).not.toHaveBeenCalled();
-        expect(scenarios.playClips).not.toHaveBeenCalled();
-        expect(action["logger"].info).toHaveBeenCalledWith("Telemetry connected — playing radio check");
-
-        // Simulate the native engine firing channel-complete after the
-        // name clip: the radio-check clip follows.
-        const firstCompletionCb = hoisted.onChannelComplete.mock.calls.at(-1)?.[1] as () => void;
-        firstCompletionCb();
-
-        expect(hoisted.playOnChannel).toHaveBeenLastCalledWith(2, RADIO_CHECK_CLIP);
-      });
     });
   });
 

@@ -24,14 +24,16 @@
     "{\"adjustment\":\"fov\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustFovIncrease"
+          "tap viewAdjustFovIncrease",
+          "press sound tap"
         ],
         "soon": "FOV | INCREASE #bff2e48103f5",
         "atRest": "FOV | INCREASE #bff2e48103f5"
       },
       "held": {
         "sent": [
-          "tap viewAdjustFovIncrease"
+          "tap viewAdjustFovIncrease",
+          "press sound tap"
         ],
         "soon": "FOV | INCREASE #bff2e48103f5",
         "atRest": "FOV | INCREASE #bff2e48103f5"
@@ -40,14 +42,16 @@
     "{\"adjustment\":\"horizon\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustHorizonUp"
+          "tap viewAdjustHorizonUp",
+          "press sound tap"
         ],
         "soon": "HORIZON | UP #c262836c19c8",
         "atRest": "HORIZON | UP #c262836c19c8"
       },
       "held": {
         "sent": [
-          "tap viewAdjustHorizonUp"
+          "tap viewAdjustHorizonUp",
+          "press sound tap"
         ],
         "soon": "HORIZON | UP #c262836c19c8",
         "atRest": "HORIZON | UP #c262836c19c8"
@@ -56,14 +60,16 @@
     "{\"adjustment\":\"driver-height\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustDriverHeightUp"
+          "no key for viewAdjustDriverHeightUp",
+          "press sound tap"
         ],
         "soon": "DRIVER HEIGHT | UP #63b6be6ab9e9",
         "atRest": "DRIVER HEIGHT | UP #63b6be6ab9e9"
       },
       "held": {
         "sent": [
-          "tap viewAdjustDriverHeightUp"
+          "no key for viewAdjustDriverHeightUp",
+          "press sound tap"
         ],
         "soon": "DRIVER HEIGHT | UP #63b6be6ab9e9",
         "atRest": "DRIVER HEIGHT | UP #63b6be6ab9e9"
@@ -72,14 +78,16 @@
     "{\"adjustment\":\"recenter-vr\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "VR VIEW | RECENTER #a83d896ea61d",
         "atRest": "VR VIEW | RECENTER #a83d896ea61d"
       },
       "held": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "VR VIEW | RECENTER #a83d896ea61d",
         "atRest": "VR VIEW | RECENTER #a83d896ea61d"
@@ -88,14 +96,16 @@
     "{\"adjustment\":\"ui-size\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustUiSizeIncrease"
+          "tap viewAdjustUiSizeIncrease",
+          "press sound tap"
         ],
         "soon": "UI SIZE | INCREASE #894a586c58c9",
         "atRest": "UI SIZE | INCREASE #894a586c58c9"
       },
       "held": {
         "sent": [
-          "tap viewAdjustUiSizeIncrease"
+          "tap viewAdjustUiSizeIncrease",
+          "press sound tap"
         ],
         "soon": "UI SIZE | INCREASE #894a586c58c9",
         "atRest": "UI SIZE | INCREASE #894a586c58c9"
@@ -103,12 +113,16 @@
     },
     "{\"adjustment\":\"mouse-to-sim\"} in the race": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "MOUSE | TO SIM #c9db17750afe",
         "atRest": "MOUSE | TO SIM #c9db17750afe"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "MOUSE | TO SIM #c9db17750afe",
         "atRest": "MOUSE | TO SIM #c9db17750afe"
       }
@@ -116,14 +130,16 @@
     "{\"adjustment\":\"fov\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustFovIncrease"
+          "tap viewAdjustFovIncrease",
+          "press sound tap"
         ],
         "soon": "FOV | INCREASE #bff2e48103f5",
         "atRest": "FOV | INCREASE #bff2e48103f5"
       },
       "held": {
         "sent": [
-          "tap viewAdjustFovIncrease"
+          "tap viewAdjustFovIncrease",
+          "press sound tap"
         ],
         "soon": "FOV | INCREASE #bff2e48103f5",
         "atRest": "FOV | INCREASE #bff2e48103f5"
@@ -132,14 +148,16 @@
     "{\"adjustment\":\"fov\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustFovDecrease"
+          "tap viewAdjustFovDecrease",
+          "press sound tap"
         ],
         "soon": "FOV | DECREASE #0dbf638c4408",
         "atRest": "FOV | DECREASE #0dbf638c4408"
       },
       "held": {
         "sent": [
-          "tap viewAdjustFovDecrease"
+          "tap viewAdjustFovDecrease",
+          "press sound tap"
         ],
         "soon": "FOV | DECREASE #0dbf638c4408",
         "atRest": "FOV | DECREASE #0dbf638c4408"
@@ -148,14 +166,16 @@
     "{\"adjustment\":\"horizon\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustHorizonUp"
+          "tap viewAdjustHorizonUp",
+          "press sound tap"
         ],
         "soon": "HORIZON | UP #c262836c19c8",
         "atRest": "HORIZON | UP #c262836c19c8"
       },
       "held": {
         "sent": [
-          "tap viewAdjustHorizonUp"
+          "tap viewAdjustHorizonUp",
+          "press sound tap"
         ],
         "soon": "HORIZON | UP #c262836c19c8",
         "atRest": "HORIZON | UP #c262836c19c8"
@@ -164,14 +184,16 @@
     "{\"adjustment\":\"horizon\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustHorizonDown"
+          "tap viewAdjustHorizonDown",
+          "press sound tap"
         ],
         "soon": "HORIZON | DOWN #2da0fdd6d4e5",
         "atRest": "HORIZON | DOWN #2da0fdd6d4e5"
       },
       "held": {
         "sent": [
-          "tap viewAdjustHorizonDown"
+          "tap viewAdjustHorizonDown",
+          "press sound tap"
         ],
         "soon": "HORIZON | DOWN #2da0fdd6d4e5",
         "atRest": "HORIZON | DOWN #2da0fdd6d4e5"
@@ -180,14 +202,16 @@
     "{\"adjustment\":\"driver-height\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustDriverHeightUp"
+          "no key for viewAdjustDriverHeightUp",
+          "press sound tap"
         ],
         "soon": "DRIVER HEIGHT | UP #63b6be6ab9e9",
         "atRest": "DRIVER HEIGHT | UP #63b6be6ab9e9"
       },
       "held": {
         "sent": [
-          "tap viewAdjustDriverHeightUp"
+          "no key for viewAdjustDriverHeightUp",
+          "press sound tap"
         ],
         "soon": "DRIVER HEIGHT | UP #63b6be6ab9e9",
         "atRest": "DRIVER HEIGHT | UP #63b6be6ab9e9"
@@ -196,14 +220,16 @@
     "{\"adjustment\":\"driver-height\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustDriverHeightDown"
+          "tap viewAdjustDriverHeightDown",
+          "press sound tap"
         ],
         "soon": "DRIVER HEIGHT | DOWN #a752a4155c6d",
         "atRest": "DRIVER HEIGHT | DOWN #a752a4155c6d"
       },
       "held": {
         "sent": [
-          "tap viewAdjustDriverHeightDown"
+          "tap viewAdjustDriverHeightDown",
+          "press sound tap"
         ],
         "soon": "DRIVER HEIGHT | DOWN #a752a4155c6d",
         "atRest": "DRIVER HEIGHT | DOWN #a752a4155c6d"
@@ -212,14 +238,16 @@
     "{\"adjustment\":\"recenter-vr\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "VR VIEW | RECENTER #a83d896ea61d",
         "atRest": "VR VIEW | RECENTER #a83d896ea61d"
       },
       "held": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "VR VIEW | RECENTER #a83d896ea61d",
         "atRest": "VR VIEW | RECENTER #a83d896ea61d"
@@ -228,14 +256,16 @@
     "{\"adjustment\":\"recenter-vr\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "VR VIEW | RECENTER #a83d896ea61d",
         "atRest": "VR VIEW | RECENTER #a83d896ea61d"
       },
       "held": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "VR VIEW | RECENTER #a83d896ea61d",
         "atRest": "VR VIEW | RECENTER #a83d896ea61d"
@@ -244,14 +274,16 @@
     "{\"adjustment\":\"ui-size\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustUiSizeIncrease"
+          "tap viewAdjustUiSizeIncrease",
+          "press sound tap"
         ],
         "soon": "UI SIZE | INCREASE #894a586c58c9",
         "atRest": "UI SIZE | INCREASE #894a586c58c9"
       },
       "held": {
         "sent": [
-          "tap viewAdjustUiSizeIncrease"
+          "tap viewAdjustUiSizeIncrease",
+          "press sound tap"
         ],
         "soon": "UI SIZE | INCREASE #894a586c58c9",
         "atRest": "UI SIZE | INCREASE #894a586c58c9"
@@ -260,14 +292,16 @@
     "{\"adjustment\":\"ui-size\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustUiSizeDecrease"
+          "tap viewAdjustUiSizeDecrease",
+          "press sound tap"
         ],
         "soon": "UI SIZE | DECREASE #430abb40a7d9",
         "atRest": "UI SIZE | DECREASE #430abb40a7d9"
       },
       "held": {
         "sent": [
-          "tap viewAdjustUiSizeDecrease"
+          "tap viewAdjustUiSizeDecrease",
+          "press sound tap"
         ],
         "soon": "UI SIZE | DECREASE #430abb40a7d9",
         "atRest": "UI SIZE | DECREASE #430abb40a7d9"
@@ -275,24 +309,32 @@
     },
     "{\"adjustment\":\"mouse-to-sim\",\"direction\":\"increase\"} in the race": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "MOUSE | TO SIM #c9db17750afe",
         "atRest": "MOUSE | TO SIM #c9db17750afe"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "MOUSE | TO SIM #c9db17750afe",
         "atRest": "MOUSE | TO SIM #c9db17750afe"
       }
     },
     "{\"adjustment\":\"mouse-to-sim\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "MOUSE | TO SIM #c9db17750afe",
         "atRest": "MOUSE | TO SIM #c9db17750afe"
       },
       "held": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "MOUSE | TO SIM #c9db17750afe",
         "atRest": "MOUSE | TO SIM #c9db17750afe"
       }
@@ -300,14 +342,16 @@
     "{\"adjustment\":\"fov\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustFovIncrease"
+          "tap viewAdjustFovIncrease",
+          "press sound tap"
         ],
         "soon": "LAP 2 #9add202ee908",
         "atRest": "LAP 2 #9add202ee908"
       },
       "held": {
         "sent": [
-          "tap viewAdjustFovIncrease"
+          "tap viewAdjustFovIncrease",
+          "press sound tap"
         ],
         "soon": "LAP 2 #9add202ee908",
         "atRest": "LAP 2 #9add202ee908"
@@ -345,6 +389,9 @@
       "{\"dial\":{\"pressAction\":\"recenter-vr\",\"longPressAction\":\"recenter-vr\",\"tapAction\":\"recenter-vr\",\"longTouchAction\":\"recenter-vr\"}}": "FOV #f90b0542d63c",
       "{\"dial\":{\"pressAction\":\"mouse-to-sim\",\"longPressAction\":\"mouse-to-sim\",\"tapAction\":\"mouse-to-sim\",\"longTouchAction\":\"mouse-to-sim\"}}": "FOV #f90b0542d63c",
       "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "FOV #f90b0542d63c",
+      "{\"dial\":{\"pressAction\":\"recenter-vr\",\"longPressAction\":\"mouse-to-sim\",\"tapAction\":\"none\",\"longTouchAction\":\"recenter-vr\"}}": "FOV #f90b0542d63c",
+      "{\"dial\":{\"pressAction\":\"mouse-to-sim\",\"longPressAction\":\"none\",\"tapAction\":\"recenter-vr\",\"longTouchAction\":\"mouse-to-sim\"}}": "FOV #f90b0542d63c",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"recenter-vr\",\"tapAction\":\"mouse-to-sim\",\"longTouchAction\":\"none\"}}": "FOV #f90b0542d63c",
       "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "FOV #6d8d9cf71921"
     },
     "{\"dial\":{}} in the race": {
@@ -373,7 +420,8 @@
       },
       "pressed": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "FOV #f90b0542d63c",
         "atRest": "FOV #f90b0542d63c"
@@ -420,7 +468,8 @@
       },
       "pressed": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "FOV #f90b0542d63c",
         "atRest": "FOV #f90b0542d63c"
@@ -467,7 +516,8 @@
       },
       "pressed": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "HORIZON #1718384a4956",
         "atRest": "HORIZON #1718384a4956"
@@ -491,7 +541,7 @@
     "{\"dial\":{\"setting\":\"driver-height\"}} in the race": {
       "turned 1": {
         "sent": [
-          "tap viewAdjustDriverHeightUp"
+          "no key for viewAdjustDriverHeightUp"
         ],
         "soon": "HEIGHT #870cc21934fe",
         "atRest": "HEIGHT #870cc21934fe"
@@ -507,14 +557,15 @@
       },
       "turned 1 while down": {
         "sent": [
-          "tap viewAdjustDriverHeightUp"
+          "no key for viewAdjustDriverHeightUp"
         ],
         "soon": "HEIGHT #870cc21934fe",
         "atRest": "HEIGHT #870cc21934fe"
       },
       "pressed": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "HEIGHT #870cc21934fe",
         "atRest": "HEIGHT #870cc21934fe"
@@ -561,7 +612,8 @@
       },
       "pressed": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "UI SIZE #086daf041b78",
         "atRest": "UI SIZE #086daf041b78"
@@ -608,13 +660,15 @@
       },
       "pressed": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "FOV #f90b0542d63c",
         "atRest": "FOV #f90b0542d63c"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap viewAdjustRecenterVr"
         ],
         "soon": "FOV #f90b0542d63c",
@@ -622,14 +676,16 @@
       },
       "touched": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "FOV #f90b0542d63c",
         "atRest": "FOV #f90b0542d63c"
       },
       "touched long": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound long"
         ],
         "soon": "FOV #f90b0542d63c",
         "atRest": "FOV #f90b0542d63c"
@@ -660,22 +716,30 @@
         "atRest": "FOV #f90b0542d63c"
       },
       "pressed": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "FOV #f90b0542d63c",
         "atRest": "FOV #f90b0542d63c"
       },
       "pressed long": {
-        "sent": [],
+        "sent": [
+          "press sound long"
+        ],
         "soon": "FOV #f90b0542d63c",
         "atRest": "FOV #f90b0542d63c"
       },
       "touched": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "FOV #f90b0542d63c",
         "atRest": "FOV #f90b0542d63c"
       },
       "touched long": {
-        "sent": [],
+        "sent": [
+          "press sound long"
+        ],
         "soon": "FOV #f90b0542d63c",
         "atRest": "FOV #f90b0542d63c"
       }
@@ -725,6 +789,161 @@
         "atRest": "FOV #f90b0542d63c"
       }
     },
+    "{\"dial\":{\"pressAction\":\"recenter-vr\",\"longPressAction\":\"mouse-to-sim\",\"tapAction\":\"none\",\"longTouchAction\":\"recenter-vr\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap viewAdjustFovIncrease"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap viewAdjustFovDecrease",
+          "tap viewAdjustFovDecrease",
+          "tap viewAdjustFovDecrease"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap viewAdjustFovIncrease"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "pressed": {
+        "sent": [
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "touched long": {
+        "sent": [
+          "tap viewAdjustRecenterVr",
+          "press sound long"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"mouse-to-sim\",\"longPressAction\":\"none\",\"tapAction\":\"recenter-vr\",\"longTouchAction\":\"mouse-to-sim\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap viewAdjustFovIncrease"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap viewAdjustFovDecrease",
+          "tap viewAdjustFovDecrease",
+          "tap viewAdjustFovDecrease"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap viewAdjustFovIncrease"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "pressed": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "touched": {
+        "sent": [
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "touched long": {
+        "sent": [
+          "press sound long"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"recenter-vr\",\"tapAction\":\"mouse-to-sim\",\"longTouchAction\":\"none\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap viewAdjustFovIncrease"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "turned -3": {
+        "sent": [
+          "tap viewAdjustFovDecrease",
+          "tap viewAdjustFovDecrease",
+          "tap viewAdjustFovDecrease"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap viewAdjustFovIncrease"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap viewAdjustRecenterVr"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "touched": {
+        "sent": [
+          "press sound tap"
+        ],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "FOV #f90b0542d63c",
+        "atRest": "FOV #f90b0542d63c"
+      }
+    },
     "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}} in the race": {
       "turned 1": {
         "sent": [
@@ -751,7 +970,8 @@
       },
       "pressed": {
         "sent": [
-          "tap viewAdjustRecenterVr"
+          "tap viewAdjustRecenterVr",
+          "press sound tap"
         ],
         "soon": "FOV #6d8d9cf71921",
         "atRest": "FOV #6d8d9cf71921"
@@ -781,6 +1001,9 @@
       "{\"dial\":{\"pressAction\":\"recenter-vr\",\"longPressAction\":\"recenter-vr\",\"tapAction\":\"recenter-vr\",\"longTouchAction\":\"recenter-vr\"}}": "FOV #f90b0542d63c",
       "{\"dial\":{\"pressAction\":\"mouse-to-sim\",\"longPressAction\":\"mouse-to-sim\",\"tapAction\":\"mouse-to-sim\",\"longTouchAction\":\"mouse-to-sim\"}}": "FOV #f90b0542d63c",
       "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "FOV #f90b0542d63c",
+      "{\"dial\":{\"pressAction\":\"recenter-vr\",\"longPressAction\":\"mouse-to-sim\",\"tapAction\":\"none\",\"longTouchAction\":\"recenter-vr\"}}": "FOV #f90b0542d63c",
+      "{\"dial\":{\"pressAction\":\"mouse-to-sim\",\"longPressAction\":\"none\",\"tapAction\":\"recenter-vr\",\"longTouchAction\":\"mouse-to-sim\"}}": "FOV #f90b0542d63c",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"recenter-vr\",\"tapAction\":\"mouse-to-sim\",\"longTouchAction\":\"none\"}}": "FOV #f90b0542d63c",
       "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "FOV #6d8d9cf71921"
     }
   }

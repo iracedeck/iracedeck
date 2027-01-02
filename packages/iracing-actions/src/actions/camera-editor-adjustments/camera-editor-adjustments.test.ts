@@ -47,7 +47,7 @@ describe("a key", () => {
       ["A", "MIC GAIN", "AUTO"],
       ["A", "MIC GAIN", "AUTO"],
     ]);
-    expect(new Set(deck.tap.mock.calls.map(([binding]) => binding)).size).toBe(1);
+    expect(deck.tap.mock.calls).toEqual([["camEditAutoSetMicGain"], ["camEditAutoSetMicGain"]]);
   });
 });
 

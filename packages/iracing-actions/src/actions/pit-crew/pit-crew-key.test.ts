@@ -1,7 +1,8 @@
 /**
  * Pit Crew's keys on the real deck-core and the real settings: what is on
  * screen follows the plugin-wide settings, and the radio check follows the sim.
- * What a press toggles and what each key looks like is in `pit-crew.test.ts`.
+ * What the check plays is in `pit-crew-radio-check.test.ts`; what a press toggles
+ * and what each key looks like is in `pit-crew.test.ts`.
  */
 import { _resetAudio } from "@iracedeck/audio-service";
 import { silentLogger } from "@iracedeck/logger";

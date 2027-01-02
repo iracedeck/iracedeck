@@ -347,16 +347,18 @@ export class LiveDeck {
 
   /** @throws Error when something failed behind the images, which would otherwise pass for a change in them */
   async stop(): Promise<void> {
-    for (const slot of this.options.slots) await this.disappear(slot.id);
-
-    _resetSimCommander();
-    _resetSimState();
-    _resetSimEventsIracing();
-    _resetEventBus();
-    _resetSDK();
-    _resetGlobalSettings();
-    _resetBindingDispatcher();
-    _resetPluginConfig();
+    try {
+      for (const id of this.contexts.keys()) await this.disappear(id);
+    } finally {
+      _resetSimCommander();
+      _resetSimState();
+      _resetSimEventsIracing();
+      _resetEventBus();
+      _resetSDK();
+      _resetGlobalSettings();
+      _resetBindingDispatcher();
+      _resetPluginConfig();
+    }
 
     if (this.errors.length > 0) throw new Error(`Errors while the deck ran: ${this.errors.join("; ")}`);
   }

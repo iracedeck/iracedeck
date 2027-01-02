@@ -246,7 +246,9 @@ describe("ConnectionStateAwareAction", () => {
     });
 
     it("tells the action once the sim is gone, whatever the setting, and not when it is back", async () => {
-      const onSimGone = vi.spyOn(action as unknown as { onSimGone: () => void }, "onSimGone");
+      const onSimGone = vi.fn<() => void>();
+
+      action["onSimGone"] = onSimGone;
 
       await action.onWillAppear(contextEvent("ctx-1"));
 

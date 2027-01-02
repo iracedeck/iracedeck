@@ -17,14 +17,16 @@
     "{\"navigation\":\"next-session\"} in a replay": {
       "tapped": {
         "sent": [
-          "replay.nextSession"
+          "replay.nextSession",
+          "press sound tap"
         ],
         "soon": "SESSION | NEXT #66218b247d63",
         "atRest": "SESSION | NEXT #66218b247d63"
       },
       "held": {
         "sent": [
-          "replay.nextSession"
+          "replay.nextSession",
+          "press sound tap"
         ],
         "soon": "SESSION | NEXT #66218b247d63",
         "atRest": "SESSION | NEXT #66218b247d63"
@@ -33,14 +35,16 @@
     "{\"navigation\":\"prev-session\"} in a replay": {
       "tapped": {
         "sent": [
-          "replay.prevSession"
+          "replay.prevSession",
+          "press sound tap"
         ],
         "soon": "SESSION | PREVIOUS #572a2e28a6fe",
         "atRest": "SESSION | PREVIOUS #572a2e28a6fe"
       },
       "held": {
         "sent": [
-          "replay.prevSession"
+          "replay.prevSession",
+          "press sound tap"
         ],
         "soon": "SESSION | PREVIOUS #572a2e28a6fe",
         "atRest": "SESSION | PREVIOUS #572a2e28a6fe"
@@ -49,14 +53,16 @@
     "{\"navigation\":\"next-lap\"} in a replay": {
       "tapped": {
         "sent": [
-          "replay.nextLap"
+          "replay.nextLap",
+          "press sound tap"
         ],
         "soon": "L | NEXT | LAP #3fea5f1e07c7",
         "atRest": "L | NEXT | LAP #3fea5f1e07c7"
       },
       "held": {
         "sent": [
-          "replay.nextLap"
+          "replay.nextLap",
+          "press sound tap"
         ],
         "soon": "L | NEXT | LAP #3fea5f1e07c7",
         "atRest": "L | NEXT | LAP #3fea5f1e07c7"
@@ -65,14 +71,16 @@
     "{\"navigation\":\"prev-lap\"} in a replay": {
       "tapped": {
         "sent": [
-          "replay.prevLap"
+          "replay.prevLap",
+          "press sound tap"
         ],
         "soon": "L | PREVIOUS | LAP #3105ec374da5",
         "atRest": "L | PREVIOUS | LAP #3105ec374da5"
       },
       "held": {
         "sent": [
-          "replay.prevLap"
+          "replay.prevLap",
+          "press sound tap"
         ],
         "soon": "L | PREVIOUS | LAP #3105ec374da5",
         "atRest": "L | PREVIOUS | LAP #3105ec374da5"
@@ -81,14 +89,16 @@
     "{\"navigation\":\"next-incident\"} in a replay": {
       "tapped": {
         "sent": [
-          "replay.nextIncident"
+          "replay.nextIncident",
+          "press sound tap"
         ],
         "soon": "! | INCIDENT | NEXT #c3074e659b1f",
         "atRest": "! | INCIDENT | NEXT #c3074e659b1f"
       },
       "held": {
         "sent": [
-          "replay.nextIncident"
+          "replay.nextIncident",
+          "press sound tap"
         ],
         "soon": "! | INCIDENT | NEXT #c3074e659b1f",
         "atRest": "! | INCIDENT | NEXT #c3074e659b1f"
@@ -97,14 +107,16 @@
     "{\"navigation\":\"prev-incident\"} in a replay": {
       "tapped": {
         "sent": [
-          "replay.prevIncident"
+          "replay.prevIncident",
+          "press sound tap"
         ],
         "soon": "! | INCIDENT | PREVIOUS #b7c13a4ce21b",
         "atRest": "! | INCIDENT | PREVIOUS #b7c13a4ce21b"
       },
       "held": {
         "sent": [
-          "replay.prevIncident"
+          "replay.prevIncident",
+          "press sound tap"
         ],
         "soon": "! | INCIDENT | PREVIOUS #b7c13a4ce21b",
         "atRest": "! | INCIDENT | PREVIOUS #b7c13a4ce21b"
@@ -113,14 +125,16 @@
     "{\"navigation\":\"jump-to-start\"} in a replay": {
       "tapped": {
         "sent": [
-          "replay.goToStart"
+          "replay.goToStart",
+          "press sound tap"
         ],
         "soon": "JUMP TO | START #53ed02fe0d80",
         "atRest": "JUMP TO | START #53ed02fe0d80"
       },
       "held": {
         "sent": [
-          "replay.goToStart"
+          "replay.goToStart",
+          "press sound tap"
         ],
         "soon": "JUMP TO | START #53ed02fe0d80",
         "atRest": "JUMP TO | START #53ed02fe0d80"
@@ -129,14 +143,16 @@
     "{\"navigation\":\"jump-to-end\"} in a replay": {
       "tapped": {
         "sent": [
-          "replay.goToEnd"
+          "replay.goToEnd",
+          "press sound tap"
         ],
         "soon": "JUMP TO | END #872b54820761",
         "atRest": "JUMP TO | END #872b54820761"
       },
       "held": {
         "sent": [
-          "replay.goToEnd"
+          "replay.goToEnd",
+          "press sound tap"
         ],
         "soon": "JUMP TO | END #872b54820761",
         "atRest": "JUMP TO | END #872b54820761"
@@ -145,14 +161,16 @@
     "{\"navigation\":\"set-play-position\"} in a replay": {
       "tapped": {
         "sent": [
-          "replay.setPlayPosition 0 0"
+          "replay.setPlayPosition 0 0",
+          "press sound tap"
         ],
         "soon": "POSITION | SET #9aa83ce2e4d8",
         "atRest": "POSITION | SET #9aa83ce2e4d8"
       },
       "held": {
         "sent": [
-          "replay.setPlayPosition 0 0"
+          "replay.setPlayPosition 0 0",
+          "press sound tap"
         ],
         "soon": "POSITION | SET #9aa83ce2e4d8",
         "atRest": "POSITION | SET #9aa83ce2e4d8"
@@ -160,13 +178,16 @@
     },
     "{\"navigation\":\"search-session-time\"} in a replay": {
       "tapped": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "TIME | SEARCH #75cb9f02467c",
         "atRest": "TIME | SEARCH #75cb9f02467c"
       },
       "held": {
         "sent": [
-          "replay.searchSessionTime 0 0"
+          "replay.searchSessionTime 0 0",
+          "press sound tap"
         ],
         "soon": "TIME | SEARCH #75cb9f02467c",
         "atRest": "TIME | SEARCH #75cb9f02467c"
@@ -175,14 +196,16 @@
     "{\"navigation\":\"erase-tape\"} in a replay": {
       "tapped": {
         "sent": [
-          "replay.eraseTape"
+          "replay.eraseTape",
+          "press sound tap"
         ],
         "soon": "TAPE | ERASE #4ebdc9eb44d3",
         "atRest": "TAPE | ERASE #4ebdc9eb44d3"
       },
       "held": {
         "sent": [
-          "replay.eraseTape"
+          "replay.eraseTape",
+          "press sound tap"
         ],
         "soon": "TAPE | ERASE #4ebdc9eb44d3",
         "atRest": "TAPE | ERASE #4ebdc9eb44d3"
@@ -191,14 +214,16 @@
     "{\"navigation\":\"next-session\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in a replay": {
       "tapped": {
         "sent": [
-          "replay.nextSession"
+          "replay.nextSession",
+          "press sound tap"
         ],
         "soon": "LAP 2 #5c5fa37df5e9",
         "atRest": "LAP 2 #5c5fa37df5e9"
       },
       "held": {
         "sent": [
-          "replay.nextSession"
+          "replay.nextSession",
+          "press sound tap"
         ],
         "soon": "LAP 2 #5c5fa37df5e9",
         "atRest": "LAP 2 #5c5fa37df5e9"

@@ -11,6 +11,7 @@
       "tapped": {
         "sent": [
           "hold lookDirectionLeft",
+          "press sound tap",
           "release lookDirectionLeft"
         ],
         "soon": "LOOK | LEFT #4e9d4b359215",
@@ -19,6 +20,7 @@
       "held": {
         "sent": [
           "hold lookDirectionLeft",
+          "press sound tap",
           "release lookDirectionLeft"
         ],
         "soon": "LOOK | LEFT #4e9d4b359215",
@@ -29,6 +31,7 @@
       "tapped": {
         "sent": [
           "hold lookDirectionRight",
+          "press sound tap",
           "release lookDirectionRight"
         ],
         "soon": "LOOK | RIGHT #780f1369d87b",
@@ -37,6 +40,7 @@
       "held": {
         "sent": [
           "hold lookDirectionRight",
+          "press sound tap",
           "release lookDirectionRight"
         ],
         "soon": "LOOK | RIGHT #780f1369d87b",
@@ -47,6 +51,7 @@
       "tapped": {
         "sent": [
           "hold lookDirectionUp",
+          "press sound tap",
           "release lookDirectionUp"
         ],
         "soon": "LOOK | UP #09771005accf",
@@ -55,6 +60,7 @@
       "held": {
         "sent": [
           "hold lookDirectionUp",
+          "press sound tap",
           "release lookDirectionUp"
         ],
         "soon": "LOOK | UP #09771005accf",
@@ -65,6 +71,7 @@
       "tapped": {
         "sent": [
           "hold lookDirectionDown",
+          "press sound tap",
           "release lookDirectionDown"
         ],
         "soon": "LOOK | DOWN #38989c5352aa",
@@ -73,6 +80,7 @@
       "held": {
         "sent": [
           "hold lookDirectionDown",
+          "press sound tap",
           "release lookDirectionDown"
         ],
         "soon": "LOOK | DOWN #38989c5352aa",
@@ -83,6 +91,7 @@
       "tapped": {
         "sent": [
           "hold lookDirectionLeft",
+          "press sound tap",
           "release lookDirectionLeft"
         ],
         "soon": "LAP 2 #5c991e67f9de",
@@ -91,6 +100,7 @@
       "held": {
         "sent": [
           "hold lookDirectionLeft",
+          "press sound tap",
           "release lookDirectionLeft"
         ],
         "soon": "LAP 2 #5c991e67f9de",

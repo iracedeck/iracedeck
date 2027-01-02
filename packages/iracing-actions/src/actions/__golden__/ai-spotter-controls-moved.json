@@ -45,14 +45,16 @@
     "{\"control\":\"damage-report\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -61,14 +63,16 @@
     "{\"control\":\"weather-report\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -77,14 +81,16 @@
     "{\"control\":\"toggle-report-laps\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -93,14 +99,16 @@
     "{\"control\":\"announce-leader\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -109,14 +117,14 @@
     "{\"control\":\"louder\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
       },
       "held": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
@@ -141,14 +149,16 @@
     "{\"control\":\"silence\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -157,14 +167,16 @@
     "{\"control\":\"damage-report\",\"keyStyle\":\"legacy\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -173,14 +185,16 @@
     "{\"control\":\"damage-report\",\"keyStyle\":\"edge-chevrons\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -189,14 +203,16 @@
     "{\"control\":\"damage-report\",\"keyStyle\":\"split\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -205,14 +221,16 @@
     "{\"control\":\"damage-report\",\"keyStyle\":\"joined-pill\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -221,14 +239,16 @@
     "{\"control\":\"damage-report\",\"keyStyle\":\"big-glyph\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -237,14 +257,16 @@
     "{\"control\":\"damage-report\",\"keyStyle\":\"big-chevron\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -253,14 +275,16 @@
     "{\"control\":\"damage-report\",\"keyStyle\":\"pill-end\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -269,14 +293,16 @@
     "{\"control\":\"damage-report\",\"keyStyle\":\"pill-middle-horizontal\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -285,14 +311,16 @@
     "{\"control\":\"damage-report\",\"keyStyle\":\"pill-middle-vertical\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -301,14 +329,16 @@
     "{\"control\":\"damage-report\",\"pairPosition\":\"auto\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -317,14 +347,16 @@
     "{\"control\":\"damage-report\",\"pairPosition\":\"left\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -333,14 +365,16 @@
     "{\"control\":\"damage-report\",\"pairPosition\":\"right\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -349,14 +383,16 @@
     "{\"control\":\"damage-report\",\"pairPosition\":\"top\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -365,14 +401,16 @@
     "{\"control\":\"damage-report\",\"pairPosition\":\"bottom\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "REPORT | DAMAGE #f6eed27ed79b",
         "atRest": "REPORT | DAMAGE #f6eed27ed79b"
@@ -381,14 +419,16 @@
     "{\"control\":\"weather-report\",\"keyStyle\":\"legacy\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -397,14 +437,16 @@
     "{\"control\":\"weather-report\",\"keyStyle\":\"edge-chevrons\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -413,14 +455,16 @@
     "{\"control\":\"weather-report\",\"keyStyle\":\"split\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -429,14 +473,16 @@
     "{\"control\":\"weather-report\",\"keyStyle\":\"joined-pill\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -445,14 +491,16 @@
     "{\"control\":\"weather-report\",\"keyStyle\":\"big-glyph\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -461,14 +509,16 @@
     "{\"control\":\"weather-report\",\"keyStyle\":\"big-chevron\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -477,14 +527,16 @@
     "{\"control\":\"weather-report\",\"keyStyle\":\"pill-end\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -493,14 +545,16 @@
     "{\"control\":\"weather-report\",\"keyStyle\":\"pill-middle-horizontal\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -509,14 +563,16 @@
     "{\"control\":\"weather-report\",\"keyStyle\":\"pill-middle-vertical\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -525,14 +581,16 @@
     "{\"control\":\"weather-report\",\"pairPosition\":\"auto\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -541,14 +599,16 @@
     "{\"control\":\"weather-report\",\"pairPosition\":\"left\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -557,14 +617,16 @@
     "{\"control\":\"weather-report\",\"pairPosition\":\"right\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -573,14 +635,16 @@
     "{\"control\":\"weather-report\",\"pairPosition\":\"top\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -589,14 +653,16 @@
     "{\"control\":\"weather-report\",\"pairPosition\":\"bottom\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
       },
       "held": {
         "sent": [
-          "tap spotterWeatherReport"
+          "tap spotterWeatherReport",
+          "press sound tap"
         ],
         "soon": "REPORT | WEATHER #6bc46d4718bf",
         "atRest": "REPORT | WEATHER #6bc46d4718bf"
@@ -605,14 +671,16 @@
     "{\"control\":\"toggle-report-laps\",\"keyStyle\":\"legacy\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -621,14 +689,16 @@
     "{\"control\":\"toggle-report-laps\",\"keyStyle\":\"edge-chevrons\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -637,14 +707,16 @@
     "{\"control\":\"toggle-report-laps\",\"keyStyle\":\"split\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -653,14 +725,16 @@
     "{\"control\":\"toggle-report-laps\",\"keyStyle\":\"joined-pill\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -669,14 +743,16 @@
     "{\"control\":\"toggle-report-laps\",\"keyStyle\":\"big-glyph\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -771,14 +847,16 @@
     "{\"control\":\"toggle-report-laps\",\"keyStyle\":\"big-chevron\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -787,14 +865,16 @@
     "{\"control\":\"toggle-report-laps\",\"keyStyle\":\"pill-end\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -803,14 +883,16 @@
     "{\"control\":\"toggle-report-laps\",\"keyStyle\":\"pill-middle-horizontal\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -819,14 +901,16 @@
     "{\"control\":\"toggle-report-laps\",\"keyStyle\":\"pill-middle-vertical\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -835,14 +919,16 @@
     "{\"control\":\"toggle-report-laps\",\"pairPosition\":\"auto\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -851,14 +937,16 @@
     "{\"control\":\"toggle-report-laps\",\"pairPosition\":\"left\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -867,14 +955,16 @@
     "{\"control\":\"toggle-report-laps\",\"pairPosition\":\"right\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -883,14 +973,16 @@
     "{\"control\":\"toggle-report-laps\",\"pairPosition\":\"top\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -899,14 +991,16 @@
     "{\"control\":\"toggle-report-laps\",\"pairPosition\":\"bottom\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
       },
       "held": {
         "sent": [
-          "tap spotterToggleReportLaps"
+          "tap spotterToggleReportLaps",
+          "press sound tap"
         ],
         "soon": "REPORT | LAPS #14e9f434af2e",
         "atRest": "REPORT | LAPS #14e9f434af2e"
@@ -915,14 +1009,16 @@
     "{\"control\":\"announce-leader\",\"keyStyle\":\"legacy\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -931,14 +1027,16 @@
     "{\"control\":\"announce-leader\",\"keyStyle\":\"edge-chevrons\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -947,14 +1045,16 @@
     "{\"control\":\"announce-leader\",\"keyStyle\":\"split\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -963,14 +1063,16 @@
     "{\"control\":\"announce-leader\",\"keyStyle\":\"joined-pill\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -979,14 +1081,16 @@
     "{\"control\":\"announce-leader\",\"keyStyle\":\"big-glyph\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -995,14 +1099,16 @@
     "{\"control\":\"announce-leader\",\"keyStyle\":\"big-chevron\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -1011,14 +1117,16 @@
     "{\"control\":\"announce-leader\",\"keyStyle\":\"pill-end\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -1027,14 +1135,16 @@
     "{\"control\":\"announce-leader\",\"keyStyle\":\"pill-middle-horizontal\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -1043,14 +1153,16 @@
     "{\"control\":\"announce-leader\",\"keyStyle\":\"pill-middle-vertical\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -1059,14 +1171,16 @@
     "{\"control\":\"announce-leader\",\"pairPosition\":\"auto\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -1075,14 +1189,16 @@
     "{\"control\":\"announce-leader\",\"pairPosition\":\"left\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -1091,14 +1207,16 @@
     "{\"control\":\"announce-leader\",\"pairPosition\":\"right\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -1107,14 +1225,16 @@
     "{\"control\":\"announce-leader\",\"pairPosition\":\"top\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -1123,14 +1243,16 @@
     "{\"control\":\"announce-leader\",\"pairPosition\":\"bottom\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
       },
       "held": {
         "sent": [
-          "tap spotterAnnounceLeader"
+          "tap spotterAnnounceLeader",
+          "press sound tap"
         ],
         "soon": "1 | SPOTTER | LEADER #2b6c61a5e312",
         "atRest": "1 | SPOTTER | LEADER #2b6c61a5e312"
@@ -1139,14 +1261,14 @@
     "{\"control\":\"louder\",\"keyStyle\":\"legacy\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
       },
       "held": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
@@ -1155,16 +1277,14 @@
     "{\"control\":\"louder\",\"keyStyle\":\"edge-chevrons\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "SPOTTER #f505cdfd0662",
         "atRest": "SPOTTER #f505cdfd0662"
       },
       "held": {
         "sent": [
-          "tap spotterLouder",
-          "tap spotterLouder",
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "SPOTTER #f505cdfd0662",
         "atRest": "SPOTTER #f505cdfd0662"
@@ -1173,16 +1293,14 @@
     "{\"control\":\"louder\",\"keyStyle\":\"split\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "+ | SPOTTER #cd5e41470c87",
         "atRest": "+ | SPOTTER #cd5e41470c87"
       },
       "held": {
         "sent": [
-          "tap spotterLouder",
-          "tap spotterLouder",
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "+ | SPOTTER #cd5e41470c87",
         "atRest": "+ | SPOTTER #cd5e41470c87"
@@ -1191,16 +1309,14 @@
     "{\"control\":\"louder\",\"keyStyle\":\"joined-pill\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "+ | SPOTTER #1192f5a52a1d",
         "atRest": "+ | SPOTTER #1192f5a52a1d"
       },
       "held": {
         "sent": [
-          "tap spotterLouder",
-          "tap spotterLouder",
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "+ | SPOTTER #1192f5a52a1d",
         "atRest": "+ | SPOTTER #1192f5a52a1d"
@@ -1209,16 +1325,14 @@
     "{\"control\":\"louder\",\"keyStyle\":\"big-glyph\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "+ | SPOTTER #cd5e41470c87",
         "atRest": "+ | SPOTTER #cd5e41470c87"
       },
       "held": {
         "sent": [
-          "tap spotterLouder",
-          "tap spotterLouder",
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "+ | SPOTTER #cd5e41470c87",
         "atRest": "+ | SPOTTER #cd5e41470c87"
@@ -1227,16 +1341,14 @@
     "{\"control\":\"louder\",\"keyStyle\":\"big-chevron\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "SPOTTER #f505cdfd0662",
         "atRest": "SPOTTER #f505cdfd0662"
       },
       "held": {
         "sent": [
-          "tap spotterLouder",
-          "tap spotterLouder",
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "SPOTTER #f505cdfd0662",
         "atRest": "SPOTTER #f505cdfd0662"
@@ -1245,16 +1357,14 @@
     "{\"control\":\"louder\",\"keyStyle\":\"pill-end\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "+ | SPOTTER #1192f5a52a1d",
         "atRest": "+ | SPOTTER #1192f5a52a1d"
       },
       "held": {
         "sent": [
-          "tap spotterLouder",
-          "tap spotterLouder",
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "+ | SPOTTER #1192f5a52a1d",
         "atRest": "+ | SPOTTER #1192f5a52a1d"
@@ -1263,14 +1373,14 @@
     "{\"control\":\"louder\",\"keyStyle\":\"pill-middle-horizontal\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
       },
       "held": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
@@ -1279,14 +1389,14 @@
     "{\"control\":\"louder\",\"keyStyle\":\"pill-middle-vertical\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
       },
       "held": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
@@ -1295,14 +1405,14 @@
     "{\"control\":\"louder\",\"pairPosition\":\"auto\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
       },
       "held": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
@@ -1311,14 +1421,14 @@
     "{\"control\":\"louder\",\"pairPosition\":\"left\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
       },
       "held": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
@@ -1327,14 +1437,14 @@
     "{\"control\":\"louder\",\"pairPosition\":\"right\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
       },
       "held": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
@@ -1343,14 +1453,14 @@
     "{\"control\":\"louder\",\"pairPosition\":\"top\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
       },
       "held": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
@@ -1359,14 +1469,14 @@
     "{\"control\":\"louder\",\"pairPosition\":\"bottom\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
       },
       "held": {
         "sent": [
-          "tap spotterLouder"
+          "no key for spotterLouder"
         ],
         "soon": "VOL UP | SPOTTER #d749dfe05669",
         "atRest": "VOL UP | SPOTTER #d749dfe05669"
@@ -1683,14 +1793,16 @@
     "{\"control\":\"silence\",\"keyStyle\":\"legacy\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1699,14 +1811,16 @@
     "{\"control\":\"silence\",\"keyStyle\":\"edge-chevrons\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1715,14 +1829,16 @@
     "{\"control\":\"silence\",\"keyStyle\":\"split\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1731,14 +1847,16 @@
     "{\"control\":\"silence\",\"keyStyle\":\"joined-pill\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1747,14 +1865,16 @@
     "{\"control\":\"silence\",\"keyStyle\":\"big-glyph\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1763,14 +1883,16 @@
     "{\"control\":\"silence\",\"keyStyle\":\"big-chevron\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1779,14 +1901,16 @@
     "{\"control\":\"silence\",\"keyStyle\":\"pill-end\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1795,14 +1919,16 @@
     "{\"control\":\"silence\",\"keyStyle\":\"pill-middle-horizontal\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1811,14 +1937,16 @@
     "{\"control\":\"silence\",\"keyStyle\":\"pill-middle-vertical\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1827,14 +1955,16 @@
     "{\"control\":\"silence\",\"pairPosition\":\"auto\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1843,14 +1973,16 @@
     "{\"control\":\"silence\",\"pairPosition\":\"left\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1859,14 +1991,16 @@
     "{\"control\":\"silence\",\"pairPosition\":\"right\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1875,14 +2009,16 @@
     "{\"control\":\"silence\",\"pairPosition\":\"top\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1891,14 +2027,16 @@
     "{\"control\":\"silence\",\"pairPosition\":\"bottom\"} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
       },
       "held": {
         "sent": [
-          "tap spotterSilence"
+          "tap spotterSilence",
+          "press sound tap"
         ],
         "soon": "SKIP CALL | SPOTTER #b0272c7b6024",
         "atRest": "SKIP CALL | SPOTTER #b0272c7b6024"
@@ -1907,14 +2045,16 @@
     "{\"control\":\"damage-report\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
       "tapped": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "LAP 2 #35130ed74b87",
         "atRest": "LAP 2 #35130ed74b87"
       },
       "held": {
         "sent": [
-          "tap spotterDamageReport"
+          "tap spotterDamageReport",
+          "press sound tap"
         ],
         "soon": "LAP 2 #35130ed74b87",
         "atRest": "LAP 2 #35130ed74b87"

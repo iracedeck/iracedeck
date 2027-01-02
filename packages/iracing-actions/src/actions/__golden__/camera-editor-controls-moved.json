@@ -36,14 +36,16 @@
     "{\"control\":\"open-camera-tool\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlOpenCameraTool"
+          "tap camCtrlOpenCameraTool",
+          "press sound tap"
         ],
         "soon": "CAM TOOL | OPEN #272836461950",
         "atRest": "CAM TOOL | OPEN #272836461950"
       },
       "held": {
         "sent": [
-          "tap camCtrlOpenCameraTool"
+          "tap camCtrlOpenCameraTool",
+          "press sound tap"
         ],
         "soon": "CAM TOOL | OPEN #272836461950",
         "atRest": "CAM TOOL | OPEN #272836461950"
@@ -52,14 +54,16 @@
     "{\"control\":\"key-acceleration-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlKeyAccelerationToggle"
+          "tap camCtrlKeyAccelerationToggle",
+          "press sound tap"
         ],
         "soon": "KEY | TOGGLE | KEY ACCEL #566f14f1e248",
         "atRest": "KEY | TOGGLE | KEY ACCEL #566f14f1e248"
       },
       "held": {
         "sent": [
-          "tap camCtrlKeyAccelerationToggle"
+          "tap camCtrlKeyAccelerationToggle",
+          "press sound tap"
         ],
         "soon": "KEY | TOGGLE | KEY ACCEL #566f14f1e248",
         "atRest": "KEY | TOGGLE | KEY ACCEL #566f14f1e248"
@@ -68,14 +72,16 @@
     "{\"control\":\"key-10x-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlKey10xToggle"
+          "tap camCtrlKey10xToggle",
+          "press sound tap"
         ],
         "soon": "10x | TOGGLE | KEY 10X #fa44631b36af",
         "atRest": "10x | TOGGLE | KEY 10X #fa44631b36af"
       },
       "held": {
         "sent": [
-          "tap camCtrlKey10xToggle"
+          "tap camCtrlKey10xToggle",
+          "press sound tap"
         ],
         "soon": "10x | TOGGLE | KEY 10X #fa44631b36af",
         "atRest": "10x | TOGGLE | KEY 10X #fa44631b36af"
@@ -84,14 +90,16 @@
     "{\"control\":\"parabolic-mic-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlParabolicMicToggle"
+          "tap camCtrlParabolicMicToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | PARA MIC #4683938fd6f4",
         "atRest": "TOGGLE | PARA MIC #4683938fd6f4"
       },
       "held": {
         "sent": [
-          "tap camCtrlParabolicMicToggle"
+          "tap camCtrlParabolicMicToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | PARA MIC #4683938fd6f4",
         "atRest": "TOGGLE | PARA MIC #4683938fd6f4"
@@ -100,14 +108,16 @@
     "{\"control\":\"cycle-position-type\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlCyclePositionType"
+          "no key for camCtrlCyclePositionType",
+          "press sound tap"
         ],
         "soon": "P | CYCLE | POS TYPE #db4dbbc1f6a6",
         "atRest": "P | CYCLE | POS TYPE #db4dbbc1f6a6"
       },
       "held": {
         "sent": [
-          "tap camCtrlCyclePositionType"
+          "no key for camCtrlCyclePositionType",
+          "press sound tap"
         ],
         "soon": "P | CYCLE | POS TYPE #db4dbbc1f6a6",
         "atRest": "P | CYCLE | POS TYPE #db4dbbc1f6a6"
@@ -116,14 +126,16 @@
     "{\"control\":\"cycle-aim-type\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlCycleAimType"
+          "tap camCtrlCycleAimType",
+          "press sound tap"
         ],
         "soon": "CYCLE | AIM TYPE #cc844e795f58",
         "atRest": "CYCLE | AIM TYPE #cc844e795f58"
       },
       "held": {
         "sent": [
-          "tap camCtrlCycleAimType"
+          "tap camCtrlCycleAimType",
+          "press sound tap"
         ],
         "soon": "CYCLE | AIM TYPE #cc844e795f58",
         "atRest": "CYCLE | AIM TYPE #cc844e795f58"
@@ -132,14 +144,16 @@
     "{\"control\":\"acquire-start\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlAcquireStart"
+          "tap camCtrlAcquireStart",
+          "press sound tap"
         ],
         "soon": "ACQUIRE | ACQ START #f590c39eeaa0",
         "atRest": "ACQUIRE | ACQ START #f590c39eeaa0"
       },
       "held": {
         "sent": [
-          "tap camCtrlAcquireStart"
+          "tap camCtrlAcquireStart",
+          "press sound tap"
         ],
         "soon": "ACQUIRE | ACQ START #f590c39eeaa0",
         "atRest": "ACQUIRE | ACQ START #f590c39eeaa0"
@@ -148,14 +162,16 @@
     "{\"control\":\"acquire-end\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlAcquireEnd"
+          "tap camCtrlAcquireEnd",
+          "press sound tap"
         ],
         "soon": "ACQUIRE | ACQ END #5dd539af2a5d",
         "atRest": "ACQUIRE | ACQ END #5dd539af2a5d"
       },
       "held": {
         "sent": [
-          "tap camCtrlAcquireEnd"
+          "tap camCtrlAcquireEnd",
+          "press sound tap"
         ],
         "soon": "ACQUIRE | ACQ END #5dd539af2a5d",
         "atRest": "ACQUIRE | ACQ END #5dd539af2a5d"
@@ -164,14 +180,16 @@
     "{\"control\":\"temporary-edits-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlTemporaryEditsToggle"
+          "tap camCtrlTemporaryEditsToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | TEMP EDIT #885a5b1ec223",
         "atRest": "TOGGLE | TEMP EDIT #885a5b1ec223"
       },
       "held": {
         "sent": [
-          "tap camCtrlTemporaryEditsToggle"
+          "tap camCtrlTemporaryEditsToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | TEMP EDIT #885a5b1ec223",
         "atRest": "TOGGLE | TEMP EDIT #885a5b1ec223"
@@ -180,14 +198,16 @@
     "{\"control\":\"dampening-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlDampeningToggle"
+          "no key for camCtrlDampeningToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | DAMPEN #7a4c7f40e7cb",
         "atRest": "TOGGLE | DAMPEN #7a4c7f40e7cb"
       },
       "held": {
         "sent": [
-          "tap camCtrlDampeningToggle"
+          "no key for camCtrlDampeningToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | DAMPEN #7a4c7f40e7cb",
         "atRest": "TOGGLE | DAMPEN #7a4c7f40e7cb"
@@ -196,14 +216,16 @@
     "{\"control\":\"zoom-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlZoomToggle"
+          "tap camCtrlZoomToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | ZOOM #785ebe4b5f1f",
         "atRest": "TOGGLE | ZOOM #785ebe4b5f1f"
       },
       "held": {
         "sent": [
-          "tap camCtrlZoomToggle"
+          "tap camCtrlZoomToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | ZOOM #785ebe4b5f1f",
         "atRest": "TOGGLE | ZOOM #785ebe4b5f1f"
@@ -212,14 +234,16 @@
     "{\"control\":\"beyond-fence-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlBeyondFenceToggle"
+          "tap camCtrlBeyondFenceToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | BND FENCE #dbf717023656",
         "atRest": "TOGGLE | BND FENCE #dbf717023656"
       },
       "held": {
         "sent": [
-          "tap camCtrlBeyondFenceToggle"
+          "tap camCtrlBeyondFenceToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | BND FENCE #dbf717023656",
         "atRest": "TOGGLE | BND FENCE #dbf717023656"
@@ -228,14 +252,16 @@
     "{\"control\":\"in-cockpit-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlInCockpitToggle"
+          "tap camCtrlInCockpitToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | IN COCKPIT #4672eeb77a3a",
         "atRest": "TOGGLE | IN COCKPIT #4672eeb77a3a"
       },
       "held": {
         "sent": [
-          "tap camCtrlInCockpitToggle"
+          "tap camCtrlInCockpitToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | IN COCKPIT #4672eeb77a3a",
         "atRest": "TOGGLE | IN COCKPIT #4672eeb77a3a"
@@ -244,14 +270,16 @@
     "{\"control\":\"mouse-navigation-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlMouseNavigationToggle"
+          "tap camCtrlMouseNavigationToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | MOUSE NAV #9960035834d1",
         "atRest": "TOGGLE | MOUSE NAV #9960035834d1"
       },
       "held": {
         "sent": [
-          "tap camCtrlMouseNavigationToggle"
+          "tap camCtrlMouseNavigationToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | MOUSE NAV #9960035834d1",
         "atRest": "TOGGLE | MOUSE NAV #9960035834d1"
@@ -260,14 +288,16 @@
     "{\"control\":\"pitch-gyro-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlPitchGyroToggle"
+          "no key for camCtrlPitchGyroToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | PITCH GYRO #33f0578cdef7",
         "atRest": "TOGGLE | PITCH GYRO #33f0578cdef7"
       },
       "held": {
         "sent": [
-          "tap camCtrlPitchGyroToggle"
+          "no key for camCtrlPitchGyroToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | PITCH GYRO #33f0578cdef7",
         "atRest": "TOGGLE | PITCH GYRO #33f0578cdef7"
@@ -276,14 +306,16 @@
     "{\"control\":\"roll-gyro-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlRollGyroToggle"
+          "tap camCtrlRollGyroToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | ROLL GYRO #3d72ed4aa4c6",
         "atRest": "TOGGLE | ROLL GYRO #3d72ed4aa4c6"
       },
       "held": {
         "sent": [
-          "tap camCtrlRollGyroToggle"
+          "tap camCtrlRollGyroToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | ROLL GYRO #3d72ed4aa4c6",
         "atRest": "TOGGLE | ROLL GYRO #3d72ed4aa4c6"
@@ -292,14 +324,16 @@
     "{\"control\":\"limit-shot-range-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlLimitShotRangeToggle"
+          "tap camCtrlLimitShotRangeToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | SHOT RNG #013a7d645cb7",
         "atRest": "TOGGLE | SHOT RNG #013a7d645cb7"
       },
       "held": {
         "sent": [
-          "tap camCtrlLimitShotRangeToggle"
+          "tap camCtrlLimitShotRangeToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | SHOT RNG #013a7d645cb7",
         "atRest": "TOGGLE | SHOT RNG #013a7d645cb7"
@@ -308,14 +342,16 @@
     "{\"control\":\"show-camera-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlShowCameraToggle"
+          "tap camCtrlShowCameraToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | SHOW CAM #fef3a07d73b2",
         "atRest": "TOGGLE | SHOW CAM #fef3a07d73b2"
       },
       "held": {
         "sent": [
-          "tap camCtrlShowCameraToggle"
+          "tap camCtrlShowCameraToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | SHOW CAM #fef3a07d73b2",
         "atRest": "TOGGLE | SHOW CAM #fef3a07d73b2"
@@ -324,14 +360,16 @@
     "{\"control\":\"shot-selection-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlShotSelectionToggle"
+          "tap camCtrlShotSelectionToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | SHOT SEL #31f7f7da3821",
         "atRest": "TOGGLE | SHOT SEL #31f7f7da3821"
       },
       "held": {
         "sent": [
-          "tap camCtrlShotSelectionToggle"
+          "tap camCtrlShotSelectionToggle",
+          "press sound tap"
         ],
         "soon": "TOGGLE | SHOT SEL #31f7f7da3821",
         "atRest": "TOGGLE | SHOT SEL #31f7f7da3821"
@@ -340,14 +378,16 @@
     "{\"control\":\"manual-focus-toggle\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlManualFocusToggle"
+          "no key for camCtrlManualFocusToggle",
+          "press sound tap"
         ],
         "soon": "M | TOGGLE | MAN FOCUS #41ec70ff7cfb",
         "atRest": "M | TOGGLE | MAN FOCUS #41ec70ff7cfb"
       },
       "held": {
         "sent": [
-          "tap camCtrlManualFocusToggle"
+          "no key for camCtrlManualFocusToggle",
+          "press sound tap"
         ],
         "soon": "M | TOGGLE | MAN FOCUS #41ec70ff7cfb",
         "atRest": "M | TOGGLE | MAN FOCUS #41ec70ff7cfb"
@@ -356,14 +396,16 @@
     "{\"control\":\"insert-camera\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlInsertCamera"
+          "tap camCtrlInsertCamera",
+          "press sound tap"
         ],
         "soon": "CAMERA | INSERT #a0e246e720eb",
         "atRest": "CAMERA | INSERT #a0e246e720eb"
       },
       "held": {
         "sent": [
-          "tap camCtrlInsertCamera"
+          "tap camCtrlInsertCamera",
+          "press sound tap"
         ],
         "soon": "CAMERA | INSERT #a0e246e720eb",
         "atRest": "CAMERA | INSERT #a0e246e720eb"
@@ -372,14 +414,16 @@
     "{\"control\":\"remove-camera\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlRemoveCamera"
+          "tap camCtrlRemoveCamera",
+          "press sound tap"
         ],
         "soon": "CAMERA | REMOVE #4682a91498d3",
         "atRest": "CAMERA | REMOVE #4682a91498d3"
       },
       "held": {
         "sent": [
-          "tap camCtrlRemoveCamera"
+          "tap camCtrlRemoveCamera",
+          "press sound tap"
         ],
         "soon": "CAMERA | REMOVE #4682a91498d3",
         "atRest": "CAMERA | REMOVE #4682a91498d3"
@@ -388,14 +432,16 @@
     "{\"control\":\"copy-camera\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlCopyCamera"
+          "tap camCtrlCopyCamera",
+          "press sound tap"
         ],
         "soon": "CAMERA | COPY #d308264ab2b5",
         "atRest": "CAMERA | COPY #d308264ab2b5"
       },
       "held": {
         "sent": [
-          "tap camCtrlCopyCamera"
+          "tap camCtrlCopyCamera",
+          "press sound tap"
         ],
         "soon": "CAMERA | COPY #d308264ab2b5",
         "atRest": "CAMERA | COPY #d308264ab2b5"
@@ -404,14 +450,16 @@
     "{\"control\":\"paste-camera\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlPasteCamera"
+          "tap camCtrlPasteCamera",
+          "press sound tap"
         ],
         "soon": "CAMERA | PASTE #216f30456931",
         "atRest": "CAMERA | PASTE #216f30456931"
       },
       "held": {
         "sent": [
-          "tap camCtrlPasteCamera"
+          "tap camCtrlPasteCamera",
+          "press sound tap"
         ],
         "soon": "CAMERA | PASTE #216f30456931",
         "atRest": "CAMERA | PASTE #216f30456931"
@@ -420,14 +468,16 @@
     "{\"control\":\"copy-group\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlCopyGroup"
+          "no key for camCtrlCopyGroup",
+          "press sound tap"
         ],
         "soon": "GROUP | COPY #e7aa8a7afd99",
         "atRest": "GROUP | COPY #e7aa8a7afd99"
       },
       "held": {
         "sent": [
-          "tap camCtrlCopyGroup"
+          "no key for camCtrlCopyGroup",
+          "press sound tap"
         ],
         "soon": "GROUP | COPY #e7aa8a7afd99",
         "atRest": "GROUP | COPY #e7aa8a7afd99"
@@ -436,14 +486,16 @@
     "{\"control\":\"paste-group\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlPasteGroup"
+          "tap camCtrlPasteGroup",
+          "press sound tap"
         ],
         "soon": "GROUP | PASTE #37e396116df3",
         "atRest": "GROUP | PASTE #37e396116df3"
       },
       "held": {
         "sent": [
-          "tap camCtrlPasteGroup"
+          "tap camCtrlPasteGroup",
+          "press sound tap"
         ],
         "soon": "GROUP | PASTE #37e396116df3",
         "atRest": "GROUP | PASTE #37e396116df3"
@@ -452,14 +504,16 @@
     "{\"control\":\"save-track-camera\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlSaveTrackCamera"
+          "tap camCtrlSaveTrackCamera",
+          "press sound tap"
         ],
         "soon": "T | TRACK CAM | SAVE #80721a9b510b",
         "atRest": "T | TRACK CAM | SAVE #80721a9b510b"
       },
       "held": {
         "sent": [
-          "tap camCtrlSaveTrackCamera"
+          "tap camCtrlSaveTrackCamera",
+          "press sound tap"
         ],
         "soon": "T | TRACK CAM | SAVE #80721a9b510b",
         "atRest": "T | TRACK CAM | SAVE #80721a9b510b"
@@ -468,14 +522,16 @@
     "{\"control\":\"load-track-camera\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlLoadTrackCamera"
+          "tap camCtrlLoadTrackCamera",
+          "press sound tap"
         ],
         "soon": "T | TRACK CAM | LOAD #fc6deab9f2bc",
         "atRest": "T | TRACK CAM | LOAD #fc6deab9f2bc"
       },
       "held": {
         "sent": [
-          "tap camCtrlLoadTrackCamera"
+          "tap camCtrlLoadTrackCamera",
+          "press sound tap"
         ],
         "soon": "T | TRACK CAM | LOAD #fc6deab9f2bc",
         "atRest": "T | TRACK CAM | LOAD #fc6deab9f2bc"
@@ -484,14 +540,16 @@
     "{\"control\":\"save-car-camera\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlSaveCarCamera"
+          "tap camCtrlSaveCarCamera",
+          "press sound tap"
         ],
         "soon": "C | CAR CAM | SAVE #b633f076ea68",
         "atRest": "C | CAR CAM | SAVE #b633f076ea68"
       },
       "held": {
         "sent": [
-          "tap camCtrlSaveCarCamera"
+          "tap camCtrlSaveCarCamera",
+          "press sound tap"
         ],
         "soon": "C | CAR CAM | SAVE #b633f076ea68",
         "atRest": "C | CAR CAM | SAVE #b633f076ea68"
@@ -500,14 +558,16 @@
     "{\"control\":\"load-car-camera\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlLoadCarCamera"
+          "no key for camCtrlLoadCarCamera",
+          "press sound tap"
         ],
         "soon": "C | CAR CAM | LOAD #65570295d12e",
         "atRest": "C | CAR CAM | LOAD #65570295d12e"
       },
       "held": {
         "sent": [
-          "tap camCtrlLoadCarCamera"
+          "no key for camCtrlLoadCarCamera",
+          "press sound tap"
         ],
         "soon": "C | CAR CAM | LOAD #65570295d12e",
         "atRest": "C | CAR CAM | LOAD #65570295d12e"
@@ -516,14 +576,16 @@
     "{\"control\":\"open-camera-tool\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
       "tapped": {
         "sent": [
-          "tap camCtrlOpenCameraTool"
+          "tap camCtrlOpenCameraTool",
+          "press sound tap"
         ],
         "soon": "LAP 2 #b5a755865c31",
         "atRest": "LAP 2 #b5a755865c31"
       },
       "held": {
         "sent": [
-          "tap camCtrlOpenCameraTool"
+          "tap camCtrlOpenCameraTool",
+          "press sound tap"
         ],
         "soon": "LAP 2 #b5a755865c31",
         "atRest": "LAP 2 #b5a755865c31"
