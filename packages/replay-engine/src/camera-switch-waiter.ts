@@ -782,6 +782,33 @@ onLapPressStarted((label) => {
   loggerOf(options).debug(`${options.label}: tap dropped (${options.name}), a ${label} press came after it`);
 });
 
+/**
+ * A jump that brings its own view is the newer choice (#2023): a switch still
+ * waiting from before it is dropped where that view replaces what it would
+ * change, or it would go out after the jump's own and win. So one that brings
+ * the car alone leaves a switch of the angle waiting, and Auto Group's, which
+ * yields by its own rules. The jump counts as a camera move of the user's.
+ */
+export function dropCameraSwitchBefore(by: string, brings: "car" | "car and group"): void {
+  askedCount++;
+
+  if (waiting === null) return;
+
+  const { options } = waiting;
+
+  if (brings === "car" && (yieldsOf(options) || options.interruptsWalks === false)) return;
+
+  endWait();
+  loggerOf(options).debug(
+    `${options.label}: ${yieldsOf(options) ? "automatic switch" : "tap"} dropped (${options.name}), a ${by} came after it`,
+  );
+}
+
+/** Records a user's switch of the car made outside the waiter, so that a yielding switch triggered before it gives way. */
+export function noteCameraSwitchSent(name: string): void {
+  lastUserSend = { at: now(), name, angleOnly: false };
+}
+
 /** Whether a camera switch is waiting behind a jump. */
 export function isCameraSwitchWaiting(): boolean {
   return waiting !== null;

@@ -55,6 +55,7 @@ function engineOver(controller: ReplayEngineController): ReplayEngineEnv {
     camera: () => {
       throw new Error("no camera surface in this test");
     },
+    markerCamera: { setting: () => undefined, groups: () => null, showView: () => true },
     now: () => Date.now(),
     logger: silentLogger,
     settings: { replayJumpPlayback: () => undefined, fastestLapSearchDelayMs: () => undefined },

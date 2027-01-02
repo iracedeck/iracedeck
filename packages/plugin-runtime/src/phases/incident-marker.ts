@@ -34,7 +34,7 @@ export function incidentMarkerFor(rise: RecordedIncidentRise, level: ReplayIncid
 
   if (rise.totalBefore >= points || rise.totalAfter < points) return null;
 
-  const { frame, sessionNum, sessionTimeMs } = rise.incident;
+  const { carIdx, carNumberRaw, frame, sessionNum, sessionTimeMs } = rise.incident;
 
   return {
     frame: Math.max(0, frame - INCIDENT_LEAD_IN_FRAMES),
@@ -42,5 +42,7 @@ export function incidentMarkerFor(rise: RecordedIncidentRise, level: ReplayIncid
     sessionTimeMs: Math.max(0, sessionTimeMs - (INCIDENT_LEAD_IN_FRAMES * 1000) / FRAMES_PER_SECOND),
     origin: MARKER_ORIGIN_INCIDENT,
     incidentCount: rise.totalAfter,
+    carIdx,
+    carNumberRaw,
   };
 }

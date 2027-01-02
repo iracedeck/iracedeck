@@ -20,9 +20,11 @@ export interface CarPickGroup {
 
 /**
  * Answers a pick of the car with this `CarNumberRaw`, or of one the pick could
- * not name (null); null when it has nothing to say about it.
+ * not name (null); null when it has nothing to say about it. A pick that asks
+ * for a camera group of its own (`ownGroup`, #2023) goes out with that one
+ * whatever the answer: it asks so that the source knows of it.
  */
-export type CarPickGroupSource = (carNumberRaw: number | null) => CarPickGroup | null;
+export type CarPickGroupSource = (carNumberRaw: number | null, ownGroup: number | null) => CarPickGroup | null;
 
 let source: CarPickGroupSource | null = null;
 
@@ -32,6 +34,6 @@ export function setCarPickGroupSource(next: CarPickGroupSource | null): void {
 }
 
 /** The source's answer for a pick of this car (null when it is not known), asked as the pick goes out. */
-export function carPickGroup(carNumberRaw: number | null): CarPickGroup | null {
-  return source === null ? null : source(carNumberRaw);
+export function carPickGroup(carNumberRaw: number | null, ownGroup: number | null = null): CarPickGroup | null {
+  return source === null ? null : source(carNumberRaw, ownGroup);
 }

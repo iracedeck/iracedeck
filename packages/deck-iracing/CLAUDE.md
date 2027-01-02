@@ -29,11 +29,11 @@ It has the same shape `@iracedeck/sim-events-iracing` has on the bus side: a sec
 
 Every car pick once (#1806), on its own `./car-picks` entry, for the commander and for the actions and dials that still send for themselves.
 
-- `car-picks.ts` — the picks as named sends (`sendFocusOn`, `sendMyCar`, `sendCarNumberStep`, `sendSwitchByPosition`, `sendCarNumber`, `sendSwitchByCarNumber`). Each is called lexically inside the callback handed to `requestCameraSwitch`, never taking a requester, and reads through the caller's `CarPickReads` when the send goes out. The argument forms are in its header. A position above `MAX_SWITCH_POSITION` is refused with a warning, since iRacing's broadcast carries it in 16 bits (#1840).
+- `car-picks.ts` — the picks as named sends (`sendFocusOn`, `sendMyCar`, `sendCarNumberStep`, `sendSwitchByPosition`, `sendCarNumber`, `sendSwitchByCarNumber`). Each is called lexically inside the callback handed to `requestCameraSwitch`, never taking a requester, and reads through the caller's `CarPickReads` when the send goes out. `sendMarkerView` (#2023) is the one exception: the replay engine calls it inside a marker's jump, which the waiter waits for. The argument forms are in its header. A position above `MAX_SWITCH_POSITION` is refused with a warning, since iRacing's broadcast carries it in 16 bits (#1840).
 - `car-cycle-focus.ts` — `noteCameraKeyTap(key)`, called right before every camera key tap, inside the waiter callback: a tapped Next / Previous Car key ends iRacing's director focus, which the SDK cannot see (#1656). `replay-engine`'s single-policy test checks the calls.
 - `race-order.ts`, `race-order-step.ts` — the step through the race order (#1448): which order counts, and the car so many places on, one answer for the switch and for what a dial shows. The order is the canonical one (`race-positions.md`), and a target is a car number for `camera.switchNum`, never `switchPos`.
 - `track-order-steps.ts` — both Track Order dials' taps, at most five waiting (#1911): one per detent in Replay Control, one per rotate event in Camera Controls (#1840).
-- `car-pick-group.ts` — the camera group a pick keeps. The walks to the next car are `race-model`'s `walkCars` and `computeRacePositionTarget`.
+- `car-pick-group.ts` — the camera group a pick takes along: Auto Group's, or its own, of which Auto Group is told (#2023). The walks to the next car are `race-model`'s `walkCars` and `computeRacePositionTarget`.
 
 ### iRacing helpers
 

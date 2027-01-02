@@ -256,6 +256,7 @@ export class SpyDeck {
       controller,
       replay: () => commands.replay,
       camera: () => commands.camera,
+      markerCamera: { setting: () => undefined, groups: () => null, showView: () => true },
       now: () => Date.now(),
       logger: silentLogger,
       settings: { replayJumpPlayback: () => undefined, fastestLapSearchDelayMs: () => undefined },

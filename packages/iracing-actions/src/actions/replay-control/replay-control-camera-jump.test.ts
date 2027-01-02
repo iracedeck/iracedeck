@@ -57,12 +57,10 @@ vi.mock("@iracedeck/deck-iracing/sdk-singleton", async (importOriginal) => ({
   }),
 }));
 
-vi.mock("@iracedeck/replay-store", () => ({
+vi.mock("@iracedeck/replay-store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@iracedeck/replay-store")>()),
   getReplaySessionStore: vi.fn(),
   isReplaySessionStoreInitialized: vi.fn(() => false),
-  // Replay Markers' windows, which the marker jump's module reads.
-  MARKER_DEDUPE_FRAMES: 60,
-  MARKER_DELETE_WINDOW_FRAMES: 60,
 }));
 
 vi.mock("@iracedeck/settings", async (importOriginal) => ({
@@ -285,7 +283,9 @@ describe("Replay Control's camera keys against a real replay jump (#1428 / #1435
       name: "a Replay Markers Next jump",
       ownSwitch: null,
       start: () => {
-        void jumpToMarkerFrame("next", TARGET, () => read(), Date.now(), "ctx-marker").then(() => note("jump ended"));
+        const target = { frame: TARGET, marker: { frame: TARGET, sessionNum: 0, sessionTimeMs: 0 } };
+
+        void jumpToMarkerFrame("next", target, () => read(), Date.now(), "ctx-marker").then(() => note("jump ended"));
       },
     },
     {

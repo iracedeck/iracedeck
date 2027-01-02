@@ -6,6 +6,7 @@ import {
   sendCarNumber,
   sendCarNumberStep,
   sendFocusOn,
+  sendMarkerView,
   sendMyCar,
   sendSwitchByCarNumber,
   sendSwitchByPosition,
@@ -2069,6 +2070,44 @@ describe("the run's own switch landing late (#1989)", () => {
       [104, G.TV1, 0],
       [105, G.TV2, 0],
       [104, G.TV3, 0],
+    ]);
+  });
+});
+
+describe("a jump to a replay marker (#2023)", () => {
+  const toMarkersCar = (groupNum: number | null) => sendMarkerView(104, groupNum);
+
+  it("takes the next group along under Marker's car, and its landing is not answered", () => {
+    start("key-a", TVS, "in-order");
+    toMarkersCar(null);
+    fake.controller.camera(4, G.TV1);
+
+    expect(switchNum.mock.calls).toEqual([[104, G.TV1, 0]]);
+  });
+
+  it("goes to the marker's own group, which is not answered, and leaves In order where it was", () => {
+    start("key-a", TVS, "in-order");
+    toMarkersCar(G.Nose);
+    fake.controller.camera(4, G.Nose);
+    fake.controller.camera(5, G.Nose);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.Nose, 0],
+      [105, G.TV1, 0],
+    ]);
+  });
+
+  it("keeps its own group when a pick of the same car with another is still on its way", () => {
+    start("key-a", TVS, "in-order");
+    sendCarNumber(104);
+    toMarkersCar(G.Nose);
+    fake.controller.camera(4, G.TV1);
+    fake.controller.tick();
+    fake.controller.camera(4, G.Nose);
+
+    expect(switchNum.mock.calls).toEqual([
+      [104, G.TV1, 0],
+      [104, G.Nose, 0],
     ]);
   });
 });

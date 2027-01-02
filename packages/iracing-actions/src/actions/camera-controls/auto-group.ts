@@ -756,9 +756,9 @@ function isCarInSession(carNumberRaw: number): boolean {
  * {@link carriedGroup} as the pick's source: an error while the group is
  * worked out must not cost the user the pick, which then goes out as it is.
  */
-function carriedGroupOrNone(carNumberRaw: number | null): CarPickGroup | null {
+function carriedGroupOrNone(carNumberRaw: number | null, ownGroup: number | null): CarPickGroup | null {
   try {
-    return carNumberRaw === null ? unknownPick() : carriedGroup(carNumberRaw);
+    return carNumberRaw === null ? unknownPick() : carriedGroup(carNumberRaw, ownGroup);
   } catch (err) {
     active?.logger.warn(`Auto group: no group for a car pick, sent as it is: ${describeError(err)}`);
 
@@ -806,8 +806,11 @@ function settleBeforePick(run: Run, telemetry: TelemetryData, car: number): void
  *
  * With no other group to go to, the pick goes out as it is but still counts as
  * carried, so the change to its car asks for nothing.
+ *
+ * A pick that names its own group (`ownGroup`, a jump to a replay marker,
+ * #2023) is carried with that one, and leaves In order where it has got to.
  */
-function carriedGroup(carNumberRaw: number): CarPickGroup | null {
+function carriedGroup(carNumberRaw: number, ownGroup: number | null): CarPickGroup | null {
   const run = active;
 
   if (run === null) return null;
@@ -823,7 +826,11 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
 
   const pending = run.carried.at(-1);
 
-  if (pending?.carNumberRaw === carNumberRaw && run.unknownPickAt === null) {
+  if (
+    pending?.carNumberRaw === carNumberRaw &&
+    run.unknownPickAt === null &&
+    (ownGroup === null || ownGroup === pending.groupNum)
+  ) {
     return {
       groupNum: pending.groupNum,
       sent: (success) => {
@@ -848,13 +855,15 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
   if (isOnCamera && pending === undefined && run.unknownPickAt === null) return null;
 
   const candidates = autoGroupTargets(run, false);
-  const target = pickAutoGroup(candidates, currentGroup(run, telemetry), run.pick, run.lastPicked);
+  const target =
+    ownGroup === null ? pickAutoGroup(candidates, currentGroup(run, telemetry), run.pick, run.lastPicked) : null;
 
   // With no other group to go to, one still on its way is sent again, while
   // the list still has it: the angle on screen, which the pick would keep
   // otherwise, is the one before it.
   const inFlight = groupInFlight(run);
-  const groupNum = target?.groupNum ?? (candidates.some((group) => group.groupNum === inFlight) ? inFlight : null);
+  const groupNum =
+    ownGroup ?? target?.groupNum ?? (candidates.some((group) => group.groupNum === inFlight) ? inFlight : null);
   const from = { car: carIdx, group: groupOf(telemetry) };
 
   return {
@@ -871,6 +880,12 @@ function carriedGroup(carNumberRaw: number): CarPickGroup | null {
 
       run.carried.push(pick);
       run.unknownPickAt = null;
+
+      if (ownGroup !== null) {
+        run.sentGroup = { groupNum: ownGroup, from: from.group, at: pick.at, by: pick };
+
+        return;
+      }
 
       if (target === null) {
         // It took along the group of the one before it, which is now this pick's.

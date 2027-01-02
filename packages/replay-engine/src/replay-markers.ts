@@ -29,6 +29,7 @@ import { now } from "./engine-clock.js";
 import { readSessionInfo } from "./lap-press.js";
 import { engineEnv, engineReads } from "./replay-engine-env.js";
 import { beginReplayJump, describeReplayJump, type ReplayJumpOutcome, runReplayJump } from "./replay-jump-playback.js";
+import { beginMarkerView, readMarkerView, type StoredMarkerView } from "./replay-marker-view.js";
 import {
   recordedIndexAt,
   type ReplayWalkDirection,
@@ -52,13 +53,15 @@ export type MarkerDirection = ReplayWalkDirection;
  * Session number and time are descriptive only (a person reading the file),
  * taken from the replay's own session while a replay plays and from the live
  * session otherwise. `inReplay` is the context's debounced flag, so a press in
- * the post-seek blip still names the replay's session.
+ * the post-seek blip still names the replay's session. `view` is whose moment
+ * it is, read at the press too ({@link readMarkerView}).
  */
 export function buildMarker(
   telemetry: TelemetryData,
   currentFrame: number,
   secondsBack: number,
   inReplay: boolean,
+  view: StoredMarkerView = {},
 ): ReplayMarker {
   const sessionNum = (inReplay ? telemetry.ReplaySessionNum : telemetry.SessionNum) ?? 0;
   const sessionTime = (inReplay ? telemetry.ReplaySessionTime : telemetry.SessionTime) ?? 0;
@@ -68,6 +71,7 @@ export function buildMarker(
     pressFrame: currentFrame,
     sessionNum,
     sessionTimeMs: Math.max(0, Math.round((sessionTime - secondsBack) * 1000)),
+    ...view,
   };
 }
 
@@ -154,6 +158,8 @@ export interface ReplayContext {
    * edge, or a saved replay's tick read mid-seek past both, whose frame reads 0.
    */
   cursorFrame: number | null;
+  /** The session as it stood when the context was read. */
+  sessionInfo: unknown;
   store: ReplaySessionStore;
   scope: SubSessionScoped | undefined;
 }
@@ -215,7 +221,8 @@ export function readReplayContext(
 
   if (!telemetry || state.frame === null) return { ok: false, reason: "No replay frame in telemetry" };
 
-  const subSessionId = readSubSessionId(source.getSessionInfo());
+  const sessionInfo = source.getSessionInfo();
+  const subSessionId = readSubSessionId(sessionInfo);
 
   return {
     ok: true,
@@ -223,6 +230,7 @@ export function readReplayContext(
     inReplay: state.inReplay,
     frame: state.frame,
     cursorFrame: state.cursorFrame,
+    sessionInfo,
     store: source.getStore(),
     scope: subSessionId === null ? undefined : { subSessionId },
   };
@@ -412,7 +420,9 @@ export function canAddMarker(context: ReplayContext): boolean {
 
 /** Adds the marker `secondsBack` before the context's frame; `added` is false for a duplicate. */
 export function addMarkerAt(context: ReplayContext, secondsBack: number): { marker: ReplayMarker; added: boolean } {
-  const marker = buildMarker(context.telemetry, context.frame, secondsBack, context.inReplay);
+  const { telemetry, inReplay } = context;
+  const view = readMarkerView(telemetry, context.sessionInfo, inReplay);
+  const marker = buildMarker(telemetry, context.frame, secondsBack, inReplay, view);
 
   return { marker, added: context.store.markers.add(marker, context.scope) };
 }
@@ -433,8 +443,8 @@ export function deleteMarkerAt(
 }
 
 /**
- * Jumps the replay to `frame` with the shared jump sequence and resolves with
- * how it ended. The replay finishes the way the Replay jump playback setting
+ * Jumps the replay to where the marker lands with the shared jump sequence and
+ * resolves with how it ended. The replay finishes the way the Replay jump playback setting
  * says: `readTelemetry` is read at the press for the speed to restore, then
  * polled while the sequence waits for the pause and for the landing. Call it
  * only when a jump is meant to be sent, and read where the step starts
@@ -452,20 +462,24 @@ export function deleteMarkerAt(
  *    from here.
  * 3. A replay that is paused, and was before the press, gets its seek at once.
  *
+ * The camera follows the marker once the jump has landed, when the Marker jump
+ * camera setting asks for it ({@link beginMarkerView}).
+ *
  * `origin` is the press's origin token (the replay command gate's state seam):
  * the key's context id, or the dial's own.
  */
 export async function jumpToMarkerFrame(
   owner: string,
-  frame: number,
+  { frame, marker }: PlacedMarker,
   readTelemetry: () => TelemetryData | null,
   nowMs: number = now(),
   origin?: string,
 ): Promise<ReplayJumpOutcome> {
-  const jump = beginReplayJump(owner, readTelemetry(), undefined, nowMs, { frame, origin });
+  const afterLanding = beginMarkerView(marker);
+  const jump = beginReplayJump(owner, readTelemetry(), undefined, nowMs, { frame, origin, afterLanding });
 
   try {
-    return await runReplayJump(jump, { frame, readTelemetry });
+    return await runReplayJump(jump, { frame, readTelemetry, afterLanding });
   } finally {
     jump.end();
   }

@@ -91,7 +91,7 @@ function step(
   const { frame } = target;
   const jump = jumpToMarkerFrame(
     isDial ? `dial-${direction}` : direction,
-    frame,
+    target,
     () => engineReads().readTelemetry(),
     now(),
     origin,

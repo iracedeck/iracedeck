@@ -1,4 +1,5 @@
 /** The engine over a fake replay and a real marker store, for the tests of what reads and changes the markers. */
+import type { TelemetryData } from "@iracedeck/iracing-sdk";
 import { type ILogger, silentLogger } from "@iracedeck/logger";
 import {
   _resetReplaySessionStore,
@@ -6,9 +7,10 @@ import {
   type ReplayMarker,
   type ReplaySessionStore,
 } from "@iracedeck/replay-store";
-import { vi } from "vitest";
+import { type Mock, vi } from "vitest";
 
 import { fakeReplay, type FakeReplay, type FakeReplayOptions } from "./replay-command-gate.test-support.js";
+import type { ReplayCameraGroups } from "./replay-engine-env.js";
 import { resetEngine } from "./replay-engine-reset.test-support.js";
 import { steppedReplayState } from "./replay-state.test-support.js";
 
@@ -21,6 +23,13 @@ export interface MarkersSim {
   sessionInfo: unknown;
   /** How the settings say a jump leaves the replay. */
   playback: "remember" | "play" | "stopped";
+  /** What the Marker jump camera setting says (#2023). */
+  view: "keep" | "car" | "car-camera";
+  /** What the camera shows, beside what the fake replay does. */
+  camera: Partial<TelemetryData>;
+  groups: ReplayCameraGroups | null;
+  /** Shows a marker's view: an entry among the replay's own calls. */
+  readonly showView: Mock<(carNumberRaw: number, groupNum: number | null) => boolean>;
   readonly frames: () => number[];
 }
 
@@ -42,12 +51,22 @@ export function startMarkersSim(options: FakeReplayOptions, ...markers: Partial<
     connected: true,
     sessionInfo: null,
     playback: "remember",
+    view: "keep",
+    camera: {},
+    groups: null,
+    showView: vi.fn((carNumberRaw, groupNum) => {
+      sim.calls.push(`showView ${carNumberRaw} ${groupNum}`);
+
+      return true;
+    }),
     frames: () => store.markers.list().map(({ frame }) => frame),
   };
-  const state = steppedReplayState(
-    () => sim.telemetry(),
-    () => made.sessionInfo,
-  );
+  const telemetry = () => {
+    const read: TelemetryData | null = sim.telemetry();
+
+    return read && { ...read, ...made.camera };
+  };
+  const state = steppedReplayState(telemetry, () => made.sessionInfo);
 
   store.setActiveSession({ subSessionId: 0, track: "a track", series: "a series" });
 
@@ -55,7 +74,7 @@ export function startMarkersSim(options: FakeReplayOptions, ...markers: Partial<
 
   resetEngine({
     replay: () => sim.replay,
-    readTelemetry: () => sim.telemetry(),
+    readTelemetry: telemetry,
     inReplay: () => state.getReplayState().inReplay,
     connected: () => made.connected,
     seekHold: (hold) => state.noteReplaySeekHold(hold),
@@ -65,6 +84,11 @@ export function startMarkersSim(options: FakeReplayOptions, ...markers: Partial<
       getSessionInfo: () => made.sessionInfo,
       getReplayState: (nowMs: number) => state.getReplayState(nowMs),
     } as never,
+    markerCamera: {
+      setting: () => made.view,
+      groups: () => made.groups,
+      showView: (carNumberRaw, groupNum) => made.showView(carNumberRaw, groupNum),
+    },
     settings: { replayJumpPlayback: () => made.playback, fastestLapSearchDelayMs: () => undefined },
   });
   state.getReplayState();

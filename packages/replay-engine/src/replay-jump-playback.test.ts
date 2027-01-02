@@ -932,6 +932,7 @@ describe("replay-jump-playback (#1276)", () => {
         controller: controller.controller,
         replay: () => activeSim.replay as never,
         camera: () => ({ switchNum: () => true }),
+        markerCamera: { setting: () => undefined, groups: () => null, showView: () => true },
         now: () => Date.now(),
         logger: silentLogger,
         settings: engineSettings,
