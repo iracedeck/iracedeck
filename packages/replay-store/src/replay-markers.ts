@@ -44,6 +44,11 @@ export interface ReplayMarker {
   origin?: unknown;
   /** The incident's total when the marker was added, on an incident marker only. */
   incidentCount?: unknown;
+  /** The car on camera when the marker was added, or the driver's own (#2023); read through `markerCar`. */
+  carIdx?: unknown;
+  carNumberRaw?: unknown;
+  /** The camera group on screen when it was added in a replay, by name; read through `markerCameraGroup`. */
+  cameraGroup?: unknown;
 }
 
 function isMarker(value: unknown): value is ReplayMarker {

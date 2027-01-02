@@ -26,6 +26,15 @@ export {
   type ReplayMarker,
 } from "./replay-markers.js";
 export {
+  markerCameraGroup,
+  markerCar,
+  resolveMarkerView,
+  type MarkerCar,
+  type MarkerGroupLookup,
+  type MarkerViewDecision,
+  type MarkerViewInput,
+} from "./marker-view.js";
+export {
   INCIDENT_LEAD_IN_FRAMES,
   incidentLandingFrame,
   MARKER_ORIGIN_INCIDENT,

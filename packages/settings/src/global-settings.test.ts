@@ -1389,6 +1389,23 @@ describe("replayIncidentMarkers (issue #1854)", () => {
   });
 });
 
+describe("replayMarkerView (issue #2023)", () => {
+  it("keeps the camera when not specified", () => {
+    expect(GlobalSettingsSchema.parse({}).replayMarkerView).toBe("keep");
+  });
+
+  it.each(["keep", "car", "car-camera"])("accepts %s", (view) => {
+    expect(GlobalSettingsSchema.parse({ replayMarkerView: view }).replayMarkerView).toBe(view);
+  });
+
+  it.each(["camera", "", true, null])("reads %j as the default instead of aborting the parse", (value) => {
+    expect(GlobalSettingsSchema.parse({ replayMarkerView: value, driverName: "nick" })).toMatchObject({
+      replayMarkerView: "keep",
+      driverName: "nick",
+    });
+  });
+});
+
 describe("chatEnterToCloseDelayMs (issue #589)", () => {
   it("defaults to 200 when not specified", () => {
     const parsed = GlobalSettingsSchema.parse({}) as Record<string, unknown>;

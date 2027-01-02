@@ -2019,6 +2019,27 @@ describe("createReplaySessionStore", () => {
       expect(store.markers.list()).toEqual([marker, byHand]);
     });
 
+    it("a marker's car and camera survive a write and a reload, readable or not (#2023)", async () => {
+      const marker = {
+        frame: 39700,
+        sessionNum: 2,
+        sessionTimeMs: 661000,
+        carIdx: 7,
+        carNumberRaw: 2,
+        cameraGroup: "TV1",
+      };
+      const unreadable = { frame: 50000, sessionNum: 2, sessionTimeMs: 800000, carIdx: "7", cameraGroup: 11 };
+
+      store.setActiveSession(header());
+      store.markers.add(marker);
+      store.markers.add(unreadable);
+      await store.flush();
+      store.clearActiveSession();
+      store.setActiveSession(header());
+
+      expect(store.markers.list()).toEqual([marker, unreadable]);
+    });
+
     it("ignores a call whose subSessionId is not the active session's", () => {
       store.setActiveSession(header());
 

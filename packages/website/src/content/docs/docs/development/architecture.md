@@ -679,7 +679,7 @@ What the shape tells you:
 | `settings-window` | `app-constants`, `app-updates`, `callout-script`, `settings` |
 | `app-updates` | `app-constants`, `fetch-utils` |
 | `diagnostics` | `app-constants` |
-| `replay-store` | `persisted-file` |
+| `replay-store` | `app-constants`, `persisted-file` |
 | `track-store` | `persisted-file`, `shared-file-store`, `track-data` |
 | `shared-file-store` | `persisted-file` |
 | `persisted-file` | nothing |

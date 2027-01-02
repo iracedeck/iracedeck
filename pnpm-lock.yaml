@@ -1344,6 +1344,9 @@ importers:
 
   packages/replay-store:
     dependencies:
+      '@iracedeck/app-constants':
+        specifier: workspace:*
+        version: link:../app-constants
       '@iracedeck/logger':
         specifier: workspace:*
         version: link:../logger
