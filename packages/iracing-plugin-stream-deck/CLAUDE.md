@@ -14,7 +14,7 @@ Committed custom touch layouts for dial-capable actions live under `com.iracedec
 
 ## Adding a New Action
 
-Each action requires a set of new and modified files. Use `splits-delta-cycle` as the reference pattern for simple actions with global key bindings.
+Each action requires a set of new and modified files. Use `look-direction` as the reference for an action with keys alone, and `splits-delta-cycle` for one whose dial steps something.
 
 ### Files to create
 
@@ -22,84 +22,68 @@ Replace `{action-name}` with the kebab-case name (e.g., `my-action`) and `{Actio
 
 #### 1. Action source — `packages/iracing-actions/src/actions/{action-name}/{action-name}.ts`
 
-Mirror `splits-delta-cycle.ts` — the binding-dispatch pattern (never direct keyboard access):
+An action is written on the neutral contract (#714): its `keyView` says what a key shows, and `sendIntent` asks for something without knowing how the sim is told. What each mode asks for is in `{action-name}-commands.ts` beside it (step 10). Mirror `look-direction.ts`:
 
 ```typescript
-import {
-  assembleIcon,
-  CommonSettings,
-  ConnectionStateAwareAction,
-  getGlobalBorderSettings,
-  getGlobalGraphicSettings,
-  getGlobalTitleSettings,
-  type IDeckDidReceiveSettingsEvent,
-  type IDeckKeyDownEvent,
-  type IDeckWillAppearEvent,
-  resolveBorderSettings,
-  resolveGraphicSettings,
-  resolveIconColors,
-  resolveTitleSettings,
-} from "@iracedeck/deck-core";
-import { getGlobalColors } from "@iracedeck/settings";
-import defaultIconSvg from "@iracedeck/icons/{action-name}/default.svg";
+import { CommonSettings, ConnectionStateAwareAction, type IDeckKeyDownEvent } from "@iracedeck/deck-core";
+import nextIconSvg from "@iracedeck/icons/{action-name}/next.svg";
+import previousIconSvg from "@iracedeck/icons/{action-name}/previous.svg";
 import z from "zod";
 
-// Settings schema (use CommonSettings directly if no action-specific settings)
-const {ActionName}Settings = CommonSettings.extend({
-  direction: z.enum(["next", "previous"]).default("next"),
+import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
+import { type KeyFace, staticKeyView } from "../../shared/static-key.js";
+import { {ACTION_NAME}_COMMANDS } from "./{action-name}-commands.js";
+
+const FACES: Readonly<Record<keyof typeof {ACTION_NAME}_COMMANDS, KeyFace>> = {
+  next: { iconSvg: nextIconSvg, title: "NEXT" },
+  previous: { iconSvg: previousIconSvg, title: "PREVIOUS" },
+};
+
+/**
+ * @internal Exported for testing
+ */
+export const {ActionName}Settings = CommonSettings.extend({
+  mode: z.enum(["next", "previous"]).default("next"),
 });
 
-type {ActionName}Settings = z.infer<typeof {ActionName}Settings>;
+export type {ActionName}Settings = z.infer<typeof {ActionName}Settings>;
 
 /**
- * @internal Exported for testing
- */
-export const GLOBAL_KEY_NAME = "{camelCaseCategory}{CamelCaseBinding}";
-
-/**
- * @internal Exported for testing
- */
-export function generate{ActionName}Svg(settings: {ActionName}Settings, bindingMissing = false): string {
-  const colors = resolveIconColors(defaultIconSvg, getGlobalColors(), settings.colorOverrides);
-  const title = resolveTitleSettings(defaultIconSvg, getGlobalTitleSettings(), settings.titleOverrides);
-  const border = resolveBorderSettings(defaultIconSvg, getGlobalBorderSettings(), settings.borderOverrides);
-  const graphic = resolveGraphicSettings(getGlobalGraphicSettings(), settings.graphicOverrides);
-  return assembleIcon({ graphicSvg: defaultIconSvg, colors, title, border, graphic, bindingMissing });
-}
-
-/**
- * {ActionName} Action
- * Description of what this action does.
+ * {ActionName}: what this action does.
  */
 export const {ACTION_NAME}_UUID = "com.iracedeck.sd.core.{action-name}" as const;
 
+// The logger is injected by plugin-runtime's registerActions: no logger field here.
 export class {ActionName} extends ConnectionStateAwareAction<{ActionName}Settings> {
-  // Logger is injected via constructor (by plugin-runtime's registerActions) — no logger field needed.
-  //
-  // Lifecycle (see splits-delta-cycle.ts for the full implementation):
-  // - onWillAppear / onDidReceiveSettings: call super FIRST, parse settings with
-  //   parseKeepingValidFields (shared/keep-valid-settings.ts, #1850: one bad
-  //   field falls back alone, never the whole key), then update the display.
-  //   Nothing to declare about bindings or the connection: the base class
-  //   draws the disconnected look (#1599). Only a
-  //   mode that works without iRacing overrides needsSim(settings) to return false.
-  // - onKeyDown: execute the binding via await this.tapBinding(key). Use
-  //   holdBinding/releaseBinding for hold-style actions (see
-  //   .claude/rules/keyboard-shortcuts.md). Never call getKeyboard() in actions.
-  // - updateDisplay: compute the per-context missing-binding flag (#612) and
-  //   register the regenerate callback:
-  //     const svg = generate{ActionName}Svg(settings, this.isBindingMissing(key));
-  //     await this.setKeyImage(ev, svg);
-  //     this.setRegenerateCallback(ev.action.id, () =>
-  //       generate{ActionName}Svg(settings, this.isBindingMissing(key)));
+  protected override readonly keyView = staticKeyView<{ActionName}Settings>({
+    readSettings: (stored) => this.parseSettings(stored),
+    needs: ({ mode }) => {ACTION_NAME}_COMMANDS[mode],
+    face: ({ mode }) => FACES[mode],
+  });
+
+  override async onKeyDown(ev: IDeckKeyDownEvent<{ActionName}Settings>): Promise<void> {
+    this.logger.info("Key down received");
+    const { mode } = this.parseSettings(ev.payload.settings);
+
+    await this.sendIntent({ACTION_NAME}_COMMANDS[mode].intent, { origin: { contextId: ev.action.id } });
+  }
+
+  // One bad stored field falls back alone, never the whole key (#1850).
+  private parseSettings(settings: unknown): {ActionName}Settings {
+    return parseKeepingValidFields({ActionName}Settings, settings, debugDroppedFields(this.logger));
+  }
 }
 ```
 
-Full requirements (base class, UUID export, event types, Zod usage, super calls, logging) are in `.claude/rules/stream-deck-actions.md`; binding execution rules are in `.claude/rules/keyboard-shortcuts.md`.
+- A press that lasts for as long as the key is down passes `press: "hold"`; the base ends it, so nothing handles the key's release.
+- A key that shows something live has a `keyView` of its own (`readSettings`, `needs`, `view`, `draw`) instead of `staticKeyView`. That, a dial's `dialView` and what the base class does for an action: *Moving an action* in `packages/sim-contract/CLAUDE.md`. An intent that doesn't exist yet: *Adding an intent* there.
+- The base draws the key, its disconnected look (#1599) and its missing-binding warning (#612). Only a mode that works without the sim overrides `needsSim(settings)` to return false.
+
+Full requirements (base class, UUID export, event types, Zod usage, super calls, logging) are in `.claude/rules/stream-deck-actions.md`.
 
 #### 2. Unit tests — `packages/iracing-actions/src/actions/{action-name}/{action-name}.test.ts`
 
-Must mock `@iracedeck/deck-core`, and `@iracedeck/settings` for the global-settings names such as `getGlobalSettings` and `getGlobalColors`, before importing — the canonical mock block (including the binding-dispatch stubs `tapBinding` / `holdBinding` / `releaseBinding`) is in `.claude/rules/action-tests.md`. Actions that pass `bindingMissing` into icon generation must additionally stub `isBindingMissing` on the mock `ConnectionStateAwareAction`. See `packages/iracing-actions/src/actions/splits-delta-cycle/splits-delta-cycle.test.ts` for the full pattern.
+Run the action on `NeutralDeck` (`packages/iracing-actions/src/shared/neutral-deck.test-support.ts`) and mock no module: the test binds keys, sets the car and reads what was tapped or held. See `packages/iracing-actions/src/actions/look-direction/look-direction.test.ts`, and for an action whose press is a hold, its `withHoldsEnded`. The mock blocks in `.claude/rules/action-tests.md` are for what talks to iRacing directly.
 
 #### 3. Icon SVGs — `packages/icons/{action-name}/*.svg`
 
@@ -239,17 +223,17 @@ Add entry to the `Actions` array:
 
 #### 9. Add key bindings — `packages/iracing-actions/src/actions/data/key-bindings.json`
 
-Add a new category with binding entries — field reference in `.claude/rules/pi-templates.md` §"Key Bindings JSON Format". The `setting` value is the flat global setting key and **must match** what the action passes to `tapBinding` / `holdBinding` and `isBindingMissing`.
+Add a new category with binding entries — field reference in `.claude/rules/pi-templates.md` §"Key Bindings JSON Format". The `setting` value is the flat global setting key and **must match** the `binding` that the intent's route names in `packages/deck-iracing/src/intent-routes.ts`.
 
 #### 10. List what each mode asks for — `packages/iracing-actions/src/actions/action-commands.ts` (#612)
 
-Declare the modes' intents in the action's `<action>-commands.ts` and list it here with the setting that selects the mode. Editing either in a Claude Code session regenerates the JSON the PI reads through the post-edit hook; outside one, run it yourself:
+Declare the modes' intents in the action's `<action>-commands.ts`, such as `next: one("replay.nextLap")` with `one` from `@iracedeck/sim-contract`, and list it here with the setting that selects the mode. Editing either in a Claude Code session regenerates the JSON the PI reads through the post-edit hook; outside one, run it yourself:
 
 ```bash
 pnpm generate:action-comms
 ```
 
-A freshness test (`action-commands.test.ts`) fails if the committed `data/action-comms.json` drifts from them, and a cross-check requires every keybind key to exist in `key-bindings.json`. Together with the `ird-binding-status` line (step 6) and the `bindingMissing` icon flag (step 1), this is the mandatory #612 wiring — details in `.claude/rules/stream-deck-actions.md` §"Per-Mode Communication Method & Binding Status". Display-only actions that issue no iRacing command get no entry and no status line.
+A freshness test (`action-commands.test.ts`) fails if the committed `data/action-comms.json` drifts from them, and a cross-check requires every keybind key to exist in `key-bindings.json`. Together with the `ird-binding-status` line (step 6) and the view's `needs` (step 1), this is the mandatory #612 wiring — details in `.claude/rules/stream-deck-actions.md` §"Per-Mode Communication Method & Binding Status". Display-only actions that issue no iRacing command get no entry and no status line.
 
 #### 11. Add documentation URL — `packages/iracing-actions/src/actions/data/docs-urls.json`
 

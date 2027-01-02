@@ -448,9 +448,8 @@ flowchart TB
   bus --> prt
   prt -->|"records"| store
   store <--> file
-  acts -->|"markers"| store
-  acts -->|"presses"| eng
-  eng <-->|"recorded frames"| store
+  acts -->|"presses, markers too"| eng
+  eng <-->|"markers and recorded frames"| store
   eng -->|"one command at a time"| ir
 
   classDef ext fill:#33404d,color:#fff,stroke:#1d262e;

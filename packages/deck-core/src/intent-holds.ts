@@ -41,9 +41,11 @@ let endSimWatch: (() => void) | null = null;
 
 /**
  * Sends a hold, and sees to it that it ends. One whose key was let go before
- * the action got as far as sending it is ended at once.
+ * the action got as far as sending it is ended at once. It takes the place of
+ * a {@link toggleTimedHold} under way, so letting the key go ends it.
  */
 export function holdIntent(contextId: string, send: () => Promise<SendOutcome>): Promise<SendOutcome> {
+  forgetTimedHold(contextId);
   haveHeld.add(contextId);
   endSimWatch ??= onSimPresenceChange(endAllWithoutSim);
 

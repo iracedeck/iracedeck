@@ -260,6 +260,20 @@ describe("a hold of a set length", () => {
     expect(calls).toEqual(["send", `release ${KEY}`]);
   });
 
+  it("gives way to an ordinary hold, which ends when the key is let go", async () => {
+    const timed = toggler();
+    const ordinary = holder({ onKeyDown: async (ev) => void (await holdIntent(ev.action.id, send)) });
+
+    await timed.onKeyDown!(event());
+    await timed.onKeyUp!(event());
+    await ordinary.onKeyDown!(event());
+    await ordinary.onKeyUp!(event());
+    expect(calls).toEqual(["send", "send", `release ${KEY}`]);
+
+    vi.advanceTimersByTime(HOLD_MS);
+    expect(calls).toHaveLength(3);
+  });
+
   it("is timed from when its press went out, and ends on a press made before that", async () => {
     let goOut = (): void => {};
     const waiting = async (): Promise<SendOutcome> => {
