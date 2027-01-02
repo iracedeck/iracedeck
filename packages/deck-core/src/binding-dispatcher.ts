@@ -88,7 +88,8 @@ export interface IBindingDispatcher {
    * Press and hold a binding from global settings. `isStillWanted` as for
    * {@link tap}; answers whether the press went out. A release that comes
    * before the press has lasted `minHoldMs` waits for the rest of it, and so does
-   * whatever is pressed next, as behind a tap.
+   * whatever is pressed next, as behind a tap. A release that comes before the
+   * press went out makes it a tap, so `minHoldMs` can be at most a tap's 100.
    */
   hold(actionId: string, settingKey: string, isStillWanted?: () => boolean, minHoldMs?: number): Promise<boolean>;
 
