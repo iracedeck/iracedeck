@@ -65,7 +65,9 @@ The manual-test gate stands: Niklas tests what he can see or hear before the PR 
 gh api repos/iracedeck/iracedeck/pulls -f title="<type>(<scope>): <description> (#<n>)" -f head=<branch> -f base=master -F body=@<file>
 ```
 
-Add `no-coderabbit` in the same step as opening, when the branch qualifies (`review-process` skill, *PRs that skip CodeRabbit*), with `gh api repos/iracedeck/iracedeck/issues/<pr>/labels -f "labels[]=no-coderabbit"`. On any other PR, ask for the first review once it is open, since CodeRabbit starts none by itself: `gh api repos/iracedeck/iracedeck/issues/<pr>/comments -f body="@coderabbitai review"`. All threads share the review allowance, so where the coordinator hands out the reviews, wait for its go before asking.
+That opens it as Niklas. Where the coordinator hands the PR to the iRaceDeck app instead (#2289), which has a review allowance of its own, project memory says how to start the workflow that opens it. Everything after the opening is the same.
+
+Add `no-coderabbit` in the same step as opening, when the branch qualifies (`review-process` skill, *PRs that skip CodeRabbit*), with `gh api repos/iracedeck/iracedeck/issues/<pr>/labels -f "labels[]=no-coderabbit"`. On any other PR, ask for the first review once it is open, since CodeRabbit starts none by itself: `gh api repos/iracedeck/iracedeck/issues/<pr>/comments -f body="@coderabbitai review"`. The PRs of one author share its review allowance, so where the coordinator hands out the reviews, wait for its go before asking.
 
 ## 5. The merge
 
