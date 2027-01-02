@@ -54,7 +54,7 @@ Linking the built plugin to each deck host, watch mode, the per-developer `.env.
 
 ### Adding a new action
 
-An action lives in its own folder, `packages/iracing-actions/src/actions/<action-name>/`, with its source, its tests, its Property Inspector template and its icons. It is registered once, in `packages/plugin-runtime/src/actions.ts`, which serves all three plugins, and declared in each plugin's `manifest.json` (Stream Deck, Mirabox and Ulanzi). Most actions also need key bindings, a comms catalog entry for each mode, a `docs-urls.json` entry and a page on the website.
+An action lives in its own folder, `packages/iracing-actions/src/actions/<action-name>/`, with its source, its tests, its Property Inspector template and its icons. It is registered once, in `packages/iracing-runtime/src/actions.ts`, which serves all three plugins, and declared in each plugin's `manifest.json` (Stream Deck, Mirabox and Ulanzi). Most actions also need key bindings, a comms catalog entry for each mode, a `docs-urls.json` entry and a page on the website.
 
 The step-by-step walkthrough, with the reference action to copy, is [Adding a New Action](packages/iracing-plugin-stream-deck/CLAUDE.md#adding-a-new-action) in `packages/iracing-plugin-stream-deck/CLAUDE.md`.
 

@@ -8,8 +8,11 @@ paths:
   - "packages/settings/src/pi-warnings.ts"
   - "packages/iracing-actions/src/actions/*/*.ts"
   - "packages/iracing-actions/src/actions/usage-catalog.ts"
-  - "packages/plugin-runtime/src/actions.ts"
   - "packages/plugin-runtime/src/phases/usage-data.ts"
+  - "packages/iracing-runtime/src/actions.ts"
+  - "packages/iracing-runtime/src/sim.ts"
+  - "packages/iracing-runtime/src/usage-sim.ts"
+  - "packages/iracing-runtime/src/withheld-callouts.test.ts"
   - "packages/sim-events-iracing/src/session-descriptor*"
   - "packages/website/src/content/docs/privacy.md"
   - "scripts/lib/usage-data-additions.mjs"
@@ -55,9 +58,9 @@ The user says yes to one purpose, deciding what to build and fix, and to four ki
 ## When you add something
 
 - **A new action** needs its usage descriptor: `ActionRegistration.usage` is required, so registration does not compile without one. Add it to `iracing-actions`' `src/actions/usage-catalog.ts`, keyed by `usageKeyOf(uuid)` (the UUID's last segment; a descriptor never declares a key), with `mode` / `dialMode` paths to closed enums in its schema (from the comms catalog where it names them), its `migrate` when the action migrates stored settings, and its settings schema exported. `usage-catalog.test.ts` holds every registration of the three plugins to a descriptor.
-- **A new warning producer** exports its id as a constant and adds it to `USAGE_WARNING_IDS` in `plugin-runtime`'s `src/phases/usage-data.ts`; an unlisted id counts as `warning:other`. `raisedWarnings()` (the banners standing when the service starts, most of them raised before it listens) and `onWarningRaised` see it with no other change, because every `_warnings` write goes through `pi-warnings.ts`' one `writeWarnings`.
+- **A new warning producer** exports its id as a constant and adds it to what usage data counts: a banner of iRacing's own to `iracingSim.warningIds` in `iracing-runtime`'s `src/sim.ts`, any other to `usageWarningIds` in `plugin-runtime`'s `src/phases/usage-data.ts`; an unlisted id counts as `warning:other`. `raisedWarnings()` (the banners standing when the service starts, most of them raised before it listens) and `onWarningRaised` see it with no other change, because every `_warnings` write goes through `pi-warnings.ts`' one `writeWarnings`.
 - **An id built at run time is never listed** (`voice-pack-remove:<packId>`, anything carrying a name, a path or a number): it counts as `other`. The same holds for an error boundary: its `name` is code-owned and its `classify` answers from the dispatcher's own tables, never from a callback id (`packages/logger/CLAUDE.md`).
-- **A new error boundary** passes its `name`; **a new callout** on an event that already has counted ones needs nothing, since its contract id comes from the registered catalog. On any other event `plugin-runtime`'s `withheld-callouts.test.ts` fails until it is in `WITHHELD_CALLOUTS`, when the player's own stop or incident causes or re-arms it or it says how long the race was, or its event is named in the test with the reason it may be counted.
+- **A new error boundary** passes its `name`; **a new callout** on an event that already has counted ones needs nothing, since its contract id comes from the registered catalog. On any other event `iracing-runtime`'s `withheld-callouts.test.ts` fails until it is in `WITHHELD_CALLOUTS`, when the player's own stop or incident causes or re-arms it or it says how long the race was, or its event is named in the test with the reason it may be counted.
 
 ## Never
 

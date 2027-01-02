@@ -45,7 +45,7 @@ const LOCALIZED =
 const NATIVE = { kind: "native" } as const;
 
 function statuses(partial: Partial<NativeAddonStatuses>): NativeAddonStatuses {
-  return { iracing: NATIVE, audio: NATIVE, rasterizer: NATIVE, ...partial };
+  return { sim: NATIVE, audio: NATIVE, rasterizer: NATIVE, ...partial };
 }
 
 const failed = (error: string) => ({ kind: "load-failed", error }) as const;
@@ -218,7 +218,7 @@ describe("diagnoseNativeLoadFailures (#1694)", () => {
     const read = vi.fn(async (): Promise<SmartAppControlState> => "enforcing");
     const diagnosis = diagnoseNativeLoadFailures(
       {
-        iracing: { kind: "mock", reason: "forced" },
+        sim: { kind: "mock", reason: "forced" },
         audio: { kind: "mock", reason: "platform" },
         rasterizer: { kind: "disabled" },
       },
@@ -232,11 +232,11 @@ describe("diagnoseNativeLoadFailures (#1694)", () => {
   it("settles at once, without the registry, when every failure's text matched", async () => {
     const read = vi.fn(async (): Promise<SmartAppControlState> => "not-enforcing");
     const diagnosis = diagnoseNativeLoadFailures(
-      statuses({ iracing: failed(BLOCKED), rasterizer: failed(BARE_CODE) }),
+      statuses({ sim: failed(BLOCKED), rasterizer: failed(BARE_CODE) }),
       read,
     );
 
-    expect(diagnosis.causes).toEqual({ iracing: "application-control", rasterizer: "application-control" });
+    expect(diagnosis.causes).toEqual({ sim: "application-control", rasterizer: "application-control" });
     expect(diagnosis.textCauses).toBe(diagnosis.causes);
     await expect(diagnosis.settled).resolves.toEqual(diagnosis.causes);
     expect(read).not.toHaveBeenCalled();
@@ -259,7 +259,7 @@ describe("diagnoseNativeLoadFailures (#1694)", () => {
         }),
     );
     const diagnosis = diagnoseNativeLoadFailures(
-      statuses({ iracing: failed(LOCALIZED), audio: failed(UNRELATED), rasterizer: failed(BLOCKED) }),
+      statuses({ sim: failed(LOCALIZED), audio: failed(UNRELATED), rasterizer: failed(BLOCKED) }),
       read,
     );
 
@@ -275,7 +275,7 @@ describe("diagnoseNativeLoadFailures (#1694)", () => {
     const causes = await diagnosis.settled;
 
     expect(causes).toEqual({
-      iracing: "application-control",
+      sim: "application-control",
       audio: "application-control",
       rasterizer: "application-control",
     });
@@ -286,18 +286,18 @@ describe("diagnoseNativeLoadFailures (#1694)", () => {
     ["0 / 2", "not-enforcing"],
     ["missing, errored or timed out", "unknown"],
   ])("classifies a localized failure as other when the state reads %s", async (_name, state) => {
-    const diagnosis = diagnoseNativeLoadFailures(statuses({ iracing: failed(LOCALIZED) }), async () => state);
+    const diagnosis = diagnoseNativeLoadFailures(statuses({ sim: failed(LOCALIZED) }), async () => state);
 
-    await expect(diagnosis.settled).resolves.toEqual({ iracing: "other" });
+    await expect(diagnosis.settled).resolves.toEqual({ sim: "other" });
   });
 
   it("keeps a matched failure application-control whatever the registry says", async () => {
     const diagnosis = diagnoseNativeLoadFailures(
-      statuses({ iracing: failed(BLOCKED), audio: failed(UNRELATED) }),
+      statuses({ sim: failed(BLOCKED), audio: failed(UNRELATED) }),
       async () => "not-enforcing",
     );
 
-    await expect(diagnosis.settled).resolves.toEqual({ iracing: "application-control", audio: "other" });
+    await expect(diagnosis.settled).resolves.toEqual({ sim: "application-control", audio: "other" });
   });
 
   it("never rejects: a reader that rejects or throws reads as unknown", async () => {
@@ -315,7 +315,7 @@ describe("diagnoseNativeLoadFailures (#1694)", () => {
   it("never calls the reader during the call itself, so startup never waits on it", () => {
     const read = vi.fn(async (): Promise<SmartAppControlState> => "unknown");
 
-    diagnoseNativeLoadFailures(statuses({ iracing: failed(UNRELATED) }), read);
+    diagnoseNativeLoadFailures(statuses({ sim: failed(UNRELATED) }), read);
 
     expect(read).not.toHaveBeenCalled();
   });
@@ -332,7 +332,7 @@ describe("whenNativeLoadDiagnosed (#1694)", () => {
     const seen: NativeLoadCauses[] = [];
 
     whenNativeLoadDiagnosed(
-      settled({ iracing: "other" }),
+      settled({ sim: "other" }),
       (causes) => seen.push(causes),
       () => undefined,
     );
@@ -340,7 +340,7 @@ describe("whenNativeLoadDiagnosed (#1694)", () => {
     expect(seen).toEqual([]);
     await Promise.resolve();
     await Promise.resolve();
-    expect(seen).toEqual([{ iracing: "other" }]);
+    expect(seen).toEqual([{ sim: "other" }]);
   });
 
   it("routes a throw from onSettled to onError, and swallows a throw from onError", async () => {

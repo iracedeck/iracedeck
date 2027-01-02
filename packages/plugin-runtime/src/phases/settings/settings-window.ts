@@ -16,11 +16,10 @@
  * the global-settings listener and hands the result to its store-ready block,
  * which starts the server (ensureStarted()) and publishes the channel.
  */
-import { SETTINGS_WINDOW_HTML } from "@iracedeck/app-constants";
+import { type CameraGroupUnseenDays, SETTINGS_WINDOW_HTML } from "@iracedeck/app-constants";
 import { createUpdateCheckService } from "@iracedeck/app-updates";
 import { isPressSoundPreviewKind, runPressSoundPreview } from "@iracedeck/audio-feedback";
 import { getPluginVersion, getSimHub, isSimHubReachable } from "@iracedeck/deck-core";
-import { readCurrentCameraGroups } from "@iracedeck/deck-iracing";
 import { getCpuProfileCapture, initializeCpuProfileCapture } from "@iracedeck/diagnostics";
 import {
   getGlobalSettings,
@@ -45,19 +44,22 @@ import {
 import type { UsageDataService } from "@iracedeck/usage-data";
 import { join } from "node:path";
 
-import { isAudioPreviewKind, runAudioPreview } from "../../actions.js";
 import { profilesDirFor } from "../../log-location.js";
-import type { Core, Sim, VoicePacks } from "../../types.js";
+import type { RaceEngineerModule, SimCameraGroups } from "../../product.js";
+import type { Core, VoicePacks } from "../../types.js";
 
 export interface SettingsWindowDeps {
   readonly core: Core;
   /** Built by the store step first: the command handler reads its `path` eagerly. */
   readonly store: Pick<SettingsStore, "path">;
-  readonly voicePacks: VoicePacks;
+  /** Absent without a Race Engineer: the voice pack commands are then left out. */
+  readonly voicePacks: VoicePacks | undefined;
+  /** Its previews are the window's Test buttons. */
+  readonly raceEngineer: Pick<RaceEngineerModule, "runPreview"> | undefined;
   /** The track store's folder (#1112), for the Diagnostics card's Open folder button. */
   readonly trackDataPath: string;
-  /** The sim phase's camera catalog (#1653), for the Camera Groups card's Remove, Remove unseen and Remove all (#1987). */
-  readonly cameraCatalog: Pick<Sim["cameraCatalog"], "remove" | "removeUnseen">;
+  /** The running sim's camera groups (#1653), for the Camera groups card's Remove, Remove unseen and Remove all (#1987). */
+  readonly cameraGroups: SimCameraGroups | undefined;
   /**
    * The usage data service (#1814): the Usage data card's Reset my ID and
    * Delete my data, the one-time ask's "shown" report, and the preview the
@@ -78,8 +80,9 @@ export function initSettingsWindow({
   core,
   store,
   voicePacks,
+  raceEngineer,
   trackDataPath,
-  cameraCatalog,
+  cameraGroups,
   usage,
 }: SettingsWindowDeps): SettingsWindowStep {
   const settingsWindowLogger = core.adapter.createLogger("SettingsWindow");
@@ -134,7 +137,7 @@ export function initSettingsWindow({
         const logger = core.adapter.createLogger("AudioPreview");
 
         if (isPressSoundPreviewKind(kind)) runPressSoundPreview(kind, logger);
-        else if (isAudioPreviewKind(kind)) runAudioPreview(kind, logger);
+        else raceEngineer?.runPreview(kind, logger);
       },
       // Unlike a PI, the window has no implicit device: it names one. Same
       // dispatch as the PI's accordion buttons (suffix per #753, history per #762).
@@ -145,7 +148,7 @@ export function initSettingsWindow({
       storePath: store.path,
       // The voice-pack phase's Rescan, Install, Remove and Open folder commands
       // (#1034, #1100), with the comments that explain them.
-      ...voicePacks.windowCommands,
+      ...voicePacks?.windowCommands,
       // Diagnostics' Capture CPU profile and its Open folder (#1338). Neither takes
       // anything from the page: the duration is the service's, the folder is ours.
       // A press during a capture is refused by the service itself.
@@ -157,17 +160,16 @@ export function initSettingsWindow({
       // folder with the voice-pack phase's directory opener above. The folder
       // is the track store's; the page never names one.
       trackDataPath,
-      // The Camera groups card's Remove button (#1653). The page names a group;
-      // the catalog checks it against its own entries and, when it holds it,
-      // removes, saves and republishes `_cameraCatalog`. No path is involved.
-      removeCameraGroup: (name) => {
-        cameraCatalog.remove(name);
-      },
-      // The card's Remove unseen and Remove all (#1987). The page sends an age;
-      // the groups of the session running right now are read here and kept.
-      removeUnseenCameraGroups: (days) => {
-        cameraCatalog.removeUnseen(days, readCurrentCameraGroups(core.controller.getSessionInfo())?.groups ?? []);
-      },
+      // The Camera groups card's Remove button (#1653), and its Remove unseen
+      // and Remove all (#1987). The page names a group or sends an age; the sim
+      // checks it against its own groups and keeps the running session's. No
+      // path is involved. Left out for a sim without camera groups.
+      ...(cameraGroups
+        ? {
+            removeCameraGroup: (name: string) => cameraGroups.remove(name),
+            removeUnseenCameraGroups: (days: CameraGroupUnseenDays | null) => cameraGroups.removeUnseen(days),
+          }
+        : {}),
       // The Usage data card and the one-time ask (#1814). The package imports
       // no usage code, so the service's members are injected: the ask card was
       // shown (stamps the asked marker), Reset my ID, Delete my data. Each
@@ -203,7 +205,7 @@ export function initSettingsWindow({
     channel: settingsChannel,
     // Every route that opens the window asks the catalog first (#1100).
     openSettingsWindow(options) {
-      voicePacks.refreshCatalog();
+      voicePacks?.refreshCatalog();
 
       return settingsWindow.open(options);
     },

@@ -3236,7 +3236,7 @@ describe("ReplayControl", () => {
       });
 
       it("leaves the indicator's logger to the composition root (#1467)", () => {
-        // plugin-runtime's registerActions sets it once, before any action is constructed.
+        // iracing-runtime's `beforeRegister` sets it once, before any action is constructed.
         expect(busy.setLogger).not.toHaveBeenCalled();
         expect(action["logger"].createScope).not.toHaveBeenCalledWith("ReplayBusy");
       });

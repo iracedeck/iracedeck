@@ -27,8 +27,8 @@ import { silentLogger } from "@iracedeck/logger";
  * that package loads the native addon as a module side effect, which a
  * platform-agnostic, heavily unit-tested package must not do. The values are part
  * of the native contract: keep them in sync with
- * `packages/iracing-native/src/index.ts`. `pointer-move-result.test.ts` in the
- * Stream Deck plugin — which depends on both packages — asserts the two stay
+ * `packages/iracing-native/src/index.ts`. `pointer-move-result.test.ts` in
+ * `iracing-runtime` — which depends on both packages — asserts the two stay
  * identical.
  */
 export const PointerMoveResult = {

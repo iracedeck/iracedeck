@@ -4,6 +4,9 @@ import { cleanupTempBinDirs, createFakeCore } from "../../test-support/fake-host
 import { callLog, implement, resetRecorder, stub } from "../../test-support/recorder.js";
 import { initSettingsWindow } from "./settings-window.js";
 
+vi.mock("@iracedeck/audio-feedback", async (io) =>
+  (await import("../../test-support/module-mocks.js")).recordedModule(io),
+);
 vi.mock("@iracedeck/deck-core", async (io) => (await import("../../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/diagnostics", async (io) =>
   (await import("../../test-support/module-mocks.js")).recordedModule(io),
@@ -15,13 +18,9 @@ vi.mock("@iracedeck/app-updates", async (io) =>
   (await import("../../test-support/module-mocks.js")).recordedModule(io),
 );
 vi.mock("@iracedeck/settings", async (io) => (await import("../../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/iracing-native", async (io) =>
-  (await import("../../test-support/module-mocks.js")).recordedModule(io),
-);
 vi.mock("@iracedeck/audio-native", async (io) =>
   (await import("../../test-support/module-mocks.js")).recordedModule(io),
 );
-vi.mock("../../actions.js", async () => (await import("../../test-support/module-mocks.js")).actionsMock());
 
 const TRACK_DATA_PATH = "C:/data/Track Data";
 
@@ -67,7 +66,8 @@ describe("initSettingsWindow (#1377)", () => {
       store: { path: "C:/settings.json" },
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
-      cameraCatalog: stub("cameraCatalog"),
+      raceEngineer: undefined,
+      cameraGroups: undefined,
       usage: stub("usage"),
     });
 
@@ -91,7 +91,8 @@ describe("initSettingsWindow (#1377)", () => {
       store,
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
-      cameraCatalog: stub("cameraCatalog"),
+      raceEngineer: undefined,
+      cameraGroups: undefined,
       usage: stub("usage"),
     });
 
@@ -109,7 +110,8 @@ describe("initSettingsWindow (#1377)", () => {
       store: { path: "C:/settings.json" },
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
-      cameraCatalog: stub("cameraCatalog"),
+      raceEngineer: undefined,
+      cameraGroups: undefined,
       usage: stub("usage"),
     });
 
@@ -117,60 +119,63 @@ describe("initSettingsWindow (#1377)", () => {
     expect(handlerDeps[0].trackDataPath).toBe(TRACK_DATA_PATH);
   });
 
-  it("routes the Camera groups card's Remove to the sim phase's camera catalog, by name only (#1653)", () => {
+  it("routes the Camera groups card's Remove and Remove unseen to the sim's camera groups (#1653, #1987)", () => {
     const { core } = createFakeCore();
-    const removed: unknown[][] = [];
+    const calls: unknown[][] = [];
 
     initSettingsWindow({
       core,
       store: { path: "C:/settings.json" },
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
-      cameraCatalog: { remove: (...args: unknown[]) => removed.push(args) > 0, removeUnseen: () => false },
+      raceEngineer: undefined,
+      cameraGroups: {
+        remove: (...args) => calls.push(["remove", ...args]),
+        removeUnseen: (...args) => calls.push(["removeUnseen", ...args]),
+      },
       usage: stub("usage"),
     });
 
     expect(handlerDeps).toHaveLength(1);
     (handlerDeps[0].removeCameraGroup as (name: string) => void)("DynamicTV");
-    expect(removed).toEqual([["DynamicTV"]]);
+    const removeUnseen = handlerDeps[0].removeUnseenCameraGroups as (days: number | null) => void;
+    removeUnseen(90);
+    removeUnseen(null);
+
+    expect(calls).toEqual([
+      ["remove", "DynamicTV"],
+      ["removeUnseen", 90],
+      ["removeUnseen", null],
+    ]);
   });
 
-  it("routes Remove unseen with the age and the groups of the session running at the press (#1987)", () => {
+  it("leaves the commands of the parts a product lacks out, and plays only the deck's own previews (#2293)", () => {
     const { core } = createFakeCore();
-    const removed: unknown[][] = [];
-    let sessionInfo: unknown = null;
-    implement("controller.getSessionInfo", () => sessionInfo);
+    implement("isPressSoundPreviewKind", (kind) => kind === "press-tap");
 
-    initSettingsWindow({
+    const step = initSettingsWindow({
       core,
       store: { path: "C:/settings.json" },
-      voicePacks: stub("voicePacks"),
+      voicePacks: undefined,
+      raceEngineer: undefined,
       trackDataPath: TRACK_DATA_PATH,
-      cameraCatalog: {
-        remove: () => false,
-        removeUnseen: (days, keep) => removed.push([days, [...keep]]) > 0,
-      },
+      cameraGroups: undefined,
       usage: stub("usage"),
     });
 
-    const remove = handlerDeps[0].removeUnseenCameraGroups as (days: number | null) => void;
+    for (const command of ["removeCameraGroup", "removeUnseenCameraGroups", "installVoicePack", "refreshVoicePacks"]) {
+      expect(handlerDeps[0], command).not.toHaveProperty(command);
+    }
 
-    remove(90);
-    sessionInfo = {
-      WeekendInfo: { TrackID: 13 },
-      CameraInfo: {
-        Groups: [
-          { GroupNum: 1, GroupName: "Nose" },
-          { GroupNum: 2, GroupName: "Drone" },
-        ],
-      },
-    };
-    remove(null);
+    callLog.length = 0;
+    (handlerDeps[0].previewAudio as (kind: string) => void)("radar");
+    expect(callLog.filter((name) => name.startsWith("run"))).toEqual([]);
+    (handlerDeps[0].previewAudio as (kind: string) => void)("press-tap");
+    expect(callLog.filter((name) => name.startsWith("run"))).toEqual(["runPressSoundPreview"]);
 
-    expect(removed).toEqual([
-      [90, []],
-      [null, ["Nose", "Drone"]],
-    ]);
+    callLog.length = 0;
+    void step.openSettingsWindow();
+    expect(callLog).toEqual(["controller.open"]);
   });
 
   it("publishes the channel of a server that starts later, through the publisher", () => {
@@ -183,7 +188,8 @@ describe("initSettingsWindow (#1377)", () => {
       store: { path: "C:/settings.json" },
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
-      cameraCatalog: stub("cameraCatalog"),
+      raceEngineer: undefined,
+      cameraGroups: undefined,
       usage: stub("usage"),
     });
     (controllerOptions[0].onStarted as (channel: unknown) => void)({ port: 2, token: "t" });
@@ -204,7 +210,8 @@ describe("initSettingsWindow (#1377)", () => {
       store: { path: "C:/settings.json" },
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
-      cameraCatalog: stub("cameraCatalog"),
+      raceEngineer: undefined,
+      cameraGroups: undefined,
       usage: stub("usage"),
     });
     callLog.length = 0;
@@ -245,7 +252,8 @@ describe("initSettingsWindow (#1377)", () => {
       store: { path: "C:/settings.json" },
       voicePacks: stub("voicePacks"),
       trackDataPath: TRACK_DATA_PATH,
-      cameraCatalog: stub("cameraCatalog"),
+      raceEngineer: undefined,
+      cameraGroups: undefined,
       usage,
     });
 

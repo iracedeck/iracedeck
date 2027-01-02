@@ -1,7 +1,7 @@
 /**
  * The usage descriptor of every registered action (#1814, spec §5.3): the
  * action's zod settings schema and the dotted paths to its key and dial mode
- * fields. `plugin-runtime`'s registrations take theirs from here, and usage
+ * fields. `iracing-runtime`'s registrations take theirs from here, and usage
  * data reports an action's settings by `usage-report`'s type rule over that
  * schema and its mode as the mode field's value when it is a member of the
  * field's enum (`other` otherwise, `-` for an action with no mode).

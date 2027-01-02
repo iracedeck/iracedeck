@@ -2,21 +2,13 @@
  * Phase 1 (#1349): the plugin config, the log level, the `Build:` line
  * (#1678), the native components' load report (#1373) and the diagnosis of
  * its causes (#1694), the two run-long monitors, the setup-warning check, the
- * SDK and the event bus — everything later phases read through `Core` — and,
+ * sim's connection and the event bus — everything later phases read through `Core` — and,
  * last, the plugin-state sections of the Telemetry Snapshot (#1387).
  */
 import { getNativeLoadStatus as getAudioNativeLoadStatus } from "@iracedeck/audio-native";
 import { initPluginConfig, type PluginConfig } from "@iracedeck/deck-core";
-import {
-  getController,
-  initializeSDK,
-  isIRacingActive,
-  onIRacingStarted,
-  onIRacingTerminated,
-} from "@iracedeck/deck-iracing";
 import { startMainThreadWatchdog, startResourceMonitor } from "@iracedeck/diagnostics";
 import { initializeEventBus } from "@iracedeck/event-bus";
-import { getNativeLoadStatus as getIRacingNativeLoadStatus } from "@iracedeck/iracing-native";
 import { type ILogger, LogLevel } from "@iracedeck/logger";
 import { getResvgLoadStatus } from "@iracedeck/rasterizer";
 import { getGlobalSettings, onGlobalSettingsChange, validateSetupWarningPatterns } from "@iracedeck/settings";
@@ -26,12 +18,14 @@ import { join } from "node:path";
 import { formatBuildLine, readBuildInfo } from "../build-info.js";
 import { requireLogLocation } from "../log-location.js";
 import {
+  nativeAddonNames,
   type NativeAddonStatuses,
   nativeLoadFollowUpLines,
   type NativeLoadLogLine,
   nativeLoadLogLines,
 } from "../native-addons.js";
 import { diagnoseNativeLoadFailures, whenNativeLoadDiagnosed } from "../native-load-cause.js";
+import type { PluginProduct } from "../product.js";
 import {
   applySimulatedNativeBlock,
   SIMULATE_NATIVE_BLOCK_ENV,
@@ -41,8 +35,12 @@ import { readSmartAppControlState } from "../smart-app-control.js";
 import { registerStateSections } from "../state-sections.js";
 import type { Core, PluginHost } from "../types.js";
 
-export function initCore(host: PluginHost): Core {
+export function initCore<EngineerRuntime>(
+  host: PluginHost,
+  product: Pick<PluginProduct<EngineerRuntime>, "sim" | "raceEngineer">,
+): Core {
   const { adapter } = host;
+  const { sim } = product;
 
   // Load build-time config (version, platform)
   const pluginConfig: PluginConfig = JSON.parse(readFileSync(join(host.binDir, "config.json"), "utf-8"));
@@ -64,7 +62,7 @@ export function initCore(host: PluginHost): Core {
   // Name the build that wrote this log (#1678): the first line after the level
   // is applied, so before the native-addon errors and the watchdog's start, and
   // at info whatever `debugLogging` says, since the logs support receives are
-  // info logs. Written again at every iRacing session start (below), because a
+  // info logs. Written again at every sim start (below), because a
   // file the host cuts by day or by size may hold a session but not the start.
   const buildLogger = adapter.createLogger("Build");
   const logBuildLine = (): void => {
@@ -103,9 +101,11 @@ export function initCore(host: PluginHost): Core {
 
     for (const { level, message } of lines) nativeLogger[level](message);
   };
+  const addonNames = nativeAddonNames(sim.native);
   const simulation = applySimulatedNativeBlock(
+    addonNames,
     {
-      iracing: getIRacingNativeLoadStatus(),
+      sim: sim.native.loadStatus(),
       audio: getAudioNativeLoadStatus(),
       rasterizer: __FEATURE_PNG_RASTERIZATION__ ? getResvgLoadStatus() : { kind: "disabled" },
     },
@@ -115,17 +115,18 @@ export function initCore(host: PluginHost): Core {
   const nativeAddons: NativeAddonStatuses = simulation.statuses;
 
   if (simulation.simulated.length > 0) {
-    writeNativeLoadLines([{ level: "warn", message: simulatedNativeBlockLine(simulation.simulated) }]);
+    writeNativeLoadLines([{ level: "warn", message: simulatedNativeBlockLine(addonNames, simulation.simulated) }]);
   }
 
   const nativeLoadDiagnosis = diagnoseNativeLoadFailures(nativeAddons, () => readSmartAppControlState());
 
-  writeNativeLoadLines(nativeLoadLogLines(nativeAddons, nativeLoadDiagnosis.textCauses));
+  writeNativeLoadLines(nativeLoadLogLines(sim.native, nativeAddons, nativeLoadDiagnosis.textCauses));
 
   if (nativeLoadDiagnosis.causes === undefined) {
     whenNativeLoadDiagnosed(
       nativeLoadDiagnosis,
-      (causes) => writeNativeLoadLines(nativeLoadFollowUpLines(nativeAddons, nativeLoadDiagnosis.textCauses, causes)),
+      (causes) =>
+        writeNativeLoadLines(nativeLoadFollowUpLines(sim.native, nativeAddons, nativeLoadDiagnosis.textCauses, causes)),
       (err) => adapter.createLogger("NativeAddons").error(`Could not report the native components' load: ${err}`),
     );
   }
@@ -143,20 +144,20 @@ export function initCore(host: PluginHost): Core {
 
   // Report the plugin's own CPU, event-loop and memory use into its log (#1338):
   // one WARN with the numbers after three high minutes, an INFO on recovery, and
-  // a summary at each iRacing exit. It samples at both session edges too, so
+  // a summary at each exit of the sim. It samples at both session edges too, so
   // every interval lies wholly inside or outside a session. The app-monitor
   // hooks are injected, as the window service's are (#1176).
   startResourceMonitor({
     logger: adapter.createLogger("ResourceMonitor"),
-    onSessionStart: onIRacingStarted,
-    onSessionEnd: onIRacingTerminated,
-    isSessionActive: isIRacingActive,
+    onSessionStart: sim.process.onStarted,
+    onSessionEnd: sim.process.onExited,
+    isSessionActive: sim.process.isRunning,
   });
 
-  // Repeat the `Build:` line at each iRacing session start (#1678), beside the
+  // Repeat the `Build:` line at each start of the sim (#1678), beside the
   // resource monitor's session edge, so the line sits next to the session in a
   // per-day or size-cut log file. The app monitor fires once per session.
-  onIRacingStarted(logBuildLine);
+  sim.process.onStarted(logBuildLine);
 
   // Banner a broken setup-warning regex pattern (issue #625). Validating on every
   // settings change gives immediate PI feedback when a user types an invalid
@@ -170,11 +171,12 @@ export function initCore(host: PluginHost): Core {
   onGlobalSettingsChange(applySetupWarningValidation);
   applySetupWarningValidation();
 
-  // Initialize the SDK singleton
-  initializeSDK(adapter.createLogger("iRacingSDK"));
+  // Connect to the sim, which also installs the sim connection the base
+  // action classes read, so before any action can register (#1351)
+  sim.connect((scope) => adapter.createLogger(scope));
 
-  // Initialize the event bus BEFORE any publisher (sim-events-iracing) or
-  // subscriber (actions) exist. Must land before sdk translator + actions so
+  // Initialize the event bus BEFORE any publisher (the sim's translator) or
+  // subscriber (actions) exist. Must land before translator + actions so
   // both sides can see the bus.
   const bus = initializeEventBus(adapter.createLogger("EventBus"));
 
@@ -184,19 +186,19 @@ export function initCore(host: PluginHost): Core {
     binDir: host.binDir,
     logLocation,
     bus,
-    controller: getController(),
+    sim,
     nativeAddons,
     nativeLoadDiagnosis,
     features: pluginConfig.featureFlags?.features ?? {},
   };
 
   // Name the plugin-state sections Take Snapshot collects (#1387). Last in this
-  // phase and in no order against the later ones: registering only stores four
-  // functions, and each reader answers for a subsystem that has not started
+  // phase and in no order against the later ones: registering only stores the
+  // readers, and each reader answers for a subsystem that has not started
   // (`initialized: false`, or the schema defaults for the settings), so the
   // translator, the scenario engine and the settings store may come up after
   // it. The environment reader keeps `core` and reads it at the press.
-  registerStateSections(core);
+  registerStateSections(core, product.raceEngineer);
 
   return core;
 }

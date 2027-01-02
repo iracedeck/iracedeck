@@ -7,19 +7,18 @@
  * two different moments: once ~15 s after the first global-settings arrival
  * (the #870 startup grace that lets the sim-running signals settle — the
  * store-ready block arms the notices and starts that timer), and again
- * whenever iRacing exits — a due changelog is never opened over a live
+ * whenever the sim exits — a due changelog is never opened over a live
  * session, it defers (nothing persisted) and stays pending until the sim is
  * gone. `runVersionCheck` is naturally idempotent across these calls: once a
  * version is persisted, later calls decide `skip`.
  *
  * Building the notices has no side effects. The phase registers `onSimExited`
- * with `onIRacingTerminated` itself, as its first call; the store-ready block
+ * with the sim's `onExited` itself, as its first call; the store-ready block
  * calls `arm` with the settings-window opener, which does not exist yet when
  * the notices are built, so nothing runs before the store has settled.
  */
 import { runVersionCheck, shouldOpenChangelog } from "@iracedeck/app-updates";
 import { getPluginPlatform, getPluginVersion } from "@iracedeck/deck-core";
-import { isIRacingActive } from "@iracedeck/deck-iracing";
 import type { ILogger } from "@iracedeck/logger";
 import {
   FIRST_RUN_VERSION_KEY,
@@ -37,8 +36,8 @@ import type { Core } from "../../types.js";
 export type OpenSettingsWindow = (options?: SettingsWindowOpenOptions) => Promise<unknown>;
 
 export interface StartupNoticesDeps {
-  /** The changelog check reads the connected deck type and opens its URL through the adapter. */
-  readonly core: Pick<Core, "host" | "adapter">;
+  /** The changelog check reads the connected deck type and opens its URL through the adapter; both checks ask whether the sim runs. */
+  readonly core: Pick<Core, "host" | "adapter" | "sim">;
   /** The `VersionCheck` logger both checks write to. */
   readonly logger: ILogger;
   /**
@@ -59,7 +58,7 @@ export interface StartupNotices {
    * before the store has settled, and the window is built after the notices.
    */
   arm(openSettingsWindow: OpenSettingsWindow): void;
-  /** `onIRacingTerminated`'s handler: re-run when an open is still pending. */
+  /** The handler of the sim's exit: re-run when an open is still pending. */
   onSimExited(): void;
 }
 
@@ -71,7 +70,7 @@ export function createStartupNotices({ core, logger, onGettingStartedOpened }: S
    * Serialises the two entry points (the grace timer and `onSimExited`).
    * `runFirstRunCheck` persists only once the window has opened, so its own
    * "already resolved" guard is blind for the whole browser-spawn duration —
-   * long enough for the startup-grace timer and an iRacing exit to both decide
+   * long enough for the startup-grace timer and a sim exit to both decide
    * "open" and spawn two windows.
    */
   function runStartupNotices(): Promise<void> {
@@ -111,7 +110,7 @@ export function createStartupNotices({ core, logger, onGettingStartedOpened }: S
       firstRunVersion: settings[FIRST_RUN_VERSION_KEY],
       lastSeenVersion: settings._lastSeenVersion,
       migrationPending: settings[MIGRATION_PENDING_KEY],
-      isSimRunning: isIRacingActive,
+      isSimRunning: core.sim.process.isRunning,
       persist: (partial) => updateGlobalSettings(partial),
       openGettingStarted: () => open({ pane: GETTING_STARTED_PANE }),
       logger,
@@ -131,7 +130,7 @@ export function createStartupNotices({ core, logger, onGettingStartedOpened }: S
       lastOpenedAt: typeof settings._lastChangelogOpenedAt === "number" ? settings._lastChangelogOpenedAt : undefined,
       ecosystem: getPluginPlatform(),
       deviceType: core.host.extension?.getConnectedDeviceType(),
-      isSimRunning: isIRacingActive,
+      isSimRunning: core.sim.process.isRunning,
       persist: (version) => updateGlobalSettings({ _lastSeenVersion: version }),
       persistOpenedAt: (timestamp) => updateGlobalSettings({ _lastChangelogOpenedAt: timestamp }),
       openUrl: (url) => core.adapter.openUrl(url),
@@ -144,11 +143,11 @@ export function createStartupNotices({ core, logger, onGettingStartedOpened }: S
     arm(open) {
       openSettingsWindow = open;
     },
-    // Re-run the check when iRacing exits so a changelog deferred mid-session
+    // Re-run the check when the sim exits so a changelog deferred mid-session
     // opens right after the session ends (issue #870) — on hosts without
-    // app-monitoring events, via the app monitor's SDK-disconnect fallback. The
-    // app monitor notifies after the running flag and the SDK connection are
-    // already down, so the isSimRunning gate reads false here. Gated on an open
+    // app-monitoring events, via the sim's disconnect. The sim
+    // notifies after it already answers that it is not running, so the
+    // isSimRunning gate reads false here. Gated on an open
     // actually being pending: once the version is persisted (or on a pre-release
     // build) every later sim exit would otherwise re-run a dead check and log
     // "Version up to date" for the whole process lifetime.

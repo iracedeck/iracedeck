@@ -17,8 +17,8 @@
  * 4. `initSettingsStore` — the file store and its exit flush, adjacent.
  * 5. `initSettingsWindow` — the channel publisher, the CPU profile capture, the update check,
  *    the controller and `openSettingsWindow`; it reads the store's path eagerly, and hands the
- *    window the track data folder (#1112) for its Open folder button, the sim phase's camera
- *    catalog (#1653) for the Camera groups card's Remove button, and the usage data service
+ *    window the track data folder (#1112) for its Open folder button, the running sim's
+ *    camera groups (#1653) for the Camera groups card's Remove button, and the usage data service
  *    (#1814) for the Usage data card's commands and its preview.
  * 6. `createStoreReadyStep` — the one-shot block, which arms the notices with the window's opener,
  *    publishes the settings file's and the track data folder's paths, and starts the window's server.
@@ -26,14 +26,14 @@
  *    composed from the steps above.
  *
  * Each step's constructor is either free of side effects or makes exactly the
- * recorded calls `start-plugin.test.ts` pins for it, so the phase's call order
+ * recorded calls `iracing-runtime`'s `start-plugin.test.ts` pins for it, so the phase's call order
  * is the order of the lines below.
  */
-import { onIRacingTerminated } from "@iracedeck/deck-iracing";
 import { onGlobalSettingsChange } from "@iracedeck/settings";
 import type { UsageData } from "@iracedeck/usage-data";
 
-import type { Audio, Core, Settings, Sim, TrackData, VoicePacks } from "../types.js";
+import type { ActionCatalog, RaceEngineerModule, SimCameraGroups } from "../product.js";
+import type { Audio, Core, Settings, TrackData, VoicePacks } from "../types.js";
 import { createAudioDeviceSync } from "./settings/audio-devices.js";
 import { createPropertyInspectorAppearHandler, createSettingsListener } from "./settings/listeners.js";
 import { createNativeAddonWarnings } from "./settings/native-addon-warnings.js";
@@ -42,13 +42,20 @@ import { initSettingsWindow } from "./settings/settings-window.js";
 import { createStartupNotices } from "./settings/startup-notices.js";
 import { createStoreReadyStep } from "./settings/store-ready.js";
 
+export interface SettingsDeps {
+  readonly actions: Pick<ActionCatalog, "migrateRetiredBindings">;
+  readonly audio: Audio;
+  readonly raceEngineer: Pick<RaceEngineerModule, "runPreview"> | undefined;
+  /** Absent without a Race Engineer. */
+  readonly voicePacks: VoicePacks | undefined;
+  readonly trackData: Pick<TrackData, "directory">;
+  readonly cameraGroups: SimCameraGroups | undefined;
+  readonly usage: Pick<UsageData, "service">;
+}
+
 export function initSettings(
   core: Core,
-  audio: Audio,
-  voicePacks: VoicePacks,
-  trackData: Pick<TrackData, "directory">,
-  sim: Pick<Sim, "cameraCatalog">,
-  usage: Pick<UsageData, "service">,
+  { actions, audio, raceEngineer, voicePacks, trackData, cameraGroups, usage }: SettingsDeps,
 ): Settings {
   // A native component that failed to load gets an error banner (#1373), worded
   // by its cause (#1694). The cause may still be being diagnosed, so the listener
@@ -56,6 +63,7 @@ export function initSettings(
   // they are also set once when the diagnosis settles, so they do not wait for
   // the next arrival.
   const nativeAddonWarnings = createNativeAddonWarnings({
+    sim: core.sim.native,
     statuses: core.nativeAddons,
     diagnosis: core.nativeLoadDiagnosis,
     createLogger: () => core.adapter.createLogger("NativeAddons"),
@@ -69,9 +77,9 @@ export function initSettings(
     onGettingStartedOpened: () => usage.service.markAskedAfterFirstRun(),
   });
 
-  // Re-run the startup notices when iRacing exits (issue #870) — see
+  // Re-run the startup notices when the sim exits (issue #870) — see
   // `onSimExited` for when that is pending.
-  onIRacingTerminated(notices.onSimExited);
+  core.sim.process.onExited(notices.onSimExited);
 
   const store = initSettingsStore(core);
   const trackDataPath = trackData.directory;
@@ -79,11 +87,20 @@ export function initSettings(
     core,
     store,
     voicePacks,
+    raceEngineer,
     trackDataPath,
-    cameraCatalog: sim.cameraCatalog,
+    cameraGroups,
     usage: usage.service,
   });
-  const storeReady = createStoreReadyStep({ audio, voicePacks, store, trackDataPath, settingsWindow, notices });
+  const storeReady = createStoreReadyStep({
+    actions,
+    audio,
+    voicePacks,
+    store,
+    trackDataPath,
+    settingsWindow,
+    notices,
+  });
 
   onGlobalSettingsChange(
     createSettingsListener({ audioDevices, storeReady, voicePacks, nativeAddonWarnings: nativeAddonWarnings.current }),

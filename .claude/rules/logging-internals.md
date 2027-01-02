@@ -5,6 +5,7 @@ paths:
   - "packages/audio-service/**"
   - "packages/deck-adapter-*/**"
   - "packages/plugin-runtime/**"
+  - "packages/iracing-runtime/src/sim.ts"
 ---
 # Log gating, files and diagnostic lines
 

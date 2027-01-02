@@ -15,7 +15,7 @@
  * can see the actions: `iracing-actions`' `actions/deprecations.test.ts`
  * (every stored value parses through the owning schema to the canonical value,
  * `unsetValue` is the schema default, every choice is a real option with its
- * exact label) and `plugin-runtime`'s `actions.test.ts` (every UUID is
+ * exact label) and `iracing-runtime`'s `actions.test.ts` (every UUID is
  * registered, every `actionName` is the manifests' `Name`).
  *
  * Adding a deprecation is one entry. A rule exists only where there is

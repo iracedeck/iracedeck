@@ -30,6 +30,7 @@ import { reconcileWarnings } from "@iracedeck/settings";
 
 import { evaluateNativeAddonWarnings, type NativeAddonStatuses, type NativeLoadCauses } from "../../native-addons.js";
 import { type NativeLoadDiagnosis, whenNativeLoadDiagnosed } from "../../native-load-cause.js";
+import type { SimNativeAddon } from "../../product.js";
 
 /**
  * Raise the banners in one write, whatever their number. Set-only: the scope is
@@ -52,6 +53,8 @@ export interface NativeAddonWarnings {
 }
 
 export interface NativeAddonWarningsDeps {
+  /** The sim's add-on: its banner's ID and words. */
+  readonly sim: SimNativeAddon;
   readonly statuses: NativeAddonStatuses;
   readonly diagnosis: NativeLoadDiagnosis;
   /** Called only when setting the banners threw, so a healthy start makes no logger. */
@@ -60,6 +63,7 @@ export interface NativeAddonWarningsDeps {
 
 /** Building it has no side effects. */
 export function createNativeAddonWarnings({
+  sim,
   statuses,
   diagnosis,
   createLogger,
@@ -67,7 +71,7 @@ export function createNativeAddonWarnings({
   // The causes are fixed once settled, so the records are computed once.
   let memo: readonly PiWarning[] | undefined;
   const evaluate = (causes: NativeLoadCauses): readonly PiWarning[] =>
-    (memo ??= evaluateNativeAddonWarnings(statuses, causes));
+    (memo ??= evaluateNativeAddonWarnings(sim, statuses, causes));
 
   return {
     current() {

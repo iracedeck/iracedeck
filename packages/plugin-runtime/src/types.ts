@@ -8,11 +8,8 @@ import type { LogLocation, ProfileSwitchSessionKind } from "@iracedeck/app-const
 import type { AudioAssetsManifest } from "@iracedeck/audio-scenarios";
 import type { CalloutScript } from "@iracedeck/callout-script";
 import type { BaseAction, IDeckPlatformAdapter, PlatformFeatureFlags } from "@iracedeck/deck-core";
-import type { CameraCatalogService, getController } from "@iracedeck/deck-iracing";
 import type { IEventBus } from "@iracedeck/event-bus";
-import type { IRacingNative } from "@iracedeck/iracing-native";
 import type { ILogger } from "@iracedeck/logger";
-import type { SimRuntime } from "@iracedeck/race-engineer-wiring";
 import type { ReplaySessionStore } from "@iracedeck/replay-store";
 import type { SettingsStore } from "@iracedeck/settings";
 import type {
@@ -21,11 +18,12 @@ import type {
   SettingsWindowOpenOptions,
 } from "@iracedeck/settings-window";
 import type { TrackStore } from "@iracedeck/track-store";
-import type { UsageActionDescriptor, UsageSim } from "@iracedeck/usage-data";
+import type { UsageActionDescriptor } from "@iracedeck/usage-data";
 import type { VoicePackInstaller, VoicePackLaunchStep, VoicePackService } from "@iracedeck/voice-packs";
 
 import type { NativeAddonStatuses } from "./native-addons.js";
 import type { NativeLoadDiagnosis } from "./native-load-cause.js";
+import type { RaceEngineerModule, RunningSim, SimInput, SimModule } from "./product.js";
 
 /**
  * One `adapter.registerAction` call: the UUID, the logger scope it always
@@ -51,9 +49,9 @@ export interface ActionRegistration {
 
 /**
  * What a host extension reads of the running sim (#1500), so a plugin shell
- * imports no sim package. Built by `initSim` over the sim's translator; the
- * Race Engineer reads the sim through `SimRuntime` instead, and nothing a deck
- * host needs is added there (#1378).
+ * imports nothing of a sim but its product. Part of the `RunningSim`; the Race
+ * Engineer reads the sim through a runtime of its own instead, and nothing a
+ * deck host needs is added there (#1378).
  */
 export interface HostSim {
   /** The current session's kind (#1111), or null when there is no session or its type is not one the sim's classifier knows. */
@@ -116,9 +114,14 @@ export interface Core {
   readonly binDir: string;
   readonly logLocation: LogLocation;
   readonly bus: IEventBus;
-  readonly controller: ReturnType<typeof getController>;
   /**
-   * How each native component loaded (#1373): the two addons and, since #1694,
+   * The product's sim. Whether the plugin is connected to it is deck-core's
+   * `getSimConnection().isConnected()`; what it started is `Sim.running`.
+   */
+  readonly sim: SimModule;
+  /**
+   * How each native component loaded (#1373): the sim's and the audio's
+   * addons and, since #1694,
    * resvg (`disabled` when the build's `pngRasterization` flag is off). Read once
    * at startup; fixed for the run.
    */
@@ -151,33 +154,32 @@ export interface TrackData {
   readonly directory: string;
 }
 
-/**
- * Phase 3's handoff (#1378, #1500, #1814): the running sim, read through three
- * interfaces — the Race Engineer's `runtime`, the host extension's `host` and
- * the usage data client's `usage` — and the camera catalog (#1653), which the
- * settings window removes from and the services phase records into and
- * publishes.
- */
-export interface Sim {
-  readonly runtime: SimRuntime;
-  readonly host: HostSim;
-  /** What the usage data client reads of the sim (#1814, spec §5.4); `initUsageData` takes it. */
-  readonly usage: UsageSim;
-  readonly cameraCatalog: CameraCatalogService;
+/** The Race Engineer a product has, with the runtime its sim made for it. */
+export interface StartedEngineer<EngineerRuntime = unknown> {
+  readonly module: RaceEngineerModule<EngineerRuntime>;
+  readonly runtime: EngineerRuntime;
 }
 
-/** Phase 4's handoff: the native input layer, used again by window focus (phase 11) and the elevation check (phase 12). */
-export interface Input {
-  readonly native: IRacingNative;
+/** Phase 3's handoff (#1378, #1500, #1814, #2293): the running sim, and the Race Engineer's runtime over it. */
+export interface Sim<EngineerRuntime = unknown> {
+  readonly running: RunningSim<EngineerRuntime>;
+  /** Absent when the product has no Race Engineer. */
+  readonly engineer?: StartedEngineer<EngineerRuntime>;
 }
+
+/** Phase 4's handoff: the sim's input, used again by window focus and the mouse pointer (phase 11) and by what follows the sim (phase 12). */
+export type Input = SimInput;
 
 /** Phase 5's handoff. */
 export interface Audio {
   /** `<plugin>/assets/audio`, the first and highest-precedence audio root. */
   readonly rootDir: string;
-  readonly featureGateLogger: ILogger;
-  /** Arms the live Race Engineer / Radar gate sync (#1007); called from the settings store-ready block. */
-  readonly armFeatureGateSync: () => void;
+  /** The Race Engineer and Radar gates; absent when the product has no Race Engineer. */
+  readonly featureGates?: {
+    readonly logger: ILogger;
+    /** Arms the live gate sync (#1007); called from the settings store-ready block. */
+    readonly arm: () => void;
+  };
 }
 
 /**

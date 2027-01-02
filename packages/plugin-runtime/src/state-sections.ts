@@ -3,22 +3,20 @@
  *
  * Take Snapshot writes what the plugin had computed at the press beside the
  * telemetry it computed it from. Each owning package exports a reader for its
- * own state; this module registers the four with `@iracedeck/diagnostics`'
+ * own state; this module registers them with `@iracedeck/diagnostics`'
  * registry, which imports none of them. The order here is the key order in the
  * file: `environment`, `settings`, `sim`, `raceEngineer`.
  *
  * Registering stores functions and reads nothing. Every reader answers for a
  * subsystem that has not started (`{ initialized: false }`, or the schema
- * defaults for the settings), so the four are registered together at the end
+ * defaults for the settings), so they are registered together at the end
  * of `initCore`, with no ordering against the phases that start those
  * subsystems later. A snapshot from a plugin whose scenario engine never
  * started says so instead of lacking the section.
  *
  * Decision record: `docs/superpowers/specs/2026-10-10-issue-1387-snapshot-plugin-state.md`.
  */
-import { raceEngineerStateHeadline, readRaceEngineerState } from "@iracedeck/audio-scenarios/pit-crew";
-import type { HostApplication } from "@iracedeck/deck-core";
-import { hasElevationMismatch, isIRacingActive } from "@iracedeck/deck-iracing";
+import { getSimConnection, type HostApplication } from "@iracedeck/deck-core";
 import { type HeadlineRow, registerStateSection } from "@iracedeck/diagnostics";
 import {
   getSettingsStoreSource,
@@ -26,10 +24,10 @@ import {
   readSettingsForSnapshot,
   type SettingsStoreSource,
 } from "@iracedeck/settings";
-import { readSimState, simStateHeadline } from "@iracedeck/sim-events-iracing";
 
 import { readBuildInfo } from "./build-info.js";
-import { type NativeAddon, type NativeAddonSnapshot, snapshotNativeAddons } from "./native-addons.js";
+import { type NativeAddonSnapshot, snapshotNativeAddons } from "./native-addons.js";
+import type { RaceEngineerModule } from "./product.js";
 import type { Core } from "./types.js";
 
 /**
@@ -60,10 +58,10 @@ export type EnvironmentState = {
   windows: string;
   /** `os.arch()`, e.g. "x64" (#1678). */
   arch: string;
-  /** Whether the SDK controller is connected to iRacing's telemetry. */
-  sdkConnected: boolean;
-  /** Whether the app monitor sees iRacing running. */
-  iRacingActive: boolean;
+  /** Whether the plugin is connected to the sim and reads it. */
+  simConnected: boolean;
+  /** Whether the sim's program is seen running. */
+  simRunning: boolean;
   /** The elevation check's verdict (#976). `false` also while no probe has answered. */
   elevationMismatch: boolean;
   /**
@@ -75,7 +73,7 @@ export type EnvironmentState = {
   /** How the cache was filled: "file", "host" (migrated from the deck host) or "fresh"; `null` until it is ready. */
   settingsStoreSource: SettingsStoreSource | null;
   /**
-   * How each native component loaded (#1373): the two addons and, since #1694,
+   * How each native component loaded (#1373), the sim's add-on under its own key: the two addons and, since #1694,
    * the `rasterizer` (resvg). `native`, `mock` with its reason (`platform` or
    * `forced`), `disabled` (the rasterizer in a build without PNG rasterization),
    * or `load-failed` — which is why a snapshot from a broken install has no
@@ -83,12 +81,12 @@ export type EnvironmentState = {
    * refused the file, `other`, or `pending` while the diagnosis is out. Never
    * the load error: it names the `.node` path.
    */
-  nativeAddons: Record<NativeAddon, NativeAddonSnapshot>;
+  nativeAddons: Record<string, NativeAddonSnapshot>;
 };
 
 /**
  * Reads the environment NOW. Called by the collector at the press, never at
- * registration: the SDK connects, iRacing starts and the settings load long
+ * registration: the sim starts and connects and the settings load long
  * after `initCore`, so a value captured there would describe startup.
  */
 function readEnvironment(core: Core): EnvironmentState {
@@ -101,12 +99,12 @@ function readEnvironment(core: Core): EnvironmentState {
     hostApplication: build.hostApplication,
     windows: build.windows,
     arch: build.arch,
-    sdkConnected: core.controller.getConnectionStatus(),
-    iRacingActive: isIRacingActive(),
-    elevationMismatch: hasElevationMismatch(),
+    simConnected: getSimConnection().isConnected(),
+    simRunning: core.sim.process.isRunning(),
+    elevationMismatch: core.sim.process.hasElevationMismatch(),
     settingsStoreReady: isSettingsStoreReady(),
     settingsStoreSource: getSettingsStoreSource(),
-    nativeAddons: snapshotNativeAddons(core.nativeAddons, core.nativeLoadDiagnosis.causes),
+    nativeAddons: snapshotNativeAddons(core.sim.native, core.nativeAddons, core.nativeLoadDiagnosis.causes),
   };
 }
 
@@ -119,14 +117,18 @@ function environmentHeadline(state: EnvironmentState): HeadlineRow[] {
 }
 
 /**
- * Registers the four plugin-state sections for the Telemetry Snapshot, in the
+ * Registers the plugin-state sections for the Telemetry Snapshot, in the
  * order the file lists them. Call it once per run: the registry refuses a name
  * registered twice, since two owners for one section is a wiring bug.
  *
- * `core` is kept only by the `environment` reader, which asks its controller
- * for the connection status at each press.
+ * `core` is kept only by the `environment` reader, which asks for the
+ * connection at each press. A product without a Race Engineer has no
+ * `raceEngineer` section.
  */
-export function registerStateSections(core: Core): void {
+export function registerStateSections(
+  core: Core,
+  raceEngineer: Pick<RaceEngineerModule, "stateSection"> | undefined,
+): void {
   registerStateSection<EnvironmentState>("environment", {
     read: () => readEnvironment(core),
     headline: environmentHeadline,
@@ -139,8 +141,7 @@ export function registerStateSections(core: Core): void {
   // one-line summary of 200 settings.
   registerStateSection("settings", { read: () => readSettingsForSnapshot() });
 
-  registerStateSection("sim", { read: readSimState, headline: simStateHeadline });
+  registerStateSection("sim", core.sim.stateSection);
 
-  // From the `pit-crew` subpath: the package's root barrel stays free of sim imports.
-  registerStateSection("raceEngineer", { read: readRaceEngineerState, headline: raceEngineerStateHeadline });
+  if (raceEngineer) registerStateSection("raceEngineer", raceEngineer.stateSection);
 }

@@ -245,7 +245,12 @@ describe("createPluginRollupConfig", () => {
 
       expect(vi.mocked(typescript)).toHaveBeenCalledTimes(1);
       expect(vi.mocked(typescript).mock.calls[0][0]).toMatchObject({
-        include: ["src/**/*.ts", "../iracing-actions/src/**/*.ts", "../plugin-runtime/src/**/*.ts"],
+        include: [
+          "src/**/*.ts",
+          "../iracing-actions/src/**/*.ts",
+          "../iracing-runtime/src/**/*.ts",
+          "../plugin-runtime/src/**/*.ts",
+        ],
         noEmitOnError: true,
       });
     });

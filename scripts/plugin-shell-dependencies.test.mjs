@@ -3,7 +3,7 @@
 // Since #1349 a shell is its adapter plus `startPlugin`: the composition root is
 // `@iracedeck/plugin-runtime`, and the bundle's other packages are reached
 // through it. Rollup resolves every import from the importing file's real path,
-// so an import made inside `plugin-runtime` or `iracing-actions` is resolved
+// so an import made inside `plugin-runtime`, `iracing-runtime` or `iracing-actions` is resolved
 // through THEIR links, never the shell's; a native external is installed in
 // `bin/` from whichever workspace package declares it (`scripts/lib/runtime-deps.mjs`);
 // and turbo orders the shell's build after everything `plugin-runtime` and

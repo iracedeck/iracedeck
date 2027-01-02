@@ -118,10 +118,11 @@ const REPO = "/@repo";
  */
 const ALLOWED = {
   "packages/plugin-build/src/plugin-rollup.mjs": {
-    reaches: ["iracing-actions", "plugin-runtime"],
+    reaches: ["iracing-actions", "iracing-runtime", "plugin-runtime"],
     reason:
-      "the shared plugin Rollup config (#1349). Its TypeScript include globs `../iracing-actions/src/**/*.ts` and " +
-      "`../plugin-runtime/src/**/*.ts` are relative to the calling plugin's directory and compile the two " +
+      "the shared plugin Rollup config (#1349). Its TypeScript include globs `../iracing-actions/src/**/*.ts`, " +
+      "`../iracing-runtime/src/**/*.ts` and `../plugin-runtime/src/**/*.ts` are relative to the calling plugin's " +
+      "directory and compile the three " +
       "raw-TypeScript packages into each bundle",
   },
   "packages/plugin-build/src/sources.mjs": {

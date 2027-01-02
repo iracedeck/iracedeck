@@ -9,8 +9,8 @@
  *   version it is ignored completely: nothing is simulated and nothing is
  *   logged, so no released build reacts to an environment variable a user may
  *   have left set (the rule #1814 applied to its own dev switch).
- * - **The value** is a comma-separated list of `iracing`, `audio` and
- *   `rasterizer`; case and whitespace are ignored, and so are unknown tokens.
+ * - **The value** is a comma-separated list of the sim's own key (`iracing`),
+ *   `audio` and `rasterizer`; case and whitespace are ignored, and so are unknown tokens.
  * - **What it does.** Each named component's status is replaced, after the real
  *   one was read, by a `load-failed` whose error is the 4551 sentence marked
  *   `[simulated]`, so the text classifier decides `application-control` with
@@ -33,8 +33,11 @@ export const SIMULATE_NATIVE_BLOCK_ENV = "IRACEDECK_SIMULATE_NATIVE_BLOCK";
 /** The error a simulated component reports: the 4551 sentence the classifier matches, marked as simulated. */
 export const SIMULATED_BLOCK_ERROR = "[simulated] An Application Control policy has blocked this file.";
 
+/** What each component goes by in the switch and its log line: `nativeAddonNames`. */
+type NativeAddonNames = Readonly<Record<NativeAddon, string>>;
+
 /** The components the switch can name, in the order the log lists them. */
-const COMPONENTS: readonly NativeAddon[] = ["iracing", "audio", "rasterizer"];
+const COMPONENTS: readonly NativeAddon[] = ["sim", "audio", "rasterizer"];
 
 export interface SimulatedNativeBlock {
   /** The statuses to use: the real ones, with each simulated component's replaced. */
@@ -58,10 +61,10 @@ export function isSimulatedBlock(status: NativeAddonStatuses[NativeAddon]): bool
 }
 
 /** The known components a switch value names, in order, each once. */
-function namedComponents(value: string): NativeAddon[] {
+function namedComponents(names: NativeAddonNames, value: string): NativeAddon[] {
   const tokens = new Set(value.split(",").map((token) => token.trim().toLowerCase()));
 
-  return COMPONENTS.filter((component) => tokens.has(component));
+  return COMPONENTS.filter((component) => tokens.has(names[component]));
 }
 
 /**
@@ -70,6 +73,7 @@ function namedComponents(value: string): NativeAddon[] {
  * names no known component that loaded.
  */
 export function applySimulatedNativeBlock(
+  names: NativeAddonNames,
   statuses: NativeAddonStatuses,
   envValue: string | undefined,
   pluginVersion: string,
@@ -78,7 +82,7 @@ export function applySimulatedNativeBlock(
     return { statuses, simulated: [] };
   }
 
-  const simulated = namedComponents(envValue).filter((component) => {
+  const simulated = namedComponents(names, envValue).filter((component) => {
     const { kind } = statuses[component];
 
     return kind !== "disabled" && kind !== "load-failed";
@@ -94,6 +98,6 @@ export function applySimulatedNativeBlock(
 }
 
 /** The warn line that marks a run with a simulated block, naming the components and the variable. */
-export function simulatedNativeBlockLine(simulated: readonly NativeAddon[]): string {
-  return `${SIMULATE_NATIVE_BLOCK_ENV} is set in this pre-release build: simulating a Windows application control block of ${simulated.join(", ")}; only the lines below marked [simulated] are not real`;
+export function simulatedNativeBlockLine(names: NativeAddonNames, simulated: readonly NativeAddon[]): string {
+  return `${SIMULATE_NATIVE_BLOCK_ENV} is set in this pre-release build: simulating a Windows application control block of ${simulated.map((component) => names[component]).join(", ")}; only the lines below marked [simulated] are not real`;
 }

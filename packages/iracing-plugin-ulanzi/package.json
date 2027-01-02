@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@iracedeck/deck-adapter-ulanzi": "workspace:*",
+    "@iracedeck/iracing-runtime": "workspace:*",
     "@iracedeck/plugin-runtime": "workspace:*"
   },
   "devDependencies": {
