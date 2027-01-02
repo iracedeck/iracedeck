@@ -12,8 +12,7 @@
  * {@link toggleTimedHold} is a hold of a set length: letting the key go doesn't
  * end it, the next press does.
  *
- * Only what `sendIntent` holds is ended here. A binding held through
- * `holdBinding` stays its action's to release.
+ * It covers a binding only one sim has, held through `holdBinding`, too (#2097).
  */
 import type { SendOutcome } from "@iracedeck/sim-contract";
 

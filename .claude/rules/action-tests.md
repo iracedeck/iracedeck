@@ -54,8 +54,7 @@ vi.mock("@iracedeck/deck-core", () => ({
     sdkController = { subscribe: vi.fn(), unsubscribe: vi.fn(), getCurrentTelemetry: vi.fn() };
     isBindingMissing = vi.fn(() => false);
     tapBinding = vi.fn().mockResolvedValue(true);
-    holdBinding = vi.fn().mockResolvedValue(undefined);
-    releaseBinding = vi.fn().mockResolvedValue(undefined);
+    holdBinding = vi.fn().mockResolvedValue(true);
     setKeyImage = vi.fn();
     setRegenerateCallback = vi.fn();
   },

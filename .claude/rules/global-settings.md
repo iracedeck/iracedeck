@@ -61,8 +61,7 @@ import { getGlobalSettings, onGlobalSettingsChange } from "@iracedeck/settings";
 
 // Preferred, in a ConnectionStateAwareAction — routes to keyboard or SimHub
 await this.tapBinding("blackBoxLapTiming");
-await this.holdBinding(ev.action.id, settingKey);
-await this.releaseBinding(ev.action.id);
+await this.holdBinding(ev.action.id, settingKey); // ends by itself
 
 // Low-level read
 const binding = parseBinding(getGlobalSettings().blackBoxLapTiming);
