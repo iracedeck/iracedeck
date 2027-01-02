@@ -189,6 +189,7 @@ export interface IKeyboardService {
  * iRacing or Windows.
  */
 const F24_SCAN_CODE = 0x76;
+const CTRL_SCAN_CODE = getModifierScanCode("ctrl")!;
 const CTRL_ALT_LOCK_RELEASE_SCAN_CODES: readonly number[] = [getModifierScanCode("alt")!, F24_SCAN_CODE];
 
 /**
@@ -228,10 +229,12 @@ class KeyboardService implements IKeyboardService {
   private queueTail: Promise<void> | null = null;
   /**
    * How many times each scan code was pressed and not yet released, in the order
-   * of first press: a modifier a hold and a tap share is down twice. What
-   * {@link releaseAll} releases.
+   * of first press: a modifier that two held keys share is down twice, and goes
+   * up with the second of them (#2097). What {@link releaseAll} releases.
    */
   private downCounts = new Map<number, number>();
+  /** Whether a Ctrl+Alt chord still has its Alt+F24 coming, because another key holds Ctrl down. */
+  private isLockReleaseOwed = false;
 
   constructor(
     logger: ILogger,
@@ -291,7 +294,7 @@ class KeyboardService implements IKeyboardService {
 
     await delay(TAP_HOLD_MS);
 
-    if (this.tryRelease(scanCodes) && isCtrlAltChord(combination)) await this.releaseCtrlAltLock();
+    if (this.tryRelease(scanCodes)) await this.settleCtrlAltLock(isCtrlAltChord(combination));
 
     return true;
   }
@@ -371,7 +374,7 @@ class KeyboardService implements IKeyboardService {
       // No focus on a release (#977): a keyup must never pull the window forward.
       if (!this.tryRelease(scanCodes)) return false;
 
-      if (isCtrlAltChord(combination)) await this.releaseCtrlAltLock();
+      await this.settleCtrlAltLock(isCtrlAltChord(combination));
 
       return true;
     });
@@ -434,7 +437,7 @@ class KeyboardService implements IKeyboardService {
         isSent = hasPressed;
       }
 
-      if (isSent && hasLock) await this.releaseCtrlAltLock();
+      if (isSent) await this.settleCtrlAltLock(hasLock);
 
       return isSent;
     });
@@ -505,12 +508,16 @@ class KeyboardService implements IKeyboardService {
   }
 
   /**
-   * Release scan codes. A release that throws is logged and leaves them counted
-   * as down, so {@link releaseAll} tries again.
+   * Release scan codes, but for those another press still holds down (#2097):
+   * with Ctrl+D and Ctrl+W held, letting either go must not take Ctrl from the
+   * other. A release that throws is logged and leaves them counted as down, so
+   * {@link releaseAll} tries again.
    */
   private tryRelease(scanCodes: number[]): boolean {
+    const goingUp = scanCodes.filter((scanCode) => (this.downCounts.get(scanCode) ?? 0) <= 1);
+
     try {
-      this.scanKeyReleaser?.(scanCodes);
+      if (goingUp.length > 0) this.scanKeyReleaser?.(goingUp);
     } catch (error) {
       this.logger.error(`Failed to release scan codes: ${formatScanCodes(scanCodes)}: ${error}`);
 
@@ -525,6 +532,19 @@ class KeyboardService implements IKeyboardService {
     }
 
     return true;
+  }
+
+  /**
+   * Sends the Alt+F24 a completed Ctrl+Alt chord needs, once no key holds Ctrl
+   * down: with Ctrl it would be another Ctrl+Alt chord.
+   */
+  private async settleCtrlAltLock(isChord: boolean): Promise<void> {
+    this.isLockReleaseOwed ||= isChord;
+
+    if (!this.isLockReleaseOwed || this.downCounts.has(CTRL_SCAN_CODE)) return;
+
+    this.isLockReleaseOwed = false;
+    await this.releaseCtrlAltLock();
   }
 
   /**
