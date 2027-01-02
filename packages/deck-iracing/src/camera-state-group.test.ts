@@ -408,4 +408,17 @@ describe("the camera itself", () => {
     seeCamera(2, 1, SESSION);
     expect(group.capture()().group).toBeNull();
   });
+
+  it("forgets the name of the group once the sim has gone, since the next session may number them otherwise", () => {
+    const group = createGroup();
+
+    group.signal.onChange(() => {});
+    seeCamera(2, 1);
+    group.capture()();
+    see({ sessionInfo: null }, null);
+    tick();
+    seeCamera(2, 1, SESSION);
+
+    expect(group.capture()().group).toBeNull();
+  });
 });

@@ -257,7 +257,7 @@ export function createCameraStateGroup({
   racePositions,
 }: CameraStateReads): StateGroupProvider<"camera"> {
   let last: CameraReading | null = null;
-  /** The last group that had a name, for as long as somebody looks. */
+  /** The last group that had a name, for as long as somebody looks and the sim is there: the next session may number them otherwise. */
   let lastNamed: NamedGroup | null = null;
   /** How many states were taken, and up to which of them `last` speaks: one read late must not put back what has gone since. */
   let captures = 0;
@@ -273,6 +273,8 @@ export function createCameraStateGroup({
     const moment = signal.moment();
 
     if (!isMidSeek(moment) && !isMoving(moment)) forget();
+
+    if (moment.telemetry === null) lastNamed = null;
   };
 
   return {
