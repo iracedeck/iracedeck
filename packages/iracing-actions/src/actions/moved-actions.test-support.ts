@@ -102,7 +102,7 @@ function keysOf(schema: unknown, modeField: string, extra: readonly Settings[] =
 
 const SLOTS = ["pressAction", "longPressAction", "tapAction", "longTouchAction"];
 
-/** Every rotation, and every gesture in each of the slots that offer it. */
+/** Every rotation, every gesture in each of the slots that offer it, and then another one in each slot. */
 function dialsOf(schema: unknown, rotationField: string | null, extra: readonly Settings[] = []): Settings[] {
   const choices = choicesOf(shapeOf(shapeOf(schema).dial));
   const rotations = (rotationField && choices[rotationField]) || [];
@@ -110,6 +110,15 @@ function dialsOf(schema: unknown, rotationField: string | null, extra: readonly 
   const gestures = [...new Set(SLOTS.flatMap((slot) => choices[slot] ?? []))];
   const offered = (gesture: string | boolean): Settings =>
     Object.fromEntries(SLOTS.filter((slot) => choices[slot]?.includes(gesture)).map((slot) => [slot, gesture]));
+  const unlike = gestures.map((_, at): Settings =>
+    Object.fromEntries(
+      SLOTS.flatMap((slot, shift) => {
+        const own = choices[slot] ?? [];
+
+        return own.length > 0 ? [[slot, own[(at + shift) % own.length]]] : [];
+      }),
+    ),
+  );
 
   return [
     {},
@@ -118,6 +127,7 @@ function dialsOf(schema: unknown, rotationField: string | null, extra: readonly 
       others.flatMap(([name, values]) => values.map((value) => ({ [rotationField!]: rotation, [name]: value }))),
     ),
     ...gestures.map((gesture) => offered(gesture)),
+    ...unlike,
     { colors: { backgroundColor: "#123456" } },
     ...extra,
   ];

@@ -347,7 +347,7 @@ export class LiveDeck {
 
   /** @throws Error when something failed behind the images, which would otherwise pass for a change in them */
   async stop(): Promise<void> {
-    for (const slot of this.options.slots) await this.disappear(slot.id);
+    for (const id of this.contexts.keys()) await this.disappear(id);
 
     _resetSimCommander();
     _resetSimState();

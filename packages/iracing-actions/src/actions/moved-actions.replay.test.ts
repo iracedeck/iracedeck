@@ -10,7 +10,7 @@
  * `DECK_GOLDEN_UPDATE=1 pnpm test <this file>` and say in the pull request
  * what changed.
  */
-import { type IDeckActionHandler, withHoldsEnded } from "@iracedeck/deck-core";
+import { type IDeckActionHandler, withHoldsEnded, withPressSounds } from "@iracedeck/deck-core";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import type { DeckSlot } from "../shared/live-deck.test-support.js";
@@ -33,6 +33,10 @@ afterEach(async () => {
   deck = null;
   vi.useRealTimers();
 });
+
+/** With what the plugin puts around every action between it and the deck. */
+const asHosted = (action: unknown): IDeckActionHandler<unknown> =>
+  withPressSounds(withHoldsEnded(action as IDeckActionHandler<unknown>));
 
 const chunksOf = <T>(items: readonly T[]): T[][] =>
   Array.from({ length: Math.ceil(items.length / DECK_SIZE) }, (_, at) =>
@@ -79,7 +83,7 @@ describe.each(MOVED_ACTIONS.map((action) => [action.name, action] as const))("%s
     "keys %i",
     { timeout: 300_000 },
     async (at, keys: readonly Settings[]) => {
-      const it = withHoldsEnded(action.create() as IDeckActionHandler<unknown>);
+      const it = asHosted(action.create());
 
       await run(
         keys.map((settings) => slot(it, settings)),
@@ -93,7 +97,7 @@ describe.each(MOVED_ACTIONS.map((action) => [action.name, action] as const))("%s
     "dials %i",
     { timeout: 300_000 },
     async (at, dials: readonly Settings[]) => {
-      const it = withHoldsEnded(action.create() as IDeckActionHandler<unknown>);
+      const it = asHosted(action.create());
 
       await run(
         dials.map((dial) => slot(it, { dial }, "dial")),

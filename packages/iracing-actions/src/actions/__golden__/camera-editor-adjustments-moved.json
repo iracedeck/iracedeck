@@ -45,14 +45,16 @@
     "{\"adjustment\":\"latitude\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLatitudeIncrease"
+          "tap camEditLatitudeIncrease",
+          "press sound tap"
         ],
         "soon": "LATITUDE #b1d5f2f1956e",
         "atRest": "LATITUDE #b1d5f2f1956e"
       },
       "held": {
         "sent": [
-          "tap camEditLatitudeIncrease"
+          "tap camEditLatitudeIncrease",
+          "press sound tap"
         ],
         "soon": "LATITUDE #b1d5f2f1956e",
         "atRest": "LATITUDE #b1d5f2f1956e"
@@ -61,14 +63,16 @@
     "{\"adjustment\":\"longitude\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLongitudeIncrease"
+          "tap camEditLongitudeIncrease",
+          "press sound tap"
         ],
         "soon": "LONGITUDE #ebb28f4b1637",
         "atRest": "LONGITUDE #ebb28f4b1637"
       },
       "held": {
         "sent": [
-          "tap camEditLongitudeIncrease"
+          "tap camEditLongitudeIncrease",
+          "press sound tap"
         ],
         "soon": "LONGITUDE #ebb28f4b1637",
         "atRest": "LONGITUDE #ebb28f4b1637"
@@ -77,14 +81,16 @@
     "{\"adjustment\":\"altitude\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditAltitudeIncrease"
+          "no key for camEditAltitudeIncrease",
+          "press sound tap"
         ],
         "soon": "ALTITUDE #574d4967a13e",
         "atRest": "ALTITUDE #574d4967a13e"
       },
       "held": {
         "sent": [
-          "tap camEditAltitudeIncrease"
+          "no key for camEditAltitudeIncrease",
+          "press sound tap"
         ],
         "soon": "ALTITUDE #574d4967a13e",
         "atRest": "ALTITUDE #574d4967a13e"
@@ -93,14 +99,16 @@
     "{\"adjustment\":\"yaw\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditYawIncrease"
+          "tap camEditYawIncrease",
+          "press sound tap"
         ],
         "soon": "YAW #d43b8244cbc8",
         "atRest": "YAW #d43b8244cbc8"
       },
       "held": {
         "sent": [
-          "tap camEditYawIncrease"
+          "tap camEditYawIncrease",
+          "press sound tap"
         ],
         "soon": "YAW #d43b8244cbc8",
         "atRest": "YAW #d43b8244cbc8"
@@ -109,14 +117,16 @@
     "{\"adjustment\":\"pitch\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditPitchIncrease"
+          "tap camEditPitchIncrease",
+          "press sound tap"
         ],
         "soon": "PITCH #b384f57bfd11",
         "atRest": "PITCH #b384f57bfd11"
       },
       "held": {
         "sent": [
-          "tap camEditPitchIncrease"
+          "tap camEditPitchIncrease",
+          "press sound tap"
         ],
         "soon": "PITCH #b384f57bfd11",
         "atRest": "PITCH #b384f57bfd11"
@@ -125,14 +135,16 @@
     "{\"adjustment\":\"fov-zoom\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFovZoomIncrease"
+          "tap camEditFovZoomIncrease",
+          "press sound tap"
         ],
         "soon": "FOV ZOOM #c12ba31638d7",
         "atRest": "FOV ZOOM #c12ba31638d7"
       },
       "held": {
         "sent": [
-          "tap camEditFovZoomIncrease"
+          "tap camEditFovZoomIncrease",
+          "press sound tap"
         ],
         "soon": "FOV ZOOM #c12ba31638d7",
         "atRest": "FOV ZOOM #c12ba31638d7"
@@ -141,14 +153,16 @@
     "{\"adjustment\":\"key-step\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditKeyStepIncrease"
+          "tap camEditKeyStepIncrease",
+          "press sound tap"
         ],
         "soon": "KEY STEP #fb429436fa45",
         "atRest": "KEY STEP #fb429436fa45"
       },
       "held": {
         "sent": [
-          "tap camEditKeyStepIncrease"
+          "tap camEditKeyStepIncrease",
+          "press sound tap"
         ],
         "soon": "KEY STEP #fb429436fa45",
         "atRest": "KEY STEP #fb429436fa45"
@@ -157,14 +171,16 @@
     "{\"adjustment\":\"vanish-x\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditVanishXIncrease"
+          "no key for camEditVanishXIncrease",
+          "press sound tap"
         ],
         "soon": "VANISH X #ee37ab83fb2a",
         "atRest": "VANISH X #ee37ab83fb2a"
       },
       "held": {
         "sent": [
-          "tap camEditVanishXIncrease"
+          "no key for camEditVanishXIncrease",
+          "press sound tap"
         ],
         "soon": "VANISH X #ee37ab83fb2a",
         "atRest": "VANISH X #ee37ab83fb2a"
@@ -173,14 +189,16 @@
     "{\"adjustment\":\"vanish-y\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditVanishYIncrease"
+          "tap camEditVanishYIncrease",
+          "press sound tap"
         ],
         "soon": "VANISH Y #a0d55e28446f",
         "atRest": "VANISH Y #a0d55e28446f"
       },
       "held": {
         "sent": [
-          "tap camEditVanishYIncrease"
+          "tap camEditVanishYIncrease",
+          "press sound tap"
         ],
         "soon": "VANISH Y #a0d55e28446f",
         "atRest": "VANISH Y #a0d55e28446f"
@@ -189,14 +207,16 @@
     "{\"adjustment\":\"blimp-radius\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditBlimpRadiusIncrease"
+          "tap camEditBlimpRadiusIncrease",
+          "press sound tap"
         ],
         "soon": "BLIMP RAD #dc3d0b10de9d",
         "atRest": "BLIMP RAD #dc3d0b10de9d"
       },
       "held": {
         "sent": [
-          "tap camEditBlimpRadiusIncrease"
+          "tap camEditBlimpRadiusIncrease",
+          "press sound tap"
         ],
         "soon": "BLIMP RAD #dc3d0b10de9d",
         "atRest": "BLIMP RAD #dc3d0b10de9d"
@@ -205,14 +225,16 @@
     "{\"adjustment\":\"blimp-velocity\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditBlimpVelocityIncrease"
+          "tap camEditBlimpVelocityIncrease",
+          "press sound tap"
         ],
         "soon": "BLIMP VEL #7c8e23c86de0",
         "atRest": "BLIMP VEL #7c8e23c86de0"
       },
       "held": {
         "sent": [
-          "tap camEditBlimpVelocityIncrease"
+          "tap camEditBlimpVelocityIncrease",
+          "press sound tap"
         ],
         "soon": "BLIMP VEL #7c8e23c86de0",
         "atRest": "BLIMP VEL #7c8e23c86de0"
@@ -221,14 +243,16 @@
     "{\"adjustment\":\"mic-gain\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditMicGainIncrease"
+          "tap camEditMicGainIncrease",
+          "press sound tap"
         ],
         "soon": "MIC GAIN #0f9c5896ab5a",
         "atRest": "MIC GAIN #0f9c5896ab5a"
       },
       "held": {
         "sent": [
-          "tap camEditMicGainIncrease"
+          "tap camEditMicGainIncrease",
+          "press sound tap"
         ],
         "soon": "MIC GAIN #0f9c5896ab5a",
         "atRest": "MIC GAIN #0f9c5896ab5a"
@@ -237,14 +261,16 @@
     "{\"adjustment\":\"auto-set-mic-gain\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditAutoSetMicGain"
+          "no key for camEditAutoSetMicGain",
+          "press sound tap"
         ],
         "soon": "A | MIC GAIN | AUTO #f40e3ac682c5",
         "atRest": "A | MIC GAIN | AUTO #f40e3ac682c5"
       },
       "held": {
         "sent": [
-          "tap camEditAutoSetMicGain"
+          "no key for camEditAutoSetMicGain",
+          "press sound tap"
         ],
         "soon": "A | MIC GAIN | AUTO #f40e3ac682c5",
         "atRest": "A | MIC GAIN | AUTO #f40e3ac682c5"
@@ -253,14 +279,16 @@
     "{\"adjustment\":\"f-number\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFNumberIncrease"
+          "tap camEditFNumberIncrease",
+          "press sound tap"
         ],
         "soon": "F-NUMBER #d0767322df7c",
         "atRest": "F-NUMBER #d0767322df7c"
       },
       "held": {
         "sent": [
-          "tap camEditFNumberIncrease"
+          "tap camEditFNumberIncrease",
+          "press sound tap"
         ],
         "soon": "F-NUMBER #d0767322df7c",
         "atRest": "F-NUMBER #d0767322df7c"
@@ -269,14 +297,16 @@
     "{\"adjustment\":\"focus-depth\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFocusDepthIncrease"
+          "tap camEditFocusDepthIncrease",
+          "press sound tap"
         ],
         "soon": "FOCUS DEPTH #7dd97c9485f3",
         "atRest": "FOCUS DEPTH #7dd97c9485f3"
       },
       "held": {
         "sent": [
-          "tap camEditFocusDepthIncrease"
+          "tap camEditFocusDepthIncrease",
+          "press sound tap"
         ],
         "soon": "FOCUS DEPTH #7dd97c9485f3",
         "atRest": "FOCUS DEPTH #7dd97c9485f3"
@@ -285,14 +315,16 @@
     "{\"adjustment\":\"latitude\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLatitudeIncrease"
+          "tap camEditLatitudeIncrease",
+          "press sound tap"
         ],
         "soon": "LATITUDE #b1d5f2f1956e",
         "atRest": "LATITUDE #b1d5f2f1956e"
       },
       "held": {
         "sent": [
-          "tap camEditLatitudeIncrease"
+          "tap camEditLatitudeIncrease",
+          "press sound tap"
         ],
         "soon": "LATITUDE #b1d5f2f1956e",
         "atRest": "LATITUDE #b1d5f2f1956e"
@@ -301,14 +333,16 @@
     "{\"adjustment\":\"latitude\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLatitudeDecrease"
+          "tap camEditLatitudeDecrease",
+          "press sound tap"
         ],
         "soon": "LATITUDE #88aa90a73530",
         "atRest": "LATITUDE #88aa90a73530"
       },
       "held": {
         "sent": [
-          "tap camEditLatitudeDecrease"
+          "tap camEditLatitudeDecrease",
+          "press sound tap"
         ],
         "soon": "LATITUDE #88aa90a73530",
         "atRest": "LATITUDE #88aa90a73530"
@@ -317,14 +351,16 @@
     "{\"adjustment\":\"longitude\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLongitudeIncrease"
+          "tap camEditLongitudeIncrease",
+          "press sound tap"
         ],
         "soon": "LONGITUDE #ebb28f4b1637",
         "atRest": "LONGITUDE #ebb28f4b1637"
       },
       "held": {
         "sent": [
-          "tap camEditLongitudeIncrease"
+          "tap camEditLongitudeIncrease",
+          "press sound tap"
         ],
         "soon": "LONGITUDE #ebb28f4b1637",
         "atRest": "LONGITUDE #ebb28f4b1637"
@@ -333,14 +369,16 @@
     "{\"adjustment\":\"longitude\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLongitudeDecrease"
+          "tap camEditLongitudeDecrease",
+          "press sound tap"
         ],
         "soon": "LONGITUDE #604c800a23c0",
         "atRest": "LONGITUDE #604c800a23c0"
       },
       "held": {
         "sent": [
-          "tap camEditLongitudeDecrease"
+          "tap camEditLongitudeDecrease",
+          "press sound tap"
         ],
         "soon": "LONGITUDE #604c800a23c0",
         "atRest": "LONGITUDE #604c800a23c0"
@@ -349,14 +387,16 @@
     "{\"adjustment\":\"altitude\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditAltitudeIncrease"
+          "no key for camEditAltitudeIncrease",
+          "press sound tap"
         ],
         "soon": "ALTITUDE #574d4967a13e",
         "atRest": "ALTITUDE #574d4967a13e"
       },
       "held": {
         "sent": [
-          "tap camEditAltitudeIncrease"
+          "no key for camEditAltitudeIncrease",
+          "press sound tap"
         ],
         "soon": "ALTITUDE #574d4967a13e",
         "atRest": "ALTITUDE #574d4967a13e"
@@ -365,14 +405,16 @@
     "{\"adjustment\":\"altitude\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditAltitudeDecrease"
+          "tap camEditAltitudeDecrease",
+          "press sound tap"
         ],
         "soon": "ALTITUDE #627b6612707a",
         "atRest": "ALTITUDE #627b6612707a"
       },
       "held": {
         "sent": [
-          "tap camEditAltitudeDecrease"
+          "tap camEditAltitudeDecrease",
+          "press sound tap"
         ],
         "soon": "ALTITUDE #627b6612707a",
         "atRest": "ALTITUDE #627b6612707a"
@@ -381,14 +423,16 @@
     "{\"adjustment\":\"yaw\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditYawIncrease"
+          "tap camEditYawIncrease",
+          "press sound tap"
         ],
         "soon": "YAW #d43b8244cbc8",
         "atRest": "YAW #d43b8244cbc8"
       },
       "held": {
         "sent": [
-          "tap camEditYawIncrease"
+          "tap camEditYawIncrease",
+          "press sound tap"
         ],
         "soon": "YAW #d43b8244cbc8",
         "atRest": "YAW #d43b8244cbc8"
@@ -397,14 +441,16 @@
     "{\"adjustment\":\"yaw\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditYawDecrease"
+          "tap camEditYawDecrease",
+          "press sound tap"
         ],
         "soon": "YAW #fab1c18cda9b",
         "atRest": "YAW #fab1c18cda9b"
       },
       "held": {
         "sent": [
-          "tap camEditYawDecrease"
+          "tap camEditYawDecrease",
+          "press sound tap"
         ],
         "soon": "YAW #fab1c18cda9b",
         "atRest": "YAW #fab1c18cda9b"
@@ -413,14 +459,16 @@
     "{\"adjustment\":\"pitch\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditPitchIncrease"
+          "tap camEditPitchIncrease",
+          "press sound tap"
         ],
         "soon": "PITCH #b384f57bfd11",
         "atRest": "PITCH #b384f57bfd11"
       },
       "held": {
         "sent": [
-          "tap camEditPitchIncrease"
+          "tap camEditPitchIncrease",
+          "press sound tap"
         ],
         "soon": "PITCH #b384f57bfd11",
         "atRest": "PITCH #b384f57bfd11"
@@ -429,14 +477,16 @@
     "{\"adjustment\":\"pitch\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditPitchDecrease"
+          "no key for camEditPitchDecrease",
+          "press sound tap"
         ],
         "soon": "PITCH #266c4d7e9f6c",
         "atRest": "PITCH #266c4d7e9f6c"
       },
       "held": {
         "sent": [
-          "tap camEditPitchDecrease"
+          "no key for camEditPitchDecrease",
+          "press sound tap"
         ],
         "soon": "PITCH #266c4d7e9f6c",
         "atRest": "PITCH #266c4d7e9f6c"
@@ -445,14 +495,16 @@
     "{\"adjustment\":\"fov-zoom\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFovZoomIncrease"
+          "tap camEditFovZoomIncrease",
+          "press sound tap"
         ],
         "soon": "FOV ZOOM #c12ba31638d7",
         "atRest": "FOV ZOOM #c12ba31638d7"
       },
       "held": {
         "sent": [
-          "tap camEditFovZoomIncrease"
+          "tap camEditFovZoomIncrease",
+          "press sound tap"
         ],
         "soon": "FOV ZOOM #c12ba31638d7",
         "atRest": "FOV ZOOM #c12ba31638d7"
@@ -461,14 +513,16 @@
     "{\"adjustment\":\"fov-zoom\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFovZoomDecrease"
+          "tap camEditFovZoomDecrease",
+          "press sound tap"
         ],
         "soon": "FOV ZOOM #7ea5b7af7d75",
         "atRest": "FOV ZOOM #7ea5b7af7d75"
       },
       "held": {
         "sent": [
-          "tap camEditFovZoomDecrease"
+          "tap camEditFovZoomDecrease",
+          "press sound tap"
         ],
         "soon": "FOV ZOOM #7ea5b7af7d75",
         "atRest": "FOV ZOOM #7ea5b7af7d75"
@@ -477,14 +531,16 @@
     "{\"adjustment\":\"key-step\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditKeyStepIncrease"
+          "tap camEditKeyStepIncrease",
+          "press sound tap"
         ],
         "soon": "KEY STEP #fb429436fa45",
         "atRest": "KEY STEP #fb429436fa45"
       },
       "held": {
         "sent": [
-          "tap camEditKeyStepIncrease"
+          "tap camEditKeyStepIncrease",
+          "press sound tap"
         ],
         "soon": "KEY STEP #fb429436fa45",
         "atRest": "KEY STEP #fb429436fa45"
@@ -493,14 +549,16 @@
     "{\"adjustment\":\"key-step\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditKeyStepDecrease"
+          "tap camEditKeyStepDecrease",
+          "press sound tap"
         ],
         "soon": "KEY STEP #1016644570e4",
         "atRest": "KEY STEP #1016644570e4"
       },
       "held": {
         "sent": [
-          "tap camEditKeyStepDecrease"
+          "tap camEditKeyStepDecrease",
+          "press sound tap"
         ],
         "soon": "KEY STEP #1016644570e4",
         "atRest": "KEY STEP #1016644570e4"
@@ -509,14 +567,16 @@
     "{\"adjustment\":\"vanish-x\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditVanishXIncrease"
+          "no key for camEditVanishXIncrease",
+          "press sound tap"
         ],
         "soon": "VANISH X #ee37ab83fb2a",
         "atRest": "VANISH X #ee37ab83fb2a"
       },
       "held": {
         "sent": [
-          "tap camEditVanishXIncrease"
+          "no key for camEditVanishXIncrease",
+          "press sound tap"
         ],
         "soon": "VANISH X #ee37ab83fb2a",
         "atRest": "VANISH X #ee37ab83fb2a"
@@ -525,14 +585,16 @@
     "{\"adjustment\":\"vanish-x\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditVanishXDecrease"
+          "tap camEditVanishXDecrease",
+          "press sound tap"
         ],
         "soon": "VANISH X #c9fb2b1afe58",
         "atRest": "VANISH X #c9fb2b1afe58"
       },
       "held": {
         "sent": [
-          "tap camEditVanishXDecrease"
+          "tap camEditVanishXDecrease",
+          "press sound tap"
         ],
         "soon": "VANISH X #c9fb2b1afe58",
         "atRest": "VANISH X #c9fb2b1afe58"
@@ -541,14 +603,16 @@
     "{\"adjustment\":\"vanish-y\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditVanishYIncrease"
+          "tap camEditVanishYIncrease",
+          "press sound tap"
         ],
         "soon": "VANISH Y #a0d55e28446f",
         "atRest": "VANISH Y #a0d55e28446f"
       },
       "held": {
         "sent": [
-          "tap camEditVanishYIncrease"
+          "tap camEditVanishYIncrease",
+          "press sound tap"
         ],
         "soon": "VANISH Y #a0d55e28446f",
         "atRest": "VANISH Y #a0d55e28446f"
@@ -557,14 +621,16 @@
     "{\"adjustment\":\"vanish-y\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditVanishYDecrease"
+          "tap camEditVanishYDecrease",
+          "press sound tap"
         ],
         "soon": "VANISH Y #26e895ea7c7a",
         "atRest": "VANISH Y #26e895ea7c7a"
       },
       "held": {
         "sent": [
-          "tap camEditVanishYDecrease"
+          "tap camEditVanishYDecrease",
+          "press sound tap"
         ],
         "soon": "VANISH Y #26e895ea7c7a",
         "atRest": "VANISH Y #26e895ea7c7a"
@@ -573,14 +639,16 @@
     "{\"adjustment\":\"blimp-radius\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditBlimpRadiusIncrease"
+          "tap camEditBlimpRadiusIncrease",
+          "press sound tap"
         ],
         "soon": "BLIMP RAD #dc3d0b10de9d",
         "atRest": "BLIMP RAD #dc3d0b10de9d"
       },
       "held": {
         "sent": [
-          "tap camEditBlimpRadiusIncrease"
+          "tap camEditBlimpRadiusIncrease",
+          "press sound tap"
         ],
         "soon": "BLIMP RAD #dc3d0b10de9d",
         "atRest": "BLIMP RAD #dc3d0b10de9d"
@@ -589,14 +657,16 @@
     "{\"adjustment\":\"blimp-radius\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditBlimpRadiusDecrease"
+          "no key for camEditBlimpRadiusDecrease",
+          "press sound tap"
         ],
         "soon": "BLIMP RAD #81058b69910d",
         "atRest": "BLIMP RAD #81058b69910d"
       },
       "held": {
         "sent": [
-          "tap camEditBlimpRadiusDecrease"
+          "no key for camEditBlimpRadiusDecrease",
+          "press sound tap"
         ],
         "soon": "BLIMP RAD #81058b69910d",
         "atRest": "BLIMP RAD #81058b69910d"
@@ -605,14 +675,16 @@
     "{\"adjustment\":\"blimp-velocity\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditBlimpVelocityIncrease"
+          "tap camEditBlimpVelocityIncrease",
+          "press sound tap"
         ],
         "soon": "BLIMP VEL #7c8e23c86de0",
         "atRest": "BLIMP VEL #7c8e23c86de0"
       },
       "held": {
         "sent": [
-          "tap camEditBlimpVelocityIncrease"
+          "tap camEditBlimpVelocityIncrease",
+          "press sound tap"
         ],
         "soon": "BLIMP VEL #7c8e23c86de0",
         "atRest": "BLIMP VEL #7c8e23c86de0"
@@ -621,14 +693,16 @@
     "{\"adjustment\":\"blimp-velocity\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditBlimpVelocityDecrease"
+          "tap camEditBlimpVelocityDecrease",
+          "press sound tap"
         ],
         "soon": "BLIMP VEL #556abeb1be39",
         "atRest": "BLIMP VEL #556abeb1be39"
       },
       "held": {
         "sent": [
-          "tap camEditBlimpVelocityDecrease"
+          "tap camEditBlimpVelocityDecrease",
+          "press sound tap"
         ],
         "soon": "BLIMP VEL #556abeb1be39",
         "atRest": "BLIMP VEL #556abeb1be39"
@@ -637,14 +711,16 @@
     "{\"adjustment\":\"mic-gain\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditMicGainIncrease"
+          "tap camEditMicGainIncrease",
+          "press sound tap"
         ],
         "soon": "MIC GAIN #0f9c5896ab5a",
         "atRest": "MIC GAIN #0f9c5896ab5a"
       },
       "held": {
         "sent": [
-          "tap camEditMicGainIncrease"
+          "tap camEditMicGainIncrease",
+          "press sound tap"
         ],
         "soon": "MIC GAIN #0f9c5896ab5a",
         "atRest": "MIC GAIN #0f9c5896ab5a"
@@ -653,14 +729,16 @@
     "{\"adjustment\":\"mic-gain\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditMicGainDecrease"
+          "tap camEditMicGainDecrease",
+          "press sound tap"
         ],
         "soon": "MIC GAIN #1ef45a71c885",
         "atRest": "MIC GAIN #1ef45a71c885"
       },
       "held": {
         "sent": [
-          "tap camEditMicGainDecrease"
+          "tap camEditMicGainDecrease",
+          "press sound tap"
         ],
         "soon": "MIC GAIN #1ef45a71c885",
         "atRest": "MIC GAIN #1ef45a71c885"
@@ -669,14 +747,16 @@
     "{\"adjustment\":\"auto-set-mic-gain\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditAutoSetMicGain"
+          "no key for camEditAutoSetMicGain",
+          "press sound tap"
         ],
         "soon": "A | MIC GAIN | AUTO #f40e3ac682c5",
         "atRest": "A | MIC GAIN | AUTO #f40e3ac682c5"
       },
       "held": {
         "sent": [
-          "tap camEditAutoSetMicGain"
+          "no key for camEditAutoSetMicGain",
+          "press sound tap"
         ],
         "soon": "A | MIC GAIN | AUTO #f40e3ac682c5",
         "atRest": "A | MIC GAIN | AUTO #f40e3ac682c5"
@@ -737,14 +817,16 @@
     "{\"adjustment\":\"auto-set-mic-gain\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditAutoSetMicGain"
+          "no key for camEditAutoSetMicGain",
+          "press sound tap"
         ],
         "soon": "A | MIC GAIN | AUTO #0410e5a1668e",
         "atRest": "A | MIC GAIN | AUTO #0410e5a1668e"
       },
       "held": {
         "sent": [
-          "tap camEditAutoSetMicGain"
+          "no key for camEditAutoSetMicGain",
+          "press sound tap"
         ],
         "soon": "A | MIC GAIN | AUTO #0410e5a1668e",
         "atRest": "A | MIC GAIN | AUTO #0410e5a1668e"
@@ -753,14 +835,16 @@
     "{\"adjustment\":\"f-number\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFNumberIncrease"
+          "tap camEditFNumberIncrease",
+          "press sound tap"
         ],
         "soon": "F-NUMBER #d0767322df7c",
         "atRest": "F-NUMBER #d0767322df7c"
       },
       "held": {
         "sent": [
-          "tap camEditFNumberIncrease"
+          "tap camEditFNumberIncrease",
+          "press sound tap"
         ],
         "soon": "F-NUMBER #d0767322df7c",
         "atRest": "F-NUMBER #d0767322df7c"
@@ -769,14 +853,16 @@
     "{\"adjustment\":\"f-number\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFNumberDecrease"
+          "tap camEditFNumberDecrease",
+          "press sound tap"
         ],
         "soon": "F-NUMBER #5c52252e5890",
         "atRest": "F-NUMBER #5c52252e5890"
       },
       "held": {
         "sent": [
-          "tap camEditFNumberDecrease"
+          "tap camEditFNumberDecrease",
+          "press sound tap"
         ],
         "soon": "F-NUMBER #5c52252e5890",
         "atRest": "F-NUMBER #5c52252e5890"
@@ -785,14 +871,16 @@
     "{\"adjustment\":\"focus-depth\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFocusDepthIncrease"
+          "tap camEditFocusDepthIncrease",
+          "press sound tap"
         ],
         "soon": "FOCUS DEPTH #7dd97c9485f3",
         "atRest": "FOCUS DEPTH #7dd97c9485f3"
       },
       "held": {
         "sent": [
-          "tap camEditFocusDepthIncrease"
+          "tap camEditFocusDepthIncrease",
+          "press sound tap"
         ],
         "soon": "FOCUS DEPTH #7dd97c9485f3",
         "atRest": "FOCUS DEPTH #7dd97c9485f3"
@@ -801,14 +889,16 @@
     "{\"adjustment\":\"focus-depth\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFocusDepthDecrease"
+          "tap camEditFocusDepthDecrease",
+          "press sound tap"
         ],
         "soon": "FOCUS DEPTH #d41b769aff9a",
         "atRest": "FOCUS DEPTH #d41b769aff9a"
       },
       "held": {
         "sent": [
-          "tap camEditFocusDepthDecrease"
+          "tap camEditFocusDepthDecrease",
+          "press sound tap"
         ],
         "soon": "FOCUS DEPTH #d41b769aff9a",
         "atRest": "FOCUS DEPTH #d41b769aff9a"
@@ -817,14 +907,16 @@
     "{\"adjustment\":\"latitude\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLatitudeIncrease"
+          "tap camEditLatitudeIncrease",
+          "press sound tap"
         ],
         "soon": "LAP 2 #ebd4b05a2068",
         "atRest": "LAP 2 #ebd4b05a2068"
       },
       "held": {
         "sent": [
-          "tap camEditLatitudeIncrease"
+          "tap camEditLatitudeIncrease",
+          "press sound tap"
         ],
         "soon": "LAP 2 #ebd4b05a2068",
         "atRest": "LAP 2 #ebd4b05a2068"
@@ -1020,7 +1112,7 @@
     "{\"dial\":{\"setting\":\"altitude\"}} in the race": {
       "turned 1": {
         "sent": [
-          "tap camEditAltitudeIncrease"
+          "no key for camEditAltitudeIncrease"
         ],
         "soon": "Altitude #eb9bc64f42a7",
         "atRest": "Altitude #eb9bc64f42a7"
@@ -1036,7 +1128,7 @@
       },
       "turned 1 while down": {
         "sent": [
-          "tap camEditAltitudeIncrease"
+          "no key for camEditAltitudeIncrease"
         ],
         "soon": "Altitude #eb9bc64f42a7",
         "atRest": "Altitude #eb9bc64f42a7"
@@ -1117,9 +1209,9 @@
       },
       "turned -3": {
         "sent": [
-          "tap camEditPitchDecrease",
-          "tap camEditPitchDecrease",
-          "tap camEditPitchDecrease"
+          "no key for camEditPitchDecrease",
+          "no key for camEditPitchDecrease",
+          "no key for camEditPitchDecrease"
         ],
         "soon": "Pitch #4eacb32554ae",
         "atRest": "Pitch #4eacb32554ae"
@@ -1290,7 +1382,7 @@
     "{\"dial\":{\"setting\":\"vanish-x\"}} in the race": {
       "turned 1": {
         "sent": [
-          "tap camEditVanishXIncrease"
+          "no key for camEditVanishXIncrease"
         ],
         "soon": "Vanish X #e1ac5b651b65",
         "atRest": "Vanish X #e1ac5b651b65"
@@ -1306,7 +1398,7 @@
       },
       "turned 1 while down": {
         "sent": [
-          "tap camEditVanishXIncrease"
+          "no key for camEditVanishXIncrease"
         ],
         "soon": "Vanish X #e1ac5b651b65",
         "atRest": "Vanish X #e1ac5b651b65"
@@ -1387,9 +1479,9 @@
       },
       "turned -3": {
         "sent": [
-          "tap camEditBlimpRadiusDecrease",
-          "tap camEditBlimpRadiusDecrease",
-          "tap camEditBlimpRadiusDecrease"
+          "no key for camEditBlimpRadiusDecrease",
+          "no key for camEditBlimpRadiusDecrease",
+          "no key for camEditBlimpRadiusDecrease"
         ],
         "soon": "Blimp Radius #11388444a656",
         "atRest": "Blimp Radius #11388444a656"
@@ -1583,28 +1675,32 @@
       },
       "pressed": {
         "sent": [
-          "tap camEditAutoSetMicGain"
+          "no key for camEditAutoSetMicGain",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
-          "tap camEditAutoSetMicGain"
+          "press sound long",
+          "no key for camEditAutoSetMicGain"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched": {
         "sent": [
-          "tap camEditAutoSetMicGain"
+          "no key for camEditAutoSetMicGain",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camEditAutoSetMicGain"
+          "no key for camEditAutoSetMicGain",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -1636,28 +1732,32 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlOpenCameraTool"
+          "no key for camCtrlOpenCameraTool",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
-          "tap camCtrlOpenCameraTool"
+          "press sound long",
+          "no key for camCtrlOpenCameraTool"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched": {
         "sent": [
-          "tap camCtrlOpenCameraTool"
+          "no key for camCtrlOpenCameraTool",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlOpenCameraTool"
+          "no key for camCtrlOpenCameraTool",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -1689,13 +1789,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlKeyAccelerationToggle"
+          "tap camCtrlKeyAccelerationToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlKeyAccelerationToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -1703,14 +1805,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlKeyAccelerationToggle"
+          "tap camCtrlKeyAccelerationToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlKeyAccelerationToggle"
+          "tap camCtrlKeyAccelerationToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -1742,13 +1846,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlKey10xToggle"
+          "tap camCtrlKey10xToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlKey10xToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -1756,14 +1862,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlKey10xToggle"
+          "tap camCtrlKey10xToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlKey10xToggle"
+          "tap camCtrlKey10xToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -1795,13 +1903,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlParabolicMicToggle"
+          "tap camCtrlParabolicMicToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlParabolicMicToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -1809,14 +1919,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlParabolicMicToggle"
+          "tap camCtrlParabolicMicToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlParabolicMicToggle"
+          "tap camCtrlParabolicMicToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -1848,13 +1960,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlCyclePositionType"
+          "tap camCtrlCyclePositionType",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlCyclePositionType"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -1862,14 +1976,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlCyclePositionType"
+          "tap camCtrlCyclePositionType",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlCyclePositionType"
+          "tap camCtrlCyclePositionType",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -1901,28 +2017,32 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlCycleAimType"
+          "no key for camCtrlCycleAimType",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
-          "tap camCtrlCycleAimType"
+          "press sound long",
+          "no key for camCtrlCycleAimType"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched": {
         "sent": [
-          "tap camCtrlCycleAimType"
+          "no key for camCtrlCycleAimType",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlCycleAimType"
+          "no key for camCtrlCycleAimType",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -1954,13 +2074,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlAcquireStart"
+          "tap camCtrlAcquireStart",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlAcquireStart"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -1968,14 +2090,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlAcquireStart"
+          "tap camCtrlAcquireStart",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlAcquireStart"
+          "tap camCtrlAcquireStart",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2007,13 +2131,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlAcquireEnd"
+          "tap camCtrlAcquireEnd",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlAcquireEnd"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2021,14 +2147,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlAcquireEnd"
+          "tap camCtrlAcquireEnd",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlAcquireEnd"
+          "tap camCtrlAcquireEnd",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2060,13 +2188,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlTemporaryEditsToggle"
+          "tap camCtrlTemporaryEditsToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlTemporaryEditsToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2074,14 +2204,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlTemporaryEditsToggle"
+          "tap camCtrlTemporaryEditsToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlTemporaryEditsToggle"
+          "tap camCtrlTemporaryEditsToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2113,13 +2245,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlDampeningToggle"
+          "tap camCtrlDampeningToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlDampeningToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2127,14 +2261,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlDampeningToggle"
+          "tap camCtrlDampeningToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlDampeningToggle"
+          "tap camCtrlDampeningToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2166,28 +2302,32 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlZoomToggle"
+          "no key for camCtrlZoomToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
-          "tap camCtrlZoomToggle"
+          "press sound long",
+          "no key for camCtrlZoomToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched": {
         "sent": [
-          "tap camCtrlZoomToggle"
+          "no key for camCtrlZoomToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlZoomToggle"
+          "no key for camCtrlZoomToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2219,13 +2359,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlBeyondFenceToggle"
+          "tap camCtrlBeyondFenceToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlBeyondFenceToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2233,14 +2375,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlBeyondFenceToggle"
+          "tap camCtrlBeyondFenceToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlBeyondFenceToggle"
+          "tap camCtrlBeyondFenceToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2272,13 +2416,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlInCockpitToggle"
+          "tap camCtrlInCockpitToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlInCockpitToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2286,14 +2432,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlInCockpitToggle"
+          "tap camCtrlInCockpitToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlInCockpitToggle"
+          "tap camCtrlInCockpitToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2325,13 +2473,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlMouseNavigationToggle"
+          "tap camCtrlMouseNavigationToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlMouseNavigationToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2339,14 +2489,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlMouseNavigationToggle"
+          "tap camCtrlMouseNavigationToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlMouseNavigationToggle"
+          "tap camCtrlMouseNavigationToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2378,13 +2530,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlPitchGyroToggle"
+          "tap camCtrlPitchGyroToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlPitchGyroToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2392,14 +2546,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlPitchGyroToggle"
+          "tap camCtrlPitchGyroToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlPitchGyroToggle"
+          "tap camCtrlPitchGyroToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2431,28 +2587,32 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlRollGyroToggle"
+          "no key for camCtrlRollGyroToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
-          "tap camCtrlRollGyroToggle"
+          "press sound long",
+          "no key for camCtrlRollGyroToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched": {
         "sent": [
-          "tap camCtrlRollGyroToggle"
+          "no key for camCtrlRollGyroToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlRollGyroToggle"
+          "no key for camCtrlRollGyroToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2484,13 +2644,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlLimitShotRangeToggle"
+          "tap camCtrlLimitShotRangeToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlLimitShotRangeToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2498,14 +2660,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlLimitShotRangeToggle"
+          "tap camCtrlLimitShotRangeToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlLimitShotRangeToggle"
+          "tap camCtrlLimitShotRangeToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2537,13 +2701,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlShowCameraToggle"
+          "tap camCtrlShowCameraToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlShowCameraToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2551,14 +2717,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlShowCameraToggle"
+          "tap camCtrlShowCameraToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlShowCameraToggle"
+          "tap camCtrlShowCameraToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2590,13 +2758,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlShotSelectionToggle"
+          "tap camCtrlShotSelectionToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlShotSelectionToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2604,14 +2774,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlShotSelectionToggle"
+          "tap camCtrlShotSelectionToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlShotSelectionToggle"
+          "tap camCtrlShotSelectionToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2643,13 +2815,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlManualFocusToggle"
+          "tap camCtrlManualFocusToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlManualFocusToggle"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2657,14 +2831,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlManualFocusToggle"
+          "tap camCtrlManualFocusToggle",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlManualFocusToggle"
+          "tap camCtrlManualFocusToggle",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2696,28 +2872,32 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlInsertCamera"
+          "no key for camCtrlInsertCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
-          "tap camCtrlInsertCamera"
+          "press sound long",
+          "no key for camCtrlInsertCamera"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched": {
         "sent": [
-          "tap camCtrlInsertCamera"
+          "no key for camCtrlInsertCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlInsertCamera"
+          "no key for camCtrlInsertCamera",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2749,13 +2929,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlRemoveCamera"
+          "tap camCtrlRemoveCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlRemoveCamera"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2763,14 +2945,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlRemoveCamera"
+          "tap camCtrlRemoveCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlRemoveCamera"
+          "tap camCtrlRemoveCamera",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2802,13 +2986,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlCopyCamera"
+          "tap camCtrlCopyCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlCopyCamera"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2816,14 +3002,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlCopyCamera"
+          "tap camCtrlCopyCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlCopyCamera"
+          "tap camCtrlCopyCamera",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2855,13 +3043,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlPasteCamera"
+          "tap camCtrlPasteCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlPasteCamera"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2869,14 +3059,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlPasteCamera"
+          "tap camCtrlPasteCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlPasteCamera"
+          "tap camCtrlPasteCamera",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -2934,6 +3126,38 @@
       "{\"dial\":{\"pressAction\":\"save-car-camera\",\"longPressAction\":\"save-car-camera\",\"tapAction\":\"save-car-camera\",\"longTouchAction\":\"save-car-camera\"}}": "Latitude #469d3aaee42d",
       "{\"dial\":{\"pressAction\":\"load-car-camera\",\"longPressAction\":\"load-car-camera\",\"tapAction\":\"load-car-camera\",\"longTouchAction\":\"load-car-camera\"}}": "Latitude #469d3aaee42d",
       "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"auto-mic-gain\",\"longPressAction\":\"open-camera-tool\",\"tapAction\":\"key-acceleration-toggle\",\"longTouchAction\":\"key-10x-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"open-camera-tool\",\"longPressAction\":\"key-acceleration-toggle\",\"tapAction\":\"key-10x-toggle\",\"longTouchAction\":\"parabolic-mic-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"key-acceleration-toggle\",\"longPressAction\":\"key-10x-toggle\",\"tapAction\":\"parabolic-mic-toggle\",\"longTouchAction\":\"cycle-position-type\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"key-10x-toggle\",\"longPressAction\":\"parabolic-mic-toggle\",\"tapAction\":\"cycle-position-type\",\"longTouchAction\":\"cycle-aim-type\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"parabolic-mic-toggle\",\"longPressAction\":\"cycle-position-type\",\"tapAction\":\"cycle-aim-type\",\"longTouchAction\":\"acquire-start\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"cycle-position-type\",\"longPressAction\":\"cycle-aim-type\",\"tapAction\":\"acquire-start\",\"longTouchAction\":\"acquire-end\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"cycle-aim-type\",\"longPressAction\":\"acquire-start\",\"tapAction\":\"acquire-end\",\"longTouchAction\":\"temporary-edits-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"acquire-start\",\"longPressAction\":\"acquire-end\",\"tapAction\":\"temporary-edits-toggle\",\"longTouchAction\":\"dampening-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"acquire-end\",\"longPressAction\":\"temporary-edits-toggle\",\"tapAction\":\"dampening-toggle\",\"longTouchAction\":\"zoom-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"temporary-edits-toggle\",\"longPressAction\":\"dampening-toggle\",\"tapAction\":\"zoom-toggle\",\"longTouchAction\":\"beyond-fence-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"dampening-toggle\",\"longPressAction\":\"zoom-toggle\",\"tapAction\":\"beyond-fence-toggle\",\"longTouchAction\":\"in-cockpit-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"zoom-toggle\",\"longPressAction\":\"beyond-fence-toggle\",\"tapAction\":\"in-cockpit-toggle\",\"longTouchAction\":\"mouse-navigation-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"beyond-fence-toggle\",\"longPressAction\":\"in-cockpit-toggle\",\"tapAction\":\"mouse-navigation-toggle\",\"longTouchAction\":\"pitch-gyro-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"in-cockpit-toggle\",\"longPressAction\":\"mouse-navigation-toggle\",\"tapAction\":\"pitch-gyro-toggle\",\"longTouchAction\":\"roll-gyro-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"mouse-navigation-toggle\",\"longPressAction\":\"pitch-gyro-toggle\",\"tapAction\":\"roll-gyro-toggle\",\"longTouchAction\":\"limit-shot-range-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"pitch-gyro-toggle\",\"longPressAction\":\"roll-gyro-toggle\",\"tapAction\":\"limit-shot-range-toggle\",\"longTouchAction\":\"show-camera-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"roll-gyro-toggle\",\"longPressAction\":\"limit-shot-range-toggle\",\"tapAction\":\"show-camera-toggle\",\"longTouchAction\":\"shot-selection-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"limit-shot-range-toggle\",\"longPressAction\":\"show-camera-toggle\",\"tapAction\":\"shot-selection-toggle\",\"longTouchAction\":\"manual-focus-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"show-camera-toggle\",\"longPressAction\":\"shot-selection-toggle\",\"tapAction\":\"manual-focus-toggle\",\"longTouchAction\":\"insert-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"shot-selection-toggle\",\"longPressAction\":\"manual-focus-toggle\",\"tapAction\":\"insert-camera\",\"longTouchAction\":\"remove-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"manual-focus-toggle\",\"longPressAction\":\"insert-camera\",\"tapAction\":\"remove-camera\",\"longTouchAction\":\"copy-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"insert-camera\",\"longPressAction\":\"remove-camera\",\"tapAction\":\"copy-camera\",\"longTouchAction\":\"paste-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"remove-camera\",\"longPressAction\":\"copy-camera\",\"tapAction\":\"paste-camera\",\"longTouchAction\":\"copy-group\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"copy-camera\",\"longPressAction\":\"paste-camera\",\"tapAction\":\"copy-group\",\"longTouchAction\":\"paste-group\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"paste-camera\",\"longPressAction\":\"copy-group\",\"tapAction\":\"paste-group\",\"longTouchAction\":\"save-track-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"copy-group\",\"longPressAction\":\"paste-group\",\"tapAction\":\"save-track-camera\",\"longTouchAction\":\"load-track-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"paste-group\",\"longPressAction\":\"save-track-camera\",\"tapAction\":\"load-track-camera\",\"longTouchAction\":\"save-car-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"save-track-camera\",\"longPressAction\":\"load-track-camera\",\"tapAction\":\"save-car-camera\",\"longTouchAction\":\"load-car-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"load-track-camera\",\"longPressAction\":\"save-car-camera\",\"tapAction\":\"load-car-camera\",\"longTouchAction\":\"none\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"save-car-camera\",\"longPressAction\":\"load-car-camera\",\"tapAction\":\"none\",\"longTouchAction\":\"auto-mic-gain\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"load-car-camera\",\"longPressAction\":\"none\",\"tapAction\":\"auto-mic-gain\",\"longTouchAction\":\"open-camera-tool\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"auto-mic-gain\",\"tapAction\":\"open-camera-tool\",\"longTouchAction\":\"key-acceleration-toggle\"}}": "Latitude #469d3aaee42d",
       "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "Latitude #b6570f7831b9"
     },
     "{\"dial\":{\"pressAction\":\"copy-group\",\"longPressAction\":\"copy-group\",\"tapAction\":\"copy-group\",\"longTouchAction\":\"copy-group\"}} in the race": {
@@ -2962,13 +3186,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlCopyGroup"
+          "tap camCtrlCopyGroup",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlCopyGroup"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -2976,14 +3202,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlCopyGroup"
+          "tap camCtrlCopyGroup",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlCopyGroup"
+          "tap camCtrlCopyGroup",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -3015,28 +3243,32 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlPasteGroup"
+          "no key for camCtrlPasteGroup",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
-          "tap camCtrlPasteGroup"
+          "press sound long",
+          "no key for camCtrlPasteGroup"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched": {
         "sent": [
-          "tap camCtrlPasteGroup"
+          "no key for camCtrlPasteGroup",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlPasteGroup"
+          "no key for camCtrlPasteGroup",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -3068,13 +3300,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlSaveTrackCamera"
+          "tap camCtrlSaveTrackCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlSaveTrackCamera"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -3082,14 +3316,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlSaveTrackCamera"
+          "tap camCtrlSaveTrackCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlSaveTrackCamera"
+          "tap camCtrlSaveTrackCamera",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -3121,13 +3357,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlLoadTrackCamera"
+          "tap camCtrlLoadTrackCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlLoadTrackCamera"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -3135,14 +3373,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlLoadTrackCamera"
+          "tap camCtrlLoadTrackCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlLoadTrackCamera"
+          "tap camCtrlLoadTrackCamera",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -3174,13 +3414,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlSaveCarCamera"
+          "tap camCtrlSaveCarCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlSaveCarCamera"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -3188,14 +3430,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlSaveCarCamera"
+          "tap camCtrlSaveCarCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlSaveCarCamera"
+          "tap camCtrlSaveCarCamera",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -3227,13 +3471,15 @@
       },
       "pressed": {
         "sent": [
-          "tap camCtrlLoadCarCamera"
+          "tap camCtrlLoadCarCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap camCtrlLoadCarCamera"
         ],
         "soon": "Latitude #469d3aaee42d",
@@ -3241,14 +3487,16 @@
       },
       "touched": {
         "sent": [
-          "tap camCtrlLoadCarCamera"
+          "tap camCtrlLoadCarCamera",
+          "press sound tap"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       },
       "touched long": {
         "sent": [
-          "tap camCtrlLoadCarCamera"
+          "tap camCtrlLoadCarCamera",
+          "press sound long"
         ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
@@ -3295,6 +3543,1818 @@
       },
       "touched long": {
         "sent": [],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"auto-mic-gain\",\"longPressAction\":\"open-camera-tool\",\"tapAction\":\"key-acceleration-toggle\",\"longTouchAction\":\"key-10x-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "no key for camEditAutoSetMicGain",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "no key for camCtrlOpenCameraTool"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlKeyAccelerationToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlKey10xToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"open-camera-tool\",\"longPressAction\":\"key-acceleration-toggle\",\"tapAction\":\"key-10x-toggle\",\"longTouchAction\":\"parabolic-mic-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "no key for camCtrlOpenCameraTool",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlKeyAccelerationToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlKey10xToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlParabolicMicToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"key-acceleration-toggle\",\"longPressAction\":\"key-10x-toggle\",\"tapAction\":\"parabolic-mic-toggle\",\"longTouchAction\":\"cycle-position-type\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlKeyAccelerationToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlKey10xToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlParabolicMicToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlCyclePositionType",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"key-10x-toggle\",\"longPressAction\":\"parabolic-mic-toggle\",\"tapAction\":\"cycle-position-type\",\"longTouchAction\":\"cycle-aim-type\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlKey10xToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlParabolicMicToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlCyclePositionType",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "no key for camCtrlCycleAimType",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"parabolic-mic-toggle\",\"longPressAction\":\"cycle-position-type\",\"tapAction\":\"cycle-aim-type\",\"longTouchAction\":\"acquire-start\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlParabolicMicToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlCyclePositionType"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "no key for camCtrlCycleAimType",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlAcquireStart",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"cycle-position-type\",\"longPressAction\":\"cycle-aim-type\",\"tapAction\":\"acquire-start\",\"longTouchAction\":\"acquire-end\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlCyclePositionType",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "no key for camCtrlCycleAimType"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlAcquireStart",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlAcquireEnd",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"cycle-aim-type\",\"longPressAction\":\"acquire-start\",\"tapAction\":\"acquire-end\",\"longTouchAction\":\"temporary-edits-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "no key for camCtrlCycleAimType",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlAcquireStart"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlAcquireEnd",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlTemporaryEditsToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"acquire-start\",\"longPressAction\":\"acquire-end\",\"tapAction\":\"temporary-edits-toggle\",\"longTouchAction\":\"dampening-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlAcquireStart",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlAcquireEnd"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlTemporaryEditsToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlDampeningToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"acquire-end\",\"longPressAction\":\"temporary-edits-toggle\",\"tapAction\":\"dampening-toggle\",\"longTouchAction\":\"zoom-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlAcquireEnd",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlTemporaryEditsToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlDampeningToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "no key for camCtrlZoomToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"temporary-edits-toggle\",\"longPressAction\":\"dampening-toggle\",\"tapAction\":\"zoom-toggle\",\"longTouchAction\":\"beyond-fence-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlTemporaryEditsToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlDampeningToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "no key for camCtrlZoomToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlBeyondFenceToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"dampening-toggle\",\"longPressAction\":\"zoom-toggle\",\"tapAction\":\"beyond-fence-toggle\",\"longTouchAction\":\"in-cockpit-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlDampeningToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "no key for camCtrlZoomToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlBeyondFenceToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlInCockpitToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"zoom-toggle\",\"longPressAction\":\"beyond-fence-toggle\",\"tapAction\":\"in-cockpit-toggle\",\"longTouchAction\":\"mouse-navigation-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "no key for camCtrlZoomToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlBeyondFenceToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlInCockpitToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlMouseNavigationToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"beyond-fence-toggle\",\"longPressAction\":\"in-cockpit-toggle\",\"tapAction\":\"mouse-navigation-toggle\",\"longTouchAction\":\"pitch-gyro-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlBeyondFenceToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlInCockpitToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlMouseNavigationToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlPitchGyroToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"in-cockpit-toggle\",\"longPressAction\":\"mouse-navigation-toggle\",\"tapAction\":\"pitch-gyro-toggle\",\"longTouchAction\":\"roll-gyro-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlInCockpitToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlMouseNavigationToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlPitchGyroToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "no key for camCtrlRollGyroToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"mouse-navigation-toggle\",\"longPressAction\":\"pitch-gyro-toggle\",\"tapAction\":\"roll-gyro-toggle\",\"longTouchAction\":\"limit-shot-range-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlMouseNavigationToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlPitchGyroToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "no key for camCtrlRollGyroToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlLimitShotRangeToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"pitch-gyro-toggle\",\"longPressAction\":\"roll-gyro-toggle\",\"tapAction\":\"limit-shot-range-toggle\",\"longTouchAction\":\"show-camera-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlPitchGyroToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "no key for camCtrlRollGyroToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlLimitShotRangeToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlShowCameraToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"roll-gyro-toggle\",\"longPressAction\":\"limit-shot-range-toggle\",\"tapAction\":\"show-camera-toggle\",\"longTouchAction\":\"shot-selection-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "no key for camCtrlRollGyroToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlLimitShotRangeToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlShowCameraToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlShotSelectionToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"limit-shot-range-toggle\",\"longPressAction\":\"show-camera-toggle\",\"tapAction\":\"shot-selection-toggle\",\"longTouchAction\":\"manual-focus-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlLimitShotRangeToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlShowCameraToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlShotSelectionToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlManualFocusToggle",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"show-camera-toggle\",\"longPressAction\":\"shot-selection-toggle\",\"tapAction\":\"manual-focus-toggle\",\"longTouchAction\":\"insert-camera\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlShowCameraToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlShotSelectionToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlManualFocusToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "no key for camCtrlInsertCamera",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"shot-selection-toggle\",\"longPressAction\":\"manual-focus-toggle\",\"tapAction\":\"insert-camera\",\"longTouchAction\":\"remove-camera\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlShotSelectionToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlManualFocusToggle"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "no key for camCtrlInsertCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlRemoveCamera",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"manual-focus-toggle\",\"longPressAction\":\"insert-camera\",\"tapAction\":\"remove-camera\",\"longTouchAction\":\"copy-camera\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlManualFocusToggle",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "no key for camCtrlInsertCamera"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlRemoveCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlCopyCamera",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"insert-camera\",\"longPressAction\":\"remove-camera\",\"tapAction\":\"copy-camera\",\"longTouchAction\":\"paste-camera\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "no key for camCtrlInsertCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlRemoveCamera"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlCopyCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlPasteCamera",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"remove-camera\",\"longPressAction\":\"copy-camera\",\"tapAction\":\"paste-camera\",\"longTouchAction\":\"copy-group\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlRemoveCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlCopyCamera"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlPasteCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlCopyGroup",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"copy-camera\",\"longPressAction\":\"paste-camera\",\"tapAction\":\"copy-group\",\"longTouchAction\":\"paste-group\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlCopyCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlPasteCamera"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlCopyGroup",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "no key for camCtrlPasteGroup",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"paste-camera\",\"longPressAction\":\"copy-group\",\"tapAction\":\"paste-group\",\"longTouchAction\":\"save-track-camera\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlPasteCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlCopyGroup"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "no key for camCtrlPasteGroup",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlSaveTrackCamera",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"copy-group\",\"longPressAction\":\"paste-group\",\"tapAction\":\"save-track-camera\",\"longTouchAction\":\"load-track-camera\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlCopyGroup",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "no key for camCtrlPasteGroup"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlSaveTrackCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlLoadTrackCamera",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"paste-group\",\"longPressAction\":\"save-track-camera\",\"tapAction\":\"load-track-camera\",\"longTouchAction\":\"save-car-camera\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "no key for camCtrlPasteGroup",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlSaveTrackCamera"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlLoadTrackCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlSaveCarCamera",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"save-track-camera\",\"longPressAction\":\"load-track-camera\",\"tapAction\":\"save-car-camera\",\"longTouchAction\":\"load-car-camera\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlSaveTrackCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlLoadTrackCamera"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlSaveCarCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlLoadCarCamera",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"load-track-camera\",\"longPressAction\":\"save-car-camera\",\"tapAction\":\"load-car-camera\",\"longTouchAction\":\"none\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlLoadTrackCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlSaveCarCamera"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "tap camCtrlLoadCarCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"save-car-camera\",\"longPressAction\":\"load-car-camera\",\"tapAction\":\"none\",\"longTouchAction\":\"auto-mic-gain\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlSaveCarCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap camCtrlLoadCarCamera"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "no key for camEditAutoSetMicGain",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"load-car-camera\",\"longPressAction\":\"none\",\"tapAction\":\"auto-mic-gain\",\"longTouchAction\":\"open-camera-tool\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [
+          "tap camCtrlLoadCarCamera",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "no key for camEditAutoSetMicGain",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "no key for camCtrlOpenCameraTool",
+          "press sound long"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"auto-mic-gain\",\"tapAction\":\"open-camera-tool\",\"longTouchAction\":\"key-acceleration-toggle\"}} in the race": {
+      "turned 1": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned -3": {
+        "sent": [
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease",
+          "tap camEditLatitudeDecrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap camEditLatitudeIncrease"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "no key for camEditAutoSetMicGain"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched": {
+        "sent": [
+          "no key for camCtrlOpenCameraTool",
+          "press sound tap"
+        ],
+        "soon": "Latitude #469d3aaee42d",
+        "atRest": "Latitude #469d3aaee42d"
+      },
+      "touched long": {
+        "sent": [
+          "tap camCtrlKeyAccelerationToggle",
+          "press sound long"
+        ],
         "soon": "Latitude #469d3aaee42d",
         "atRest": "Latitude #469d3aaee42d"
       }
@@ -3352,6 +5412,38 @@
       "{\"dial\":{\"pressAction\":\"save-car-camera\",\"longPressAction\":\"save-car-camera\",\"tapAction\":\"save-car-camera\",\"longTouchAction\":\"save-car-camera\"}}": "Latitude #469d3aaee42d",
       "{\"dial\":{\"pressAction\":\"load-car-camera\",\"longPressAction\":\"load-car-camera\",\"tapAction\":\"load-car-camera\",\"longTouchAction\":\"load-car-camera\"}}": "Latitude #469d3aaee42d",
       "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"auto-mic-gain\",\"longPressAction\":\"open-camera-tool\",\"tapAction\":\"key-acceleration-toggle\",\"longTouchAction\":\"key-10x-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"open-camera-tool\",\"longPressAction\":\"key-acceleration-toggle\",\"tapAction\":\"key-10x-toggle\",\"longTouchAction\":\"parabolic-mic-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"key-acceleration-toggle\",\"longPressAction\":\"key-10x-toggle\",\"tapAction\":\"parabolic-mic-toggle\",\"longTouchAction\":\"cycle-position-type\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"key-10x-toggle\",\"longPressAction\":\"parabolic-mic-toggle\",\"tapAction\":\"cycle-position-type\",\"longTouchAction\":\"cycle-aim-type\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"parabolic-mic-toggle\",\"longPressAction\":\"cycle-position-type\",\"tapAction\":\"cycle-aim-type\",\"longTouchAction\":\"acquire-start\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"cycle-position-type\",\"longPressAction\":\"cycle-aim-type\",\"tapAction\":\"acquire-start\",\"longTouchAction\":\"acquire-end\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"cycle-aim-type\",\"longPressAction\":\"acquire-start\",\"tapAction\":\"acquire-end\",\"longTouchAction\":\"temporary-edits-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"acquire-start\",\"longPressAction\":\"acquire-end\",\"tapAction\":\"temporary-edits-toggle\",\"longTouchAction\":\"dampening-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"acquire-end\",\"longPressAction\":\"temporary-edits-toggle\",\"tapAction\":\"dampening-toggle\",\"longTouchAction\":\"zoom-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"temporary-edits-toggle\",\"longPressAction\":\"dampening-toggle\",\"tapAction\":\"zoom-toggle\",\"longTouchAction\":\"beyond-fence-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"dampening-toggle\",\"longPressAction\":\"zoom-toggle\",\"tapAction\":\"beyond-fence-toggle\",\"longTouchAction\":\"in-cockpit-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"zoom-toggle\",\"longPressAction\":\"beyond-fence-toggle\",\"tapAction\":\"in-cockpit-toggle\",\"longTouchAction\":\"mouse-navigation-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"beyond-fence-toggle\",\"longPressAction\":\"in-cockpit-toggle\",\"tapAction\":\"mouse-navigation-toggle\",\"longTouchAction\":\"pitch-gyro-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"in-cockpit-toggle\",\"longPressAction\":\"mouse-navigation-toggle\",\"tapAction\":\"pitch-gyro-toggle\",\"longTouchAction\":\"roll-gyro-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"mouse-navigation-toggle\",\"longPressAction\":\"pitch-gyro-toggle\",\"tapAction\":\"roll-gyro-toggle\",\"longTouchAction\":\"limit-shot-range-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"pitch-gyro-toggle\",\"longPressAction\":\"roll-gyro-toggle\",\"tapAction\":\"limit-shot-range-toggle\",\"longTouchAction\":\"show-camera-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"roll-gyro-toggle\",\"longPressAction\":\"limit-shot-range-toggle\",\"tapAction\":\"show-camera-toggle\",\"longTouchAction\":\"shot-selection-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"limit-shot-range-toggle\",\"longPressAction\":\"show-camera-toggle\",\"tapAction\":\"shot-selection-toggle\",\"longTouchAction\":\"manual-focus-toggle\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"show-camera-toggle\",\"longPressAction\":\"shot-selection-toggle\",\"tapAction\":\"manual-focus-toggle\",\"longTouchAction\":\"insert-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"shot-selection-toggle\",\"longPressAction\":\"manual-focus-toggle\",\"tapAction\":\"insert-camera\",\"longTouchAction\":\"remove-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"manual-focus-toggle\",\"longPressAction\":\"insert-camera\",\"tapAction\":\"remove-camera\",\"longTouchAction\":\"copy-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"insert-camera\",\"longPressAction\":\"remove-camera\",\"tapAction\":\"copy-camera\",\"longTouchAction\":\"paste-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"remove-camera\",\"longPressAction\":\"copy-camera\",\"tapAction\":\"paste-camera\",\"longTouchAction\":\"copy-group\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"copy-camera\",\"longPressAction\":\"paste-camera\",\"tapAction\":\"copy-group\",\"longTouchAction\":\"paste-group\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"paste-camera\",\"longPressAction\":\"copy-group\",\"tapAction\":\"paste-group\",\"longTouchAction\":\"save-track-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"copy-group\",\"longPressAction\":\"paste-group\",\"tapAction\":\"save-track-camera\",\"longTouchAction\":\"load-track-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"paste-group\",\"longPressAction\":\"save-track-camera\",\"tapAction\":\"load-track-camera\",\"longTouchAction\":\"save-car-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"save-track-camera\",\"longPressAction\":\"load-track-camera\",\"tapAction\":\"save-car-camera\",\"longTouchAction\":\"load-car-camera\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"load-track-camera\",\"longPressAction\":\"save-car-camera\",\"tapAction\":\"load-car-camera\",\"longTouchAction\":\"none\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"save-car-camera\",\"longPressAction\":\"load-car-camera\",\"tapAction\":\"none\",\"longTouchAction\":\"auto-mic-gain\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"load-car-camera\",\"longPressAction\":\"none\",\"tapAction\":\"auto-mic-gain\",\"longTouchAction\":\"open-camera-tool\"}}": "Latitude #469d3aaee42d",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"auto-mic-gain\",\"tapAction\":\"open-camera-tool\",\"longTouchAction\":\"key-acceleration-toggle\"}}": "Latitude #469d3aaee42d",
       "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "Latitude #b6570f7831b9"
     }
   }

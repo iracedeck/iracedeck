@@ -63,14 +63,14 @@
     "{\"category\":\"voice-chat\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
@@ -443,14 +443,14 @@
     "{\"category\":\"voice-chat\",\"action\":\"volume-up\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
@@ -475,14 +475,16 @@
     "{\"category\":\"voice-chat\",\"action\":\"mute\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatMute"
+          "tap audioVoiceChatMute",
+          "press sound tap"
         ],
         "soon": "MUTE | VOICE #ccb0b1cc56d2",
         "atRest": "MUTE | VOICE #ccb0b1cc56d2"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatMute"
+          "tap audioVoiceChatMute",
+          "press sound tap"
         ],
         "soon": "MUTE | VOICE #ccb0b1cc56d2",
         "atRest": "MUTE | VOICE #ccb0b1cc56d2"
@@ -491,14 +493,16 @@
     "{\"category\":\"voice-chat\",\"action\":\"mute-driver\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatMuteDriver"
+          "tap audioVoiceChatMuteDriver",
+          "press sound tap"
         ],
         "soon": "MUTE | DRIVER #a4ca4af8c849",
         "atRest": "MUTE | DRIVER #a4ca4af8c849"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatMuteDriver"
+          "tap audioVoiceChatMuteDriver",
+          "press sound tap"
         ],
         "soon": "MUTE | DRIVER #a4ca4af8c849",
         "atRest": "MUTE | DRIVER #a4ca4af8c849"
@@ -507,14 +511,14 @@
     "{\"category\":\"voice-chat\",\"keyStyle\":\"legacy\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
@@ -523,16 +527,15 @@
     "{\"category\":\"voice-chat\",\"keyStyle\":\"edge-chevrons\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOICE #94afa9708fa2",
         "atRest": "VOICE #94afa9708fa2"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp",
-          "tap audioVoiceChatVolumeUp",
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp",
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOICE #94afa9708fa2",
         "atRest": "VOICE #94afa9708fa2"
@@ -541,16 +544,15 @@
     "{\"category\":\"voice-chat\",\"keyStyle\":\"split\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "+ | VOICE #2db53d58edb0",
         "atRest": "+ | VOICE #2db53d58edb0"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp",
-          "tap audioVoiceChatVolumeUp",
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp",
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "+ | VOICE #2db53d58edb0",
         "atRest": "+ | VOICE #2db53d58edb0"
@@ -559,16 +561,15 @@
     "{\"category\":\"voice-chat\",\"keyStyle\":\"joined-pill\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "+ | VOICE #5aa679c6f774",
         "atRest": "+ | VOICE #5aa679c6f774"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp",
-          "tap audioVoiceChatVolumeUp",
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp",
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "+ | VOICE #5aa679c6f774",
         "atRest": "+ | VOICE #5aa679c6f774"
@@ -577,16 +578,15 @@
     "{\"category\":\"voice-chat\",\"keyStyle\":\"big-glyph\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "+ | VOICE #2db53d58edb0",
         "atRest": "+ | VOICE #2db53d58edb0"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp",
-          "tap audioVoiceChatVolumeUp",
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp",
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "+ | VOICE #2db53d58edb0",
         "atRest": "+ | VOICE #2db53d58edb0"
@@ -595,16 +595,15 @@
     "{\"category\":\"voice-chat\",\"keyStyle\":\"big-chevron\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOICE #94afa9708fa2",
         "atRest": "VOICE #94afa9708fa2"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp",
-          "tap audioVoiceChatVolumeUp",
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp",
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOICE #94afa9708fa2",
         "atRest": "VOICE #94afa9708fa2"
@@ -613,16 +612,15 @@
     "{\"category\":\"voice-chat\",\"keyStyle\":\"pill-end\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "+ | VOICE #5aa679c6f774",
         "atRest": "+ | VOICE #5aa679c6f774"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp",
-          "tap audioVoiceChatVolumeUp",
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp",
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "+ | VOICE #5aa679c6f774",
         "atRest": "+ | VOICE #5aa679c6f774"
@@ -631,14 +629,14 @@
     "{\"category\":\"voice-chat\",\"keyStyle\":\"pill-middle-horizontal\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
@@ -647,14 +645,14 @@
     "{\"category\":\"voice-chat\",\"keyStyle\":\"pill-middle-vertical\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
@@ -663,14 +661,14 @@
     "{\"category\":\"voice-chat\",\"pairPosition\":\"auto\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
@@ -679,14 +677,14 @@
     "{\"category\":\"voice-chat\",\"pairPosition\":\"left\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
@@ -695,14 +693,14 @@
     "{\"category\":\"voice-chat\",\"pairPosition\":\"right\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
@@ -711,14 +709,14 @@
     "{\"category\":\"voice-chat\",\"pairPosition\":\"top\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
@@ -813,14 +811,14 @@
     "{\"category\":\"voice-chat\",\"pairPosition\":\"bottom\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatVolumeUp"
+          "no key for audioVoiceChatVolumeUp"
         ],
         "soon": "VOL UP | VOICE #22d89e44ace5",
         "atRest": "VOL UP | VOICE #22d89e44ace5"
@@ -845,14 +843,14 @@
     "{\"category\":\"master\",\"action\":\"volume-down\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioMasterVolumeDown"
+          "no key for audioMasterVolumeDown"
         ],
         "soon": "VOL DOWN | MASTER #4e7119af4357",
         "atRest": "VOL DOWN | MASTER #4e7119af4357"
       },
       "held": {
         "sent": [
-          "tap audioMasterVolumeDown"
+          "no key for audioMasterVolumeDown"
         ],
         "soon": "VOL DOWN | MASTER #4e7119af4357",
         "atRest": "VOL DOWN | MASTER #4e7119af4357"
@@ -1709,14 +1707,16 @@
     "{\"category\":\"voice-chat\",\"action\":\"mute\",\"keyStyle\":\"legacy\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatMute"
+          "tap audioVoiceChatMute",
+          "press sound tap"
         ],
         "soon": "MUTE | VOICE #ccb0b1cc56d2",
         "atRest": "MUTE | VOICE #ccb0b1cc56d2"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatMute"
+          "tap audioVoiceChatMute",
+          "press sound tap"
         ],
         "soon": "MUTE | VOICE #ccb0b1cc56d2",
         "atRest": "MUTE | VOICE #ccb0b1cc56d2"
@@ -1725,14 +1725,16 @@
     "{\"category\":\"voice-chat\",\"action\":\"mute\",\"keyStyle\":\"split\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatMute"
+          "tap audioVoiceChatMute",
+          "press sound tap"
         ],
         "soon": "MUTE | VOICE #ccb0b1cc56d2",
         "atRest": "MUTE | VOICE #ccb0b1cc56d2"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatMute"
+          "tap audioVoiceChatMute",
+          "press sound tap"
         ],
         "soon": "MUTE | VOICE #ccb0b1cc56d2",
         "atRest": "MUTE | VOICE #ccb0b1cc56d2"
@@ -1741,14 +1743,16 @@
     "{\"category\":\"voice-chat\",\"action\":\"mute\",\"keyStyle\":\"joined-pill\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatMute"
+          "tap audioVoiceChatMute",
+          "press sound tap"
         ],
         "soon": "MUTE | VOICE #ccb0b1cc56d2",
         "atRest": "MUTE | VOICE #ccb0b1cc56d2"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatMute"
+          "tap audioVoiceChatMute",
+          "press sound tap"
         ],
         "soon": "MUTE | VOICE #ccb0b1cc56d2",
         "atRest": "MUTE | VOICE #ccb0b1cc56d2"
@@ -1757,14 +1761,16 @@
     "{\"category\":\"voice-chat\",\"action\":\"mute-driver\",\"keyStyle\":\"legacy\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatMuteDriver"
+          "tap audioVoiceChatMuteDriver",
+          "press sound tap"
         ],
         "soon": "MUTE | DRIVER #a4ca4af8c849",
         "atRest": "MUTE | DRIVER #a4ca4af8c849"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatMuteDriver"
+          "tap audioVoiceChatMuteDriver",
+          "press sound tap"
         ],
         "soon": "MUTE | DRIVER #a4ca4af8c849",
         "atRest": "MUTE | DRIVER #a4ca4af8c849"
@@ -1773,14 +1779,16 @@
     "{\"category\":\"voice-chat\",\"action\":\"mute-driver\",\"keyStyle\":\"split\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatMuteDriver"
+          "tap audioVoiceChatMuteDriver",
+          "press sound tap"
         ],
         "soon": "MUTE | DRIVER #a4ca4af8c849",
         "atRest": "MUTE | DRIVER #a4ca4af8c849"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatMuteDriver"
+          "tap audioVoiceChatMuteDriver",
+          "press sound tap"
         ],
         "soon": "MUTE | DRIVER #a4ca4af8c849",
         "atRest": "MUTE | DRIVER #a4ca4af8c849"
@@ -1789,14 +1797,16 @@
     "{\"category\":\"voice-chat\",\"action\":\"mute-driver\",\"keyStyle\":\"joined-pill\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioVoiceChatMuteDriver"
+          "tap audioVoiceChatMuteDriver",
+          "press sound tap"
         ],
         "soon": "MUTE | DRIVER #a4ca4af8c849",
         "atRest": "MUTE | DRIVER #a4ca4af8c849"
       },
       "held": {
         "sent": [
-          "tap audioVoiceChatMuteDriver"
+          "tap audioVoiceChatMuteDriver",
+          "press sound tap"
         ],
         "soon": "MUTE | DRIVER #a4ca4af8c849",
         "atRest": "MUTE | DRIVER #a4ca4af8c849"
@@ -1805,14 +1815,14 @@
     "{\"category\":\"master\",\"action\":\"volume-down\",\"keyStyle\":\"legacy\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioMasterVolumeDown"
+          "no key for audioMasterVolumeDown"
         ],
         "soon": "VOL DOWN | MASTER #4e7119af4357",
         "atRest": "VOL DOWN | MASTER #4e7119af4357"
       },
       "held": {
         "sent": [
-          "tap audioMasterVolumeDown"
+          "no key for audioMasterVolumeDown"
         ],
         "soon": "VOL DOWN | MASTER #4e7119af4357",
         "atRest": "VOL DOWN | MASTER #4e7119af4357"
@@ -1821,16 +1831,15 @@
     "{\"category\":\"master\",\"action\":\"volume-down\",\"keyStyle\":\"split\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioMasterVolumeDown"
+          "no key for audioMasterVolumeDown"
         ],
         "soon": "− | MASTER #0754b9a3ae73",
         "atRest": "− | MASTER #0754b9a3ae73"
       },
       "held": {
         "sent": [
-          "tap audioMasterVolumeDown",
-          "tap audioMasterVolumeDown",
-          "tap audioMasterVolumeDown"
+          "no key for audioMasterVolumeDown",
+          "no key for audioMasterVolumeDown"
         ],
         "soon": "− | MASTER #0754b9a3ae73",
         "atRest": "− | MASTER #0754b9a3ae73"
@@ -1839,16 +1848,15 @@
     "{\"category\":\"master\",\"action\":\"volume-down\",\"keyStyle\":\"joined-pill\"} in the race": {
       "tapped": {
         "sent": [
-          "tap audioMasterVolumeDown"
+          "no key for audioMasterVolumeDown"
         ],
         "soon": "− | MASTER #c185a9edbdea",
         "atRest": "− | MASTER #c185a9edbdea"
       },
       "held": {
         "sent": [
-          "tap audioMasterVolumeDown",
-          "tap audioMasterVolumeDown",
-          "tap audioMasterVolumeDown"
+          "no key for audioMasterVolumeDown",
+          "no key for audioMasterVolumeDown"
         ],
         "soon": "− | MASTER #c185a9edbdea",
         "atRest": "− | MASTER #c185a9edbdea"
@@ -2261,12 +2269,16 @@
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched long": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       }
@@ -2302,12 +2314,16 @@
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched long": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       }
@@ -2343,12 +2359,16 @@
         "atRest": "MASTER | Turn to adjust volume #722472e620e5"
       },
       "touched": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "MASTER | Turn to adjust volume #722472e620e5",
         "atRest": "MASTER | Turn to adjust volume #722472e620e5"
       },
       "touched long": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "MASTER | Turn to adjust volume #722472e620e5",
         "atRest": "MASTER | Turn to adjust volume #722472e620e5"
       }
@@ -2388,12 +2408,16 @@
         "atRest": "SPOTTER | Turn to adjust volume #88e6794b5770"
       },
       "touched": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "SPOTTER | Turn to adjust volume #88e6794b5770",
         "atRest": "SPOTTER | Turn to adjust volume #88e6794b5770"
       },
       "touched long": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "SPOTTER | Turn to adjust volume #88e6794b5770",
         "atRest": "SPOTTER | Turn to adjust volume #88e6794b5770"
       }
@@ -2425,12 +2449,16 @@
         "atRest": "RACE ENGINEER | OFF #fe6109f8f0d2"
       },
       "touched": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "RACE ENGINEER | OFF #fe6109f8f0d2",
         "atRest": "RACE ENGINEER | OFF #fe6109f8f0d2"
       },
       "touched long": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "RACE ENGINEER | OFF #fe6109f8f0d2",
         "atRest": "RACE ENGINEER | OFF #fe6109f8f0d2"
       }
@@ -2462,12 +2490,16 @@
         "atRest": "RADAR | OFF #31f11b9e39df"
       },
       "touched": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "RADAR | OFF #31f11b9e39df",
         "atRest": "RADAR | OFF #31f11b9e39df"
       },
       "touched long": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "RADAR | OFF #31f11b9e39df",
         "atRest": "RADAR | OFF #31f11b9e39df"
       }
@@ -2512,12 +2544,16 @@
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched long": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       }
@@ -2539,32 +2575,39 @@
       },
       "turned 1 while down": {
         "sent": [
-          "tap audioVoiceChatMute"
+          "tap audioVoiceChatMute",
+          "press sound tap"
         ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "pressed": {
         "sent": [
-          "tap audioVoiceChatMute"
+          "tap audioVoiceChatMute",
+          "press sound tap"
         ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "pressed long": {
         "sent": [
-          "tap audioVoiceChatMute"
+          "tap audioVoiceChatMute",
+          "press sound tap"
         ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched long": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       }
@@ -2586,32 +2629,39 @@
       },
       "turned 1 while down": {
         "sent": [
-          "tap audioVoiceChatMuteDriver"
+          "tap audioVoiceChatMuteDriver",
+          "press sound tap"
         ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "pressed": {
         "sent": [
-          "tap audioVoiceChatMuteDriver"
+          "tap audioVoiceChatMuteDriver",
+          "press sound tap"
         ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "pressed long": {
         "sent": [
-          "tap audioVoiceChatMuteDriver"
+          "tap audioVoiceChatMuteDriver",
+          "press sound tap"
         ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched long": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       }
@@ -2647,12 +2697,16 @@
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched long": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       }
@@ -2688,12 +2742,16 @@
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched long": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       }
@@ -2729,12 +2787,16 @@
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       },
       "touched long": {
-        "sent": [],
+        "sent": [
+          "press sound tap"
+        ],
         "soon": "VOICE CHAT | Turn to adjust volume #4c4c22a83729",
         "atRest": "VOICE CHAT | Turn to adjust volume #4c4c22a83729"
       }

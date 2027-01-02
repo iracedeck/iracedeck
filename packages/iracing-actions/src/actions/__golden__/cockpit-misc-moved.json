@@ -27,14 +27,16 @@
     "{\"control\":\"toggle-wipers\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscToggleWipers"
+          "tap cockpitMiscToggleWipers",
+          "press sound tap"
         ],
         "soon": "TOGGLE | WIPERS #0965baa61893",
         "atRest": "TOGGLE | WIPERS #0965baa61893"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscToggleWipers"
+          "tap cockpitMiscToggleWipers",
+          "press sound tap"
         ],
         "soon": "TOGGLE | WIPERS #0965baa61893",
         "atRest": "TOGGLE | WIPERS #0965baa61893"
@@ -43,14 +45,16 @@
     "{\"control\":\"trigger-wipers\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscTriggerWipers"
+          "tap cockpitMiscTriggerWipers",
+          "press sound tap"
         ],
         "soon": "TRIGGER | WIPERS #83067d8137b4",
         "atRest": "TRIGGER | WIPERS #83067d8137b4"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscTriggerWipers"
+          "tap cockpitMiscTriggerWipers",
+          "press sound tap"
         ],
         "soon": "TRIGGER | WIPERS #83067d8137b4",
         "atRest": "TRIGGER | WIPERS #83067d8137b4"
@@ -59,14 +63,16 @@
     "{\"control\":\"ffb-max-force\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscFfbForceIncrease"
+          "tap cockpitMiscFfbForceIncrease",
+          "press sound tap"
         ],
         "soon": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
         "atRest": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscFfbForceIncrease"
+          "tap cockpitMiscFfbForceIncrease",
+          "press sound tap"
         ],
         "soon": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
         "atRest": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70"
@@ -75,14 +81,16 @@
     "{\"control\":\"report-latency\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscReportLatency"
+          "no key for cockpitMiscReportLatency",
+          "press sound tap"
         ],
         "soon": "REPORT | LATENCY #a7e3160b028d",
         "atRest": "REPORT | LATENCY #a7e3160b028d"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscReportLatency"
+          "no key for cockpitMiscReportLatency",
+          "press sound tap"
         ],
         "soon": "REPORT | LATENCY #a7e3160b028d",
         "atRest": "REPORT | LATENCY #a7e3160b028d"
@@ -91,14 +99,16 @@
     "{\"control\":\"dash-page-1\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscDashPage1Increase"
+          "tap cockpitMiscDashPage1Increase",
+          "press sound tap"
         ],
         "soon": "12.5 | 98° | 1 | NEXT | DASH PG 1 #ec92fea12e4c",
         "atRest": "12.5 | 98° | 1 | NEXT | DASH PG 1 #ec92fea12e4c"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscDashPage1Increase"
+          "tap cockpitMiscDashPage1Increase",
+          "press sound tap"
         ],
         "soon": "12.5 | 98° | 1 | NEXT | DASH PG 1 #ec92fea12e4c",
         "atRest": "12.5 | 98° | 1 | NEXT | DASH PG 1 #ec92fea12e4c"
@@ -107,14 +117,16 @@
     "{\"control\":\"dash-page-2\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscDashPage2Increase"
+          "tap cockpitMiscDashPage2Increase",
+          "press sound tap"
         ],
         "soon": "12.5 | 98° | 2 | NEXT | DASH PG 2 #9a5f66385c66",
         "atRest": "12.5 | 98° | 2 | NEXT | DASH PG 2 #9a5f66385c66"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscDashPage2Increase"
+          "tap cockpitMiscDashPage2Increase",
+          "press sound tap"
         ],
         "soon": "12.5 | 98° | 2 | NEXT | DASH PG 2 #9a5f66385c66",
         "atRest": "12.5 | 98° | 2 | NEXT | DASH PG 2 #9a5f66385c66"
@@ -123,14 +135,16 @@
     "{\"control\":\"in-lap-mode\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscInLapMode"
+          "no key for cockpitMiscInLapMode",
+          "press sound tap"
         ],
         "soon": "IN LAP | MODE | IN LAP #62a9b5fea223",
         "atRest": "IN LAP | MODE | IN LAP #62a9b5fea223"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscInLapMode"
+          "no key for cockpitMiscInLapMode",
+          "press sound tap"
         ],
         "soon": "IN LAP | MODE | IN LAP #62a9b5fea223",
         "atRest": "IN LAP | MODE | IN LAP #62a9b5fea223"
@@ -139,14 +153,16 @@
     "{\"control\":\"toggle-wipers\",\"direction\":\"increase\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscToggleWipers"
+          "tap cockpitMiscToggleWipers",
+          "press sound tap"
         ],
         "soon": "TOGGLE | WIPERS #0965baa61893",
         "atRest": "TOGGLE | WIPERS #0965baa61893"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscToggleWipers"
+          "tap cockpitMiscToggleWipers",
+          "press sound tap"
         ],
         "soon": "TOGGLE | WIPERS #0965baa61893",
         "atRest": "TOGGLE | WIPERS #0965baa61893"
@@ -155,14 +171,16 @@
     "{\"control\":\"toggle-wipers\",\"direction\":\"decrease\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscToggleWipers"
+          "tap cockpitMiscToggleWipers",
+          "press sound tap"
         ],
         "soon": "TOGGLE | WIPERS #0965baa61893",
         "atRest": "TOGGLE | WIPERS #0965baa61893"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscToggleWipers"
+          "tap cockpitMiscToggleWipers",
+          "press sound tap"
         ],
         "soon": "TOGGLE | WIPERS #0965baa61893",
         "atRest": "TOGGLE | WIPERS #0965baa61893"
@@ -171,14 +189,16 @@
     "{\"control\":\"trigger-wipers\",\"direction\":\"increase\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscTriggerWipers"
+          "tap cockpitMiscTriggerWipers",
+          "press sound tap"
         ],
         "soon": "TRIGGER | WIPERS #83067d8137b4",
         "atRest": "TRIGGER | WIPERS #83067d8137b4"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscTriggerWipers"
+          "tap cockpitMiscTriggerWipers",
+          "press sound tap"
         ],
         "soon": "TRIGGER | WIPERS #83067d8137b4",
         "atRest": "TRIGGER | WIPERS #83067d8137b4"
@@ -187,14 +207,16 @@
     "{\"control\":\"trigger-wipers\",\"direction\":\"decrease\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscTriggerWipers"
+          "tap cockpitMiscTriggerWipers",
+          "press sound tap"
         ],
         "soon": "TRIGGER | WIPERS #83067d8137b4",
         "atRest": "TRIGGER | WIPERS #83067d8137b4"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscTriggerWipers"
+          "tap cockpitMiscTriggerWipers",
+          "press sound tap"
         ],
         "soon": "TRIGGER | WIPERS #83067d8137b4",
         "atRest": "TRIGGER | WIPERS #83067d8137b4"
@@ -203,14 +225,16 @@
     "{\"control\":\"ffb-max-force\",\"direction\":\"increase\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscFfbForceIncrease"
+          "tap cockpitMiscFfbForceIncrease",
+          "press sound tap"
         ],
         "soon": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
         "atRest": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscFfbForceIncrease"
+          "tap cockpitMiscFfbForceIncrease",
+          "press sound tap"
         ],
         "soon": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70",
         "atRest": "Nm | INCREASE | FFB FORCE #e9f36d0d7e70"
@@ -219,14 +243,16 @@
     "{\"control\":\"ffb-max-force\",\"direction\":\"decrease\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscFfbForceDecrease"
+          "tap cockpitMiscFfbForceDecrease",
+          "press sound tap"
         ],
         "soon": "Nm | DECREASE | FFB FORCE #87e7b2340333",
         "atRest": "Nm | DECREASE | FFB FORCE #87e7b2340333"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscFfbForceDecrease"
+          "tap cockpitMiscFfbForceDecrease",
+          "press sound tap"
         ],
         "soon": "Nm | DECREASE | FFB FORCE #87e7b2340333",
         "atRest": "Nm | DECREASE | FFB FORCE #87e7b2340333"
@@ -235,14 +261,16 @@
     "{\"control\":\"report-latency\",\"direction\":\"increase\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscReportLatency"
+          "no key for cockpitMiscReportLatency",
+          "press sound tap"
         ],
         "soon": "REPORT | LATENCY #a7e3160b028d",
         "atRest": "REPORT | LATENCY #a7e3160b028d"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscReportLatency"
+          "no key for cockpitMiscReportLatency",
+          "press sound tap"
         ],
         "soon": "REPORT | LATENCY #a7e3160b028d",
         "atRest": "REPORT | LATENCY #a7e3160b028d"
@@ -251,14 +279,16 @@
     "{\"control\":\"report-latency\",\"direction\":\"decrease\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscReportLatency"
+          "no key for cockpitMiscReportLatency",
+          "press sound tap"
         ],
         "soon": "REPORT | LATENCY #a7e3160b028d",
         "atRest": "REPORT | LATENCY #a7e3160b028d"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscReportLatency"
+          "no key for cockpitMiscReportLatency",
+          "press sound tap"
         ],
         "soon": "REPORT | LATENCY #a7e3160b028d",
         "atRest": "REPORT | LATENCY #a7e3160b028d"
@@ -267,14 +297,16 @@
     "{\"control\":\"dash-page-1\",\"direction\":\"increase\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscDashPage1Increase"
+          "tap cockpitMiscDashPage1Increase",
+          "press sound tap"
         ],
         "soon": "12.5 | 98° | 1 | NEXT | DASH PG 1 #ec92fea12e4c",
         "atRest": "12.5 | 98° | 1 | NEXT | DASH PG 1 #ec92fea12e4c"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscDashPage1Increase"
+          "tap cockpitMiscDashPage1Increase",
+          "press sound tap"
         ],
         "soon": "12.5 | 98° | 1 | NEXT | DASH PG 1 #ec92fea12e4c",
         "atRest": "12.5 | 98° | 1 | NEXT | DASH PG 1 #ec92fea12e4c"
@@ -283,14 +315,16 @@
     "{\"control\":\"dash-page-1\",\"direction\":\"decrease\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscDashPage1Decrease"
+          "tap cockpitMiscDashPage1Decrease",
+          "press sound tap"
         ],
         "soon": "12.5 | 98° | 1 | PREVIOUS | DASH PG 1 #71884c9634c1",
         "atRest": "12.5 | 98° | 1 | PREVIOUS | DASH PG 1 #71884c9634c1"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscDashPage1Decrease"
+          "tap cockpitMiscDashPage1Decrease",
+          "press sound tap"
         ],
         "soon": "12.5 | 98° | 1 | PREVIOUS | DASH PG 1 #71884c9634c1",
         "atRest": "12.5 | 98° | 1 | PREVIOUS | DASH PG 1 #71884c9634c1"
@@ -299,14 +333,16 @@
     "{\"control\":\"dash-page-2\",\"direction\":\"increase\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscDashPage2Increase"
+          "tap cockpitMiscDashPage2Increase",
+          "press sound tap"
         ],
         "soon": "12.5 | 98° | 2 | NEXT | DASH PG 2 #9a5f66385c66",
         "atRest": "12.5 | 98° | 2 | NEXT | DASH PG 2 #9a5f66385c66"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscDashPage2Increase"
+          "tap cockpitMiscDashPage2Increase",
+          "press sound tap"
         ],
         "soon": "12.5 | 98° | 2 | NEXT | DASH PG 2 #9a5f66385c66",
         "atRest": "12.5 | 98° | 2 | NEXT | DASH PG 2 #9a5f66385c66"
@@ -315,14 +351,16 @@
     "{\"control\":\"dash-page-2\",\"direction\":\"decrease\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscDashPage2Decrease"
+          "tap cockpitMiscDashPage2Decrease",
+          "press sound tap"
         ],
         "soon": "12.5 | 98° | 2 | PREVIOUS | DASH PG 2 #311a375824bf",
         "atRest": "12.5 | 98° | 2 | PREVIOUS | DASH PG 2 #311a375824bf"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscDashPage2Decrease"
+          "tap cockpitMiscDashPage2Decrease",
+          "press sound tap"
         ],
         "soon": "12.5 | 98° | 2 | PREVIOUS | DASH PG 2 #311a375824bf",
         "atRest": "12.5 | 98° | 2 | PREVIOUS | DASH PG 2 #311a375824bf"
@@ -331,14 +369,16 @@
     "{\"control\":\"in-lap-mode\",\"direction\":\"increase\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscInLapMode"
+          "no key for cockpitMiscInLapMode",
+          "press sound tap"
         ],
         "soon": "IN LAP | MODE | IN LAP #62a9b5fea223",
         "atRest": "IN LAP | MODE | IN LAP #62a9b5fea223"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscInLapMode"
+          "no key for cockpitMiscInLapMode",
+          "press sound tap"
         ],
         "soon": "IN LAP | MODE | IN LAP #62a9b5fea223",
         "atRest": "IN LAP | MODE | IN LAP #62a9b5fea223"
@@ -347,14 +387,16 @@
     "{\"control\":\"in-lap-mode\",\"direction\":\"decrease\"} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscInLapMode"
+          "no key for cockpitMiscInLapMode",
+          "press sound tap"
         ],
         "soon": "IN LAP | MODE | IN LAP #62a9b5fea223",
         "atRest": "IN LAP | MODE | IN LAP #62a9b5fea223"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscInLapMode"
+          "no key for cockpitMiscInLapMode",
+          "press sound tap"
         ],
         "soon": "IN LAP | MODE | IN LAP #62a9b5fea223",
         "atRest": "IN LAP | MODE | IN LAP #62a9b5fea223"
@@ -363,14 +405,16 @@
     "{\"control\":\"toggle-wipers\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in a car without pages": {
       "tapped": {
         "sent": [
-          "tap cockpitMiscToggleWipers"
+          "tap cockpitMiscToggleWipers",
+          "press sound tap"
         ],
         "soon": "LAP 2 #336095369cd4",
         "atRest": "LAP 2 #336095369cd4"
       },
       "held": {
         "sent": [
-          "tap cockpitMiscToggleWipers"
+          "tap cockpitMiscToggleWipers",
+          "press sound tap"
         ],
         "soon": "LAP 2 #336095369cd4",
         "atRest": "LAP 2 #336095369cd4"
@@ -435,6 +479,11 @@
       "{\"dial\":{\"pressAction\":\"in-lap-mode\",\"longPressAction\":\"in-lap-mode\",\"tapAction\":\"in-lap-mode\",\"longTouchAction\":\"in-lap-mode\"}}": "DASH 1 | --- #c00a244bba2a",
       "{\"dial\":{\"pressAction\":\"report-latency\",\"longPressAction\":\"report-latency\",\"tapAction\":\"report-latency\",\"longTouchAction\":\"report-latency\"}}": "DASH 1 | --- #c00a244bba2a",
       "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "DASH 1 | --- #c00a244bba2a",
+      "{\"dial\":{\"pressAction\":\"toggle-wipers\",\"longPressAction\":\"trigger-wipers\",\"tapAction\":\"in-lap-mode\",\"longTouchAction\":\"report-latency\"}}": "DASH 1 | --- #c00a244bba2a",
+      "{\"dial\":{\"pressAction\":\"trigger-wipers\",\"longPressAction\":\"in-lap-mode\",\"tapAction\":\"report-latency\",\"longTouchAction\":\"none\"}}": "DASH 1 | --- #c00a244bba2a",
+      "{\"dial\":{\"pressAction\":\"in-lap-mode\",\"longPressAction\":\"report-latency\",\"tapAction\":\"none\",\"longTouchAction\":\"toggle-wipers\"}}": "DASH 1 | --- #c00a244bba2a",
+      "{\"dial\":{\"pressAction\":\"report-latency\",\"longPressAction\":\"none\",\"tapAction\":\"toggle-wipers\",\"longTouchAction\":\"trigger-wipers\"}}": "DASH 1 | --- #c00a244bba2a",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"toggle-wipers\",\"tapAction\":\"trigger-wipers\",\"longTouchAction\":\"in-lap-mode\"}}": "DASH 1 | --- #c00a244bba2a",
       "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "DASH 1 | --- #7121d9f793c6"
     },
     "{\"dial\":{}} in a car without pages": {
@@ -598,13 +647,15 @@
       },
       "pressed": {
         "sent": [
-          "tap cockpitMiscToggleWipers"
+          "tap cockpitMiscToggleWipers",
+          "press sound tap"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap cockpitMiscToggleWipers"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
@@ -612,14 +663,16 @@
       },
       "touched": {
         "sent": [
-          "tap cockpitMiscToggleWipers"
+          "tap cockpitMiscToggleWipers",
+          "press sound tap"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
       },
       "touched long": {
         "sent": [
-          "tap cockpitMiscToggleWipers"
+          "tap cockpitMiscToggleWipers",
+          "press sound long"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
@@ -651,13 +704,15 @@
       },
       "pressed": {
         "sent": [
-          "tap cockpitMiscTriggerWipers"
+          "tap cockpitMiscTriggerWipers",
+          "press sound tap"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
       },
       "pressed long": {
         "sent": [
+          "press sound long",
           "tap cockpitMiscTriggerWipers"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
@@ -665,14 +720,16 @@
       },
       "touched": {
         "sent": [
-          "tap cockpitMiscTriggerWipers"
+          "tap cockpitMiscTriggerWipers",
+          "press sound tap"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
       },
       "touched long": {
         "sent": [
-          "tap cockpitMiscTriggerWipers"
+          "tap cockpitMiscTriggerWipers",
+          "press sound long"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
@@ -704,28 +761,32 @@
       },
       "pressed": {
         "sent": [
-          "tap cockpitMiscInLapMode"
+          "no key for cockpitMiscInLapMode",
+          "press sound tap"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
       },
       "pressed long": {
         "sent": [
-          "tap cockpitMiscInLapMode"
+          "press sound long",
+          "no key for cockpitMiscInLapMode"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
       },
       "touched": {
         "sent": [
-          "tap cockpitMiscInLapMode"
+          "no key for cockpitMiscInLapMode",
+          "press sound tap"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
       },
       "touched long": {
         "sent": [
-          "tap cockpitMiscInLapMode"
+          "no key for cockpitMiscInLapMode",
+          "press sound long"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
@@ -757,28 +818,32 @@
       },
       "pressed": {
         "sent": [
-          "tap cockpitMiscReportLatency"
+          "no key for cockpitMiscReportLatency",
+          "press sound tap"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
       },
       "pressed long": {
         "sent": [
-          "tap cockpitMiscReportLatency"
+          "press sound long",
+          "no key for cockpitMiscReportLatency"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
       },
       "touched": {
         "sent": [
-          "tap cockpitMiscReportLatency"
+          "no key for cockpitMiscReportLatency",
+          "press sound tap"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
       },
       "touched long": {
         "sent": [
-          "tap cockpitMiscReportLatency"
+          "no key for cockpitMiscReportLatency",
+          "press sound long"
         ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
@@ -825,6 +890,279 @@
       },
       "touched long": {
         "sent": [],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"toggle-wipers\",\"longPressAction\":\"trigger-wipers\",\"tapAction\":\"in-lap-mode\",\"longTouchAction\":\"report-latency\"}} in a car without pages": {
+      "turned 1": {
+        "sent": [
+          "tap cockpitMiscDashPage1Increase"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "turned -3": {
+        "sent": [
+          "tap cockpitMiscDashPage1Decrease",
+          "tap cockpitMiscDashPage1Decrease",
+          "tap cockpitMiscDashPage1Decrease"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap cockpitMiscDashPage1Increase"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "pressed": {
+        "sent": [
+          "tap cockpitMiscToggleWipers",
+          "press sound tap"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap cockpitMiscTriggerWipers"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "touched": {
+        "sent": [
+          "no key for cockpitMiscInLapMode",
+          "press sound tap"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "touched long": {
+        "sent": [
+          "no key for cockpitMiscReportLatency",
+          "press sound long"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"trigger-wipers\",\"longPressAction\":\"in-lap-mode\",\"tapAction\":\"report-latency\",\"longTouchAction\":\"none\"}} in a car without pages": {
+      "turned 1": {
+        "sent": [
+          "tap cockpitMiscDashPage1Increase"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "turned -3": {
+        "sent": [
+          "tap cockpitMiscDashPage1Decrease",
+          "tap cockpitMiscDashPage1Decrease",
+          "tap cockpitMiscDashPage1Decrease"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap cockpitMiscDashPage1Increase"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "pressed": {
+        "sent": [
+          "tap cockpitMiscTriggerWipers",
+          "press sound tap"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "no key for cockpitMiscInLapMode"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "touched": {
+        "sent": [
+          "no key for cockpitMiscReportLatency",
+          "press sound tap"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "touched long": {
+        "sent": [],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"in-lap-mode\",\"longPressAction\":\"report-latency\",\"tapAction\":\"none\",\"longTouchAction\":\"toggle-wipers\"}} in a car without pages": {
+      "turned 1": {
+        "sent": [
+          "tap cockpitMiscDashPage1Increase"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "turned -3": {
+        "sent": [
+          "tap cockpitMiscDashPage1Decrease",
+          "tap cockpitMiscDashPage1Decrease",
+          "tap cockpitMiscDashPage1Decrease"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap cockpitMiscDashPage1Increase"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "pressed": {
+        "sent": [
+          "no key for cockpitMiscInLapMode",
+          "press sound tap"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "no key for cockpitMiscReportLatency"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "touched": {
+        "sent": [],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "touched long": {
+        "sent": [
+          "tap cockpitMiscToggleWipers",
+          "press sound long"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"report-latency\",\"longPressAction\":\"none\",\"tapAction\":\"toggle-wipers\",\"longTouchAction\":\"trigger-wipers\"}} in a car without pages": {
+      "turned 1": {
+        "sent": [
+          "tap cockpitMiscDashPage1Increase"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "turned -3": {
+        "sent": [
+          "tap cockpitMiscDashPage1Decrease",
+          "tap cockpitMiscDashPage1Decrease",
+          "tap cockpitMiscDashPage1Decrease"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap cockpitMiscDashPage1Increase"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "pressed": {
+        "sent": [
+          "no key for cockpitMiscReportLatency",
+          "press sound tap"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "pressed long": {
+        "sent": [],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "touched": {
+        "sent": [
+          "tap cockpitMiscToggleWipers",
+          "press sound tap"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "touched long": {
+        "sent": [
+          "tap cockpitMiscTriggerWipers",
+          "press sound long"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      }
+    },
+    "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"toggle-wipers\",\"tapAction\":\"trigger-wipers\",\"longTouchAction\":\"in-lap-mode\"}} in a car without pages": {
+      "turned 1": {
+        "sent": [
+          "tap cockpitMiscDashPage1Increase"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "turned -3": {
+        "sent": [
+          "tap cockpitMiscDashPage1Decrease",
+          "tap cockpitMiscDashPage1Decrease",
+          "tap cockpitMiscDashPage1Decrease"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "turned 1 while down": {
+        "sent": [
+          "tap cockpitMiscDashPage1Increase"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "pressed": {
+        "sent": [],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "pressed long": {
+        "sent": [
+          "press sound long",
+          "tap cockpitMiscToggleWipers"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "touched": {
+        "sent": [
+          "tap cockpitMiscTriggerWipers",
+          "press sound tap"
+        ],
+        "soon": "DASH 1 | --- #c00a244bba2a",
+        "atRest": "DASH 1 | --- #c00a244bba2a"
+      },
+      "touched long": {
+        "sent": [
+          "no key for cockpitMiscInLapMode",
+          "press sound long"
+        ],
         "soon": "DASH 1 | --- #c00a244bba2a",
         "atRest": "DASH 1 | --- #c00a244bba2a"
       }
@@ -883,6 +1221,11 @@
       "{\"dial\":{\"pressAction\":\"in-lap-mode\",\"longPressAction\":\"in-lap-mode\",\"tapAction\":\"in-lap-mode\",\"longTouchAction\":\"in-lap-mode\"}}": "DASH 1 | 3 #5acf89d61f7c",
       "{\"dial\":{\"pressAction\":\"report-latency\",\"longPressAction\":\"report-latency\",\"tapAction\":\"report-latency\",\"longTouchAction\":\"report-latency\"}}": "DASH 1 | 3 #5acf89d61f7c",
       "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "DASH 1 | 3 #5acf89d61f7c",
+      "{\"dial\":{\"pressAction\":\"toggle-wipers\",\"longPressAction\":\"trigger-wipers\",\"tapAction\":\"in-lap-mode\",\"longTouchAction\":\"report-latency\"}}": "DASH 1 | 3 #5acf89d61f7c",
+      "{\"dial\":{\"pressAction\":\"trigger-wipers\",\"longPressAction\":\"in-lap-mode\",\"tapAction\":\"report-latency\",\"longTouchAction\":\"none\"}}": "DASH 1 | 3 #5acf89d61f7c",
+      "{\"dial\":{\"pressAction\":\"in-lap-mode\",\"longPressAction\":\"report-latency\",\"tapAction\":\"none\",\"longTouchAction\":\"toggle-wipers\"}}": "DASH 1 | 3 #5acf89d61f7c",
+      "{\"dial\":{\"pressAction\":\"report-latency\",\"longPressAction\":\"none\",\"tapAction\":\"toggle-wipers\",\"longTouchAction\":\"trigger-wipers\"}}": "DASH 1 | 3 #5acf89d61f7c",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"toggle-wipers\",\"tapAction\":\"trigger-wipers\",\"longTouchAction\":\"in-lap-mode\"}}": "DASH 1 | 3 #5acf89d61f7c",
       "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "DASH 1 | 3 #1fd38b08349e"
     },
     "shown without the sim": {
@@ -894,6 +1237,11 @@
       "{\"dial\":{\"pressAction\":\"in-lap-mode\",\"longPressAction\":\"in-lap-mode\",\"tapAction\":\"in-lap-mode\",\"longTouchAction\":\"in-lap-mode\"}}": "DASH 1 | --- #c00a244bba2a",
       "{\"dial\":{\"pressAction\":\"report-latency\",\"longPressAction\":\"report-latency\",\"tapAction\":\"report-latency\",\"longTouchAction\":\"report-latency\"}}": "DASH 1 | --- #c00a244bba2a",
       "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"none\",\"tapAction\":\"none\",\"longTouchAction\":\"none\"}}": "DASH 1 | --- #c00a244bba2a",
+      "{\"dial\":{\"pressAction\":\"toggle-wipers\",\"longPressAction\":\"trigger-wipers\",\"tapAction\":\"in-lap-mode\",\"longTouchAction\":\"report-latency\"}}": "DASH 1 | --- #c00a244bba2a",
+      "{\"dial\":{\"pressAction\":\"trigger-wipers\",\"longPressAction\":\"in-lap-mode\",\"tapAction\":\"report-latency\",\"longTouchAction\":\"none\"}}": "DASH 1 | --- #c00a244bba2a",
+      "{\"dial\":{\"pressAction\":\"in-lap-mode\",\"longPressAction\":\"report-latency\",\"tapAction\":\"none\",\"longTouchAction\":\"toggle-wipers\"}}": "DASH 1 | --- #c00a244bba2a",
+      "{\"dial\":{\"pressAction\":\"report-latency\",\"longPressAction\":\"none\",\"tapAction\":\"toggle-wipers\",\"longTouchAction\":\"trigger-wipers\"}}": "DASH 1 | --- #c00a244bba2a",
+      "{\"dial\":{\"pressAction\":\"none\",\"longPressAction\":\"toggle-wipers\",\"tapAction\":\"trigger-wipers\",\"longTouchAction\":\"in-lap-mode\"}}": "DASH 1 | --- #c00a244bba2a",
       "{\"dial\":{\"colors\":{\"backgroundColor\":\"#123456\"}}}": "DASH 1 | --- #7121d9f793c6"
     }
   }
