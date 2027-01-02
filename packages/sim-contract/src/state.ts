@@ -427,9 +427,9 @@ export interface ReplayState {
     readonly lap: StepsEitherWay;
     readonly session: StepsEitherWay;
     /** The car on camera. */
-    readonly viewedCar: { readonly incident: StepsEitherWay };
+    readonly focused: { readonly incident: StepsEitherWay };
     /** The driver's own car. */
-    readonly myCar: { readonly incident: StepsEitherWay };
+    readonly self: { readonly incident: StepsEitherWay };
   };
   /** The steps the sim is still looking for, one after the other: how many are left, negative backwards. `null` with none. */
   readonly search: { readonly for: "lap" | "session" | "incident"; readonly stepsLeft: number } | null;

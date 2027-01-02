@@ -143,10 +143,10 @@ describe("REPLAY_SENDERS", () => {
 
 describe("one car's incidents", () => {
   const INCIDENT_INTENTS = [
-    ["replay.viewedCar.incident.next", "next-viewed-car-incident"],
-    ["replay.viewedCar.incident.previous", "prev-viewed-car-incident"],
-    ["replay.myCar.incident.next", "next-my-incident"],
-    ["replay.myCar.incident.previous", "prev-my-incident"],
+    ["replay.focused.incident.next", "next-viewed-car-incident"],
+    ["replay.focused.incident.previous", "prev-viewed-car-incident"],
+    ["replay.self.incident.next", "next-my-incident"],
+    ["replay.self.incident.previous", "prev-my-incident"],
   ] as const;
 
   it.each(INCIDENT_INTENTS)("%s presses %s", async (intent, command) => {
