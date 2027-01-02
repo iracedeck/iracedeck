@@ -516,6 +516,30 @@ describe("Keyboard Service", () => {
       expect(log.slice(3)).toEqual(["up 137", "up 1d+2a"]);
     });
 
+    it("finishes as a tap a hold let go while its modifiers were ahead, before the next key", async () => {
+      const { keyboard, log } = recordingKeyboard();
+      let isLetGo = false;
+      const all = Promise.all([
+        keyboard.pressKeyCombination(SHOT, undefined, () => isLetGo),
+        keyboard.sendKeyCombination(A),
+      ]);
+
+      await vi.advanceTimersByTimeAsync(50);
+      isLetGo = true;
+
+      expect(await finished(all)).toEqual([true, true]);
+      expect(log).toEqual([
+        "focus",
+        "down 1d+2a",
+        "down 137",
+        "up 137",
+        "up 1d+2a",
+        "focus",
+        "down 1e",
+        "up 1e",
+      ]);
+    });
+
     it("sends a sequence that holds one chord by chord, not in one native call", async () => {
       const { keyboard, log } = recordingKeyboard();
 

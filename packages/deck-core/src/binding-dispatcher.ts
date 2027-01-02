@@ -147,6 +147,8 @@ class BindingDispatcher implements IBindingDispatcher {
   private simHubRoleQueues = new Map<string, Promise<void>>();
   /** Holds that have not pressed yet, by action context (#1693). */
   private pendingHolds = new Map<string, PendingHold>();
+  /** Each context's release under way; settles when it has finished, never rejects. */
+  private releases = new Map<string, Promise<void>>();
 
   constructor(logger: ILogger) {
     this.logger = logger;
@@ -343,12 +345,33 @@ class BindingDispatcher implements IBindingDispatcher {
     await this.releaseHeld(actionId);
   }
 
-  /** Release what the context holds now, leaving any pending hold alone. */
+  /**
+   * Release what the context holds now, leaving any pending hold alone. Waits for
+   * a release already under way, then sends another only if that one failed:
+   * a second Print Screen release is a press of its own to most programs (#2279).
+   */
   private async releaseHeld(actionId: string): Promise<void> {
+    for (let current = this.releases.get(actionId); current; current = this.releases.get(actionId)) await current;
+
     const held = this.heldBindings.get(actionId);
 
     if (!held) return;
 
+    const release = this.sendRelease(actionId, held);
+    const settled = release.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.releases.set(actionId, settled);
+
+    try {
+      await release;
+    } finally {
+      this.releases.delete(actionId);
+    }
+  }
+
+  private async sendRelease(actionId: string, held: HeldBinding): Promise<void> {
     // Entry is only removed on successful release. On failure the key/role is
     // still physically held, so we keep the entry so onWillDisappear can retry.
     switch (held.type) {

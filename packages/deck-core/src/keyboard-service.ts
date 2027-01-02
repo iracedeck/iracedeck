@@ -143,8 +143,8 @@ export interface IKeyboardService {
    * Caller must call {@link releaseKeyCombination} to release the keys.
    * @param combination - The key combination to press
    * @param isStillWanted - Asked when its turn in the queue comes; false sends nothing
-   * @param isReleaseOwed - Asked right after it: true taps the combination instead, so a hold let go while it
-   *   waited is up again before the next unit, and the caller owes no release
+   * @param isReleaseOwed - Asked right after it, and again once the keys are down: true taps the combination
+   *   instead, so a hold let go meanwhile is up again before the next unit, and the caller owes no release
    * @returns true if pressed, false if nothing could be pressed or an error occurred
    */
   pressKeyCombination(
@@ -303,11 +303,16 @@ class KeyboardService implements IKeyboardService {
       return false;
     }
 
+    await this.finishTap(combination, scanCodes);
+
+    return true;
+  }
+
+  /** The rest of a tap whose key has gone down. */
+  private async finishTap(combination: KeyCombination, scanCodes: number[]): Promise<void> {
     await delay(TAP_HOLD_MS);
 
     if ((await this.releaseChord(scanCodes)) && isCtrlAltChord(combination)) await this.releaseCtrlAltLock();
-
-    return true;
   }
 
   /**
@@ -348,13 +353,16 @@ class KeyboardService implements IKeyboardService {
 
         focusIRacingBeforeInput();
         await this.pressChord(scanCodes);
-
-        return true;
       } catch (error) {
         this.logger.error(`Failed to press scan codes: ${JSON.stringify(combination)}: ${error}`);
 
         return false;
       }
+
+      // Asked again: a Print Screen chord takes time to go down, and a hold let go meanwhile owes its release here.
+      if (isReleaseOwed?.()) await this.finishTap(combination, scanCodes);
+
+      return true;
     });
   }
 

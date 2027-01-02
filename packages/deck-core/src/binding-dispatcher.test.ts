@@ -538,6 +538,33 @@ describe("BindingDispatcher", () => {
     });
 
     // #1693: a keyboard hold can wait on the window focus before it presses.
+    describe("a second release while the first is under way (#2279)", () => {
+      const holdKey = async (): Promise<void> => {
+        mockGetGlobalSettings.mockReturnValue({
+          key: JSON.stringify({ type: "keyboard", key: "a", code: "KeyA", modifiers: [] }),
+        });
+        await getBindingDispatcher().hold("ctx", "key");
+      };
+
+      it.each([
+        [true, 1],
+        [false, 2],
+      ])("when the first answers %s, the keyboard releases %i time(s)", async (isReleased, times) => {
+        await holdKey();
+        let answer!: (released: boolean) => void;
+        mockReleaseKeyCombination.mockReset().mockResolvedValue(true);
+        mockReleaseKeyCombination.mockReturnValueOnce(new Promise<boolean>((resolve) => (answer = resolve)));
+
+        const both = Promise.all([getBindingDispatcher().release("ctx"), getBindingDispatcher().release("ctx")]);
+        await Promise.resolve();
+        expect(mockReleaseKeyCombination).toHaveBeenCalledTimes(1);
+        answer(isReleased);
+        await both;
+
+        expect(mockReleaseKeyCombination).toHaveBeenCalledTimes(times);
+      });
+    });
+
     describe("a keyboard hold released before it has pressed", () => {
       it("releases the key once the press has gone out", async () => {
         mockGetGlobalSettings.mockReturnValue({ a: JSON.stringify({ key: "a", modifiers: [], code: "KeyA" }) });
