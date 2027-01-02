@@ -719,7 +719,7 @@ What the shape tells you:
 
 `pi-components` runs in the browser. Its bundle takes in `app-constants` and `fetch-utils`, and its build refuses any other package of ours, so that no Node code can slip in. The list of callouts comes from `callout-settings` while the templates are built. `usage-endpoint` is deployed on its own and is in no plugin.
 
-Lint rules hold these boundaries. A package on the sim-neutral list in `eslint.config.js` may import only others on that list, a plugin shell takes its sim only as the product from `iracing-runtime`, and `scripts/cross-package-reach.test.mjs` finds the paths that lint can't see. The website is on the list as well: it draws its icon samples with the actions' own code, so a dial's drawing lives in a `*-dial-render.ts` file that imports no sim package.
+Lint rules hold these boundaries. A package on the sim-neutral list in `eslint.config.js` may import only others on that list, a plugin shell takes its sim only as the product from `iracing-runtime`, `plugin-runtime` may import neither a sim package nor anything written for iRacing, and `scripts/cross-package-reach.test.mjs` finds the paths that lint can't see. The website is on the list as well: it draws its icon samples with the actions' own code, so a dial's drawing lives in a `*-dial-render.ts` file that imports no sim package.
 
 ## Seams & where the abstraction leaks
 

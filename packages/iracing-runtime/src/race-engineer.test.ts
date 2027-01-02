@@ -18,6 +18,14 @@ describe("iracingRaceEngineer (#2293)", () => {
     expect(callLog).toEqual(["applyRadarVolume", "applyRadarEnabled", "applyRaceEngineerAudio"]);
   });
 
+  it("reports itself in the snapshot as not started before there is a scenario engine", () => {
+    const { read, headline } = iracingRaceEngineer.stateSection;
+    const state = read();
+
+    expect(state).toEqual({ initialized: false });
+    expect(headline?.(state)).toEqual([["Race Engineer", "not initialized"]]);
+  });
+
   it("plays a preview it knows and ignores any other kind", () => {
     implement("isAudioPreviewKind", (kind) => kind === "radar");
 
