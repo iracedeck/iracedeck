@@ -97,7 +97,7 @@ Every branch gets the CodeRabbit CLI before its PR (Niklas, 2026-10-17: "We shou
 
 ## PR reviews spend one shared allowance (#1649)
 
-Every PR here is niklam's, so all share one per-author allowance (its hourly refill falls to 1 at 70 reviews in 7 days). CodeRabbit reviews nothing on its own, not even a new PR (`.coderabbit.yaml`, Niklas, 2026-12-27): whoever opens a PR that needs a review comments `@coderabbitai review` right after opening it, and again once per fix round, after pushing the round's commits together, unless the next section spares it. Never push mid-review, which still costs one. A pure rebase needs no ask (#1307).
+CodeRabbit counts reviews per author, and a PR here is opened as niklam or as the iRaceDeck app, `iracedeck[bot]` (#2289), so many PRs share each allowance (niklam's hourly refill falls to 1 at 70 reviews in 7 days). CodeRabbit reviews nothing on its own, not even a new PR (`.coderabbit.yaml`, Niklas, 2026-12-27): whoever opens a PR that needs a review comments `@coderabbitai review` right after opening it, and again once per fix round, after pushing the round's commits together, unless the next section spares it. Never push mid-review, which still costs one. A pure rebase needs no ask (#1307).
 
 ## Small fixes skip the second PR review (#2213)
 
