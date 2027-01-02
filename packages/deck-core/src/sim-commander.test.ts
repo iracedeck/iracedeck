@@ -23,7 +23,7 @@ import {
 
 const dispatcher = vi.hoisted(() => ({
   tap: vi.fn<(key: string, isStillWanted: () => boolean) => Promise<boolean>>(),
-  hold: vi.fn<(id: string, key: string, isStillWanted: () => boolean) => Promise<boolean>>(),
+  hold: vi.fn<(id: string, key: string, isStillWanted: () => boolean, minHoldMs?: number) => Promise<boolean>>(),
   release: vi.fn<(id: string) => Promise<void>>(),
   isConfigured: vi.fn<(key: string) => boolean>(),
 }));
@@ -121,68 +121,21 @@ describe("createRoutedCommander", () => {
     expect(await commander.send(UP, { origin, press: "hold" })).toBe("sent");
     await commander.release("key-1");
 
-    expect(dispatcher.hold).toHaveBeenCalledWith("key-1", UP, expect.any(Function));
+    expect(dispatcher.hold).toHaveBeenCalledWith("key-1", UP, expect.any(Function), undefined);
     expect(dispatcher.release).toHaveBeenCalledWith("key-1");
   });
 
-  describe("a hold that must last a while", () => {
-    const lasting = createRoutedCommander(
-      tableWith({ [UP]: { method: "binding", binding: UP, minHoldMs: 100 } }),
-      {} as never,
-      silentLogger,
-    );
+  it("tells the dispatcher how long a hold lasts at least, where its route says so", async () => {
+    const routes = tableWith({ [UP]: { method: "binding", binding: UP, minHoldMs: 100 } });
+    const lasting = createRoutedCommander(routes, {} as never, silentLogger);
 
-    beforeEach(() => {
-      vi.useFakeTimers();
-    });
-    afterEach(() => {
-      vi.useRealTimers();
-    });
+    await lasting.send(UP, { origin, press: "hold" });
+    await lasting.send(DOWN, { origin, press: "hold" });
 
-    it("is let go only then, counted from when its press went out", async () => {
-      let pressed: ((isSent: boolean) => void) | undefined;
-
-      dispatcher.hold.mockReturnValue(new Promise((resolve) => (pressed = resolve)));
-
-      const sent = lasting.send(UP, { origin, press: "hold" });
-      const released = lasting.release(origin.contextId);
-
-      await vi.advanceTimersByTimeAsync(500);
-      pressed?.(true);
-      await vi.advanceTimersByTimeAsync(0);
-      await vi.advanceTimersByTimeAsync(99);
-      expect(dispatcher.release).not.toHaveBeenCalled();
-
-      await vi.advanceTimersByTimeAsync(1);
-      expect(dispatcher.release).toHaveBeenCalledExactlyOnceWith("key-1");
-      await Promise.all([sent, released]);
-    });
-
-    it("is let go at once when it has lasted", async () => {
-      await lasting.send(UP, { origin, press: "hold" });
-      await vi.advanceTimersByTimeAsync(100);
-
-      const released = lasting.release(origin.contextId);
-
-      await vi.advanceTimersByTimeAsync(0);
-      expect(dispatcher.release).toHaveBeenCalledOnce();
-      await released;
-    });
-
-    it("leaves a press made before the release was due to that press's own release", async () => {
-      await lasting.send(UP, { origin, press: "hold" });
-
-      const first = lasting.release(origin.contextId);
-
-      await vi.advanceTimersByTimeAsync(50);
-      await lasting.send(UP, { origin, press: "hold" });
-      await vi.advanceTimersByTimeAsync(500);
-      await first;
-      expect(dispatcher.release).not.toHaveBeenCalled();
-
-      await lasting.release(origin.contextId);
-      expect(dispatcher.release).toHaveBeenCalledOnce();
-    });
+    expect(dispatcher.hold.mock.calls.map(([, key, , minHoldMs]) => [key, minHoldMs])).toEqual([
+      [UP, 100],
+      [DOWN, undefined],
+    ]);
   });
 
   it("says a hold whose press did not go out was not sent", async () => {

@@ -18,7 +18,6 @@ const sim: { fake: FakeSimConnection | null } = { fake: null };
 const {
   mockTap,
   mockHold,
-  mockRelease,
   mockIsConfigured,
   mockIsKeyboardBound,
   mockGetGlobalSettings,
@@ -30,8 +29,7 @@ const {
 
   return {
     mockTap: vi.fn().mockResolvedValue(true),
-    mockHold: vi.fn().mockResolvedValue(undefined),
-    mockRelease: vi.fn().mockResolvedValue(undefined),
+    mockHold: vi.fn().mockResolvedValue(true),
     mockIsConfigured: vi.fn((_key: string) => true),
     mockIsKeyboardBound: vi.fn((_key: string) => true),
     mockGetGlobalSettings: vi.fn((): Record<string, unknown> => ({ showDisconnectedState: true })),
@@ -51,7 +49,6 @@ vi.mock("./binding-dispatcher.js", () => ({
   getBindingDispatcher: () => ({
     tap: mockTap,
     hold: mockHold,
-    release: mockRelease,
     isConfigured: mockIsConfigured,
     isKeyboardBound: mockIsKeyboardBound,
   }),
@@ -130,12 +127,8 @@ class TestAction extends ConnectionStateAwareAction {
     return this.tapBinding(key);
   }
 
-  async callHoldBinding(actionId: string, key: string): Promise<void> {
-    return this.holdBinding(actionId, key);
-  }
-
-  async callReleaseBinding(actionId: string): Promise<void> {
-    return this.releaseBinding(actionId);
+  async callHoldBinding(contextId: string, key: string, minHoldMs?: number): Promise<boolean> {
+    return this.holdBinding(contextId, key, minHoldMs);
   }
 
   callIsBindingMissing(keys: string | string[] | null | undefined): boolean {
@@ -382,19 +375,15 @@ describe("ConnectionStateAwareAction", () => {
   });
 
   describe("holdBinding", () => {
-    it("should delegate to dispatcher hold", async () => {
-      await action.callHoldBinding("action-1", "settingKey");
+    it.each([true, false])(
+      "holds through the dispatcher, and answers whether the press went out: %s",
+      async (isSent) => {
+        mockHold.mockResolvedValueOnce(isSent);
 
-      expect(mockHold).toHaveBeenCalledWith("action-1", "settingKey");
-    });
-  });
-
-  describe("releaseBinding", () => {
-    it("should delegate to dispatcher release", async () => {
-      await action.callReleaseBinding("action-1");
-
-      expect(mockRelease).toHaveBeenCalledWith("action-1");
-    });
+        expect(await action.callHoldBinding("action-1", "settingKey", 100)).toBe(isSent);
+        expect(mockHold).toHaveBeenCalledWith("action-1", "settingKey", undefined, 100);
+      },
+    );
   });
 
   describe("getConnectionStatus", () => {

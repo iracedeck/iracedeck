@@ -449,9 +449,8 @@ automatically route to keyboard or SimHub based on the binding type:
 // Execute the binding (routes to keyboard or SimHub automatically)
 await this.tapBinding("blackBoxLapTiming");
 
-// For hold/release patterns:
+// Held until the key is let go, which the plugin sees to:
 await this.holdBinding(ev.action.id, "lookDirectionLeft");
-await this.releaseBinding(ev.action.id);
 ```
 
 There is nothing to declare first. The #612 binding warning is computed per key with `isBindingMissing` (step 3 of the comms checklist below).
