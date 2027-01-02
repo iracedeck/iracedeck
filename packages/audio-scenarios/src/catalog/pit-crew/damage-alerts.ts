@@ -51,11 +51,14 @@
  * unknown state (no translator, or no live tick since a connect, session
  * change or replay), which has nothing to disprove the damage with. A line
  * cut mid-play by an `interrupt` replays whole without asking the gate again
- * (#1138's contract for an admitted fire).
+ * (#1138's contract for an admitted fire). The Damage Report key ends it
+ * instead (#1996, {@link openDamageReportQuiet}).
  */
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
 
+import { SPOTTER_REPORT_QUIET_MS } from "../../bus-holds.js";
 import type { ScenarioContext, ScenarioContract } from "../../dsl.js";
+import type { IScenarioEngine } from "../../interpreter.js";
 import { INCIDENT_SCENARIO_IDS } from "./incidents.js";
 import { QUALIFYING_INVALIDATION_SCENARIO_IDS } from "./qualifying-invalidation.js";
 
@@ -115,6 +118,15 @@ export function buildDamageContracts(deps: DamageAlertsDeps): readonly ScenarioC
 export const DAMAGE_SCENARIO_IDS: readonly string[] = buildDamageContracts({ getDamageRepairNeeded: () => null }).map(
   (c) => c.id,
 );
+
+/**
+ * Keep the engineer quiet for the damage report the driver just asked the sim
+ * for (issue #1996). His own damage line is over with that, playing or
+ * waiting: the report answers it (Niklas, 2027-01-02).
+ */
+export function openDamageReportQuiet(engine: Pick<IScenarioEngine, "openQuietWindow">): void {
+  engine.openQuietWindow(AudioBus.Voice, SPOTTER_REPORT_QUIET_MS, DAMAGE_SCENARIO_IDS);
+}
 
 /**
  * The clip sources the damage script draws from. The completeness tests read

@@ -342,6 +342,7 @@ export function stopRaceEngineerScenarios(): void {
   getScenarioEngine().stopAll();
 }
 
+export { openDamageReportQuiet } from "./damage-alerts.js";
 export { isBackgroundTestInFlight, playBackgroundTest } from "./background-test.js";
 // The Race Engineer's section of the Telemetry Snapshot (issue #1387). Here
 // rather than in the package's root barrel: the root is the engine and

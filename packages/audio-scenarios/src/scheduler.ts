@@ -31,7 +31,8 @@
  *     `acquireFocus`/`releaseFocus` place and lift the `focus` kind.
  *   - A quiet window (issue #1996, `openQuietWindow`) is a hold no weight
  *     clears, lifted by a timer, and the one hold that also cuts the line
- *     playing as it is placed, unless that line passes its kind. A line at or
+ *     playing as it is placed, unless that line passes its kind. A line the
+ *     other voice is about to say itself is ended, playing or waiting. A line at or
  *     above the kind's `waitsFrom` is kept for afterwards even when it is not
  *     `queueable`, for as long as its contract lets it wait.
  *   - `mayCut` is the one place a cut by weight is decided, for contracts and
@@ -966,8 +967,10 @@ export class Scheduler implements PlaybackListener {
    * before the cut, so a completion the cut runs (a clip list's, the
    * preview's) cannot start a line into the silence.
    */
-  openQuietWindow(bus: AudioBus, ms: number): void {
+  openQuietWindow(bus: AudioBus, ms: number, toldByOther: readonly string[] = []): void {
     const state = this.buses.get(bus);
+
+    for (const id of toldByOther) this.dropWaiting(bus, id, { kind: "ended" });
 
     this.placeHold(bus, QUIET_WINDOW_HOLD);
     this.clearQuietTimer(state);
@@ -987,7 +990,8 @@ export class Scheduler implements PlaybackListener {
     this.logger.debug(`"${active.id}" cut for a quiet window of ${ms} ms on bus ${bus}`);
 
     // A line heard in full, in its frame's close, has nothing left to come back for.
-    if (!wasHeard(active)) this.stashOrRelease(state, running, this.waitsFor(QUIET_WINDOW_HOLD, active.weight));
+    if (toldByOther.includes(active.id)) this.releaseUnheard(state);
+    else if (!wasHeard(active)) this.stashOrRelease(state, running, this.waitsFor(QUIET_WINDOW_HOLD, active.weight));
 
     this.deps.playback.cancelActiveFire(bus);
 

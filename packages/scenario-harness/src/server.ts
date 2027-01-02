@@ -8,7 +8,8 @@
  */
 import fastifyStatic from "@fastify/static";
 import fastifyWebsocket from "@fastify/websocket";
-import { getScenarioEngine, SPOTTER_REPORT_QUIET_MS } from "@iracedeck/audio-scenarios";
+import { getScenarioEngine } from "@iracedeck/audio-scenarios";
+import { openDamageReportQuiet } from "@iracedeck/audio-scenarios/pit-crew";
 import { canAnnouncePosition } from "@iracedeck/audio-scenarios/pit-crew";
 import type { IAudioService } from "@iracedeck/audio-service";
 import { AudioBus, AudioChannel } from "@iracedeck/audio-service";
@@ -553,7 +554,7 @@ export async function createServer(ctx: HarnessContext): Promise<FastifyInstance
 
   // What a Damage Report key does to the engineer (#1996).
   app.post("/api/quiet-window", async (_req, reply) => {
-    getScenarioEngine().openQuietWindow(AudioBus.Voice, SPOTTER_REPORT_QUIET_MS);
+    openDamageReportQuiet(getScenarioEngine());
 
     return reply.code(204).send();
   });
