@@ -8,7 +8,7 @@
  * It lives on the settings window, which owns the Race Engineer audio settings.
  * There is no action context there, so the click sends
  * `sendToPlugin { event: "audioPreview", kind }` and the plugin runs the preview
- * itself (`runAudioPreview`). Until #1003 the same button also appeared in the
+ * itself (`runPressSoundPreview`, `runAudioPreview`). Until #1003 the same button also appeared in the
  * Pit Crew Property Inspector and took a second route — bumping a hidden
  * `_test*` timestamp setting that the action watched. That route went with the
  * controls it served.
@@ -20,7 +20,7 @@
  *
  * Attributes:
  * - preview: "radar" | "voice" | "background" | "press-tap" | "press-long" —
- *   which preview to play, forwarded verbatim; `runAudioPreview` owns the
+ *   which preview to play, forwarded verbatim; the plugin owns the
  *   allow-list. Without it the button is inert.
  * - label: Button text (default "Test").
  */

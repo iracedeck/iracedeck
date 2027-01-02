@@ -38,7 +38,7 @@ logger.info("Hello"); // Uses proper scope prefix
 
 Actions receive their logger via constructor injection — `plugin-runtime`'s `registerActions` does it for every entry of the shared list:
 ```typescript
-// plugin-runtime/src/actions.ts: { uuid: MY_ACTION_UUID, scope: "MyAction", create: (logger) => new MyAction(logger) }
+// iracing-runtime/src/actions.ts: { uuid: MY_ACTION_UUID, scope: "MyAction", create: (logger) => new MyAction(logger) }
 // plugin-runtime/src/phases/register-actions.ts
 adapter.registerAction(action.uuid, withWindowFocus(withPressSounds(action.create(adapter.createLogger(action.scope)))));
 ```
@@ -51,12 +51,11 @@ Create scoped loggers in the bootstrap phases (`@iracedeck/plugin-runtime`, #134
 
 ```typescript
 // plugin-runtime phase — `adapter` is core.adapter
-import { initializeKeyboard } from "@iracedeck/deck-core";
-import { initializeSDK } from "@iracedeck/deck-iracing";
+import { initializeClipboard, initializeKeyboard } from "@iracedeck/deck-core";
 
 // Good: Create scoped logger via adapter and pass to module
-initializeSDK(adapter.createLogger("iRacingSDK"));
 initializeKeyboard(adapter.createLogger("Keyboard"), ...);
+initializeClipboard(adapter.createLogger("Clipboard"), ...);
 ```
 
 ### Module Design

@@ -6,9 +6,6 @@ import { initSettingsStore } from "./settings-store.js";
 
 vi.mock("@iracedeck/deck-core", async (io) => (await import("../../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/settings", async (io) => (await import("../../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/iracing-native", async (io) =>
-  (await import("../../test-support/module-mocks.js")).recordedModule(io),
-);
 vi.mock("@iracedeck/audio-native", async (io) =>
   (await import("../../test-support/module-mocks.js")).recordedModule(io),
 );

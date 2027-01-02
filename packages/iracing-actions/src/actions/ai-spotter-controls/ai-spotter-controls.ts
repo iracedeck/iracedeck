@@ -1,4 +1,5 @@
 /** AI Spotter Controls: asks the sim's own spotter for a report, sets how loud it is and skips its call. */
+import { tickSimVolumeStep } from "@iracedeck/audio-feedback";
 import {
   CommonSettings,
   ConnectionStateAwareAction,
@@ -22,7 +23,6 @@ import weatherReportIconSvg from "@iracedeck/icons/ai-spotter-controls/weather-r
 import z from "zod";
 
 import { keepQuietForDamageReport } from "../../audio/spotter-report-quiet.js";
-import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
 import { adjustStyleSettingsFields, freshKeyStyleFields } from "../../shared/adjust-styles.js";
 import { stepWhileHeld } from "../../shared/hold-to-repeat.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
@@ -132,7 +132,7 @@ export class AiSpotterControls extends ConnectionStateAwareAction<AiSpotterContr
     });
     const way = VOLUME_STEPS[control];
 
-    if (outcome === "sent" && way) tickIRacingVolumeStep(way);
+    if (outcome === "sent" && way) tickSimVolumeStep(way);
 
     if (outcome === "sent" && control === "damage-report") keepQuietForDamageReport();
 

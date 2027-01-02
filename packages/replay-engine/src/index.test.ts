@@ -1083,7 +1083,7 @@ describe("every name on the barrel has a production consumer outside the engine 
       // `configureReplayEngine` takes the env, so its type is a contract type.
       expect(realExports).toContainEqual({ name: "ReplayEngineEnv", kind: "type" });
       expect(realContractTypes).toContain("ReplayEngineEnv");
-      // plugin-runtime's initReplay phase configures the engine; the importer is found, not spelled.
+      // iracing-runtime's replay module configures the engine; the importer is found, not spelled.
       expect(result.scan.consumed.get("configureReplayEngine")?.length ?? 0).toBeGreaterThan(0);
       expect(result.scan.importers.every((file) => isProductionConsumer(file, testingEntries, isTestSource))).toBe(
         true,

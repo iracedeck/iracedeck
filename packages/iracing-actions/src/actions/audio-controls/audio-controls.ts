@@ -3,6 +3,7 @@
  * iRaceDeck's own sounds. One action on a key and on a dial (#782): a key does
  * one thing, and a dial steps a volume and does another when it is pressed.
  */
+import { tickSimVolumeStep } from "@iracedeck/audio-feedback";
 import {
   ConnectionStateAwareAction,
   type FirstAppearanceFields,
@@ -22,7 +23,6 @@ import {
 } from "@iracedeck/deck-core";
 import type { PlainIntent, SendOutcome } from "@iracedeck/sim-contract";
 
-import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
 import { freshKeyStyleFields } from "../../shared/adjust-styles.js";
 import { stepWhileHeld } from "../../shared/hold-to-repeat.js";
 import { debugDroppedFields } from "../../shared/keep-valid-settings.js";
@@ -192,7 +192,7 @@ export class AudioControls extends ConnectionStateAwareAction<AudioControlsSetti
     const isSent = (await this.ask(intent, step)) === "sent";
 
     // One for each step that went out, so that they can be counted by ear (#1455).
-    if (isSent && isVolumeStep(key.action)) tickIRacingVolumeStep(key.action === "volume-up" ? "up" : "down");
+    if (isSent && isVolumeStep(key.action)) tickSimVolumeStep(key.action === "volume-up" ? "up" : "down");
 
     return isSent;
   }

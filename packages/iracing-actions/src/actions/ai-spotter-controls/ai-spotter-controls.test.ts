@@ -1,8 +1,8 @@
+import { tickSimVolumeStep } from "@iracedeck/audio-feedback";
 import { silentLogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { keepQuietForDamageReport } from "../../audio/spotter-report-quiet.js";
-import { tickIRacingVolumeStep } from "../../audio/volume-tick.js";
 import { eventOf, keyContext, lastImage, textsOf } from "../../shared/deck-events.test-support.js";
 import { NeutralDeck } from "../../shared/neutral-deck.test-support.js";
 import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
@@ -10,7 +10,10 @@ import { AI_SPOTTER_COMMANDS } from "./ai-spotter-controls-commands.js";
 import { AiSpotterControls, AiSpotterControlsSettings } from "./ai-spotter-controls.js";
 
 vi.mock("../../audio/spotter-report-quiet.js", () => ({ keepQuietForDamageReport: vi.fn() }));
-vi.mock("../../audio/volume-tick.js", () => ({ tickIRacingVolumeStep: vi.fn() }));
+vi.mock("@iracedeck/audio-feedback", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@iracedeck/audio-feedback")>()),
+  tickSimVolumeStep: vi.fn(),
+}));
 
 // What every control draws and taps is in `moved-actions.replay.test.ts`.
 
@@ -21,7 +24,7 @@ let deck: NeutralDeck;
 let action: AiSpotterControls;
 
 beforeEach(async () => {
-  vi.mocked(tickIRacingVolumeStep).mockClear();
+  vi.mocked(tickSimVolumeStep).mockClear();
   deck = await NeutralDeck.start({ version: VERSION });
   action = new AiSpotterControls(silentLogger);
 });
@@ -46,7 +49,7 @@ describe("the tick of a volume step (#1455)", () => {
   ])("sounds once for %s", async (control, way) => {
     await action.onKeyDown(eventOf(keyContext(), { control }));
 
-    expect(vi.mocked(tickIRacingVolumeStep).mock.calls).toEqual([[way]]);
+    expect(vi.mocked(tickSimVolumeStep).mock.calls).toEqual([[way]]);
   });
 
   it("is silent for a step that was not sent", async () => {
@@ -55,14 +58,14 @@ describe("the tick of a volume step (#1455)", () => {
     await action.onKeyDown(eventOf(keyContext(), { control: "louder" }));
 
     expect(deck.tap).toHaveBeenCalledTimes(1);
-    expect(tickIRacingVolumeStep).not.toHaveBeenCalled();
+    expect(tickSimVolumeStep).not.toHaveBeenCalled();
   });
 
   it.each(REPORTS)("is silent for %s, which is no step", async (control) => {
     await action.onKeyDown(eventOf(keyContext(), { control }));
 
     expect(deck.tap).toHaveBeenCalledTimes(1);
-    expect(tickIRacingVolumeStep).not.toHaveBeenCalled();
+    expect(tickSimVolumeStep).not.toHaveBeenCalled();
   });
 
   it("is the press sound of its key; every other control has the ordinary one (#269)", () => {
@@ -117,7 +120,7 @@ describe("holding a key (#1453)", () => {
 
   it("repeats a volume step, with a tick for each, in every style but Legacy", async () => {
     expect(await tapsInTwoSeconds({ control: "louder", keyStyle: "split" })).toBeGreaterThan(2);
-    expect(vi.mocked(tickIRacingVolumeStep).mock.calls).toHaveLength(deck.tap.mock.calls.length);
+    expect(vi.mocked(tickSimVolumeStep).mock.calls).toHaveLength(deck.tap.mock.calls.length);
   });
 
   it.each([

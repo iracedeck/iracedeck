@@ -5,7 +5,6 @@
  */
 import { type FrameOptions, getScenarioEngine, initializeAudioScenarios } from "@iracedeck/audio-scenarios";
 import { getAudio } from "@iracedeck/audio-service";
-import { type SimRuntime, wireRaceEngineer } from "@iracedeck/race-engineer-wiring";
 import {
   frameOptionsFromSettings,
   getGlobalSettings,
@@ -13,7 +12,7 @@ import {
   resolveActiveRaceEngineerVoice,
 } from "@iracedeck/settings";
 
-import type { Audio, Core, VoicePacks } from "../types.js";
+import type { Audio, Core, StartedEngineer, VoicePacks } from "../types.js";
 
 /**
  * `audio` is an ordering token, not data: nothing here reads it. The engine
@@ -23,7 +22,12 @@ import type { Audio, Core, VoicePacks } from "../types.js";
  * from reordering the two without a type error; it does not check that the
  * singleton is the one the handoff describes.
  */
-export function initRaceEngineer(core: Core, sim: SimRuntime, audio: Audio, voicePacks: VoicePacks): void {
+export function initRaceEngineer<EngineerRuntime>(
+  core: Core,
+  engineer: StartedEngineer<EngineerRuntime>,
+  audio: Audio,
+  voicePacks: VoicePacks,
+): void {
   // The radio frame's two opt-outs (#1064), read live at frame expansion so the
   // Radio beeps / Pit ambience checkboxes take effect on the next callout rather
   // than the next restart. `@iracedeck/settings`' `frameOptionsFromSettings` is
@@ -56,9 +60,9 @@ export function initRaceEngineer(core: Core, sim: SimRuntime, audio: Audio, voic
   // of this one: `[RaceEngineer:LapCompleted]` and so on. The rejoin warnings'
   // development flag (#1113) is the build's, as the sim phase hands it the
   // translator: off in every release build, which keeps the rejoin lines silent.
-  wireRaceEngineer(core.bus, {
+  engineer.module.wire(core.bus, {
     logger: core.adapter.createLogger("RaceEngineer"),
-    sim,
+    sim: engineer.runtime,
     voice: voicePacks.state,
     trafficRejoin: core.features.trafficRejoin === true,
   });

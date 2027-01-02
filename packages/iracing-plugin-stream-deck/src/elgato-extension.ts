@@ -12,7 +12,8 @@ import type StreamDeck from "@elgato/streamdeck";
 import type { ElgatoPlatformAdapter } from "@iracedeck/deck-adapter-elgato";
 import { getCurrentProfile, getFeatureFlag, initProfileSwitcher, requestProfileSwitch } from "@iracedeck/deck-core";
 import { availableProfilesForDevice } from "@iracedeck/iracing-actions";
-import { type PluginExtension, STREAM_DECK_ACTIONS } from "@iracedeck/plugin-runtime";
+import { STREAM_DECK_ACTIONS } from "@iracedeck/iracing-runtime";
+import type { PluginExtension } from "@iracedeck/plugin-runtime";
 import { getGlobalSettings, updateGlobalSettings } from "@iracedeck/settings";
 
 import { createSessionProfileReactor } from "./session-profile-reactor.js";

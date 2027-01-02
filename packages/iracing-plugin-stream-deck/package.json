@@ -20,6 +20,7 @@
     "@iracedeck/deck-adapter-elgato": "workspace:*",
     "@iracedeck/deck-core": "workspace:*",
     "@iracedeck/iracing-actions": "workspace:*",
+    "@iracedeck/iracing-runtime": "workspace:*",
     "@iracedeck/logger": "workspace:*",
     "@iracedeck/plugin-runtime": "workspace:*",
     "@iracedeck/settings": "workspace:*"

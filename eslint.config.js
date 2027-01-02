@@ -60,6 +60,8 @@ export const SIM_NEUTRAL_PACKAGES = Object.freeze([
   'callout-settings',
   'audio-native',
   'audio-service',
+  // The deck's own sounds: press sounds, volume ticks, the device hold (#2293).
+  'audio-feedback',
   'audio-assets',
   'track-data',
   // The race around the player: gaps and which way they move (#2108).
@@ -380,7 +382,7 @@ export default [
   },
   {
     // The replay engine is iRacing's, not the deck's (#1467): what it needs from the deck
-    // layer and the settings is injected by plugin-runtime's initReplay phase.
+    // layer and the settings is injected by iracing-runtime's replay module.
     // scripts/replay-engine-boundary.test.mjs proves this rule fires.
     files: sources('packages/replay-engine/src/**/*'),
     rules: {
@@ -435,7 +437,7 @@ export default [
   {
     // A device shell names its host and calls startPlugin; it reaches no sim
     // package (#1500). What a host extension reads of the sim arrives in its
-    // start context, PluginExtensionContext.sim, which plugin-runtime's initSim
+    // start context, PluginExtensionContext.sim, which the product's sim
     // builds. Type-only imports and tests included: neither needs one. The
     // subpath pattern closes a deep import, which iracing-sdk and iracing-native
     // allow because they declare no `exports`.

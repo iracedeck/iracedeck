@@ -14,7 +14,7 @@ Your brief names either a spec path, or a worktree with its base (`git -C <tree>
 
 1. The latest file in `docs/architecture/reviews/` (sort by name; the date leads). Its standard is yours: its ranking, its *Large modules* table, its *Trade-offs, not defects* and its *Extensibility* section's second-sim row.
 2. `packages/website/src/content/docs/docs/development/architecture.md`: the big picture, the four seams (`event-bus`, `sim-contract`, `SimConnection`, `IDeckPlatformAdapter`), the startup phases, the dependency graph.
-3. The second-sim direction: a second sim arrives as a sibling translator (`sim-events-<sim>`) and a sim swap in `initSim`; anything sim-specific outside the iRacing packages, or a shared interface widened for one sim or one host, makes that harder.
+3. The second-sim direction: a second sim arrives as a sibling translator (`sim-events-<sim>`), a `deck-<sim>` and a product of its own beside `iracing-runtime`; anything sim-specific outside the iRacing packages, or a shared interface widened for one sim or one host, makes that harder.
 
 ## What to judge
 

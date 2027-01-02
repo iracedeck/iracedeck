@@ -4,12 +4,11 @@
  * service and its exit flush (#1814), the two binding migrations, the
  * retired-key cleanup (#1599), the fuel margin default migration (#1679), the
  * host's extension, the settings-window request, SimHub, the binding
- * dispatcher, the app monitor, the audio session hold, and the four SDK
- * subscribers. Everything here is registered before `startPlugin` connects
- * the adapter. The extension reads the sim through the sim phase's `HostSim`
- * (#1500); the camera catalog's publisher records into the sim phase's
- * catalog (#1653).
+ * dispatcher, the sim's process, the audio session hold, and what follows the
+ * running sim. Everything here is registered before `startPlugin` connects the
+ * adapter. The extension reads the sim through its `HostSim` (#1500).
  */
+import { startAudioSessionHold } from "@iracedeck/audio-feedback";
 import { getAudio } from "@iracedeck/audio-service";
 import {
   getPluginVersion,
@@ -18,48 +17,36 @@ import {
   initializeSimHub,
 } from "@iracedeck/deck-core";
 import {
-  createCameraCatalogPublisher,
-  createElevationCheckSubscriber,
-  createReplaySessionSubscriber,
-  initAppMonitor,
-  isIRacingActive,
-  onIRacingStarted,
-  onIRacingTerminated,
-} from "@iracedeck/deck-iracing";
-import {
   cleanupRetiredSettings,
   initGlobalSettings,
-  isGlobalSettingsInitialized,
   migrateFuelMarginDefault,
   migrateGlobalSettingsKeys,
   migrateSwappedBindingDefaults,
   onGlobalSettingsChange,
   restoreUnreadableBindingDefaults,
   seedBindingDefaultsIfAbsent,
-  updateGlobalSettings,
 } from "@iracedeck/settings";
 import type { UsageData } from "@iracedeck/usage-data";
 
-import {
-  CAMERA_EDITOR_SWAPPED_BINDING_DEFAULTS,
-  CAR_CYCLE_BINDING_DEFAULTS,
-  isRaceEngineerEnabled,
-  isRadarEnabled,
-  MEDIA_CAPTURE_UNREADABLE_BINDING_DEFAULTS,
-  SETUP_CHASSIS_BINDING_KEY_RENAMES,
-  startAudioSessionHold,
-} from "../actions.js";
-import { createSessionStringSubscriber } from "../session-string-check.js";
-import type { Core, Input, Replay, Settings, Sim, VoicePacks } from "../types.js";
+import type { ActionCatalog, RaceEngineerModule, RunningSim } from "../product.js";
+import type { Core, Input, Replay, Settings, VoicePacks } from "../types.js";
+
+export interface ServicesDeps {
+  readonly actions: Pick<ActionCatalog, "bindingMigrations">;
+  readonly sim: Pick<RunningSim, "host" | "subscribers">;
+  readonly input: Input;
+  readonly settings: Settings;
+  readonly usage: Pick<UsageData, "service">;
+  readonly raceEngineer: Pick<RaceEngineerModule, "isRaceEngineerEnabled" | "isRadarEnabled"> | undefined;
+  /** Absent without a Race Engineer. */
+  readonly voicePacks: VoicePacks | undefined;
+  /** Absent without a replay. */
+  readonly replay: Replay | undefined;
+}
 
 export function startServices(
   core: Core,
-  input: Input,
-  settings: Settings,
-  replay: Replay,
-  voicePacks: VoicePacks,
-  sim: Pick<Sim, "host" | "cameraCatalog">,
-  usage: Pick<UsageData, "service">,
+  { actions, sim, input, settings, usage, raceEngineer, voicePacks, replay }: ServicesDeps,
 ): void {
   // Initialize global settings listener BEFORE connect - handlers must be registered first.
   // The settings store comes from the settings phase, which built it above the
@@ -75,7 +62,7 @@ export function startServices(
   // The voice-pack launch step starts here, after `initGlobalSettings` has armed
   // the settle signal it waits on, and here rather than inside the store-ready
   // block (#1034 stage 3, ruling 2).
-  void voicePacks.launch.start();
+  void voicePacks?.launch.start();
 
   // The usage data client (#1814) starts here, after `initGlobalSettings` too:
   // its start loads `usage-data.json`, waits for the settings to settle (consent
@@ -87,8 +74,8 @@ export function startServices(
   void usage.service.start();
   process.on("exit", () => usage.service.flushSync());
 
-  // Migrate the pre-#953 spring binding keys (Left/Right -> LR/RR) once real settings arrive
-  migrateGlobalSettingsKeys(SETUP_CHASSIS_BINDING_KEY_RENAMES, core.adapter.createLogger("SettingsMigration"));
+  // Migrate the bindings whose keys were renamed, once real settings arrive (#953)
+  migrateGlobalSettingsKeys(actions.bindingMigrations.renames, core.adapter.createLogger("SettingsMigration"));
 
   // Delete the retired keys from the settings file (#1599, #1975). Their values
   // carry nothing over; every start, once the stored settings are in, and only
@@ -101,28 +88,27 @@ export function startServices(
   // deck host's settings. The marker it writes records this version.
   migrateFuelMarginDefault(getPluginVersion(), core.adapter.createLogger("SettingsMigration"));
 
-  // Exchange the camera editor bindings stored from defaults that had increase
-  // and decrease the wrong way round, once (#2192); a pair the user changed is
+  // Exchange the bindings stored from defaults that had increase and decrease
+  // the wrong way round, once (#2192); a pair the user changed is
   // left alone. Same timing and marker as the fuel margin above.
   migrateSwappedBindingDefaults(
-    CAMERA_EDITOR_SWAPPED_BINDING_DEFAULTS,
+    actions.bindingMigrations.swappedDefaults,
     getPluginVersion(),
     core.adapter.createLogger("SettingsMigration"),
   );
 
-  // Give Take Giant Screenshot its default key where an empty binding was stored
-  // because the default could not be read, once (#2279). Same timing and marker.
+  // Give a binding its default key where an empty one was stored because the
+  // default could not be read, once (#2279). Same timing and marker.
   restoreUnreadableBindingDefaults(
-    MEDIA_CAPTURE_UNREADABLE_BINDING_DEFAULTS,
+    actions.bindingMigrations.unreadableDefaults,
     getPluginVersion(),
     core.adapter.createLogger("SettingsMigration"),
   );
 
-  // Seed iRacing's Next / Previous Car bindings for anyone who has never stored
-  // them (#1277): Cycle by Track Order now taps them, and before that nothing but
-  // a Replay Control panel ever wrote them. Every start, once the stored settings
-  // are in; a stored value, cleared ones included, is never touched.
-  seedBindingDefaultsIfAbsent(CAR_CYCLE_BINDING_DEFAULTS, core.adapter.createLogger("SettingsMigration"));
+  // Seed the bindings an action taps without a panel of its own that ever wrote
+  // them (#1277). Every start, once the stored settings are in; a stored value,
+  // cleared ones included, is never touched.
+  seedBindingDefaultsIfAbsent(actions.bindingMigrations.seeds, core.adapter.createLogger("SettingsMigration"));
 
   // What only this host has (#1349) — on Stream Deck: the profile switcher for
   // the Switch Profile action and the "Stream Deck Profiles" buttons (#736),
@@ -143,75 +129,41 @@ export function startServices(
   // Initialize binding dispatcher AFTER SimHub so isReady can check reachability
   initializeBindingDispatcher(core.adapter.createLogger("BindingDispatcher"));
 
-  // Initialize app monitor for iRacing process detection
-  initAppMonitor(core.adapter, core.adapter.createLogger("AppMonitor"));
+  // Follow the sim's process from here on
+  core.sim.watchProcess(core.adapter, core.adapter.createLogger("AppMonitor"));
 
-  // Keep the audio device open while iRacing runs and the Race Engineer, the
+  // Keep the audio device open while the sim runs and the Race Engineer, the
   // Radar or press sounds are on, instead of opening it once per burst of
   // callouts (#1347) or late for a press's sound after an idle stop (#269). The
   // controller decides when; the audio service owns the hold itself. AFTER the
   // app monitor because it follows that monitor's started and terminated
-  // edges and is seeded from its view of an iRacing that was already running,
+  // edges and is seeded from its view of a sim that was already running,
   // and before `adapter.connect()` like everything in this phase: a host
-  // reports an already-running iRacing as a launch event right after
+  // reports an already-running sim as a launch event right after
   // connecting, and that edge is the one that takes the hold.
   startAudioSessionHold({
     audio: getAudio(),
-    onIRacingStarted,
-    onIRacingTerminated,
-    isIRacingActive,
-    isRaceEngineerEnabled,
-    isRadarEnabled,
+    onSimStarted: core.sim.process.onStarted,
+    onSimExited: core.sim.process.onExited,
+    isSimRunning: core.sim.process.isRunning,
+    isRaceEngineerEnabled: raceEngineer?.isRaceEngineerEnabled ?? never,
+    isRadarEnabled: raceEngineer?.isRadarEnabled ?? never,
     isPressSoundEnabled: () => getPressSoundMode() !== "none",
     onGlobalSettingsChange,
     logger: core.adapter.createLogger("AudioSessionHold"),
   });
 
-  // Detect an Administrator/integrity mismatch with iRacing and surface it as a
-  // PI warning banner (issue #610). Both outcomes are logged at the default log
-  // level so support logs always capture whether the check ran and what it found
-  // (issue #902) — see createElevationCheckSubscriber in deck-iracing.
-  core.controller.subscribe(
-    "elevation-check",
-    createElevationCheckSubscriber({
-      getStatus: () => input.native.getElevationStatus(),
-      logger: core.adapter.createLogger("Elevation"),
-    }),
-  );
-
-  // Tell the user when iRacing's legacy session string cost something, and how
-  // to switch it off (#1916).
-  core.controller.subscribe("session-string-check", createSessionStringSubscriber(core.controller));
-
-  // Follow the session the SDK is connected to into the replay session store
-  // (#1162): open session_<SubSessionID>.json when the id appears or changes —
-  // live or in a replay, so a .rpy opened days later finds its markers — and
-  // close it on disconnect.
-  core.controller.subscribe(
-    "replay-session",
-    createReplaySessionSubscriber({
-      store: replay.replayStore,
-      getSessionInfo: () => core.controller.getSessionInfo(),
-      logger: core.adapter.createLogger("ReplaySession"),
-    }),
-  );
-
-  // The camera catalog (#1653): record every new session info's camera groups
-  // under its track — live or in a replay — and publish `_cameraCatalog`, the
-  // run-scoped view the Camera Controls PI and the settings window's Camera
-  // groups card read. AFTER `initGlobalSettings`, beside the replay session
-  // subscriber, so the first publish has the settings cache to land in. It
-  // publishes once the catalog loads (the sim phase started the load), on
-  // every catalog change (an observation, the window's Remove), on a change of
-  // the current session's track or groups, and with no session on disconnect.
-  const cameraCatalogPublisher = createCameraCatalogPublisher({
-    catalog: sim.cameraCatalog,
-    getSessionInfo: () => core.controller.getSessionInfo(),
-    publish: (partial) => updateGlobalSettings(partial),
-    canPublish: isGlobalSettingsInitialized,
-    logger: core.adapter.createLogger("CameraCatalog"),
+  // What follows the running sim, in the sim's own order. AFTER
+  // `initGlobalSettings`, so that what one publishes has the settings cache to
+  // land in. The sim opens and closes the replay store's session among them.
+  const subscribers = sim.subscribers({
+    createLogger: (scope) => core.adapter.createLogger(scope),
+    input,
+    ...(replay ? { replayStore: replay.replayStore } : {}),
   });
 
-  sim.cameraCatalog.subscribe(cameraCatalogPublisher.onCatalogChange);
-  core.controller.subscribe("camera-catalog", cameraCatalogPublisher.onTick);
+  for (const subscriber of subscribers) subscriber.start();
 }
+
+/** The gates of a product without a Race Engineer. */
+const never = (): boolean => false;

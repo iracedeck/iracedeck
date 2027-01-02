@@ -364,7 +364,7 @@ export type CarIdentity = {
  * The session the player is in, described once by the translator for a reader
  * that must not read a sim's session data itself (#1814). Read through a
  * resolver (the iRacing translator's `getSessionDescriptor()`, reaching usage
- * data through `plugin-runtime`'s `UsageSim`), never published on the bus, the
+ * data through `iracing-runtime`'s `UsageSim`), never published on the bus, the
  * way {@link SessionClass} is.
  *
  * General rather than shaped for one reader, and raw: the scheduled length is

@@ -1,6 +1,6 @@
 # @iracedeck/iracing-actions
 
-The platform-agnostic iRaceDeck action classes, one folder per action under `src/actions/`, registered for all three plugins through `@iracedeck/plugin-runtime`'s shared action list (`src/actions.ts`, #1349). Actions contain no platform-specific code. What comes from where:
+The platform-agnostic iRaceDeck action classes, one folder per action under `src/actions/`, registered for all three plugins through `@iracedeck/iracing-runtime`'s shared action list (`src/actions.ts`, #1349). Actions contain no platform-specific code. What comes from where:
 
 - `@iracedeck/deck-core` — the deck abstraction.
 - `@iracedeck/deck-iracing` — the iRacing side (#1351): `SimIRacingAction`, `getCommands()`, the fuel helpers the `DisplayUnits`-taking unit helpers, and the car picks (`/car-picks`, #1806).
@@ -54,12 +54,9 @@ src/
   audio/                                 # Shared audio helpers: Race Engineer/Radar master gates and
                                          # the side effects of a gate change (feature-gates, #1007),
                                          # voice-sequence player + key-press acknowledgments
-                                         # (audio-toggles, playKeyAck, #1698), bus volume steppers (audio-volume) over the
-                                         # level readers (audio-levels), the volume step tick
-                                         # (volume-tick, #1455), the
-                                         # Damage Report silence (#1996), the press sound player (press-sounds,
-                                         # #269), the audio session hold that keeps the device open
-                                         # while iRacing runs and a gate is on (audio-session-hold, #1347)
+                                         # (audio-toggles, playKeyAck, #1698), bus volume steppers (audio-volume).
+                                         # Level readers, volume tick, press sounds and the session
+                                         # hold are @iracedeck/audio-feedback's (#2293)
   icons/                                 # status-bar: tri-state (on/off/na) toggle indication shared
                                          # by status bars, state borders, and dial bar styling
   shared/                                # Cross-action utilities (see below)
@@ -70,7 +67,7 @@ icons/                                   # Dynamic SVG templates (telemetry-driv
 
 - `adjust-styles.ts` — paired +/− key styles: style catalog, shared settings fields, the fresh-key seed (`freshKeyStyleFields`, #1928), repeat constants, value-source gating over VIEW_DEFS and the SVG renderer (spec: docs/superpowers/specs/2026-07-07-paired-adjust-key-styles-design.md). Used by the seven setup actions and, through `volume-key-styles.ts`, by the volume keys
 - `legacy-dial-seed.ts` — `seedDialFromLegacySetting` and `legacyDialSettingSeed`: an old dial's setting as the add-only `dial.setting` seed for `seedSettings` (#799, #1794)
-- `volume-key-styles.ts` — the same styles on the volume keys of Audio Controls and AI Spotter Controls (#1453). Each action keeps its own `RepeatController`, and every volume step, the first press and each repeat, goes through its `performVolumeStep`. An iRacing volume step ticks there (`tickIRacingVolumeStep`, #1455); a Race Engineer or Radar step ticks inside `audio-volume.ts`' step helper instead, so no surface ticks it a second time
+- `volume-key-styles.ts` — the same styles on the volume keys of Audio Controls and AI Spotter Controls (#1453). Each action keeps its own `RepeatController`, and every volume step, the first press and each repeat, goes through its `performVolumeStep`. An iRacing volume step ticks there (`tickSimVolumeStep`, #1455); a Race Engineer or Radar step ticks inside `audio-volume.ts`' step helper instead, so no surface ticks it a second time
 - `black-box.ts` — canonical black-box id↔global-key maps (boxes, the group's non-box controls, and Selected Control's press→key map, #1585), which the commands of the black box modes read, plus `showBlackBox()`: it presses a different box first, then the target, because a black-box hotkey toggles and telemetry never reports the shown box (#818). Never tap a black-box key alone. How the two presses leave, keyboard or SimHub, is in its header (#962)
 - `car-pick-settings.ts` — the car picks' settings fields (#1806): `carPickFields`, spread into both actions' schemas so the stored names and their coercion are one definition. A car number keeps its leading zeros (#1353); a junk position reads as 1, and one too large is kept and refused at the press, never rewritten. Sim-free
 - `car-select-intent.ts` — per-device intent deciding what a selector car-key press means (admin target vs camera focus, #790). Armed pending and confirmed when a `select-car` key appears; an unconfirmed one is dropped after `SELECT_INTENT_CONFIRM_MS` (#1840; `profiles-and-devices.md`)
@@ -97,7 +94,7 @@ icons/                                   # Dynamic SVG templates (telemetry-driv
 - `press.ts` — what one press or step sends, read from the action's table of commands: an intent, or a binding only iRacing has
 - `static-key.ts` — `staticKeyView` and `drawKeyFace`: a key with one icon and title per mode, whatever the sim says
 - `repeat-controller.ts` — long-press hold-to-repeat timing. A repeating key arms it with `onKeyDown` and hands its first press to `runFirstPress` right after, with nothing awaited in between, so a repeat that comes due while that press is still in flight waits for it (#1693). `hold-to-repeat.ts` is a whole such key over it
-- `replay-busy-indicator.ts` — what the pressed replay key or dial shows while its press is worked on (#1437): working, waiting or not done, read only from the commander's progress (#2141) and sending nothing. A key or dial registers its context id as the token (`registerReplayBusySurface`) and draws from `getReplayBusyLook` (mapped to a mark in `replay-busy-mark.ts`). This package has no registration entry point, so `plugin-runtime`'s `registerActions` sets its logger (#1467)
+- `replay-busy-indicator.ts` — what the pressed replay key or dial shows while its press is worked on (#1437): working, waiting or not done, read only from the commander's progress (#2141) and sending nothing. A key or dial registers its context id as the token (`registerReplayBusySurface`) and draws from `getReplayBusyLook` (mapped to a mark in `replay-busy-mark.ts`). This package has no registration entry point, so `iracing-runtime`'s `beforeRegister` sets its logger (#1467)
 - `focus-select-car.ts` — Focus Car's press, for Replay Control and Camera Controls: it arms the device's focus intent and opens its selector grid (#790, #1806)
 - `replay-engine-deck.test-support.ts` — test-only: `engineOverDeck(base)` and `replayControlScopeOn(logger)` (*Tests*, below)
 - `setup-view.ts` — registry, formatters, and render helper for the setup actions' "View …" sub-modes (#541), drawn from a neutral `ViewReading`
@@ -127,7 +124,7 @@ The top-level `icons/` directory holds one 144x144 runtime template per dynamic-
 
 A Race Engineer line the plugin plays by path on the Voice channel (a key-press acknowledgment, the Settings window's voice Test, the radio check) goes through `playVoiceLine` in `audio/audio-toggles.ts`, never straight onto the channel: a direct play over a callout takes the scheduler's one completion callback and leaves the engineer silent until `stopAll` (#1698). Key-press acks call `playKeyAck` (`whenBusy: "interrupt"`), the Race Engineer on/off acks and the voice Test pass `"interrupt"` too, and the radio check passes `"skip"` (#1696). The Test and the on/off acks keep Voice audible past the master gate with `claimRaceEngineerBypass` in `audio-volume.ts`, whose release clears only its own claim; a caller runs the release itself on `"bus-busy"`. The engine side is in `packages/audio-scenarios/CLAUDE.md` (`scheduler.ts`).
 
-Press sounds (#269) are decided by `@iracedeck/deck-core`'s `withPressSounds`, which `plugin-runtime`'s `registerActions` wraps around every action; an action only declares its press shape (`keyPressShape`, `dialPressShape`, `touchPressShape`, the ones its surfaces need) and never plays a press sound itself. What plays is `audio/press-sounds.ts`, which reads neither the mode nor the connection, since the wrapper owns those gates. A Press sound other than `none` is the third gate of the audio session hold. Spec: docs/superpowers/specs/2026-10-28-issue-269-press-sounds.md.
+Press sounds (#269) are decided by `@iracedeck/deck-core`'s `withPressSounds`, which `plugin-runtime`'s `registerActions` wraps around every action; an action only declares its press shape (`keyPressShape`, `dialPressShape`, `touchPressShape`, the ones its surfaces need) and never plays a press sound itself. What plays is `@iracedeck/audio-feedback`'s `playPressSound`, which reads neither the mode nor the connection, since the wrapper owns those gates. Spec: docs/superpowers/specs/2026-10-28-issue-269-press-sounds.md.
 
 ## Action Pattern
 
@@ -179,4 +176,4 @@ The mocks are in `.claude/rules/action-tests.md`: one import path per name, so t
 
 ## Adding a New Action
 
-See `packages/iracing-plugin-stream-deck/CLAUDE.md` for the full step-by-step guide. The action source file and PI template (`<name>.ejs`) stay in this package alongside the action code; action registration goes in `@iracedeck/plugin-runtime`'s shared action list (`src/actions.ts`), once for all three plugins, and the `manifest.json` entries in every plugin package.
+See `packages/iracing-plugin-stream-deck/CLAUDE.md` for the full step-by-step guide. The action source file and PI template (`<name>.ejs`) stay in this package alongside the action code; action registration goes in `@iracedeck/iracing-runtime`'s shared action list (`src/actions.ts`), once for all three plugins, and the `manifest.json` entries in every plugin package.

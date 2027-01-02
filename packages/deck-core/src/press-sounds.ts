@@ -40,7 +40,7 @@ export type PressSound = "tap" | "long";
 
 /**
  * Plays one press sound. Injected at startup; the player itself (the clips,
- * the channel, the level) lives with the audio code in `iracing-actions`. It
+ * the channel, the level) lives in `@iracedeck/audio-feedback`. It
  * must not block: it is called on the press's own synchronous path.
  */
 export type PressSoundPlayer = (sound: PressSound) => void;

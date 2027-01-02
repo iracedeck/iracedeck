@@ -15,7 +15,7 @@
  * marks heard in a race would say it far finer: 23 hourly ones are a 24-hour
  * race, and the first lap mark is most of a lap limit the summary never names.
  *
- * `plugin-runtime`'s `withheld-callouts.test.ts` holds this list to the
+ * `iracing-runtime`'s `withheld-callouts.test.ts` holds this list to the
  * registered catalog: every contract is either named here, or on an event named
  * there as one whose callouts may be counted, with the reason.
  */
