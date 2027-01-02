@@ -45,16 +45,18 @@
     "{\"adjustment\":\"latitude\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLatitudeIncrease",
-          "press sound tap"
+          "hold camEditLatitudeIncrease",
+          "press sound tap",
+          "release camEditLatitudeIncrease"
         ],
         "soon": "LATITUDE #b1d5f2f1956e",
         "atRest": "LATITUDE #b1d5f2f1956e"
       },
       "held": {
         "sent": [
-          "tap camEditLatitudeIncrease",
-          "press sound tap"
+          "hold camEditLatitudeIncrease",
+          "press sound tap",
+          "release camEditLatitudeIncrease"
         ],
         "soon": "LATITUDE #b1d5f2f1956e",
         "atRest": "LATITUDE #b1d5f2f1956e"
@@ -63,16 +65,18 @@
     "{\"adjustment\":\"longitude\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLongitudeIncrease",
-          "press sound tap"
+          "hold camEditLongitudeIncrease",
+          "press sound tap",
+          "release camEditLongitudeIncrease"
         ],
         "soon": "LONGITUDE #ebb28f4b1637",
         "atRest": "LONGITUDE #ebb28f4b1637"
       },
       "held": {
         "sent": [
-          "tap camEditLongitudeIncrease",
-          "press sound tap"
+          "hold camEditLongitudeIncrease",
+          "press sound tap",
+          "release camEditLongitudeIncrease"
         ],
         "soon": "LONGITUDE #ebb28f4b1637",
         "atRest": "LONGITUDE #ebb28f4b1637"
@@ -99,16 +103,18 @@
     "{\"adjustment\":\"yaw\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditYawIncrease",
-          "press sound tap"
+          "hold camEditYawIncrease",
+          "press sound tap",
+          "release camEditYawIncrease"
         ],
         "soon": "YAW #d43b8244cbc8",
         "atRest": "YAW #d43b8244cbc8"
       },
       "held": {
         "sent": [
-          "tap camEditYawIncrease",
-          "press sound tap"
+          "hold camEditYawIncrease",
+          "press sound tap",
+          "release camEditYawIncrease"
         ],
         "soon": "YAW #d43b8244cbc8",
         "atRest": "YAW #d43b8244cbc8"
@@ -117,16 +123,18 @@
     "{\"adjustment\":\"pitch\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditPitchIncrease",
-          "press sound tap"
+          "hold camEditPitchIncrease",
+          "press sound tap",
+          "release camEditPitchIncrease"
         ],
         "soon": "PITCH #b384f57bfd11",
         "atRest": "PITCH #b384f57bfd11"
       },
       "held": {
         "sent": [
-          "tap camEditPitchIncrease",
-          "press sound tap"
+          "hold camEditPitchIncrease",
+          "press sound tap",
+          "release camEditPitchIncrease"
         ],
         "soon": "PITCH #b384f57bfd11",
         "atRest": "PITCH #b384f57bfd11"
@@ -135,16 +143,18 @@
     "{\"adjustment\":\"fov-zoom\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFovZoomIncrease",
-          "press sound tap"
+          "hold camEditFovZoomIncrease",
+          "press sound tap",
+          "release camEditFovZoomIncrease"
         ],
         "soon": "FOV ZOOM #c12ba31638d7",
         "atRest": "FOV ZOOM #c12ba31638d7"
       },
       "held": {
         "sent": [
-          "tap camEditFovZoomIncrease",
-          "press sound tap"
+          "hold camEditFovZoomIncrease",
+          "press sound tap",
+          "release camEditFovZoomIncrease"
         ],
         "soon": "FOV ZOOM #c12ba31638d7",
         "atRest": "FOV ZOOM #c12ba31638d7"
@@ -153,16 +163,18 @@
     "{\"adjustment\":\"key-step\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditKeyStepIncrease",
-          "press sound tap"
+          "hold camEditKeyStepIncrease",
+          "press sound tap",
+          "release camEditKeyStepIncrease"
         ],
         "soon": "KEY STEP #fb429436fa45",
         "atRest": "KEY STEP #fb429436fa45"
       },
       "held": {
         "sent": [
-          "tap camEditKeyStepIncrease",
-          "press sound tap"
+          "hold camEditKeyStepIncrease",
+          "press sound tap",
+          "release camEditKeyStepIncrease"
         ],
         "soon": "KEY STEP #fb429436fa45",
         "atRest": "KEY STEP #fb429436fa45"
@@ -189,16 +201,18 @@
     "{\"adjustment\":\"vanish-y\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditVanishYIncrease",
-          "press sound tap"
+          "hold camEditVanishYIncrease",
+          "press sound tap",
+          "release camEditVanishYIncrease"
         ],
         "soon": "VANISH Y #a0d55e28446f",
         "atRest": "VANISH Y #a0d55e28446f"
       },
       "held": {
         "sent": [
-          "tap camEditVanishYIncrease",
-          "press sound tap"
+          "hold camEditVanishYIncrease",
+          "press sound tap",
+          "release camEditVanishYIncrease"
         ],
         "soon": "VANISH Y #a0d55e28446f",
         "atRest": "VANISH Y #a0d55e28446f"
@@ -207,16 +221,18 @@
     "{\"adjustment\":\"blimp-radius\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditBlimpRadiusIncrease",
-          "press sound tap"
+          "hold camEditBlimpRadiusIncrease",
+          "press sound tap",
+          "release camEditBlimpRadiusIncrease"
         ],
         "soon": "BLIMP RAD #dc3d0b10de9d",
         "atRest": "BLIMP RAD #dc3d0b10de9d"
       },
       "held": {
         "sent": [
-          "tap camEditBlimpRadiusIncrease",
-          "press sound tap"
+          "hold camEditBlimpRadiusIncrease",
+          "press sound tap",
+          "release camEditBlimpRadiusIncrease"
         ],
         "soon": "BLIMP RAD #dc3d0b10de9d",
         "atRest": "BLIMP RAD #dc3d0b10de9d"
@@ -225,16 +241,18 @@
     "{\"adjustment\":\"blimp-velocity\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditBlimpVelocityIncrease",
-          "press sound tap"
+          "hold camEditBlimpVelocityIncrease",
+          "press sound tap",
+          "release camEditBlimpVelocityIncrease"
         ],
         "soon": "BLIMP VEL #7c8e23c86de0",
         "atRest": "BLIMP VEL #7c8e23c86de0"
       },
       "held": {
         "sent": [
-          "tap camEditBlimpVelocityIncrease",
-          "press sound tap"
+          "hold camEditBlimpVelocityIncrease",
+          "press sound tap",
+          "release camEditBlimpVelocityIncrease"
         ],
         "soon": "BLIMP VEL #7c8e23c86de0",
         "atRest": "BLIMP VEL #7c8e23c86de0"
@@ -243,16 +261,18 @@
     "{\"adjustment\":\"mic-gain\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditMicGainIncrease",
-          "press sound tap"
+          "hold camEditMicGainIncrease",
+          "press sound tap",
+          "release camEditMicGainIncrease"
         ],
         "soon": "MIC GAIN #0f9c5896ab5a",
         "atRest": "MIC GAIN #0f9c5896ab5a"
       },
       "held": {
         "sent": [
-          "tap camEditMicGainIncrease",
-          "press sound tap"
+          "hold camEditMicGainIncrease",
+          "press sound tap",
+          "release camEditMicGainIncrease"
         ],
         "soon": "MIC GAIN #0f9c5896ab5a",
         "atRest": "MIC GAIN #0f9c5896ab5a"
@@ -279,16 +299,18 @@
     "{\"adjustment\":\"f-number\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFNumberIncrease",
-          "press sound tap"
+          "hold camEditFNumberIncrease",
+          "press sound tap",
+          "release camEditFNumberIncrease"
         ],
         "soon": "F-NUMBER #d0767322df7c",
         "atRest": "F-NUMBER #d0767322df7c"
       },
       "held": {
         "sent": [
-          "tap camEditFNumberIncrease",
-          "press sound tap"
+          "hold camEditFNumberIncrease",
+          "press sound tap",
+          "release camEditFNumberIncrease"
         ],
         "soon": "F-NUMBER #d0767322df7c",
         "atRest": "F-NUMBER #d0767322df7c"
@@ -297,16 +319,18 @@
     "{\"adjustment\":\"focus-depth\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFocusDepthIncrease",
-          "press sound tap"
+          "hold camEditFocusDepthIncrease",
+          "press sound tap",
+          "release camEditFocusDepthIncrease"
         ],
         "soon": "FOCUS DEPTH #7dd97c9485f3",
         "atRest": "FOCUS DEPTH #7dd97c9485f3"
       },
       "held": {
         "sent": [
-          "tap camEditFocusDepthIncrease",
-          "press sound tap"
+          "hold camEditFocusDepthIncrease",
+          "press sound tap",
+          "release camEditFocusDepthIncrease"
         ],
         "soon": "FOCUS DEPTH #7dd97c9485f3",
         "atRest": "FOCUS DEPTH #7dd97c9485f3"
@@ -315,16 +339,18 @@
     "{\"adjustment\":\"latitude\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLatitudeIncrease",
-          "press sound tap"
+          "hold camEditLatitudeIncrease",
+          "press sound tap",
+          "release camEditLatitudeIncrease"
         ],
         "soon": "LATITUDE #b1d5f2f1956e",
         "atRest": "LATITUDE #b1d5f2f1956e"
       },
       "held": {
         "sent": [
-          "tap camEditLatitudeIncrease",
-          "press sound tap"
+          "hold camEditLatitudeIncrease",
+          "press sound tap",
+          "release camEditLatitudeIncrease"
         ],
         "soon": "LATITUDE #b1d5f2f1956e",
         "atRest": "LATITUDE #b1d5f2f1956e"
@@ -333,16 +359,18 @@
     "{\"adjustment\":\"latitude\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLatitudeDecrease",
-          "press sound tap"
+          "hold camEditLatitudeDecrease",
+          "press sound tap",
+          "release camEditLatitudeDecrease"
         ],
         "soon": "LATITUDE #88aa90a73530",
         "atRest": "LATITUDE #88aa90a73530"
       },
       "held": {
         "sent": [
-          "tap camEditLatitudeDecrease",
-          "press sound tap"
+          "hold camEditLatitudeDecrease",
+          "press sound tap",
+          "release camEditLatitudeDecrease"
         ],
         "soon": "LATITUDE #88aa90a73530",
         "atRest": "LATITUDE #88aa90a73530"
@@ -351,16 +379,18 @@
     "{\"adjustment\":\"longitude\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLongitudeIncrease",
-          "press sound tap"
+          "hold camEditLongitudeIncrease",
+          "press sound tap",
+          "release camEditLongitudeIncrease"
         ],
         "soon": "LONGITUDE #ebb28f4b1637",
         "atRest": "LONGITUDE #ebb28f4b1637"
       },
       "held": {
         "sent": [
-          "tap camEditLongitudeIncrease",
-          "press sound tap"
+          "hold camEditLongitudeIncrease",
+          "press sound tap",
+          "release camEditLongitudeIncrease"
         ],
         "soon": "LONGITUDE #ebb28f4b1637",
         "atRest": "LONGITUDE #ebb28f4b1637"
@@ -369,16 +399,18 @@
     "{\"adjustment\":\"longitude\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLongitudeDecrease",
-          "press sound tap"
+          "hold camEditLongitudeDecrease",
+          "press sound tap",
+          "release camEditLongitudeDecrease"
         ],
         "soon": "LONGITUDE #604c800a23c0",
         "atRest": "LONGITUDE #604c800a23c0"
       },
       "held": {
         "sent": [
-          "tap camEditLongitudeDecrease",
-          "press sound tap"
+          "hold camEditLongitudeDecrease",
+          "press sound tap",
+          "release camEditLongitudeDecrease"
         ],
         "soon": "LONGITUDE #604c800a23c0",
         "atRest": "LONGITUDE #604c800a23c0"
@@ -405,16 +437,18 @@
     "{\"adjustment\":\"altitude\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditAltitudeDecrease",
-          "press sound tap"
+          "hold camEditAltitudeDecrease",
+          "press sound tap",
+          "release camEditAltitudeDecrease"
         ],
         "soon": "ALTITUDE #627b6612707a",
         "atRest": "ALTITUDE #627b6612707a"
       },
       "held": {
         "sent": [
-          "tap camEditAltitudeDecrease",
-          "press sound tap"
+          "hold camEditAltitudeDecrease",
+          "press sound tap",
+          "release camEditAltitudeDecrease"
         ],
         "soon": "ALTITUDE #627b6612707a",
         "atRest": "ALTITUDE #627b6612707a"
@@ -423,16 +457,18 @@
     "{\"adjustment\":\"yaw\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditYawIncrease",
-          "press sound tap"
+          "hold camEditYawIncrease",
+          "press sound tap",
+          "release camEditYawIncrease"
         ],
         "soon": "YAW #d43b8244cbc8",
         "atRest": "YAW #d43b8244cbc8"
       },
       "held": {
         "sent": [
-          "tap camEditYawIncrease",
-          "press sound tap"
+          "hold camEditYawIncrease",
+          "press sound tap",
+          "release camEditYawIncrease"
         ],
         "soon": "YAW #d43b8244cbc8",
         "atRest": "YAW #d43b8244cbc8"
@@ -441,16 +477,18 @@
     "{\"adjustment\":\"yaw\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditYawDecrease",
-          "press sound tap"
+          "hold camEditYawDecrease",
+          "press sound tap",
+          "release camEditYawDecrease"
         ],
         "soon": "YAW #fab1c18cda9b",
         "atRest": "YAW #fab1c18cda9b"
       },
       "held": {
         "sent": [
-          "tap camEditYawDecrease",
-          "press sound tap"
+          "hold camEditYawDecrease",
+          "press sound tap",
+          "release camEditYawDecrease"
         ],
         "soon": "YAW #fab1c18cda9b",
         "atRest": "YAW #fab1c18cda9b"
@@ -459,16 +497,18 @@
     "{\"adjustment\":\"pitch\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditPitchIncrease",
-          "press sound tap"
+          "hold camEditPitchIncrease",
+          "press sound tap",
+          "release camEditPitchIncrease"
         ],
         "soon": "PITCH #b384f57bfd11",
         "atRest": "PITCH #b384f57bfd11"
       },
       "held": {
         "sent": [
-          "tap camEditPitchIncrease",
-          "press sound tap"
+          "hold camEditPitchIncrease",
+          "press sound tap",
+          "release camEditPitchIncrease"
         ],
         "soon": "PITCH #b384f57bfd11",
         "atRest": "PITCH #b384f57bfd11"
@@ -495,16 +535,18 @@
     "{\"adjustment\":\"fov-zoom\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFovZoomIncrease",
-          "press sound tap"
+          "hold camEditFovZoomIncrease",
+          "press sound tap",
+          "release camEditFovZoomIncrease"
         ],
         "soon": "FOV ZOOM #c12ba31638d7",
         "atRest": "FOV ZOOM #c12ba31638d7"
       },
       "held": {
         "sent": [
-          "tap camEditFovZoomIncrease",
-          "press sound tap"
+          "hold camEditFovZoomIncrease",
+          "press sound tap",
+          "release camEditFovZoomIncrease"
         ],
         "soon": "FOV ZOOM #c12ba31638d7",
         "atRest": "FOV ZOOM #c12ba31638d7"
@@ -513,16 +555,18 @@
     "{\"adjustment\":\"fov-zoom\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFovZoomDecrease",
-          "press sound tap"
+          "hold camEditFovZoomDecrease",
+          "press sound tap",
+          "release camEditFovZoomDecrease"
         ],
         "soon": "FOV ZOOM #7ea5b7af7d75",
         "atRest": "FOV ZOOM #7ea5b7af7d75"
       },
       "held": {
         "sent": [
-          "tap camEditFovZoomDecrease",
-          "press sound tap"
+          "hold camEditFovZoomDecrease",
+          "press sound tap",
+          "release camEditFovZoomDecrease"
         ],
         "soon": "FOV ZOOM #7ea5b7af7d75",
         "atRest": "FOV ZOOM #7ea5b7af7d75"
@@ -531,16 +575,18 @@
     "{\"adjustment\":\"key-step\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditKeyStepIncrease",
-          "press sound tap"
+          "hold camEditKeyStepIncrease",
+          "press sound tap",
+          "release camEditKeyStepIncrease"
         ],
         "soon": "KEY STEP #fb429436fa45",
         "atRest": "KEY STEP #fb429436fa45"
       },
       "held": {
         "sent": [
-          "tap camEditKeyStepIncrease",
-          "press sound tap"
+          "hold camEditKeyStepIncrease",
+          "press sound tap",
+          "release camEditKeyStepIncrease"
         ],
         "soon": "KEY STEP #fb429436fa45",
         "atRest": "KEY STEP #fb429436fa45"
@@ -549,16 +595,18 @@
     "{\"adjustment\":\"key-step\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditKeyStepDecrease",
-          "press sound tap"
+          "hold camEditKeyStepDecrease",
+          "press sound tap",
+          "release camEditKeyStepDecrease"
         ],
         "soon": "KEY STEP #1016644570e4",
         "atRest": "KEY STEP #1016644570e4"
       },
       "held": {
         "sent": [
-          "tap camEditKeyStepDecrease",
-          "press sound tap"
+          "hold camEditKeyStepDecrease",
+          "press sound tap",
+          "release camEditKeyStepDecrease"
         ],
         "soon": "KEY STEP #1016644570e4",
         "atRest": "KEY STEP #1016644570e4"
@@ -585,16 +633,18 @@
     "{\"adjustment\":\"vanish-x\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditVanishXDecrease",
-          "press sound tap"
+          "hold camEditVanishXDecrease",
+          "press sound tap",
+          "release camEditVanishXDecrease"
         ],
         "soon": "VANISH X #c9fb2b1afe58",
         "atRest": "VANISH X #c9fb2b1afe58"
       },
       "held": {
         "sent": [
-          "tap camEditVanishXDecrease",
-          "press sound tap"
+          "hold camEditVanishXDecrease",
+          "press sound tap",
+          "release camEditVanishXDecrease"
         ],
         "soon": "VANISH X #c9fb2b1afe58",
         "atRest": "VANISH X #c9fb2b1afe58"
@@ -603,16 +653,18 @@
     "{\"adjustment\":\"vanish-y\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditVanishYIncrease",
-          "press sound tap"
+          "hold camEditVanishYIncrease",
+          "press sound tap",
+          "release camEditVanishYIncrease"
         ],
         "soon": "VANISH Y #a0d55e28446f",
         "atRest": "VANISH Y #a0d55e28446f"
       },
       "held": {
         "sent": [
-          "tap camEditVanishYIncrease",
-          "press sound tap"
+          "hold camEditVanishYIncrease",
+          "press sound tap",
+          "release camEditVanishYIncrease"
         ],
         "soon": "VANISH Y #a0d55e28446f",
         "atRest": "VANISH Y #a0d55e28446f"
@@ -621,16 +673,18 @@
     "{\"adjustment\":\"vanish-y\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditVanishYDecrease",
-          "press sound tap"
+          "hold camEditVanishYDecrease",
+          "press sound tap",
+          "release camEditVanishYDecrease"
         ],
         "soon": "VANISH Y #26e895ea7c7a",
         "atRest": "VANISH Y #26e895ea7c7a"
       },
       "held": {
         "sent": [
-          "tap camEditVanishYDecrease",
-          "press sound tap"
+          "hold camEditVanishYDecrease",
+          "press sound tap",
+          "release camEditVanishYDecrease"
         ],
         "soon": "VANISH Y #26e895ea7c7a",
         "atRest": "VANISH Y #26e895ea7c7a"
@@ -639,16 +693,18 @@
     "{\"adjustment\":\"blimp-radius\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditBlimpRadiusIncrease",
-          "press sound tap"
+          "hold camEditBlimpRadiusIncrease",
+          "press sound tap",
+          "release camEditBlimpRadiusIncrease"
         ],
         "soon": "BLIMP RAD #dc3d0b10de9d",
         "atRest": "BLIMP RAD #dc3d0b10de9d"
       },
       "held": {
         "sent": [
-          "tap camEditBlimpRadiusIncrease",
-          "press sound tap"
+          "hold camEditBlimpRadiusIncrease",
+          "press sound tap",
+          "release camEditBlimpRadiusIncrease"
         ],
         "soon": "BLIMP RAD #dc3d0b10de9d",
         "atRest": "BLIMP RAD #dc3d0b10de9d"
@@ -675,16 +731,18 @@
     "{\"adjustment\":\"blimp-velocity\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditBlimpVelocityIncrease",
-          "press sound tap"
+          "hold camEditBlimpVelocityIncrease",
+          "press sound tap",
+          "release camEditBlimpVelocityIncrease"
         ],
         "soon": "BLIMP VEL #7c8e23c86de0",
         "atRest": "BLIMP VEL #7c8e23c86de0"
       },
       "held": {
         "sent": [
-          "tap camEditBlimpVelocityIncrease",
-          "press sound tap"
+          "hold camEditBlimpVelocityIncrease",
+          "press sound tap",
+          "release camEditBlimpVelocityIncrease"
         ],
         "soon": "BLIMP VEL #7c8e23c86de0",
         "atRest": "BLIMP VEL #7c8e23c86de0"
@@ -693,16 +751,18 @@
     "{\"adjustment\":\"blimp-velocity\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditBlimpVelocityDecrease",
-          "press sound tap"
+          "hold camEditBlimpVelocityDecrease",
+          "press sound tap",
+          "release camEditBlimpVelocityDecrease"
         ],
         "soon": "BLIMP VEL #556abeb1be39",
         "atRest": "BLIMP VEL #556abeb1be39"
       },
       "held": {
         "sent": [
-          "tap camEditBlimpVelocityDecrease",
-          "press sound tap"
+          "hold camEditBlimpVelocityDecrease",
+          "press sound tap",
+          "release camEditBlimpVelocityDecrease"
         ],
         "soon": "BLIMP VEL #556abeb1be39",
         "atRest": "BLIMP VEL #556abeb1be39"
@@ -711,16 +771,18 @@
     "{\"adjustment\":\"mic-gain\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditMicGainIncrease",
-          "press sound tap"
+          "hold camEditMicGainIncrease",
+          "press sound tap",
+          "release camEditMicGainIncrease"
         ],
         "soon": "MIC GAIN #0f9c5896ab5a",
         "atRest": "MIC GAIN #0f9c5896ab5a"
       },
       "held": {
         "sent": [
-          "tap camEditMicGainIncrease",
-          "press sound tap"
+          "hold camEditMicGainIncrease",
+          "press sound tap",
+          "release camEditMicGainIncrease"
         ],
         "soon": "MIC GAIN #0f9c5896ab5a",
         "atRest": "MIC GAIN #0f9c5896ab5a"
@@ -729,16 +791,18 @@
     "{\"adjustment\":\"mic-gain\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditMicGainDecrease",
-          "press sound tap"
+          "hold camEditMicGainDecrease",
+          "press sound tap",
+          "release camEditMicGainDecrease"
         ],
         "soon": "MIC GAIN #1ef45a71c885",
         "atRest": "MIC GAIN #1ef45a71c885"
       },
       "held": {
         "sent": [
-          "tap camEditMicGainDecrease",
-          "press sound tap"
+          "hold camEditMicGainDecrease",
+          "press sound tap",
+          "release camEditMicGainDecrease"
         ],
         "soon": "MIC GAIN #1ef45a71c885",
         "atRest": "MIC GAIN #1ef45a71c885"
@@ -835,16 +899,18 @@
     "{\"adjustment\":\"f-number\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFNumberIncrease",
-          "press sound tap"
+          "hold camEditFNumberIncrease",
+          "press sound tap",
+          "release camEditFNumberIncrease"
         ],
         "soon": "F-NUMBER #d0767322df7c",
         "atRest": "F-NUMBER #d0767322df7c"
       },
       "held": {
         "sent": [
-          "tap camEditFNumberIncrease",
-          "press sound tap"
+          "hold camEditFNumberIncrease",
+          "press sound tap",
+          "release camEditFNumberIncrease"
         ],
         "soon": "F-NUMBER #d0767322df7c",
         "atRest": "F-NUMBER #d0767322df7c"
@@ -853,16 +919,18 @@
     "{\"adjustment\":\"f-number\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFNumberDecrease",
-          "press sound tap"
+          "hold camEditFNumberDecrease",
+          "press sound tap",
+          "release camEditFNumberDecrease"
         ],
         "soon": "F-NUMBER #5c52252e5890",
         "atRest": "F-NUMBER #5c52252e5890"
       },
       "held": {
         "sent": [
-          "tap camEditFNumberDecrease",
-          "press sound tap"
+          "hold camEditFNumberDecrease",
+          "press sound tap",
+          "release camEditFNumberDecrease"
         ],
         "soon": "F-NUMBER #5c52252e5890",
         "atRest": "F-NUMBER #5c52252e5890"
@@ -871,16 +939,18 @@
     "{\"adjustment\":\"focus-depth\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFocusDepthIncrease",
-          "press sound tap"
+          "hold camEditFocusDepthIncrease",
+          "press sound tap",
+          "release camEditFocusDepthIncrease"
         ],
         "soon": "FOCUS DEPTH #7dd97c9485f3",
         "atRest": "FOCUS DEPTH #7dd97c9485f3"
       },
       "held": {
         "sent": [
-          "tap camEditFocusDepthIncrease",
-          "press sound tap"
+          "hold camEditFocusDepthIncrease",
+          "press sound tap",
+          "release camEditFocusDepthIncrease"
         ],
         "soon": "FOCUS DEPTH #7dd97c9485f3",
         "atRest": "FOCUS DEPTH #7dd97c9485f3"
@@ -889,16 +959,18 @@
     "{\"adjustment\":\"focus-depth\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditFocusDepthDecrease",
-          "press sound tap"
+          "hold camEditFocusDepthDecrease",
+          "press sound tap",
+          "release camEditFocusDepthDecrease"
         ],
         "soon": "FOCUS DEPTH #d41b769aff9a",
         "atRest": "FOCUS DEPTH #d41b769aff9a"
       },
       "held": {
         "sent": [
-          "tap camEditFocusDepthDecrease",
-          "press sound tap"
+          "hold camEditFocusDepthDecrease",
+          "press sound tap",
+          "release camEditFocusDepthDecrease"
         ],
         "soon": "FOCUS DEPTH #d41b769aff9a",
         "atRest": "FOCUS DEPTH #d41b769aff9a"
@@ -907,16 +979,18 @@
     "{\"adjustment\":\"latitude\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
       "tapped": {
         "sent": [
-          "tap camEditLatitudeIncrease",
-          "press sound tap"
+          "hold camEditLatitudeIncrease",
+          "press sound tap",
+          "release camEditLatitudeIncrease"
         ],
         "soon": "LAP 2 #ebd4b05a2068",
         "atRest": "LAP 2 #ebd4b05a2068"
       },
       "held": {
         "sent": [
-          "tap camEditLatitudeIncrease",
-          "press sound tap"
+          "hold camEditLatitudeIncrease",
+          "press sound tap",
+          "release camEditLatitudeIncrease"
         ],
         "soon": "LAP 2 #ebd4b05a2068",
         "atRest": "LAP 2 #ebd4b05a2068"

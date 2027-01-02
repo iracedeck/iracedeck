@@ -24,16 +24,18 @@
     "{\"adjustment\":\"fov\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustFovIncrease",
-          "press sound tap"
+          "hold viewAdjustFovIncrease",
+          "press sound tap",
+          "release viewAdjustFovIncrease"
         ],
         "soon": "FOV | INCREASE #bff2e48103f5",
         "atRest": "FOV | INCREASE #bff2e48103f5"
       },
       "held": {
         "sent": [
-          "tap viewAdjustFovIncrease",
-          "press sound tap"
+          "hold viewAdjustFovIncrease",
+          "press sound tap",
+          "release viewAdjustFovIncrease"
         ],
         "soon": "FOV | INCREASE #bff2e48103f5",
         "atRest": "FOV | INCREASE #bff2e48103f5"
@@ -42,16 +44,18 @@
     "{\"adjustment\":\"horizon\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustHorizonUp",
-          "press sound tap"
+          "hold viewAdjustHorizonUp",
+          "press sound tap",
+          "release viewAdjustHorizonUp"
         ],
         "soon": "HORIZON | UP #c262836c19c8",
         "atRest": "HORIZON | UP #c262836c19c8"
       },
       "held": {
         "sent": [
-          "tap viewAdjustHorizonUp",
-          "press sound tap"
+          "hold viewAdjustHorizonUp",
+          "press sound tap",
+          "release viewAdjustHorizonUp"
         ],
         "soon": "HORIZON | UP #c262836c19c8",
         "atRest": "HORIZON | UP #c262836c19c8"
@@ -96,16 +100,18 @@
     "{\"adjustment\":\"ui-size\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustUiSizeIncrease",
-          "press sound tap"
+          "hold viewAdjustUiSizeIncrease",
+          "press sound tap",
+          "release viewAdjustUiSizeIncrease"
         ],
         "soon": "UI SIZE | INCREASE #894a586c58c9",
         "atRest": "UI SIZE | INCREASE #894a586c58c9"
       },
       "held": {
         "sent": [
-          "tap viewAdjustUiSizeIncrease",
-          "press sound tap"
+          "hold viewAdjustUiSizeIncrease",
+          "press sound tap",
+          "release viewAdjustUiSizeIncrease"
         ],
         "soon": "UI SIZE | INCREASE #894a586c58c9",
         "atRest": "UI SIZE | INCREASE #894a586c58c9"
@@ -130,16 +136,18 @@
     "{\"adjustment\":\"fov\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustFovIncrease",
-          "press sound tap"
+          "hold viewAdjustFovIncrease",
+          "press sound tap",
+          "release viewAdjustFovIncrease"
         ],
         "soon": "FOV | INCREASE #bff2e48103f5",
         "atRest": "FOV | INCREASE #bff2e48103f5"
       },
       "held": {
         "sent": [
-          "tap viewAdjustFovIncrease",
-          "press sound tap"
+          "hold viewAdjustFovIncrease",
+          "press sound tap",
+          "release viewAdjustFovIncrease"
         ],
         "soon": "FOV | INCREASE #bff2e48103f5",
         "atRest": "FOV | INCREASE #bff2e48103f5"
@@ -148,16 +156,18 @@
     "{\"adjustment\":\"fov\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustFovDecrease",
-          "press sound tap"
+          "hold viewAdjustFovDecrease",
+          "press sound tap",
+          "release viewAdjustFovDecrease"
         ],
         "soon": "FOV | DECREASE #0dbf638c4408",
         "atRest": "FOV | DECREASE #0dbf638c4408"
       },
       "held": {
         "sent": [
-          "tap viewAdjustFovDecrease",
-          "press sound tap"
+          "hold viewAdjustFovDecrease",
+          "press sound tap",
+          "release viewAdjustFovDecrease"
         ],
         "soon": "FOV | DECREASE #0dbf638c4408",
         "atRest": "FOV | DECREASE #0dbf638c4408"
@@ -166,16 +176,18 @@
     "{\"adjustment\":\"horizon\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustHorizonUp",
-          "press sound tap"
+          "hold viewAdjustHorizonUp",
+          "press sound tap",
+          "release viewAdjustHorizonUp"
         ],
         "soon": "HORIZON | UP #c262836c19c8",
         "atRest": "HORIZON | UP #c262836c19c8"
       },
       "held": {
         "sent": [
-          "tap viewAdjustHorizonUp",
-          "press sound tap"
+          "hold viewAdjustHorizonUp",
+          "press sound tap",
+          "release viewAdjustHorizonUp"
         ],
         "soon": "HORIZON | UP #c262836c19c8",
         "atRest": "HORIZON | UP #c262836c19c8"
@@ -184,16 +196,18 @@
     "{\"adjustment\":\"horizon\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustHorizonDown",
-          "press sound tap"
+          "hold viewAdjustHorizonDown",
+          "press sound tap",
+          "release viewAdjustHorizonDown"
         ],
         "soon": "HORIZON | DOWN #2da0fdd6d4e5",
         "atRest": "HORIZON | DOWN #2da0fdd6d4e5"
       },
       "held": {
         "sent": [
-          "tap viewAdjustHorizonDown",
-          "press sound tap"
+          "hold viewAdjustHorizonDown",
+          "press sound tap",
+          "release viewAdjustHorizonDown"
         ],
         "soon": "HORIZON | DOWN #2da0fdd6d4e5",
         "atRest": "HORIZON | DOWN #2da0fdd6d4e5"
@@ -220,16 +234,18 @@
     "{\"adjustment\":\"driver-height\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustDriverHeightDown",
-          "press sound tap"
+          "hold viewAdjustDriverHeightDown",
+          "press sound tap",
+          "release viewAdjustDriverHeightDown"
         ],
         "soon": "DRIVER HEIGHT | DOWN #a752a4155c6d",
         "atRest": "DRIVER HEIGHT | DOWN #a752a4155c6d"
       },
       "held": {
         "sent": [
-          "tap viewAdjustDriverHeightDown",
-          "press sound tap"
+          "hold viewAdjustDriverHeightDown",
+          "press sound tap",
+          "release viewAdjustDriverHeightDown"
         ],
         "soon": "DRIVER HEIGHT | DOWN #a752a4155c6d",
         "atRest": "DRIVER HEIGHT | DOWN #a752a4155c6d"
@@ -274,16 +290,18 @@
     "{\"adjustment\":\"ui-size\",\"direction\":\"increase\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustUiSizeIncrease",
-          "press sound tap"
+          "hold viewAdjustUiSizeIncrease",
+          "press sound tap",
+          "release viewAdjustUiSizeIncrease"
         ],
         "soon": "UI SIZE | INCREASE #894a586c58c9",
         "atRest": "UI SIZE | INCREASE #894a586c58c9"
       },
       "held": {
         "sent": [
-          "tap viewAdjustUiSizeIncrease",
-          "press sound tap"
+          "hold viewAdjustUiSizeIncrease",
+          "press sound tap",
+          "release viewAdjustUiSizeIncrease"
         ],
         "soon": "UI SIZE | INCREASE #894a586c58c9",
         "atRest": "UI SIZE | INCREASE #894a586c58c9"
@@ -292,16 +310,18 @@
     "{\"adjustment\":\"ui-size\",\"direction\":\"decrease\"} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustUiSizeDecrease",
-          "press sound tap"
+          "hold viewAdjustUiSizeDecrease",
+          "press sound tap",
+          "release viewAdjustUiSizeDecrease"
         ],
         "soon": "UI SIZE | DECREASE #430abb40a7d9",
         "atRest": "UI SIZE | DECREASE #430abb40a7d9"
       },
       "held": {
         "sent": [
-          "tap viewAdjustUiSizeDecrease",
-          "press sound tap"
+          "hold viewAdjustUiSizeDecrease",
+          "press sound tap",
+          "release viewAdjustUiSizeDecrease"
         ],
         "soon": "UI SIZE | DECREASE #430abb40a7d9",
         "atRest": "UI SIZE | DECREASE #430abb40a7d9"
@@ -342,16 +362,18 @@
     "{\"adjustment\":\"fov\",\"titleOverrides\":{\"titleText\":\"LAP {{telemetry.Lap}}\",\"showTitle\":true},\"borderOverrides\":{\"enabled\":true},\"colorOverrides\":{\"backgroundColor\":\"#123456\"}} in the race": {
       "tapped": {
         "sent": [
-          "tap viewAdjustFovIncrease",
-          "press sound tap"
+          "hold viewAdjustFovIncrease",
+          "press sound tap",
+          "release viewAdjustFovIncrease"
         ],
         "soon": "LAP 2 #9add202ee908",
         "atRest": "LAP 2 #9add202ee908"
       },
       "held": {
         "sent": [
-          "tap viewAdjustFovIncrease",
-          "press sound tap"
+          "hold viewAdjustFovIncrease",
+          "press sound tap",
+          "release viewAdjustFovIncrease"
         ],
         "soon": "LAP 2 #9add202ee908",
         "atRest": "LAP 2 #9add202ee908"
