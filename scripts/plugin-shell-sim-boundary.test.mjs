@@ -121,7 +121,7 @@ describe("plugin shell sim boundary", () => {
     async () => {
       const messages = await lint(
         `import { x } from "@iracedeck/sim-events-iracing";\nexport const y = x;\n`,
-        "packages/plugin-runtime/src/planted.ts",
+        "packages/iracing-runtime/src/planted.ts",
       );
 
       expect(messages).toHaveLength(0);

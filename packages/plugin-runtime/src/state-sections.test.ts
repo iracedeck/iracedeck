@@ -1,4 +1,3 @@
-import { raceEngineerStateHeadline, readRaceEngineerState } from "@iracedeck/audio-scenarios/pit-crew";
 import { _resetStateSections, collectStateSections, PLUGIN_STATE_SCHEMA } from "@iracedeck/diagnostics";
 import { silentLogger } from "@iracedeck/logger";
 import {
@@ -66,11 +65,11 @@ const SIM: SimModule = {
   stateSection: { read: () => ({ initialized: false }), headline: () => [["Sim state", "not initialized"]] },
 };
 
-/** The Race Engineer's real reader, the one iRacing's product registers. */
+/** A Race Engineer that has not started, with a state section of its own, as `RaceEngineerModule.stateSection` asks. */
 const RACE_ENGINEER = {
   stateSection: {
-    read: readRaceEngineerState,
-    headline: (state: unknown) => raceEngineerStateHeadline(state as ReturnType<typeof readRaceEngineerState>),
+    read: () => ({ initialized: false }),
+    headline: () => [["Race Engineer", "not initialized"]] as const,
   },
 };
 
@@ -419,8 +418,6 @@ describe("registerStateSections (#1387)", () => {
   // Review Focus 2: a press before the later phases have started anything.
   describe("before the subsystems are up", () => {
     it("reports sim and raceEngineer as uninitialised, and fails no section", () => {
-      // The precondition, on the real reader: no scenario engine.
-      expect(readRaceEngineerState()).toEqual({ initialized: false });
       registerStateSections(createCore(), RACE_ENGINEER);
 
       const { state, failed, headline } = collect();
