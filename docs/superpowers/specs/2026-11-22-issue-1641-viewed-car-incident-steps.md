@@ -8,9 +8,9 @@
 
 Where this section and the text below differ, this one holds. What a user sees is unchanged; Replay Control has moved to the neutral contract, so the parts below sit elsewhere.
 
-1. **Each car target is a pair of intents, nested under the car:** `replay.viewedCar.incident.next` and `.previous`, `replay.myCar.incident.next` and `.previous`. All cars keeps `replay.nextIncident` and `replay.previousIncident`. The action picks by `incidentTarget`, as it does for `fastestLapTarget`.
+1. **Each car target is a pair of intents, nested under the car:** `replay.focused.incident.next` and `.previous` for the viewed car, `replay.self.incident.next` and `.previous` for the driver's own. The words are those of the `ird` groups in #2274. All cars keeps `replay.nextIncident` and `replay.previousIncident`. The action picks by `incidentTarget`, as it does for `fastestLapTarget`.
 2. **The step is the engine's,** in a module of its own, for a key and a dial's turn alike. `deck-iracing` sends the four intents through it and reports a key's press that came to nothing. A dial's is not reported: its side marks say it already, as at the last replay marker.
-3. **What the key and the dial show comes from the neutral state.** `replay.canStep` gets `viewedCar.incident` and `myCar.incident`, each with `back` and `forward`, worked out from the same listing as the press. They are false whenever no such incident is known, also outside a replay, where `lap` and `session` are true until the record says otherwise. There is no re-read of the action's own.
+3. **What the key and the dial show comes from the neutral state.** `replay.canStep` gets `focused.incident` and `self.incident`, each with `back` and `forward`, worked out from the same listing as the press. They are false whenever no such incident is known, also outside a replay, where `lap` and `session` are true until the record says otherwise. There is no re-read of the action's own.
 4. **Always my car switches the camera once the jump has landed,** not before it as decision 6 says: iRacing drops a camera change during a jump, and Jump to Fastest Lap does it after the landing too. A switch that is refused is logged and the jump stands.
 5. **A second marker at one moment is refused by where the two land,** as amendment 2 below has every comparison.
 
