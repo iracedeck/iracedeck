@@ -104,6 +104,16 @@ describe("what an Add stores", () => {
     expect(added(saved)).toEqual(CAR_42);
   });
 
+  it("has no camera just after the replay was left for the car, while it still counts as one", () => {
+    const deck = start();
+
+    deck.sim.leave();
+    deck.camera = { CamCarIdx: 3, CamGroupNumber: 11, IsOnTrack: true };
+    vi.advanceTimersByTime(100);
+
+    expect(added(deck).cameraGroup).toBeUndefined();
+  });
+
   it.each([
     ["no car", 255],
     ["a negative index", -1],

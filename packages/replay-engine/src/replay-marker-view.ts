@@ -11,7 +11,12 @@
  * and there is one cut.
  */
 import { parseReplayMarkerView } from "@iracedeck/app-constants";
-import { getAllCarNumbers, getCarNumberRawFromSessionInfo, type TelemetryData } from "@iracedeck/iracing-sdk";
+import {
+  getAllCarNumbers,
+  getCarNumberRawFromSessionInfo,
+  isLiveOnTrack,
+  type TelemetryData,
+} from "@iracedeck/iracing-sdk";
 import {
   markerCameraGroup,
   type MarkerCar,
@@ -64,7 +69,12 @@ function carToStore(telemetry: TelemetryData, sessionInfo: unknown, inReplay: bo
  * the user chose, and in the garage iRacing reports a replay at its live end.
  */
 function groupToStore(telemetry: TelemetryData, sessionInfo: unknown, inReplay: boolean): string | null {
-  if (!inReplay || (isAtLiveEdge(telemetry) && !engineReads().isSavedReplay())) return null;
+  if (!inReplay) return null;
+
+  // `inReplay` outlasts a replay left for the car by a moment, and the cockpit isn't a chosen camera either.
+  const isLive = isAtLiveEdge(telemetry) || isLiveOnTrack(telemetry);
+
+  if (isLive && !engineReads().isSavedReplay()) return null;
 
   const groups = engineEnv().markerCamera.groups(sessionInfo);
   const at = groups?.numbers.indexOf(telemetry.CamGroupNumber ?? -1) ?? -1;
