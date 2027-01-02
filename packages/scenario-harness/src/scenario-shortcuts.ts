@@ -7150,7 +7150,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop lost one (5 → 6)",
     description:
-      'The race order settled after a pit stop that cost one place, P5 → P6 — engineer says "We lost a position during the pit. We\'re currently pee six." with the live position, which the button seeds as P6. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+      'The race order settled after a pit stop that cost one place, P5 → P6 — engineer says "We lost a position during the pit. We\'re currently pee six." with the live position, which the button seeds as P6. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
     event: "position.pitVisitSettled",
     data: pitVisit(1, 5, 6),
     requires: ["race-preset-roster", "sdk-connected"],
@@ -7162,7 +7162,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop lost three (5 → 8)",
     description:
-      'The race order settled after a pit stop that cost three places, P5 → P8 — engineer says "We lost positions during the pit. We\'re currently pee eight." with the live position, which the button seeds as P8. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+      'The race order settled after a pit stop that cost three places, P5 → P8 — engineer says "We lost positions during the pit. We\'re currently pee eight." with the live position, which the button seeds as P8. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
     event: "position.pitVisitSettled",
     data: pitVisit(3, 5, 8),
     requires: ["race-preset-roster", "sdk-connected"],
@@ -7174,7 +7174,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop gained one (6 → 5)",
     description:
-      'The race order settled after a pit stop that gained one place, P6 → P5 — engineer says "We gained a position during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+      'The race order settled after a pit stop that gained one place, P6 → P5 — engineer says "We gained a position during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
     event: "position.pitVisitSettled",
     data: pitVisit(-1, 6, 5),
     requires: ["race-preset-roster", "sdk-connected"],
@@ -7186,7 +7186,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop gained two (7 → 5)",
     description:
-      'The race order settled after a pit stop that gained two places, P7 → P5 — engineer says "We gained positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+      'The race order settled after a pit stop that gained two places, P7 → P5 — engineer says "We gained positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
     event: "position.pitVisitSettled",
     data: pitVisit(-2, 7, 5),
     requires: ["race-preset-roster", "sdk-connected"],
@@ -7198,7 +7198,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop changed nothing (5 → 5)",
     description:
-      'The race order settled after a pit stop that changed no places, P5 → P5, with every car behind followed — engineer says "We didn\'t lose any positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+      'The race order settled after a pit stop that changed no places, P5 → P5, with every car behind followed — engineer says "We didn\'t lose any positions during the pit. We\'re currently pee five." with the live position, which the button seeds as P5. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
     event: "position.pitVisitSettled",
     data: pitVisit(0, 5, 5),
     requires: ["race-preset-roster", "sdk-connected"],
@@ -7210,7 +7210,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop, one car not followed (silent)",
     description:
-      'The race order settled after a pit stop that changed no places, P5 → P5, but one car behind could not be followed, as after a replay watched during the stop — he can\'t be sure, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+      'The race order settled after a pit stop that changed no places, P5 → P5, but one car behind could not be followed, as after a replay watched during the stop — he can\'t be sure, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
     event: "position.pitVisitSettled",
     data: pitVisit(0, 5, 5, { carsBehindUncounted: 1 }),
     requires: ["race-preset-roster", "sdk-connected"],
@@ -7222,7 +7222,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
     category: "Position",
     label: "Pit stop from last place (silent)",
     description:
-      'The race order settled after a pit stop from last place, P5 → P5 with nobody behind — there was no place to lose, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Needs the "race" or "race-oval" session preset: the order is indexed for their roster.',
+      'The race order settled after a pit stop from last place, P5 → P5 with nobody behind — there was no place to lose, so nothing is said, though the button seeds the live position as P5 so the line would have a number. Needs the "race" or "race-oval" session preset, as the order is indexed for their roster, and the mock SDK CONNECTED.',
     event: "position.pitVisitSettled",
     data: pitVisit(0, 5, 5, { carsBehindCounted: 0 }),
     requires: ["race-preset-roster", "sdk-connected"],

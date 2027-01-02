@@ -662,7 +662,8 @@ export function placesLostInPitVisit(data: PitVisitSettled): number | null {
 /**
  * Whether a visit that changed no places may be called one (issue #2027): a
  * flat "we didn't lose any" is false with one car missed, so some car was
- * behind to lose a place to and every one of them was compared. Nor may
+ * behind to lose a place to and none of them may have cost one without
+ * certainty. Nor may
  * `position` be a worse place than the one before the visit, or unknown to be:
  * "We didn't lose any positions. We're currently P6." after P5 contradicts
  * itself.
