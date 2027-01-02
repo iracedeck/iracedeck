@@ -6,6 +6,7 @@
  * shares with the gap horizon (issue #1380).
  */
 import { IRSDK_UNLIMITED_TIME, type TelemetryData, TrkLoc } from "@iracedeck/iracing-sdk";
+import { crossingAfter } from "@iracedeck/race-model";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -20,7 +21,6 @@ import {
   lapCountCrossings,
   type LeaderClockExpiry,
   type LeaderGap,
-  leaderWhiteCrossingIndex,
   predictLeaderChequered,
   readLapProgress,
   readLeaderGap,
@@ -51,17 +51,17 @@ function race(timeRemainS: number, leaderPct: number, overrides: Partial<Telemet
   } as TelemetryData;
 }
 
-describe("leaderWhiteCrossingIndex", () => {
+describe("crossingAfter", () => {
   it("is the leader's first crossing at or after expiry", () => {
     // Crossings at 50, 150, 250 s (half a 100 s lap to the line).
-    expect(leaderWhiteCrossingIndex(148, 100, 0.5, 0)).toBe(2); // 150 s is after expiry
-    expect(leaderWhiteCrossingIndex(150, 100, 0.5, 0)).toBe(2); // a crossing AT expiry is the white
-    expect(leaderWhiteCrossingIndex(152, 100, 0.5, 0)).toBe(3); // 150 s came before it
+    expect(crossingAfter(148, 100, 0.5, 0)).toBe(2); // 150 s is after expiry
+    expect(crossingAfter(150, 100, 0.5, 0)).toBe(2); // a crossing AT expiry is the white
+    expect(crossingAfter(152, 100, 0.5, 0)).toBe(3); // 150 s came before it
   });
 
   it("moves a near-tie to the later crossing by the tolerance", () => {
-    expect(leaderWhiteCrossingIndex(148, 100, 0.5, 0.03)).toBe(3);
-    expect(leaderWhiteCrossingIndex(140, 100, 0.5, 0.03)).toBe(2);
+    expect(crossingAfter(148, 100, 0.5, 0.03)).toBe(3);
+    expect(crossingAfter(140, 100, 0.5, 0.03)).toBe(2);
   });
 });
 
@@ -91,7 +91,7 @@ describe("predictLeaderChequered — clock running", () => {
     // 2 s after expiry: exactly, the white at 150 s and the chequered at
     // 250 s; ε = 0.03 + 0.0148 tips it, since pace drift could bring that
     // crossing before the clock runs out.
-    expect((leaderWhiteCrossingIndex(148, 100, 0.5, 0) + 1 - 0.5) * 100).toBe(250);
+    expect((crossingAfter(148, 100, 0.5, 0) + 1 - 0.5) * 100).toBe(250);
     expect(predictedChequeredInS(race(148, 0.5), ORDER, 100, HELD)).toBeCloseTo(350, 9);
   });
 

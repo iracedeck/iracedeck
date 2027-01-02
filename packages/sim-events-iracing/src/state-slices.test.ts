@@ -40,7 +40,8 @@ import {
  * (`wipeStateForReplay`) treats its fields and which other diffs read them.
  *
  * Not here: "Flags" (`flags`),
- * "Track-order gaps outside a race (issue #1515)" (`trackGaps`),
+ * "Gaps to the class neighbours (issue #2297)" (`raceGaps`),
+ * "Track-order gaps outside a race (issue #1515)" (`roadTraces`, `trackGaps`),
  * "Pit-lane landmarks (issue #1112)" (`pitLaneLandmarks`),
  * "Car progress (issue #1572)" (`carProgress`),
  * "Start grid (issue #1758)" (`startGrid`),
@@ -196,23 +197,12 @@ const LEGACY_FLAT_MEMBERS: FlatMemberPin = {
   // reading for `diffOpponentFlags` reads. About 22 signature lines in
   // `diff/gaps.ts` take the whole state.
   "Gaps (issue #933)": [
-    "gapAheadIdx",
-    "gapBehindIdx",
-    "gapLiveAhead",
-    "gapLiveBehind",
-    "gapLastCheckpointAhead",
-    "gapLastCheckpointBehind",
-    "gapRateEmaAhead",
-    "gapRateEmaBehind",
-    "gapRateSamplesAhead",
-    "gapRateSamplesBehind",
     "gapLapHistoryAhead",
     "gapLapHistoryBehind",
     "gapLapRateWindowAhead",
     "gapLapRateWindowBehind",
     "gapEtaReadingAhead",
     "gapEtaReadingBehind",
-    "gapLastCheckpointProgress",
     "gapRestartMark",
     "gapContactAnnouncedLapsAhead",
     "gapContactAnnouncedLapsBehind",
@@ -318,6 +308,8 @@ const SLICE_READS_ALLOWED: SliceReadAllowList = {
     "The laps cluster is still flat, so `diffLaps` takes the whole state; the crossing nests into the laps slice when that cluster moves (#1588 spec, decision 3, rule C).",
   "gaps.ts:gapStability":
     "The gaps cluster is still flat, so `diffGaps` takes the whole state; whether a gap has held is `@iracedeck/race-model`'s memory (#2108) and nests into the gaps slice when that cluster moves.",
+  "gaps.ts:raceGaps":
+    "The same: the gaps to the class neighbours are `@iracedeck/race-model`'s memory (#2297), and the flat fields left beside them are the gap calls' own.",
   "caution.ts:leaderCatch":
     "The caution cluster is still flat, so `diffCaution` takes the whole state; how far the leader's catch has come is `@iracedeck/race-model`'s memory (#1170) and nests into the caution slice when that cluster moves.",
 };
@@ -325,8 +317,10 @@ const SLICE_READS_ALLOWED: SliceReadAllowList = {
 /** The slices the tree has, by key. */
 const SLICE_KEYS = [
   "gapStability",
+  "raceGaps",
   "leaderCatch",
   "flags",
+  "roadTraces",
   "trackGaps",
   "roadCars",
   "fasterClass",
@@ -412,7 +406,7 @@ describe("TranslatorState keeps to the slice convention (#1588)", () => {
     // read; the importers must equal the pin exactly (rule E), so a read that
     // misses a pinned importer fails too. A read that skips a diff module that
     // imports nothing, while the count holds, is not caught here.
-    expect(scan.members.length).toBeGreaterThan(200);
+    expect(scan.members.length).toBeGreaterThan(150);
     expect(scan.diffModules.length).toBeGreaterThanOrEqual(40);
     expect(scan.diffModules).toContain("laps.ts");
     expect(scan.stateImporters).toEqual([...WHOLE_STATE_DIFF_MODULES].sort());

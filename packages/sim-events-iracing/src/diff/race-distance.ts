@@ -13,8 +13,8 @@
  *   length (`SessionLapsTotal` / `SessionTimeTotal`).
  *
  * **Only the limit that ends the race speaks.** The translator hands in the
- * verdict (`raceBindingLimit` in `translator.ts`, over `session-limit.ts`'
- * whichever-ends-sooner rule), so a 10-lap race with a 23.7-hour clock never
+ * verdict (`raceBindingLimit` in `translator.ts`, over `race-model`'s
+ * `raceEndsOn`), so a 10-lap race with a 23.7-hour clock never
  * publishes an hour. Both sides are still followed on every tick, so when the
  * verdict moves to the other side its passed marks stay passed. While the
  * verdict is `null`, not to be told yet (the first lap of a race with both
