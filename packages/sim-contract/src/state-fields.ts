@@ -5,7 +5,7 @@
  */
 import { RACE_FLAG_LOOKS, type UnitSystem } from "@iracedeck/app-constants";
 
-import type { SessionState, SimState, TrackWetnessLevel } from "./state.js";
+import type { SessionState, SimState, TireChangeGranularity, TrackWetnessLevel } from "./state.js";
 
 /** The single values a field can hold. */
 type SingleValue = number | string | boolean | null;
@@ -120,6 +120,7 @@ export const STRUCTURED_FIELDS: Readonly<Record<StructuredFieldPath, true>> = {
   "race.gapBehind": true,
   "fuel.usedPerLap": true,
   "pit.lastStopTireTemperatures": true,
+  "pit.tireCompounds": true,
   "replay.canStep": true,
   "replay.search": true,
   "camera.beside": true,
@@ -164,6 +165,8 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
   "display.unitSystem": choice<UnitSystem>("The units you have the sim show", { metric: true, imperial: true }),
   "fuel.level": { kind: "volume", description: "Fuel in the tank" },
   "fuel.levelShare": { kind: "share", description: "How full the tank is" },
+  "fuel.capacity": { kind: "volume", description: "Fuel the tank may hold in the session" },
+  "fuel.density": { kind: "setting", unit: "kg/liter", decimals: 3, description: "What the car's fuel weighs" },
   "pit.leftRearSpring": {
     kind: "small-length",
     description: "Left rear spring setting for the next stop",
@@ -172,6 +175,25 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
     kind: "small-length",
     description: "Right rear spring setting for the next stop",
   },
+  "pit.isServicing": { kind: "flag", description: "Whether the pit crew is at work on your car" },
+  "pit.refuelRequested": { kind: "flag", description: "Whether the next stop adds fuel" },
+  "pit.refuelAmount": { kind: "volume", description: "Fuel to add at the next stop" },
+  "pit.autofuelOn": { kind: "flag", description: "Whether the sim works out the fuel to add" },
+  "pit.autofuelAvailable": { kind: "flag", description: "Whether the sim can work out the fuel to add for your car" },
+  "pit.leftFrontTireRequested": { kind: "flag", description: "Whether the next stop changes the left front tire" },
+  "pit.rightFrontTireRequested": { kind: "flag", description: "Whether the next stop changes the right front tire" },
+  "pit.leftRearTireRequested": { kind: "flag", description: "Whether the next stop changes the left rear tire" },
+  "pit.rightRearTireRequested": { kind: "flag", description: "Whether the next stop changes the right rear tire" },
+  "pit.tireChangeGranularity": choice<TireChangeGranularity>("What the pit crew can change on its own", {
+    corner: true,
+    side: true,
+    all: true,
+  }),
+  "pit.tireCompound": { kind: "text", description: "The tires a change at the next stop puts on" },
+  "pit.tearoffRequested": { kind: "flag", description: "Whether the next stop pulls a windshield tearoff" },
+  "pit.fastRepairRequested": { kind: "flag", description: "Whether the next stop makes a fast repair" },
+  "pit.fastRepairsLeft": { kind: "count", description: "Fast repairs left, empty with no limit on them" },
+  "car.id": { kind: "text", description: "The sim's own name for the model of your car" },
   "car.speed": { kind: "speed", description: "How fast your car goes" },
   "car.gear": { kind: "gear", description: "The gear your car is in" },
   "car.engineSpeed": { kind: "engine-speed", description: "How fast the engine turns" },
@@ -270,6 +292,7 @@ export const STATE_FIELDS: Readonly<Record<StateFieldPath, StateField>> = {
     decimals: 0,
     description: "Hybrid fixed deploy, as the car shows it",
   },
+  "car.tireCompound": { kind: "text", description: "The tires on your car" },
   "replay.speed": { kind: "playback-speed", description: "How fast the replay plays, 1 as it was driven and 0 paused" },
   "replay.hasRace": { kind: "flag", description: "Whether the replay has a race in it" },
   "replay.isOnScreen": { kind: "flag", description: "Whether a replay is on screen" },
