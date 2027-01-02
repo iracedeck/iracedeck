@@ -59,10 +59,11 @@ Deck layer
 - `deck-iracing` — iRacing's side of that seam: `SimIRacingAction`, the SDK singleton, `getCommands()`
 - `deck-adapter-elgato`, `-mirabox`, `-ulanzi` — each host adapted to `IDeckPlatformAdapter`
 - `iracing-actions` — every action, one folder each; never imports `@elgato/streamdeck`
-- `plugin-runtime` — the composition root: `startPlugin(host)` and the shared action list
+- `plugin-runtime` — the composition root: `startPlugin(host, product)`; names no sim
+- `iracing-runtime` — iRacing as the product the three plugins start: its sim, the shared action list, its Race Engineer and replay
 - `plugin-build` — the Rollup config the three plugins share
 - `pi-components` — the Property Inspector framework (`pi-templates.md`, `settings-window.md`)
-- `iracing-plugin-stream-deck`, `-mirabox`, `-ulanzi` — the three plugin shells; they import no sim package
+- `iracing-plugin-stream-deck`, `-mirabox`, `-ulanzi` — the three plugin shells; of the sim they import only `iracing-runtime`, the product
 
 Usage data (opt-in, `usage-data.md`)
 

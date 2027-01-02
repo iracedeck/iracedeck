@@ -3,9 +3,9 @@
  * "The type rule, with a positive control").
  *
  * The registrations are read from the three plugins' manifests, not from
- * `plugin-runtime`'s action list: `plugin-runtime` depends on this package, so
+ * `iracing-runtime`'s action list: `iracing-runtime` depends on this package, so
  * importing it here would be a cycle. That is the same set, since
- * `plugin-runtime`'s `actions.test.ts` holds every host's registrations to its
+ * `iracing-runtime`'s `actions.test.ts` holds every host's registrations to its
  * manifest UUID for UUID (#1349).
  *
  * The sentinel half walks each action schema with a walk written here, not by

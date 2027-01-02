@@ -1,59 +1,66 @@
 import { silentLogger } from "@iracedeck/logger";
+import { type PluginExtensionContext, type RunningSim, startPlugin } from "@iracedeck/plugin-runtime";
+import {
+  callLog,
+  cleanupTempBinDirs,
+  createFakeExtension,
+  createHost,
+  describeFirstDifference,
+  fakeUsageDescriptor,
+  implement,
+  resetRecorder,
+} from "@iracedeck/plugin-runtime/testing";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { startPlugin } from "./start-plugin.js";
-import { cleanupTempBinDirs, createFakeExtension, createHost } from "./test-support/fake-host.js";
-import { fakeUsageDescriptor } from "./test-support/module-mocks.js";
-import { callLog, describeFirstDifference, implement, resetRecorder } from "./test-support/recorder.js";
-import type { PluginExtensionContext, Sim } from "./types.js";
+import { iracingProduct } from "./product.js";
 
-// Every `Sim` the real sim phase built, so a test can follow its two halves
-// to the phases they are handed to (#1500).
-const { builtSims } = vi.hoisted(() => ({ builtSims: [] as Sim[] }));
-
-vi.mock("@iracedeck/deck-core", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/diagnostics", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
+vi.mock("@iracedeck/deck-core", async (io) => (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io));
+vi.mock("@iracedeck/diagnostics", async (io) => (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io));
 vi.mock("@iracedeck/settings-window", async (io) =>
-  (await import("./test-support/module-mocks.js")).recordedModule(io),
+  (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io),
 );
-vi.mock("@iracedeck/replay-store", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/replay-engine", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/track-store", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/app-updates", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/voice-packs", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/settings", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/deck-iracing", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/event-bus", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
+vi.mock("@iracedeck/replay-store", async (io) =>
+  (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io),
+);
+vi.mock("@iracedeck/replay-engine", async (io) =>
+  (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io),
+);
+vi.mock("@iracedeck/track-store", async (io) => (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io));
+vi.mock("@iracedeck/app-updates", async (io) => (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io));
+vi.mock("@iracedeck/voice-packs", async (io) => (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io));
+vi.mock("@iracedeck/settings", async (io) => (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io));
+vi.mock("@iracedeck/deck-iracing", async (io) =>
+  (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io),
+);
+vi.mock("@iracedeck/event-bus", async (io) => (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io));
 vi.mock("@iracedeck/sim-events-iracing", async (io) =>
-  (await import("./test-support/module-mocks.js")).recordedModule(io),
+  (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io),
 );
-vi.mock("@iracedeck/audio-feedback", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/audio-service", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
+vi.mock("@iracedeck/audio-feedback", async (io) =>
+  (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io),
+);
+vi.mock("@iracedeck/audio-service", async (io) =>
+  (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io),
+);
 vi.mock("@iracedeck/audio-scenarios", async (io) =>
-  (await import("./test-support/module-mocks.js")).recordedModule(io),
+  (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io),
 );
-vi.mock("@iracedeck/iracing-native", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/audio-native", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/usage-data", async (io) => (await import("./test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/rasterizer", async () => (await import("./test-support/module-mocks.js")).rasterizerMock());
+vi.mock("@iracedeck/iracing-native", async (io) =>
+  (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io),
+);
+vi.mock("@iracedeck/audio-native", async (io) =>
+  (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io),
+);
+vi.mock("@iracedeck/usage-data", async (io) => (await import("@iracedeck/plugin-runtime/testing")).recordedModule(io));
+vi.mock("@iracedeck/rasterizer", async () => (await import("@iracedeck/plugin-runtime/testing")).rasterizerMock());
 vi.mock("@iracedeck/race-engineer-wiring", async () =>
   (await import("./test-support/module-mocks.js")).raceEngineerWiringMock(),
 );
 vi.mock("./actions.js", async () => (await import("./test-support/module-mocks.js")).actionsMock());
-vi.mock("./smart-app-control.js", async () => (await import("./test-support/module-mocks.js")).smartAppControlMock());
-vi.mock("./phases/sim.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./phases/sim.js")>();
 
-  return {
-    ...actual,
-    initSim: (...args: Parameters<typeof actual.initSim>): Sim => {
-      const sim = actual.initSim(...args);
-      builtSims.push(sim);
-
-      return sim;
-    },
-  };
-});
+/** The running sim each start built, so a test can follow its parts to the phases they are handed to (#1500). */
+const builtSims: RunningSim[] = [];
+const { finishStart } = iracingProduct.sim;
 
 /**
  * The startup order of the pre-#1349 plugin.ts (origin/master 063a80e86), one
@@ -240,10 +247,16 @@ function observed(): string[] {
     .filter((name, i, all) => !(name === "adapter.registerAction*" && all[i - 1] === name));
 }
 
-describe("startPlugin (#1349)", () => {
+describe("startPlugin for iRacing (#1349, #2293)", () => {
   beforeEach(() => {
     resetRecorder();
     builtSims.length = 0;
+    vi.spyOn(iracingProduct.sim, "finishStart").mockImplementation((deps) => {
+      const running = finishStart(deps);
+      builtSims.push(running);
+
+      return running;
+    });
     // The default settings branch, set explicitly: an unimplemented stub is truthy (see recorder.ts).
     implement("getGlobalSettings", () => ({}));
     vi.stubGlobal("__FEATURE_PNG_RASTERIZATION__", true);
@@ -259,7 +272,7 @@ describe("startPlugin (#1349)", () => {
   it("runs every startup step in today's order (Stream Deck: with the extension)", () => {
     const host = createHost(createFakeExtension(["sd.switch-profile"]));
 
-    startPlugin(host);
+    startPlugin(host, iracingProduct);
 
     const expected = expectedOrder(true);
     const actual = observed();
@@ -275,7 +288,7 @@ describe("startPlugin (#1349)", () => {
   it("runs the same order without an extension (Mirabox, Ulanzi), registering only the shared list", () => {
     const host = createHost();
 
-    startPlugin(host);
+    startPlugin(host, iracingProduct);
 
     const expected = expectedOrder(false);
     const actual = observed();
@@ -287,7 +300,7 @@ describe("startPlugin (#1349)", () => {
   it("creates the last two phases' loggers under the scopes the pre-#1349 plugin.ts used", () => {
     const host = createHost(createFakeExtension(["sd.switch-profile"]));
 
-    startPlugin(host);
+    startPlugin(host, iracingProduct);
 
     const first = host.adapter.scopes.indexOf("WindowFocus");
     expect(first).toBeGreaterThanOrEqual(0);
@@ -323,7 +336,7 @@ describe("startPlugin (#1349)", () => {
     implement("migrateFuelMarginDefault", (version) => versions.push(version));
     implement("migrateSwappedBindingDefaults", (_pairs, version) => versions.push(version));
 
-    startPlugin(createHost());
+    startPlugin(createHost(), iracingProduct);
 
     expect(versions).toEqual(["9.9.9-test", "9.9.9-test"]);
   });
@@ -377,7 +390,7 @@ describe("startPlugin (#1349)", () => {
       register(uuid, handler);
     };
 
-    startPlugin(host);
+    startPlugin(host, iracingProduct);
 
     // Once, and before the first registration, so no press reaches a wrapper without a player.
     expect(callLog.filter((name) => name === "initPressSounds")).toHaveLength(1);
@@ -415,7 +428,7 @@ describe("startPlugin (#1349)", () => {
   it("registers no focus listener on the adapter: the per-action wrapper focuses instead (#1654)", () => {
     const host = createHost(createFakeExtension(["sd.switch-profile"]));
 
-    startPlugin(host);
+    startPlugin(host, iracingProduct);
 
     expect(callLog.filter((name) => /^adapter\.on(KeyDown|DialDown|DialRotate)$/.test(name))).toEqual([]);
     expect(host.adapter.keyDownListeners).toEqual([]);
@@ -433,7 +446,7 @@ describe("startPlugin (#1349)", () => {
       statuses.push((deps as { getStatus: () => unknown }).getStatus),
     );
 
-    startPlugin(createHost());
+    startPlugin(createHost(), iracingProduct);
     expect([focusers.length, movers.length, statuses.length]).toEqual([1, 1, 1]);
     callLog.length = 0;
 
@@ -458,7 +471,7 @@ describe("startPlugin (#1349)", () => {
     implement("initGlobalSettings", (...args) => globalSettingsArgs.push(args));
     implement("createReplaySessionSubscriber", (deps) => replayDeps.push(deps as (typeof replayDeps)[number]));
 
-    startPlugin(createHost());
+    startPlugin(createHost(), iracingProduct);
 
     expect(globalSettingsArgs).toHaveLength(1);
     expect(globalSettingsArgs[0][2]).toBe(settingsStore);
@@ -474,7 +487,7 @@ describe("startPlugin (#1349)", () => {
     const holds: Record<string, unknown>[] = [];
     implement("startAudioSessionHold", (deps) => holds.push(deps as Record<string, unknown>));
 
-    startPlugin(createHost());
+    startPlugin(createHost(), iracingProduct);
 
     expect(holds).toHaveLength(1);
     expect(Object.keys(holds[0]).sort()).toEqual([
@@ -532,7 +545,7 @@ describe("startPlugin (#1349)", () => {
 
   it("opens settings without an extension, and refreshes the device list first with one", () => {
     const bare = createHost();
-    startPlugin(bare);
+    startPlugin(bare, iracingProduct);
     callLog.length = 0;
     expect(() => bare.adapter.openSettingsListeners[0]()).not.toThrow();
     // Positive control: the listener did open the window.
@@ -542,7 +555,7 @@ describe("startPlugin (#1349)", () => {
     resetRecorder();
     implement("getGlobalSettings", () => ({}));
     const withExtension = createHost(createFakeExtension());
-    startPlugin(withExtension);
+    startPlugin(withExtension, iracingProduct);
     callLog.length = 0;
     withExtension.adapter.openSettingsListeners[0]();
     const refresh = callLog.indexOf("extension.refreshDevices");
@@ -571,10 +584,9 @@ describe("startPlugin (#1349)", () => {
     });
     implement("getController().subscribe", (id, callback) => subscriptions.push([id as string, callback]));
 
-    startPlugin(createHost());
+    startPlugin(createHost(), iracingProduct);
 
     expect(builtSims).toHaveLength(1);
-    expect(builtSims[0].cameraCatalog).toBe(catalog);
 
     // The settings window's Remove reaches the catalog by name.
     (handlerDeps[0].removeCameraGroup as (name: string) => void)("DynamicTV");
@@ -594,7 +606,7 @@ describe("startPlugin (#1349)", () => {
     expect(callLog).toEqual(["getController().getSessionInfo", "updateGlobalSettings", "isGlobalSettingsInitialized"]);
   });
 
-  it("hands the extension the host's sim and the Race Engineer the runtime, both from the one Sim the sim phase built (#1500)", () => {
+  it("hands the extension the host's sim and the Race Engineer the runtime, both from the one running sim (#1500)", () => {
     const contexts: PluginExtensionContext[] = [];
     const host = createHost({
       ...createFakeExtension(["sd.switch-profile"]),
@@ -604,15 +616,17 @@ describe("startPlugin (#1349)", () => {
       },
     });
     const wiredSims: unknown[] = [];
+    const runtime = { isRaceFinished: () => false };
+    implement("createIracingSimRuntime", () => runtime);
     implement("wireRaceEngineer", (_bus, deps) => wiredSims.push((deps as { sim: unknown }).sim));
 
-    startPlugin(host);
+    startPlugin(host, iracingProduct);
 
     expect(builtSims).toHaveLength(1);
     expect(contexts).toHaveLength(1);
     expect(contexts[0].sim).toBe(builtSims[0].host);
     expect(wiredSims).toHaveLength(1);
-    expect(wiredSims[0]).toBe(builtSims[0].runtime);
+    expect(wiredSims[0]).toBe(runtime);
   });
 
   it("seeds the translator from the one track store, and shows and opens its folder from the settings (#1112)", () => {
@@ -641,7 +655,7 @@ describe("startPlugin (#1349)", () => {
     implement("updateGlobalSettings", (partial) => written.push(partial as Record<string, unknown>));
     implement("onGlobalSettingsChange", (listener) => settingsListeners.push(listener as (settings: unknown) => void));
 
-    startPlugin(createHost());
+    startPlugin(createHost(), iracingProduct);
 
     // The translator gets the wiring's options, the store's reader, which reads
     // through to the store, and the build's rejoin flag (#1113), off here.
@@ -703,7 +717,7 @@ describe("startPlugin (#1349)", () => {
     implement("createSettingsWindowCommandHandler", (deps) => handlerDeps.push(deps as Record<string, unknown>));
     implement("initGlobalSettings", () => calls.push("initGlobalSettings"));
 
-    startPlugin(createHost());
+    startPlugin(createHost(), iracingProduct);
 
     expect(builtSims).toHaveLength(1);
     expect(options).toHaveLength(1);
@@ -731,7 +745,7 @@ describe("startPlugin (#1349)", () => {
   });
 
   it("connects last", () => {
-    startPlugin(createHost());
+    startPlugin(createHost(), iracingProduct);
 
     expect(callLog.at(-1)).toBe("adapter.connect");
   });

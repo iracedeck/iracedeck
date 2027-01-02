@@ -66,7 +66,9 @@ const SIM_SIDE = {
     "iRacing's replay engine over the SDK's replay commands; its own block refuses the deck side (#1467).",
   "race-engineer-wiring": "Wires the iRacing translator and SDK into registerPitCrew's dependencies.",
   "iracing-actions": "Every action; reads iRacing through deck-iracing's SimIRacingAction and getCommands().",
-  "plugin-runtime": "The composition root: builds the iRacing sim connection and hands HostSim to the shells (#1500).",
+  "iracing-runtime":
+    "iRacing as the product plugin-runtime starts: its sim, actions, Race Engineer and replay (#2293).",
+  "plugin-runtime": "The composition root: it takes its sim as an argument (#2293).",
   "scenario-harness": "The QA harness: drives the iRacing translator from recorded sessions.",
 };
 

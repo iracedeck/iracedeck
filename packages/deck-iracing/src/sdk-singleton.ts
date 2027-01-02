@@ -10,7 +10,7 @@
  * 2. Import getController()/getCommands() in your actions
  *
  * @example
- * // At startup (the shared bootstrap: plugin-runtime's phases/core.ts)
+ * // At startup (iracing-runtime's sim.ts, called by plugin-runtime's initCore)
  * import { initializeSDK } from "@iracedeck/deck-iracing";
  *
  * initializeSDK(adapter.createLogger("iRacingSDK"));

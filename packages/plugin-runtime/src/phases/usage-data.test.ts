@@ -1,33 +1,29 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { NativeLoadCauses } from "../native-addons.js";
+import type { RunningSim } from "../product.js";
 import { SIMULATED_BLOCK_ERROR } from "../simulated-native-block.js";
 import { cleanupTempBinDirs, createFakeCore, FAKE_HOST_APPLICATION } from "../test-support/fake-host.js";
-import { MOCK_BINDING_SETTING_KEYS } from "../test-support/module-mocks.js";
+import { createFakeActions, createFakeSim, FAKE_BINDING_SETTING_KEYS } from "../test-support/fake-product.js";
 import { callLog, implement, resetRecorder } from "../test-support/recorder.js";
-import type { Sim, VoicePacks } from "../types.js";
+import type { VoicePacks } from "../types.js";
 import {
   buildUsageSources,
   classifyActiveVoice,
   initUsageData,
   USAGE_DEVICE_HOSTS,
-  USAGE_WARNING_IDS,
   usageDeviceHostOf,
+  usageWarningIds,
 } from "./usage-data.js";
 
 vi.mock("@iracedeck/deck-core", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/settings", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/deck-iracing", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/audio-scenarios", async (io) =>
   (await import("../test-support/module-mocks.js")).recordedModule(io),
 );
 vi.mock("@iracedeck/voice-packs", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/usage-data", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/iracing-native", async (io) =>
-  (await import("../test-support/module-mocks.js")).recordedModule(io),
-);
 vi.mock("@iracedeck/audio-native", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("../actions.js", async () => (await import("../test-support/module-mocks.js")).actionsMock());
 // The logger stays real but for the one process-global observer registry, recorded here.
 vi.mock("@iracedeck/logger", async (io) => {
   const { stub } = await import("../test-support/recorder.js");
@@ -46,7 +42,9 @@ function fakeVoicePacks(
   } as unknown as VoicePacks;
 }
 
-const fakeSim = (): Pick<Sim, "usage"> => ({ usage: { name: "usage sim" } as unknown as Sim["usage"] });
+const fakeSim = () => ({ running: { usage: { name: "usage sim" } as unknown as RunningSim["usage"] } });
+
+const ACTIONS = createFakeActions();
 
 describe("initUsageData (#1814)", () => {
   beforeEach(() => resetRecorder());
@@ -71,12 +69,12 @@ describe("initUsageData (#1814)", () => {
     const { core, adapter } = createFakeCore();
     const sim = fakeSim();
 
-    const usage = initUsageData(core, sim, fakeVoicePacks());
+    const usage = initUsageData(core, ACTIONS, sim, fakeVoicePacks());
 
     expect(usage).toBe(built);
     expect(options).toHaveLength(1);
     expect(Object.keys(options[0]).sort()).toEqual(["logger", "path", "sim", "sources", "version"]);
-    expect(options[0].sim).toBe(sim.usage);
+    expect(options[0].sim).toBe(sim.running.usage);
     expect(options[0].path).toBe("C:/data/Settings/Mirabox/global-settings.json -> usage-data.json");
     expect(options[0].version).toBe("3.11.0");
     expect(adapter.scopes).toEqual(["UsageData"]);
@@ -99,7 +97,7 @@ describe("buildUsageSources (#1814)", () => {
 
   it("fills every member UsageSources declares", () => {
     const { core } = createFakeCore();
-    const sources = buildUsageSources(core, fakeVoicePacks());
+    const sources = buildUsageSources(core, ACTIONS, fakeVoicePacks());
 
     expect(Object.keys(sources).sort()).toEqual([
       "bindingKeys",
@@ -120,7 +118,7 @@ describe("buildUsageSources (#1814)", () => {
 
   it("maps the build facts onto the wire's build, a pre-release version on the prerelease channel", () => {
     const { core } = createFakeCore();
-    const { build } = buildUsageSources(core, fakeVoicePacks());
+    const { build } = buildUsageSources(core, ACTIONS, fakeVoicePacks());
 
     expect(build).toEqual(
       expect.objectContaining({
@@ -141,7 +139,7 @@ describe("buildUsageSources (#1814)", () => {
     implement("getPluginPlatform", () => platform);
     const { core } = createFakeCore();
 
-    expect(buildUsageSources(core, fakeVoicePacks()).deviceHost).toBe(host);
+    expect(buildUsageSources(core, ACTIONS, fakeVoicePacks()).deviceHost).toBe(host);
   });
 
   it("names every platform the plugins build for, and reports an unknown one under its own name", () => {
@@ -151,14 +149,14 @@ describe("buildUsageSources (#1814)", () => {
 
   it("carries the native components' kinds and the binding keys", () => {
     const { core } = createFakeCore();
-    const sources = buildUsageSources(core, fakeVoicePacks());
+    const sources = buildUsageSources(core, ACTIONS, fakeVoicePacks());
 
     expect(sources.nativeAddons()).toEqual([
-      { addon: "iracing", kind: "native" },
+      { addon: "fakesim", kind: "native" },
       { addon: "audio", kind: "native" },
       { addon: "rasterizer", kind: "native" },
     ]);
-    expect(sources.bindingKeys).toBe(MOCK_BINDING_SETTING_KEYS);
+    expect(sources.bindingKeys).toBe(FAKE_BINDING_SETTING_KEYS);
   });
 
   it("reads the diagnosed causes each time it is asked, so a cause settled after startup reads blocked", () => {
@@ -176,6 +174,7 @@ describe("buildUsageSources (#1814)", () => {
           settled: new Promise<NativeLoadCauses>(() => {}),
         },
       },
+      ACTIONS,
       fakeVoicePacks(),
     );
 
@@ -188,7 +187,7 @@ describe("buildUsageSources (#1814)", () => {
 
   it("lists the banners standing now, and hears later ones, but never a simulated block's", () => {
     const listeners: ((id: string) => void)[] = [];
-    implement("raisedWarningIds", () => ["native-addon-iracing", "native-addon-audio", "elevation-mismatch"]);
+    implement("raisedWarningIds", () => ["native-addon-fakesim", "native-addon-audio", "elevation-mismatch"]);
     implement("onWarningRaised", (listener) => {
       listeners.push(listener as (id: string) => void);
 
@@ -199,21 +198,21 @@ describe("buildUsageSources (#1814)", () => {
       ...core,
       nativeAddons: {
         ...core.nativeAddons,
-        iracing: { kind: "load-failed" as const, error: SIMULATED_BLOCK_ERROR },
+        sim: { kind: "load-failed" as const, error: SIMULATED_BLOCK_ERROR },
         audio: { kind: "load-failed" as const, error: "C:/audio_native.node" },
       },
     };
-    const sources = buildUsageSources(simulated, fakeVoicePacks());
+    const sources = buildUsageSources(simulated, ACTIONS, fakeVoicePacks());
     const heard: string[] = [];
 
     sources.onWarningRaised((id) => heard.push(id));
 
-    for (const id of ["native-addon-iracing", "native-addon-audio", "settings-window-open"]) listeners[0](id);
+    for (const id of ["native-addon-fakesim", "native-addon-audio", "settings-window-open"]) listeners[0](id);
 
     expect(sources.raisedWarnings()).toEqual(["native-addon-audio", "elevation-mismatch"]);
     expect(heard).toEqual(["native-addon-audio", "settings-window-open"]);
     // Control: with nothing simulated, all three are listed.
-    expect(buildUsageSources(core, fakeVoicePacks()).raisedWarnings()).toHaveLength(3);
+    expect(buildUsageSources(core, ACTIONS, fakeVoicePacks()).raisedWarnings()).toHaveLength(3);
   });
 
   it("lists the registered catalog's contract ids, and observes callouts through the scenario engine", () => {
@@ -226,13 +225,24 @@ describe("buildUsageSources (#1814)", () => {
       return off;
     });
     const { core } = createFakeCore();
-    const sources = buildUsageSources(core, fakeVoicePacks());
+    const sources = buildUsageSources(core, ACTIONS, fakeVoicePacks());
     const listener = (): void => undefined;
 
     expect(sources.calloutIds).toEqual(["fuel.low", "flag.yellow"]);
     expect(listeners).toEqual([]);
     expect(sources.onCalloutStarted(listener)).toBe(off);
     expect(listeners).toEqual([listener]);
+  });
+
+  it("reports no callouts and no voice without a Race Engineer, and never asks for the scenario engine it lacks (#2293)", () => {
+    const { core } = createFakeCore();
+    const sources = buildUsageSources(core, ACTIONS, undefined);
+    const off = sources.onCalloutStarted(() => undefined);
+
+    expect(sources.calloutIds).toEqual([]);
+    expect(sources.classifyVoice()).toBe("none");
+    expect(() => off()).not.toThrow();
+    expect(callLog).not.toContain("getScenarioEngine");
   });
 
   it("observes boundary reports through the logger's registry and raised warnings through the settings", () => {
@@ -250,7 +260,7 @@ describe("buildUsageSources (#1814)", () => {
       return warningOff;
     });
     const { core } = createFakeCore();
-    const sources = buildUsageSources(core, fakeVoicePacks());
+    const sources = buildUsageSources(core, ACTIONS, fakeVoicePacks());
     const onBoundary = (): void => undefined;
     const heard: string[] = [];
 
@@ -266,20 +276,21 @@ describe("buildUsageSources (#1814)", () => {
   it("hands on the assembled warning ids", () => {
     const { core } = createFakeCore();
 
-    expect(buildUsageSources(core, fakeVoicePacks()).warningIds).toBe(USAGE_WARNING_IDS);
+    expect(buildUsageSources(core, ACTIONS, fakeVoicePacks()).warningIds).toEqual(usageWarningIds(core.sim));
   });
 });
 
-describe("USAGE_WARNING_IDS (#1814)", () => {
-  it("lists each producer's banner id once", () => {
-    expect([...USAGE_WARNING_IDS].sort()).toEqual(
+describe("usageWarningIds (#1814)", () => {
+  const ids = usageWarningIds(createFakeSim());
+
+  it("lists each producer's banner id once, the sim's own among them", () => {
+    expect([...ids].sort()).toEqual(
       [
-        "camera-catalog-rejected",
-        "elevation-mismatch",
+        "fakesim-elevation",
+        "fakesim-session",
         "native-addon-audio",
-        "native-addon-iracing",
+        "native-addon-fakesim",
         "native-addon-rasterizer",
-        "session-info-legacy-mode",
         "settings-file-rejected",
         "settings-window-open",
         "settings-window-server",
@@ -288,15 +299,13 @@ describe("USAGE_WARNING_IDS (#1814)", () => {
         "voice-script-missing",
       ].sort(),
     );
-    expect(new Set(USAGE_WARNING_IDS).size).toBe(USAGE_WARNING_IDS.length);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("includes every exported *_WARNING_ID constant of the packages that raise banners", async () => {
     const barrels = await Promise.all([
       vi.importActual<Record<string,
           unknown>>("@iracedeck/settings"),
-      vi.importActual<Record<string,
-          unknown>>("@iracedeck/deck-iracing"),
       vi.importActual<Record<string,
           unknown>>("@iracedeck/voice-packs"),
       vi.importActual<Record<string,
@@ -311,13 +320,13 @@ describe("USAGE_WARNING_IDS (#1814)", () => {
     );
 
     // Positive control: the scan finds the constants at all.
-    expect(exported.length).toBeGreaterThanOrEqual(8);
+    expect(exported.length).toBeGreaterThanOrEqual(5);
 
-    for (const id of exported) expect(USAGE_WARNING_IDS, id).toContain(id);
+    for (const id of exported) expect(ids, id).toContain(id);
   });
 
   it("lists no pack-specific id: the voice-pack removal banners count as other", () => {
-    expect(USAGE_WARNING_IDS.some((id) => id.startsWith("voice-pack-remove"))).toBe(false);
+    expect(ids.some((id) => id.startsWith("voice-pack-remove"))).toBe(false);
   });
 });
 
@@ -366,7 +375,7 @@ describe("classifyActiveVoice (#1814)", () => {
     });
     const voicePacks = fakeVoicePacks(["default::shawn"]);
     const { core } = createFakeCore();
-    const sources = buildUsageSources(core, voicePacks);
+    const sources = buildUsageSources(core, ACTIONS, voicePacks);
 
     expect(asked).toEqual([]);
     expect(sources.classifyVoice()).toBe("none");

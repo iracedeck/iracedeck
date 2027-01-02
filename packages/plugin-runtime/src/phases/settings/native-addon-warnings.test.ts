@@ -4,13 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { NativeAddonStatuses, NativeLoadCauses } from "../../native-addons.js";
 import type { NativeLoadDiagnosis } from "../../native-load-cause.js";
+import { createFakeSim } from "../../test-support/fake-product.js";
 import { callLog, implement, resetRecorder } from "../../test-support/recorder.js";
 import { createNativeAddonWarnings } from "./native-addon-warnings.js";
 
 vi.mock("@iracedeck/settings", async (io) => (await import("../../test-support/module-mocks.js")).recordedModule(io));
 
+const SIM = createFakeSim().native;
+
 const FAILED: NativeAddonStatuses = {
-  iracing: { kind: "load-failed", error: "An Application Control policy has blocked this file." },
+  sim: { kind: "load-failed", error: "An Application Control policy has blocked this file." },
   audio: { kind: "native" },
   rasterizer: { kind: "load-failed", error: "quarantined" },
 };
@@ -45,19 +48,25 @@ describe("createNativeAddonWarnings (#1373, #1694)", () => {
 
   it("has no banners while the diagnosis is out, then the cause-worded ones", async () => {
     const { diagnosis, settle } = pendingDiagnosis();
-    const warnings = createNativeAddonWarnings({ statuses: FAILED, diagnosis, createLogger: () => silentLogger });
+    const warnings = createNativeAddonWarnings({
+      wording: { sim: SIM, hasRaceEngineer: true },
+      statuses: FAILED,
+      diagnosis,
+      createLogger: () => silentLogger,
+    });
 
     expect(warnings.current()).toEqual([]);
 
-    await settle({ iracing: "application-control", rasterizer: "other" });
+    await settle({ sim: "application-control", rasterizer: "other" });
 
-    // The rasterizer's `other` cause raises none; iRacing's is the application-control text.
-    expect(warnings.current().map((w) => w.id)).toEqual(["native-addon-iracing"]);
-    expect(warnings.current()[0].message).toMatch(/^Windows blocked iRaceDeck's iRacing component/);
+    // The rasterizer's `other` cause raises none; the sim's is the application-control text.
+    expect(warnings.current().map((w) => w.id)).toEqual(["native-addon-fakesim"]);
+    expect(warnings.current()[0].message).toMatch(/^Windows blocked iRaceDeck's Fake Sim component/);
   });
 
   it("builds nothing and writes nothing when constructed", () => {
     createNativeAddonWarnings({
+      wording: { sim: SIM, hasRaceEngineer: true },
       statuses: FAILED,
       diagnosis: pendingDiagnosis().diagnosis,
       createLogger: () => silentLogger,
@@ -76,25 +85,31 @@ describe("createNativeAddonWarnings (#1373, #1694)", () => {
     });
     const { diagnosis, settle } = pendingDiagnosis();
 
-    createNativeAddonWarnings({ statuses: FAILED, diagnosis, createLogger: () => silentLogger }).setOnSettle();
+    createNativeAddonWarnings({
+      wording: { sim: SIM, hasRaceEngineer: true },
+      statuses: FAILED,
+      diagnosis,
+      createLogger: () => silentLogger,
+    }).setOnSettle();
     await new Promise((r) => setTimeout(r, 0));
     expect(banners).toEqual([]);
 
-    await settle({ iracing: "application-control", rasterizer: "application-control" });
+    await settle({ sim: "application-control", rasterizer: "application-control" });
 
     expect(banners).toEqual([
-      ["native-addon-iracing", "error"],
+      ["native-addon-fakesim", "error"],
       ["native-addon-rasterizer", "error"],
     ]);
     // One write for both, scoped to the ids raised: the audio id is not in it, so it is never cleared.
-    expect(scopes).toEqual([["native-addon-iracing", "native-addon-rasterizer"]]);
+    expect(scopes).toEqual([["native-addon-fakesim", "native-addon-rasterizer"]]);
   });
 
   it("sets nothing on a healthy start", async () => {
     const { diagnosis, settle } = pendingDiagnosis();
 
     createNativeAddonWarnings({
-      statuses: { iracing: { kind: "native" }, audio: { kind: "native" }, rasterizer: { kind: "disabled" } },
+      wording: { sim: SIM, hasRaceEngineer: true },
+      statuses: { sim: { kind: "native" }, audio: { kind: "native" }, rasterizer: { kind: "disabled" } },
       diagnosis,
       createLogger: () => silentLogger,
     }).setOnSettle();
@@ -112,6 +127,7 @@ describe("createNativeAddonWarnings (#1373, #1694)", () => {
     const { diagnosis, settle } = pendingDiagnosis();
 
     createNativeAddonWarnings({
+      wording: { sim: SIM, hasRaceEngineer: true },
       statuses: FAILED,
       diagnosis,
       createLogger: () => {
@@ -122,7 +138,7 @@ describe("createNativeAddonWarnings (#1373, #1694)", () => {
     }).setOnSettle();
     expect(loggers).toBe(0);
 
-    await settle({ iracing: "other" });
+    await settle({ sim: "other" });
 
     expect(loggers).toBe(1);
     expect(errors).toEqual(["Could not raise the native components' banners: Error: store broke"]);

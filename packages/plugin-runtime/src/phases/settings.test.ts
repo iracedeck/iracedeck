@@ -5,6 +5,7 @@ import type { UsageDataService } from "@iracedeck/usage-data";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cleanupTempBinDirs, createFakeExtension, createHost } from "../test-support/fake-host.js";
+import { createFakeProduct } from "../test-support/fake-product.js";
 import { callLog, implement, resetRecorder, stub } from "../test-support/recorder.js";
 import type { PluginExtension } from "../types.js";
 import { initAudio } from "./audio.js";
@@ -20,11 +21,7 @@ vi.mock("@iracedeck/settings-window", async (io) =>
 vi.mock("@iracedeck/app-updates", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/voice-packs", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/settings", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/deck-iracing", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/event-bus", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
-vi.mock("@iracedeck/sim-events-iracing", async (io) =>
-  (await import("../test-support/module-mocks.js")).recordedModule(io),
-);
 vi.mock("@iracedeck/audio-feedback", async (io) =>
   (await import("../test-support/module-mocks.js")).recordedModule(io),
 );
@@ -32,15 +29,8 @@ vi.mock("@iracedeck/audio-service", async (io) => (await import("../test-support
 vi.mock("@iracedeck/audio-scenarios", async (io) =>
   (await import("../test-support/module-mocks.js")).recordedModule(io),
 );
-vi.mock("@iracedeck/iracing-native", async (io) =>
-  (await import("../test-support/module-mocks.js")).recordedModule(io),
-);
 vi.mock("@iracedeck/audio-native", async (io) => (await import("../test-support/module-mocks.js")).recordedModule(io));
 vi.mock("@iracedeck/rasterizer", async () => (await import("../test-support/module-mocks.js")).rasterizerMock());
-vi.mock("@iracedeck/race-engineer-wiring", async () =>
-  (await import("../test-support/module-mocks.js")).raceEngineerWiringMock(),
-);
-vi.mock("../actions.js", async () => (await import("../test-support/module-mocks.js")).actionsMock());
 vi.mock("../smart-app-control.js", async () => (await import("../test-support/module-mocks.js")).smartAppControlMock());
 
 const TRACK_DATA_DIR = "C:/data/Track Data";
@@ -74,18 +64,20 @@ function boot(extension?: PluginExtension) {
   // The store-ready block calls `.then(…)` on this; a stub is never thenable.
   implement("createSettingsWindowController().ensureStarted", () => new Promise(() => undefined));
   const host = createHost(extension);
-  const core = initCore(host);
-  const audio = initAudio(core);
-  const voicePacks = initVoicePacks(core, audio);
+  const product = createFakeProduct();
+  const core = initCore(host, product);
+  const audio = initAudio(core, product.raceEngineer);
+  const voicePacks = initVoicePacks(core, audio, product.raceEngineer);
   implement("onGlobalSettingsChange", (listener) => listeners.push(listener as never));
-  const settings = initSettings(
-    core,
+  const settings = initSettings(core, {
+    actions: product.actions,
     audio,
+    raceEngineer: product.raceEngineer,
     voicePacks,
-    { directory: TRACK_DATA_DIR },
-    { cameraCatalog: stub("cameraCatalog") },
-    { service: usageService },
-  );
+    trackData: { directory: TRACK_DATA_DIR },
+    cameraGroups: stub("cameraGroups"),
+    usage: { service: usageService },
+  });
 
   return { host, core, handlerDeps, listeners, settings, voicePacks, audio, usageService };
 }
@@ -151,21 +143,19 @@ describe("initSettings", () => {
     expect(callLog).toContain("extension.switchProfile");
   });
 
-  it("asks the deck's own sounds for a preview first, then the Race Engineer, and plays nothing for a kind neither knows (#2293)", () => {
+  it("asks the deck's own sounds for a preview first, then hands the Race Engineer every other kind (#2293)", () => {
     implement("isPressSoundPreviewKind", (kind) => kind === "press-tap");
-    implement("isAudioPreviewKind", (kind) => kind === "radar");
     const { handlerDeps } = boot();
     const preview = handlerDeps[0].previewAudio as (kind: string) => void;
     const played = (kind: string): string[] => {
       callLog.length = 0;
       preview(kind);
 
-      return callLog.filter((name) => name.startsWith("run"));
+      return callLog.filter((name) => /(^|\.)run/.test(name));
     };
 
     expect(played("press-tap")).toEqual(["runPressSoundPreview"]);
-    expect(played("radar")).toEqual(["runAudioPreview"]);
-    expect(played("nope")).toEqual([]);
+    expect(played("radar")).toEqual(["raceEngineer.runPreview"]);
   });
 
   it("routes the window's Capture CPU profile button to the shared capture service (#1338)", () => {
@@ -238,19 +228,19 @@ describe("initSettings", () => {
     const sequence = callLog.filter((n) =>
       [
         "deleteGlobalSettings",
-        "migrateLfeIntensityBindingKeys",
+        "actions.migrateRetiredBindings",
         "migrateStartupPolicies",
         "applyStartupFeatureGates",
-        "armFeatureGateSync",
+        "raceEngineer.armFeatureGateSync",
       ].includes(n),
     );
     expect(sequence).toEqual([
       "deleteGlobalSettings",
       "deleteGlobalSettings",
-      "migrateLfeIntensityBindingKeys",
+      "actions.migrateRetiredBindings",
       "migrateStartupPolicies",
       "applyStartupFeatureGates",
-      "armFeatureGateSync",
+      "raceEngineer.armFeatureGateSync",
     ]);
   });
 
@@ -264,7 +254,7 @@ describe("initSettings", () => {
 
     listeners.at(-1)?.({});
 
-    expect(loggers).toEqual([audio.featureGateLogger, audio.featureGateLogger]);
+    expect(loggers).toEqual([audio.featureGates?.logger, audio.featureGates?.logger]);
   });
 
   it("never starts the voice-pack launch step from the store-ready block (#1034 ruling 2)", () => {
@@ -276,7 +266,7 @@ describe("initSettings", () => {
     listeners.at(-1)?.({});
 
     // Positive control: the store-ready block did run.
-    expect(callLog).toContain("armFeatureGateSync");
+    expect(callLog).toContain("raceEngineer.armFeatureGateSync");
     expect(callLog).not.toContain("createVoicePackLaunchStep().start");
   });
 
@@ -298,14 +288,13 @@ describe("initSettings", () => {
     listeners.at(-1)?.({});
 
     expect(calls).toEqual(["raceEngineerVoices", "driverNames", "packList", "migrateRaceEngineerVoiceId", "reassert"]);
-    expect(callLog).not.toContain("armFeatureGateSync");
+    expect(callLog).not.toContain("raceEngineer.armFeatureGateSync");
   });
 
   describe("the native addon banners (#1373, #1694)", () => {
-    /** Each package's `getNativeLoadStatus` is recorded under the same name; initCore reads iRacing's first. */
-    function implementLoadStatuses(...statuses: unknown[]): void {
-      const queue = [...statuses];
-      implement("getNativeLoadStatus", () => queue.shift());
+    function implementLoadStatuses(sim: unknown, audio: unknown): void {
+      implement("sim.native.loadStatus", () => sim);
+      implement("getNativeLoadStatus", () => audio);
     }
 
     function recordBanners(): unknown[][] {
@@ -343,15 +332,15 @@ describe("initSettings", () => {
       listeners.at(-1)?.({});
 
       expect(calls.map(([id, level]) => [id, level])).toEqual([
-        ["native-addon-iracing", "error"],
+        ["native-addon-fakesim", "error"],
         ["native-addon-audio", "error"],
-        ["native-addon-iracing", "error"],
+        ["native-addon-fakesim", "error"],
         ["native-addon-audio", "error"],
       ]);
       // #1373's text: neither error names application control, and the registry answered nothing.
-      expect(String(calls[0][2])).toMatch(/^iRaceDeck could not load its iRacing component/);
+      expect(String(calls[0][2])).toMatch(/^iRaceDeck could not load its Fake Sim component/);
       expect(String(calls[1][2])).toMatch(/^iRaceDeck could not load its audio component/);
-      expect(order.slice(0, 3)).toEqual(["voice-script", "native-addon-iracing", "native-addon-audio"]);
+      expect(order.slice(0, 3)).toEqual(["voice-script", "native-addon-fakesim", "native-addon-audio"]);
     });
 
     it("raises only the failed addon's banner", async () => {
@@ -390,10 +379,10 @@ describe("initSettings", () => {
       await settled(core);
 
       expect(calls.map(([id, level]) => [id, level])).toEqual([
-        ["native-addon-iracing", "error"],
+        ["native-addon-fakesim", "error"],
         ["native-addon-rasterizer", "error"],
       ]);
-      expect(String(calls[0][2])).toMatch(/^Windows blocked iRaceDeck's iRacing component/);
+      expect(String(calls[0][2])).toMatch(/^Windows blocked iRaceDeck's Fake Sim component/);
       expect(String(calls[1][2])).toMatch(/^Windows blocked iRaceDeck's icon renderer/);
       // No arrival made these: the listener was never called.
       expect(listeners).toHaveLength(1);

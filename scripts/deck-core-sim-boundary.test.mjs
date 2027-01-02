@@ -280,6 +280,7 @@ describe("deck-core sim boundary", () => {
           "@iracedeck/audio-scenarios",
           "@iracedeck/race-engineer-wiring",
           "@iracedeck/replay-engine",
+          "@iracedeck/iracing-runtime",
           "@iracedeck/plugin-runtime",
           "@iracedeck/scenario-harness",
           "@iracedeck/iracing-plugin-stream-deck",
