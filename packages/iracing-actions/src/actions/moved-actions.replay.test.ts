@@ -14,6 +14,7 @@ import { type IDeckActionHandler, withHoldsEnded, withPressSounds } from "@irace
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
 
 import type { DeckSlot } from "../shared/live-deck.test-support.js";
+import { CameraControls } from "./camera-controls/camera-controls.js";
 import { type Settings, SpyDeck } from "./moved-actions-deck.test-support.js";
 import { MOVED_ACTIONS } from "./moved-actions.test-support.js";
 import { Golden, type Lines, slot } from "./pit-service-deck.test-support.js";
@@ -22,6 +23,7 @@ import { Golden, type Lines, slot } from "./pit-service-deck.test-support.js";
 const DECK_SIZE = 40;
 
 let deck: SpyDeck | null = null;
+let created: unknown = null;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -29,14 +31,24 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await deck?.stop();
-  deck = null;
-  vi.useRealTimers();
+  try {
+    await deck?.stop();
+  } finally {
+    // Its listener for Auto Group is the module's, so it would outlive the test.
+    if (created instanceof CameraControls) created._dispose();
+
+    created = null;
+    deck = null;
+    vi.useRealTimers();
+  }
 });
 
-/** With what the plugin puts around every action between it and the deck. */
-const asHosted = (action: unknown): IDeckActionHandler<unknown> =>
-  withPressSounds(withHoldsEnded(action as IDeckActionHandler<unknown>));
+/** An action with what the plugin puts around every one between it and the deck. */
+const hosted = (create: () => unknown): IDeckActionHandler<unknown> => {
+  created = create();
+
+  return withPressSounds(withHoldsEnded(created as IDeckActionHandler<unknown>));
+};
 
 const chunksOf = <T>(items: readonly T[]): T[][] =>
   Array.from({ length: Math.ceil(items.length / DECK_SIZE) }, (_, at) =>
@@ -83,7 +95,7 @@ describe.each(MOVED_ACTIONS.map((action) => [action.name, action] as const))("%s
     "keys %i",
     { timeout: 300_000 },
     async (at, keys: readonly Settings[]) => {
-      const it = asHosted(action.create());
+      const it = hosted(action.create);
 
       await run(
         keys.map((settings) => slot(it, settings)),
@@ -97,7 +109,7 @@ describe.each(MOVED_ACTIONS.map((action) => [action.name, action] as const))("%s
     "dials %i",
     { timeout: 300_000 },
     async (at, dials: readonly Settings[]) => {
-      const it = asHosted(action.create());
+      const it = hosted(action.create);
 
       await run(
         dials.map((dial) => slot(it, { dial }, "dial")),
